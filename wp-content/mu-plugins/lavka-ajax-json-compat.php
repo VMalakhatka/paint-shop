@@ -11,7 +11,10 @@ function lavka_enqueue_ajax_json_compat() {
     }
     $handle = 'lavka-ajax-json-compat';
     $asset = 'lavka-ajax-json-compat/client.js';
-    wp_enqueue_script($handle, plugins_url($asset, __FILE__), [], '1.0.2', false);
+    wp_enqueue_script($handle, plugins_url($asset, __FILE__), [], '1.0.3', false);
+    if (!is_admin()) {
+        wp_enqueue_style($handle, plugins_url('lavka-ajax-json-compat/mobile-footer.css', __FILE__), [], '1.0.3');
+    }
     // jQuery can be printed before or after our script, or not requested at all.
     wp_add_inline_script('jquery-core', 'if (window.lavkaAttachAjaxJson) window.lavkaAttachAjaxJson(window.jQuery);', 'after');
 }
