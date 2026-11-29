@@ -5010,3 +5010,12 @@ msgstr "Ожидаем планировщик. Проверяем сохранё
 
 msgid "There is no current CRM file to download. Refresh the file status. If the file has expired, prepare it again."
 msgstr "Актуального CRM-файла для скачивания нет. Обновите статус файла. Если срок его действия истёк, подготовьте файл снова."
+
+msgid "The site did not respond. Check your connection, then repeat the preview. Preview does not create documents."
+msgstr "Сайт не ответил. Проверьте соединение и повторите предварительный просмотр. При просмотре документы не создаются."
+
+msgid "The site did not confirm whether the changes were saved. When the connection returns, reopen the draft and check its linked documents before submitting again."
+msgstr "Сайт не подтвердил сохранение изменений. Когда связь восстановится, откройте черновик заново и проверьте связанные документы перед повторной отправкой."
+
+msgid "The site did not respond. Check your connection and refresh the status."
+msgstr "Сайт не ответил. Проверьте соединение и обновите статус операции."

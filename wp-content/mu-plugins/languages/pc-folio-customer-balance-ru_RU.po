@@ -384,3 +384,9 @@ msgstr ""
 
 msgid "View bank QR and current payment details"
 msgstr "Посмотреть банковский QR и актуальные реквизиты"
+
+msgid "The site did not respond. Check your connection and load the documents again."
+msgstr "Сайт не ответил. Проверьте соединение и загрузите документы ещё раз."
+
+msgid "The site did not confirm the result. When the connection returns, check your cart or drafts before repeating this action."
+msgstr "Сайт не подтвердил результат. Когда связь восстановится, проверьте корзину или черновики перед повторной отправкой."

@@ -117,6 +117,11 @@
             headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
             body: body.toString(),
             signal: signal
+        }).catch(function (error) {
+            if (error instanceof TypeError) {
+                throw new Error(action === 'pc_folio_customer_document_repeat' ? labels.repeatUnconfirmed : labels.offline);
+            }
+            throw error;
         }).then(function (response) {
             return response.json().catch(function () { return {}; }).then(function (payload) {
                 if (!response.ok || !payload.success) {
@@ -223,20 +228,28 @@
     function loadList(reset) {
         var preordersOnly = form.elements.preorders_only && form.elements.preorders_only.checked;
         var types = preordersOnly ? ['ACCOUNT'] : selectedTypes();
-        if (!types.length) {
-            setStatus(root.dataset.typesRequired, 'error');
-            return;
-        }
         if (reset) {
             cursors = [''];
             pageIndex = 0;
-            closeDetail();
         }
         if (listController) listController.abort();
-        listController = new AbortController();
-        submitButton.disabled = true;
+        listController = null;
+        // A previous filter's invoices must not appear to match the new request.
+        tableWrap.hidden = true;
+        rowsBox.replaceChildren();
+        pagination.hidden = true;
+        renderWarnings([]);
+        closeDetail();
         prevButton.disabled = true;
         nextButton.disabled = true;
+        if (!types.length) {
+            submitButton.disabled = false;
+            setStatus(root.dataset.typesRequired, 'error');
+            return;
+        }
+        var controller = new AbortController();
+        listController = controller;
+        submitButton.disabled = true;
         setStatus(labels.loading, 'loading');
         request('pc_folio_customer_documents', {
             date_from: form.elements.date_from.value,
@@ -245,12 +258,12 @@
             preorders_only: preordersOnly ? '1' : '',
             limit: form.elements.limit.value,
             cursor: cursors[pageIndex] || ''
-        }, listController.signal)
-            .then(renderList)
+        }, controller.signal)
+            .then(function (result) { if (listController === controller) renderList(result); })
             .catch(function (error) {
-                if (error.name !== 'AbortError') setStatus(error.message || labels.requestFailed, 'error');
+                if (listController === controller && error.name !== 'AbortError') setStatus(error.message || labels.requestFailed, 'error');
             })
-            .finally(function () { submitButton.disabled = false; });
+            .finally(function () { if (listController === controller) submitButton.disabled = false; });
     }
 
     function valueText(value, key) {

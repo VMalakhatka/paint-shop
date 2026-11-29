@@ -581,7 +581,8 @@ Only preorder sends `ПРД` at the start of `additionalInfo` / `L_CP2_PLAT` and
 `folioOperationKind=*РАЗОВАЯ`. Actual shortage remains a separate document intent;
 Java must not append its marker to every non-accounting document. Purpose belongs
 in preview/revision guards. Save remains local; financial creation still requires
-preview + apply. Human instructions: `docs/MANAGER_CUSTOMER_GUIDE_UK.md` and
+preview + apply. A lost preview response can be retried. After a lost apply response,
+check linked documents and the recorded operation before resubmitting. Human instructions: `docs/MANAGER_CUSTOMER_GUIDE_UK.md` and
 `docs/WHOLESALE_CUSTOMER_GUIDE_UK.md`. Deploy Java before WP; no retroactive changes.
 
 WayForPay bank income (owner revision 2026-10-16; adapter 0.2.0): a verified

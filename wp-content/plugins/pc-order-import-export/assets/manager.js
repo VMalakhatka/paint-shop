@@ -87,6 +87,24 @@
     }
     quickForm?.addEventListener('change', updateAuxiliary);
     updateAuxiliary();
+    async function managerResponse(body, signal) {
+        const operation = body.get('operation');
+        let fallback = pcoeManager.error;
+        if (operation === 'preview' || operation === 'quick_preview') fallback = pcoeManager.previewOffline;
+        if (operation === 'quick_status') fallback = pcoeManager.statusOffline;
+        if (['save', 'apply', 'quick_order', 'quick_run'].includes(operation)) fallback = pcoeManager.saveUnconfirmed;
+        let response, json;
+        try {
+            response = await fetch(pcoeManager.url, {method: 'POST', body, credentials: 'same-origin', signal});
+            json = await response.json();
+        } catch (error) {
+            if (error instanceof TypeError || error.name === 'AbortError') throw new Error(fallback);
+            if (error instanceof SyntaxError) throw new Error(pcoeManager.error);
+            throw error;
+        }
+        if (!response.ok || !json?.success) throw new Error(json?.data?.message || pcoeManager.error);
+        return json.data;
+    }
     const progress = root.querySelector('[data-quick-progress]');
     if (progress && progress.querySelector('[data-quick-active]')) {
         const feedback = root.querySelector('[data-quick-feedback]');
@@ -107,15 +125,9 @@
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), operation === 'quick_status' ? 15000 : 120000);
             try {
-                const response = await fetch(pcoeManager.url, {method: 'POST', body, credentials: 'same-origin', signal: controller.signal});
-                const json = await response.json();
-                if (!response.ok || !json.success || typeof json.data?.html !== 'string') {
-                    throw new Error(json.data?.message || pcoeManager.error);
-                }
-                return json.data;
-            } catch (error) {
-                if (error.name === 'AbortError') throw new Error(pcoeManager.error);
-                throw error;
+                const data = await managerResponse(body, controller.signal);
+                if (typeof data?.html !== 'string') throw new Error(pcoeManager.error);
+                return data;
             } finally {
                 clearTimeout(timeout);
             }
@@ -225,10 +237,7 @@
         status.textContent = pcoeManager.busy;
         status.className = 'notice notice-info';
         try {
-            const response = await fetch(pcoeManager.url, { method: 'POST', body, credentials: 'same-origin' });
-            const json = await response.json();
-            if (!response.ok || !json.success) throw new Error(json.data?.message || pcoeManager.error);
-            const data = json.data;
+            const data = await managerResponse(body);
             status.textContent = data.message || '';
             status.className = 'notice notice-success';
             if (data.report_html) {

@@ -62,6 +62,9 @@ class ManagerWorkspace
             'quickRunning' => __('Executing this order now…', 'pc-order-import-export'),
             'quickWait' => __('Waiting for the scheduler. Checking the saved status…', 'pc-order-import-export'),
             'busy' => __('Processing…', 'pc-order-import-export'),
+            'previewOffline' => __('The site did not respond. Check your connection, then repeat the preview. Preview does not create documents.', 'pc-order-import-export'),
+            'saveUnconfirmed' => __('The site did not confirm whether the changes were saved. When the connection returns, reopen the draft and check its linked documents before submitting again.', 'pc-order-import-export'),
+            'statusOffline' => __('The site did not respond. Check your connection and refresh the status.', 'pc-order-import-export'),
             'saveFirst' => __('Save draft changes before continuing.', 'pc-order-import-export'),
             'error' => __('The request failed. Reload the workspace to check the saved result before trying again.', 'pc-order-import-export'),
         ]);

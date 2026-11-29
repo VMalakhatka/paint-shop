@@ -1488,3 +1488,9 @@ msgstr ""
 
 msgid "View bank QR and current payment details"
 msgstr ""
+
+msgid "The site did not respond. Check your connection and load the documents again."
+msgstr ""
+
+msgid "The site did not confirm the result. When the connection returns, check your cart or drafts before repeating this action."
+msgstr ""
