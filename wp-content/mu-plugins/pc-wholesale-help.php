@@ -560,6 +560,7 @@ function pc_wholesale_help_render_endpoint(): void {
 
         <section class="pc-help-section" id="email-mailings">
             <h2><?php esc_html_e('News and price lists by email', 'pc-wholesale-help'); ?></h2>
+            <p><?php esc_html_e('You can ask your manager to stop all mailings, including waiting-list alerts. You will still receive order and account emails.', 'pc-order-import-export'); ?></p>
             <p><?php esc_html_e('Your manager may email a message, a full price list or a mini price list for a new arrival. The Excel file uses your price conditions on the site. Prices and stock are captured when the mailing is prepared; check current availability before ordering. Reply to the email to contact the sending manager. In My Account → Account details → News and price lists you can decline these mailings and save changes. Order and confirmation emails remain enabled.', 'pc-wholesale-help'); ?></p>
         </section>
 

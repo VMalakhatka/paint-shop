@@ -30,6 +30,17 @@ add_filter('pre_wp_mail',static function($return,$args)use(&$count,&$mode,&$last
 wp_set_current_user(0);
 Mail::run();mail_check($count===0,'No implicit consent');
 $state=Store::read($user);$state['email_enabled']=true;Store::save($user,$state);
+$manager = wp_insert_user(['user_login'=>'manager_'.wp_generate_uuid4(),'user_pass'=>wp_generate_password(),'role'=>'shop_manager']);
+wp_set_current_user($manager);
+\PaintCore\PCOE\CustomerSubscriptions::set_manager_excluded($user, true);
+wp_set_current_user(0);
+Mail::run();
+$denied=false;try{Mail::send_test();}catch(RuntimeException $e){$denied=true;}
+mail_check($denied && !$count && empty(Store::read($user)['mail_log']), 'Manager exclusion blocks automatic and test messages before claiming');
+mail_check(Store::read($user)['email_enabled'], 'Exclusion preserves waiting-list consent');
+wp_set_current_user($manager);
+\PaintCore\PCOE\CustomerSubscriptions::set_manager_excluded($user, false);
+wp_set_current_user(0);
 Mail::run();mail_check($count===1,'One background partial-stock email without login');
 mail_check($last['to']===get_user_by('id',$user)->user_email,'Only pilot recipient');
 mail_check(str_contains($last['message'],'5')&&str_contains($last['message'],'2'),'Requested and available quantities');

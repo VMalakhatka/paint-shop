@@ -605,7 +605,9 @@ rules, OR across rules, topic-specific scopes. Reuse public catalogue visibility
 never expose hidden suppliers. Filter attachment products before grouping; retain
 pricing context independently of subset/file grouping. Recheck profile fingerprint
 before delivery. Waitlist consent/pilot is independent and must not be inferred
-from marketing arrival subscription. No personal schedule yet. Contract, rollback
+from marketing arrival subscription. Both mailing paths honor the manager-owned
+`_pcoe_manager_mailing_excluded` flag and serialize transport with updates to this flag.
+Transactional messages remain independent. No personal schedule yet. Contract, rollback
 and acceptance limits: PCOE README, Customer subscriptions first stage; user and
 manager instructions in their canonical guides.
 

@@ -5,9 +5,11 @@ defined('ABSPATH') || exit;
 final class BroadcastStore {
     public const TYPE='pcoe-mailing';
     public static function register(): void { register_post_type(self::TYPE,['public'=>false,'show_ui'=>false,'show_in_rest'=>false,'supports'=>[]]); }
-    public static function lock(callable $fn) {
-        global $wpdb;$key='pcoe-mailings:'.substr(hash('sha256',DB_NAME.$wpdb->prefix),0,35);
-        if((string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,0)',$key))!=='1')throw new \RuntimeException(__('Mailings are busy. Please retry shortly.','pc-order-import-export'),423);
+    public static function lock(callable $fn, int $recipient = 0) {
+        global $wpdb;
+        $scope = DB_NAME.$wpdb->prefix.($recipient ? ':recipient:'.$recipient : '');
+        $key = 'pcoe-mailings:'.substr(hash('sha256', $scope), 0, 35);
+        if((string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s,%d)',$key,$recipient ? 5 : 0))!=='1')throw new \RuntimeException(__('Mailings are busy. Please retry shortly.','pc-order-import-export'),423);
         try{return $fn();}finally{$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$key));}
     }
     public static function get(int $id): array {

@@ -907,12 +907,13 @@ visible categories are offered. This does not introduce a separate true-manufact
 mapping; absent Cernit/Darwi terms must be addressed in catalogue ownership, not
 inferred from product names here.
 
-Customer account details is the only write surface (Woo account validation plus
-own nonce/user check); manager customer cards are read-only. Saving no topics stops
-all marketing topics. Existing accounts without this meta retain prior behavior;
-`Broadcasts::OPT_OUT` still overrides every marketing topic. Waitlist's explicit
-`email_enabled`, pilot gate, transactional order messages and chat are untouched.
-No personal scheduler or new marketing channel is enabled in this stage.
+Customers manage their interests and news opt-out in account details. Managers
+can set a separate customer-level override in Customer subscriptions. A saved
+`_pcoe_manager_mailing_excluded` value of `1` suppresses manual and filtered
+campaigns, queued deliveries, and waiting-list mail. Saving a subscription or waitlist
+preference cannot clear it. Clearing the override preserves those preferences.
+The sender and manager serialize delivery and updates with a per-recipient
+database lock. Order and account emails use their existing delivery paths.
 
 Broadcast creation classifies the topic (default by kind, explicit override for
 promotional invoices). Text-only messages use the declared brand/category;

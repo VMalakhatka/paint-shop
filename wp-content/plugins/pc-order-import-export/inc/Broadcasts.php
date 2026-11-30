@@ -10,6 +10,7 @@ final class Broadcasts {
         add_action('init',[BroadcastStore::class,'register']);
         add_action('before_delete_post',[BroadcastStore::class,'delete_files']);
         add_action(self::HOOK,[self::class,'tick']);
+        add_action('admin_post_pcoe_customer_mailing_exclusion',[CustomerSubscriptions::class,'post_mailing_exclusion']);
         add_action('admin_post_pcoe_broadcast',[BroadcastUi::class,'post']);
         add_action('wp_ajax_pcoe_broadcast_receipts',[BroadcastUi::class,'receipts']);
         add_action('admin_post_pcoe_broadcast_file',[BroadcastUi::class,'download']);
@@ -17,6 +18,9 @@ final class Broadcasts {
         add_action('woocommerce_save_account_details',[self::class,'save_preferences']);
     }
     public static function allowed(int $user): bool {
+        return self::subscribed_customer($user) && !CustomerSubscriptions::manager_excluded($user);
+    }
+    private static function subscribed_customer(int $user): bool {
         $u=get_userdata($user);
         return $u && array_intersect(ManagerWorkspace::customer_roles(),$u->roles)
             && !user_can($user,'manage_woocommerce') && !get_user_meta($user,self::OPT_OUT,true);
@@ -114,7 +118,8 @@ final class Broadcasts {
                     if($group['ready'])continue;
                     if(!empty($group['building']))throw new \RuntimeException(__('File preparation was interrupted. Create a new mailing.','pc-order-import-export'));
                     $d['groups'][$key]['building']=true;BroadcastStore::save($id,$d);
-                    if(!self::allowed($group['user']) || BroadcastPricing::group($group['user'])!==($group['pricing_context']??$key))throw new \RuntimeException(__('Customer pricing conditions changed. Create a new mailing.','pc-order-import-export'));
+                    // This account supplies a shared price snapshot. Its mailing override is checked separately for delivery.
+                    if(!self::subscribed_customer($group['user']) || BroadcastPricing::group($group['user'])!==($group['pricing_context']??$key))throw new \RuntimeException(__('Customer pricing conditions changed. Create a new mailing.','pc-order-import-export'));
                     $file=BroadcastPricing::file($group['user'],$group['ids']??$d['ids'],$d,$prepared,($d['format']??'price')==='offer'?static fn($product)=>BroadcastPhotos::bytes($id,$product,$d):null);
                     if(isset($file['reuse'])){
                         $target=$file['reuse'];
@@ -181,12 +186,18 @@ final class Broadcasts {
                     $body=$d['message'];
                     if($attachments)$body.="\n\n".__('Prices and stock in the attachment were captured when the mailing was prepared. Check current availability before ordering.','pc-order-import-export');
                     $body.="\n\n".__('Mailing preferences: sign in to your account to stop receiving news and price lists.','pc-order-import-export')."\n".wc_get_account_endpoint_url('edit-account').'#pcoe-mail-preferences';
-                    if(!self::allowed($user) || !self::subscription_current($user,$recipient)){$recipient['status']='skipped';continue;}
-                    $recipient['status']='sending';$recipient['at']=gmdate('c');BroadcastStore::save($id,$d);
-                    $quota['used']++;update_option('_pcoe_broadcast_quota',$quota,false);
-                    try{$recipient['status']=wp_mail($recipient['email'],$d['subject'],$body,$headers,$attachments)?'accepted':'failed';}
-                    catch(\Throwable $e){$recipient['status']='unknown';}
-                    BroadcastStore::save($id,$d);
+                    $allowed = CustomerSubscriptions::while_mailing_allowed($user, static function () use ($user, &$recipient, &$d, $id, &$quota, $body, $headers, $attachments) {
+                        if (!self::subscribed_customer($user) || !self::subscription_current($user,$recipient)) {
+                            $recipient['status']='skipped';
+                            return;
+                        }
+                        $recipient['status']='sending';$recipient['at']=gmdate('c');BroadcastStore::save($id,$d);
+                        $quota['used']++;update_option('_pcoe_broadcast_quota',$quota,false);
+                        try{$recipient['status']=wp_mail($recipient['email'],$d['subject'],$body,$headers,$attachments)?'accepted':'failed';}
+                        catch(\Throwable $e){$recipient['status']='unknown';}
+                        BroadcastStore::save($id,$d);
+                    });
+                    if (!$allowed) $recipient['status']='skipped';
                 } finally {if($switched)restore_previous_locale();}
             }unset($recipient);
             if(!array_filter($d['recipients'],static fn($r)=>in_array($r['status'],['pending','sending'],true)))$d['status']='finished';

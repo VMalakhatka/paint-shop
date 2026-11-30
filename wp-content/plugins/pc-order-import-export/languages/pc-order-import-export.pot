@@ -4827,3 +4827,30 @@ msgstr ""
 
 msgid "The site did not respond. Check your connection and refresh the status."
 msgstr ""
+
+msgid "Exclude from all mailings"
+msgstr ""
+
+msgid "Save mailing settings"
+msgstr ""
+
+msgid "Mailing settings saved."
+msgstr ""
+
+msgid "This stops campaigns and waiting-list emails, including queued messages. Order and account emails continue."
+msgstr ""
+
+msgid "Your manager has stopped all mailings for this account, including waiting-list emails."
+msgstr ""
+
+msgid "Invalid request."
+msgstr ""
+
+msgid "In the customer card, open Customer subscriptions, select Exclude from all mailings and save the mailing settings. This also skips queued messages and waiting-list alerts. Clearing the setting restores the customer’s own preferences."
+msgstr ""
+
+msgid "You can ask your manager to stop all mailings, including waiting-list alerts. You will still receive order and account emails."
+msgstr ""
+
+msgid "The customer opted out of news and price lists."
+msgstr ""

@@ -2,9 +2,55 @@
 namespace PaintCore\PCOE;
 defined('ABSPATH') || exit;
 
-/** Marketing interests only. Waitlist consent and transactional messages remain independent. */
+/** Customer-owned interests and the manager override shared by mailing senders. */
 final class CustomerSubscriptions {
     public const META = '_pcoe_subscriptions_v1';
+    private const MANAGER_EXCLUDED = '_pcoe_manager_mailing_excluded';
+
+    public static function manager_excluded(int $user): bool {
+        return get_user_meta($user, self::MANAGER_EXCLUDED, true) === '1';
+    }
+
+    /** Serialize transport and manager changes for this customer, including queued mailings. */
+    public static function while_mailing_allowed(int $user, callable $send): bool {
+        return BroadcastStore::lock(static function () use ($user, $send) {
+            wp_cache_delete($user, 'user_meta');
+            if (self::manager_excluded($user)) return false;
+            $send();
+            return true;
+        }, $user);
+    }
+
+    public static function set_manager_excluded(int $user, bool $excluded): void {
+        ManagerWorkspace::customer($user);
+        if (user_can($user, 'manage_woocommerce')) throw new \RuntimeException(__('Select a customer account.', 'pc-order-import-export'));
+        BroadcastStore::lock(static function () use ($user, $excluded) {
+            wp_cache_delete($user, 'user_meta');
+            if (self::manager_excluded($user) === $excluded) return;
+            update_user_meta($user, self::MANAGER_EXCLUDED, $excluded ? '1' : '');
+            wp_cache_delete($user, 'user_meta');
+            if (self::manager_excluded($user) !== $excluded) throw new \RuntimeException(__('Mailing state could not be saved.', 'pc-order-import-export'));
+        }, $user);
+    }
+
+    public static function post_mailing_exclusion(): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !current_user_can('manage_woocommerce')) {
+            wp_die(esc_html__('You do not have permission to perform this action.', 'pc-order-import-export'), '', ['response'=>403]);
+        }
+        $user = absint($_POST['customer_id'] ?? 0);
+        check_admin_referer('pcoe_mailing_exclusion_'.$user);
+        $value = $_POST['excluded'] ?? null;
+        if (!in_array($value, ['0','1'], true)) wp_die(esc_html__('Invalid request.', 'pc-order-import-export'), '', ['response'=>400]);
+        try {
+            self::set_manager_excluded($user, $value === '1');
+        } catch (\RuntimeException $e) {
+            wp_die(esc_html($e->getMessage()), '', ['back_link'=>true]);
+        }
+        $url = ManagerWorkspace::url($user, absint($_POST['order_id'] ?? 0));
+        wp_safe_redirect(add_query_arg('mailing_saved', '1', $url).'#pcoe-customer-subscriptions');
+        exit;
+    }
+
     public static function topics(): array {
         return ['price'=>__('Price lists','pc-order-import-export'), 'arrival'=>__('Stock arrivals','pc-order-import-export'),
             'news'=>__('New products and news','pc-order-import-export'), 'promotion'=>__('Promotions and special offers','pc-order-import-export')];
@@ -100,6 +146,7 @@ final class CustomerSubscriptions {
         $p=self::profile($user);$brands=self::brands();$categories=self::categories();
         wp_nonce_field('pcoe_subscriptions','pcoe_subscriptions_nonce');
         echo '<h3>'.esc_html__('My subscriptions and notifications','pc-order-import-export').'</h3><p>'.esc_html__('Choose topics and products for email mailings. Save using the account Save changes button. Waiting-list notices are configured separately in Waiting list.','pc-order-import-export').'</p>';
+        if (self::manager_excluded($user)) echo '<p>'.esc_html__('Your manager has stopped all mailings for this account, including waiting-list emails.', 'pc-order-import-export').'</p>';
         foreach(self::topics() as $key=>$label)echo '<label style="display:block"><input type="checkbox" name="subscriptions[topics][]" value="'.$key.'" '.checked(in_array($key,$p['topics'],true),true,false).'> '.esc_html($label).'</label>';
         echo '<p><label>'.esc_html__('Product interests','pc-order-import-export').' <select name="subscriptions[scope]">';
         foreach(['all'=>__('All products','pc-order-import-export'),'selected'=>__('Only the interests below','pc-order-import-export')] as $key=>$label)echo '<option value="'.$key.'" '.selected($p['scope'],$key,false).'>'.esc_html($label).'</option>';
@@ -120,10 +167,20 @@ final class CustomerSubscriptions {
             $p['updated_at']=time();update_user_meta($user,self::META,$p);
         }catch(\RuntimeException $e){wc_add_notice($e->getMessage(),'error');}
     }
-    public static function summary(int $user): void {
+    public static function summary(int $user, int $order_id = 0): void {
         ManagerWorkspace::customer($user);$p=self::profile($user);
-        echo '<section class="pcoe-card"><h3>'.esc_html__('Customer subscriptions','pc-order-import-export').'</h3>';
-        if(get_user_meta($user,Broadcasts::OPT_OUT,true))echo '<p>'.esc_html__('Excluded from mailings','pc-order-import-export').'</p>';
+        echo '<section class="pcoe-card" id="pcoe-customer-subscriptions"><h3>'.esc_html__('Customer subscriptions','pc-order-import-export').'</h3>';
+        if (!user_can($user, 'manage_woocommerce')) {
+            if (($_GET['mailing_saved'] ?? '') === '1') echo '<p role="status">'.esc_html__('Mailing settings saved.', 'pc-order-import-export').'</p>';
+            echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
+            wp_nonce_field('pcoe_mailing_exclusion_'.$user);
+            echo '<input type="hidden" name="action" value="pcoe_customer_mailing_exclusion"><input type="hidden" name="customer_id" value="'.esc_attr($user).'"><input type="hidden" name="order_id" value="'.esc_attr($order_id).'">';
+            echo '<input type="hidden" name="excluded" value="0"><label><input type="checkbox" name="excluded" value="1" '.checked(self::manager_excluded($user), true, false).'> '.esc_html__('Exclude from all mailings', 'pc-order-import-export').'</label>';
+            echo '<p>'.esc_html__('This stops campaigns and waiting-list emails, including queued messages. Order and account emails continue.', 'pc-order-import-export').'</p>';
+            submit_button(__('Save mailing settings', 'pc-order-import-export'), 'secondary', 'submit', false);
+            echo '</form>';
+        }
+        if(get_user_meta($user,Broadcasts::OPT_OUT,true))echo '<p>'.esc_html__('The customer opted out of news and price lists.','pc-order-import-export').'</p>';
         echo '<p>'.esc_html(implode(', ',array_intersect_key(self::topics(),array_fill_keys($p['topics'],true)))).'</p>';
         if($p['scope']==='all')echo '<p>'.esc_html__('All products','pc-order-import-export').'</p>';
         else foreach($p['rules'] as $r){

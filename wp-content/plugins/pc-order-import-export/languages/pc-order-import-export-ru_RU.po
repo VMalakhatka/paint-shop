@@ -5019,3 +5019,30 @@ msgstr "Сайт не подтвердил сохранение изменени
 
 msgid "The site did not respond. Check your connection and refresh the status."
 msgstr "Сайт не ответил. Проверьте соединение и обновите статус операции."
+
+msgid "Exclude from all mailings"
+msgstr "Исключить из всех рассылок"
+
+msgid "Save mailing settings"
+msgstr "Сохранить настройки рассылок"
+
+msgid "Mailing settings saved."
+msgstr "Настройки рассылок сохранены."
+
+msgid "This stops campaigns and waiting-list emails, including queued messages. Order and account emails continue."
+msgstr "Отключает рассылки и уведомления из списка ожидания, включая письма в очереди. Клиент продолжит получать письма о заказах и об учётной записи."
+
+msgid "Your manager has stopped all mailings for this account, including waiting-list emails."
+msgstr "Менеджер отключил для вас все рассылки, включая уведомления из списка ожидания."
+
+msgid "Invalid request."
+msgstr "Некорректный запрос."
+
+msgid "In the customer card, open Customer subscriptions, select Exclude from all mailings and save the mailing settings. This also skips queued messages and waiting-list alerts. Clearing the setting restores the customer’s own preferences."
+msgstr "В карточке клиента откройте «Подписки клиента», отметьте «Исключить из всех рассылок» и нажмите «Сохранить настройки рассылок». Сайт также пропустит письма в очереди и уведомления из списка ожидания. Если снять отметку, снова будут действовать собственные настройки клиента."
+
+msgid "You can ask your manager to stop all mailings, including waiting-list alerts. You will still receive order and account emails."
+msgstr "Вы можете попросить менеджера отключить все рассылки, включая уведомления из списка ожидания. Вы продолжите получать письма о заказах и об учётной записи."
+
+msgid "The customer opted out of news and price lists."
+msgstr "Клиент самостоятельно отказался от новостей и прайсов."

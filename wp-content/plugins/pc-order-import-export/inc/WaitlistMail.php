@@ -57,7 +57,9 @@ final class WaitlistMail
         $user = (int) get_option('pcoe_waitlist_pilot_user_id', 0);
         if (!self::enabled() || !Waitlist::customer_allowed($user)) return;
         try {
-            self::scan($user);
+            if (!CustomerSubscriptions::while_mailing_allowed($user, static fn() => self::scan($user))) {
+                update_option('pcoe_waitlist_mail_health', ['at' => time(), 'status' => 'unsubscribed'], false);
+            }
         } catch (\Throwable $e) {
             // No message bodies, recipient addresses or provider errors in ordinary logs.
             update_option('pcoe_waitlist_mail_health', ['at' => time(), 'status' => 'error'], false);
@@ -133,6 +135,12 @@ final class WaitlistMail
         if (!defined('WP_CLI') || !WP_CLI) throw new \RuntimeException('CLI only');
         $user = (int) get_option('pcoe_waitlist_pilot_user_id', 0);
         if (!self::enabled() || !Waitlist::customer_allowed($user)) throw new \RuntimeException('Pilot disabled');
+        if (!CustomerSubscriptions::while_mailing_allowed($user, static fn() => self::send_pilot_test($user))) {
+            throw new \RuntimeException(__('Excluded from mailings','pc-order-import-export'));
+        }
+    }
+
+    private static function send_pilot_test(int $user): void {
         $state = WaitlistStore::read($user);
         if (empty($state['email_enabled']) || isset($state['mail_log']['transport-test-v1']) || count($state['mail_log'] ?? []) >= self::LOG_LIMIT) throw new \RuntimeException('Test not authorized or already attempted');
         $recipient = get_user_by('id', $user);
