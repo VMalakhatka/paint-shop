@@ -74,9 +74,23 @@ final class SupplierFeed
             $reader->setParserProperty(\XMLReader::LOADDTD, false);
             $reader->setParserProperty(\XMLReader::SUBST_ENTITIES, false);
             while ($reader->read()) {
-                // YML commonly declares shops.dtd. Accept that exact inert declaration only; never load it.
-                if ($reader->nodeType === \XMLReader::DOC_TYPE && preg_match('/^<!DOCTYPE\s+yml_catalog\s+SYSTEM\s+[\"\']shops\.dtd[\"\']\s*>$/D', trim($reader->readOuterXml()))) { continue; }
-                if ($reader->nodeType === \XMLReader::DOC_TYPE || $reader->nodeType === \XMLReader::ENTITY_REF) {
+                if ($reader->nodeType === \XMLReader::DOC_TYPE) {
+                    $declaration = trim($reader->readOuterXml());
+                    $doctype = '<!DOCTYPE\s+yml_catalog\s+SYSTEM\s+(["\'])shops\.dtd\1\s*>';
+                    if ($declaration !== '') {
+                        $standard = preg_match('~^' . $doctype . '$~D', $declaration);
+                    } else {
+                        // Some libxml versions cannot serialize this node. Read the actual UTF-8 prolog.
+                        $prefix = file_get_contents($path, false, null, 0, 65536);
+                        $prolog = '\A(?:\xEF\xBB\xBF)?(?:\s++|<!--(?>.*?-->)|<\?(?>.*?\?>))*+';
+                        $standard = is_string($prefix) && preg_match('~' . $prolog . $doctype . '~s', $prefix);
+                    }
+                    if (!$standard) {
+                        throw new \RuntimeException(__('XML with DTD or entities is not supported.', 'lavka-product-media-upload'));
+                    }
+                    continue;
+                }
+                if ($reader->nodeType === \XMLReader::ENTITY_REF) {
                     throw new \RuntimeException(__('XML with DTD or entities is not supported.', 'lavka-product-media-upload'));
                 }
                 if ($reader->nodeType !== \XMLReader::ELEMENT) { continue; }

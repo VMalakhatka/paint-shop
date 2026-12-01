@@ -47,6 +47,7 @@ add_action('plugins_loaded', static function (): void {
 
 register_deactivation_hook(__FILE__, static function (): void {
     foreach (array_keys((array) get_option('lpmu_supplier_sources', [])) as $source) {
+        wp_clear_scheduled_hook('lpmu_artizo_refresh', [$source]);
         wp_clear_scheduled_hook('lpmu_supplier_daily', [$source]);
     }
 });

@@ -11,11 +11,58 @@ final class SupplierCatalog
 
     public function boot(): void
     {
+        add_action('init', [$this, 'maintain_artizo_schedule']);
+        add_action('lpmu_artizo_refresh', [$this, 'refresh_artizo']);
         add_action('admin_menu', [$this, 'menu']);
         add_action('lpmu_supplier_daily', [$this, 'daily']);
         add_action('admin_enqueue_scripts', [$this, 'assets']);
         add_action('wp_ajax_lpmu_supplier', [$this, 'ajax']);
         add_action('admin_post_lpmu_supplier_image', [$this, 'image']);
+    }
+
+    private static function is_artizo(array $source): bool
+    {
+        $url = wp_parse_url((string) ($source['url'] ?? ''));
+        return ($source['type'] ?? '') === 'xml'
+            && strtolower($url['host'] ?? '') === 'artizo.com.ua'
+            && ($url['path'] ?? '') === '/media/feed/ae.xml';
+    }
+
+    public static function next_artizo_time(int $now): int
+    {
+        $local = (new \DateTimeImmutable('@' . $now))->setTimezone(new \DateTimeZone('Europe/Kyiv'));
+        foreach ([6, 12, 18] as $hour) {
+            $slot = $local->setTime($hour, 45);
+            if ($slot->getTimestamp() > $now) { return $slot->getTimestamp(); }
+        }
+        return $local->modify('+1 day')->setTime(6, 45)->getTimestamp();
+    }
+
+    private static function schedule_artizo(string $id): void
+    {
+        if (!wp_next_scheduled('lpmu_artizo_refresh', [$id])
+            && !wp_schedule_single_event(self::next_artizo_time(time()), 'lpmu_artizo_refresh', [$id])) {
+            return;
+        }
+        if (wp_next_scheduled('lpmu_supplier_daily', [$id])) {
+            wp_clear_scheduled_hook('lpmu_supplier_daily', [$id]);
+        }
+    }
+
+    public function maintain_artizo_schedule(): void
+    {
+        if (!is_admin() && !wp_doing_cron()) { return; }
+        foreach (self::sources() as $id => $source) {
+            if (!empty($source['daily']) && self::is_artizo($source)) { self::schedule_artizo($id); }
+        }
+    }
+
+    public function refresh_artizo(string $id): void
+    {
+        $source = self::sources()[$id] ?? [];
+        if (empty($source['daily']) || !self::is_artizo($source)) { return; }
+        self::schedule_artizo($id);
+        $this->daily($id);
     }
 
     public static function capability(): string
@@ -123,7 +170,14 @@ final class SupplierCatalog
                     'daily' => !empty($_POST['daily']), 'mapping' => SupplierFeed::mapping(is_array($mapping) ? $mapping : []), 'match_sku' => !empty($_POST['match_sku'])];
                 update_option(self::OPTION, $all, false);
                 wp_clear_scheduled_hook('lpmu_supplier_daily', [$id]);
-                if ($all[$id]['daily'] && $all[$id]['url']) { wp_schedule_event(time() + DAY_IN_SECONDS, 'daily', 'lpmu_supplier_daily', [$id]); }
+                wp_clear_scheduled_hook('lpmu_artizo_refresh', [$id]);
+                if ($all[$id]['daily'] && $all[$id]['url']) {
+                    if (self::is_artizo($all[$id])) {
+                        self::schedule_artizo($id);
+                    } else {
+                        wp_schedule_event(time() + DAY_IN_SECONDS, 'daily', 'lpmu_supplier_daily', [$id]);
+                    }
+                }
                 $result = ['id' => $id];
             } elseif ($op === 'refresh') {
                 $result = $this->refresh($id, isset($_FILES['xml']) && is_array($_FILES['xml']) ? $_FILES['xml'] : []);

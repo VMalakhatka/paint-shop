@@ -36,7 +36,20 @@ expect(SupplierCatalog::match(['sku'=>'A','barcode'=>''],$lookup,false)['id']===
 expect(SupplierCatalog::match(['sku'=>'B','barcode'=>'duplicate'],$lookup,false,'A')['id']===1,'Explicit reviewed manual mapping');
 expect(SupplierCatalog::match(['sku'=>'B','barcode'=>'0001'],$lookup,true,'MISSING')['id']===0,'Stale manual SKU does not fall back');
 expect(count(read_xml('<!DOCTYPE yml_catalog SYSTEM "shops.dtd"><yml_catalog><offer id="safe"/></yml_catalog>')) === 1, 'Inert standard YML declaration');
-echo "Supplier parser and matching contracts: passed (18 scenarios)\n";
+$artizo = "<?xml version='1.0' encoding='UTF-8'?>\n<!-- Artizo YML -->\n<!DOCTYPE yml_catalog SYSTEM \"shops.dtd\">\n<yml_catalog><offer id='ok'/></yml_catalog>";
+expect(count(read_xml($artizo)) === 1, 'Real Artizo prolog with declaration and comments');
+expect(rejects(str_replace('shops.dtd', 'other.dtd', $artizo)), 'Only the known YML declaration is accepted');
+foreach ([
+    ['2026-03-28 18:46', '2026-03-29 06:45 +03:00'],
+    ['2026-10-24 19:00', '2026-10-25 06:45 +02:00'],
+    ['2026-12-01 06:45', '2026-12-01 12:45 +02:00'],
+    ['2026-12-01 12:45', '2026-12-01 18:45 +02:00'],
+] as [$initial, $expected]) {
+    $time = new DateTimeImmutable($initial, new DateTimeZone('Europe/Kyiv'));
+    $next = $time->setTimestamp(SupplierCatalog::next_artizo_time($time->getTimestamp()));
+    expect($next->format('Y-m-d H:i P') === $expected, 'Kyiv slot after ' . $initial);
+}
+echo "Supplier parser, matching and Kyiv schedule checks passed\n";
 if (isset($argv[1])) {
     $n=0; $photos=0;
     foreach (SupplierFeed::read($argv[1], []) as $row) { $n++;$photos+=count($row['images']); }

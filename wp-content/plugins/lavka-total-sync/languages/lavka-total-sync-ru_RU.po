@@ -1475,3 +1475,21 @@ msgstr "Очередь исправленных товаров"
 #: inc/operator-help.php
 msgid "Upload new product images"
 msgstr "Загрузить новые изображения товаров"
+
+msgid "Java completion is unconfirmed. Check the range log on the media page before retrying."
+msgstr "Завершение обмена в Java ещё не подтверждено. Перед повтором проверьте журнал диапазона на странице изображений."
+
+msgid "The Java range log is unavailable."
+msgstr "Журнал обмена Java по диапазону недоступен."
+
+msgid "%1$s · Completed. SKUs processed: %2$d. Actions applied: %3$d. Warnings: %4$d."
+msgstr "%1$s · Завершено. Обработано артикулов: %2$d. Выполнено действий: %3$d. Предупреждений: %4$d."
+
+msgid "%s · Range activity recorded. Completion has not been confirmed."
+msgstr "%s · Есть запись об обработке диапазона. Завершение ещё не подтверждено."
+
+msgid "No recent range event in the current Java log."
+msgstr "В конце текущего журнала Java нет события обмена по диапазону."
+
+msgid "Latest range event in Java (log time)"
+msgstr "Последнее событие обмена по диапазону в Java (время журнала)"

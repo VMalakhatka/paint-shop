@@ -173,9 +173,14 @@ add_action(LTS_MEDIA_CRON_HOOK, function(){
             'media_range_sync'
         );
         if (function_exists('lts_log_db')) {
-            lts_log_db(!empty($res['ok']) ? 'info' : 'error', 'media_cron', [
-                'result' => !empty($res['ok']) ? 'ok' : 'fail',
-                'http'   => $res['http'] ?? 200,
+            $ok = !empty($res['ok']);
+            $uncertain = !empty($res['transport_error']) || in_array($res['http'] ?? 0, [502, 503, 504], true);
+            lts_log_db($ok ? 'info' : ($uncertain ? 'warning' : 'error'), 'media_cron', [
+                'result' => $ok ? 'ok' : ($uncertain ? 'unconfirmed' : 'fail'),
+                'message' => $uncertain
+                    ? __('Java completion is unconfirmed. Check the range log on the media page before retrying.', 'lavka-total-sync')
+                    : (string)($res['error'] ?? ''),
+                'ctx' => ['http' => $res['http'] ?? null, 'error' => $res['error'] ?? null],
             ]);
         }
     } catch (Throwable $e) {
@@ -273,7 +278,9 @@ add_action('wp_ajax_lts_media_cron_status', function(){
     $siteStr = $ts ? (new DateTime('@'.$ts))->setTimezone($tz)->format('Y-m-d H:i:s') : __('Not scheduled','lavka-total-sync');
     $utcStr  = $ts ? gmdate('Y-m-d H:i:s', $ts) : __('Not scheduled','lavka-total-sync');
 
-    wp_send_json_success(['next_ts'=>$ts,'site_time'=>$siteStr,'utc_time'=>$utcStr]);
+    $path = dirname(lts_media_mismatch_log_path()) . '/sync-ops.log';
+    wp_send_json_success(['next_ts'=>$ts,'site_time'=>$siteStr,'utc_time'=>$utcStr,
+        'java_event' => lts_media_range_log_status($path)]);
 });
 
 /** AJAX: выполнить Cron-задачу прямо сейчас (одиночный запуск) */
@@ -398,7 +405,7 @@ if (!function_exists('lts_call_java_media_request')) {
         $resp = wp_remote_request($url, $request_args);
 
         if (is_wp_error($resp)) {
-            return ['ok'=>false,'error'=>$resp->get_error_message()];
+            return ['ok'=>false,'error'=>$resp->get_error_message(),'transport_error'=>true];
         }
         $code = wp_remote_retrieve_response_code($resp);
         $body = (string)wp_remote_retrieve_body($resp);
@@ -916,6 +923,30 @@ function lts_media_mismatch_log_tail(string $path, int $max_bytes = 8388608): ar
         'size'      => $size,
         'truncated' => $offset > 0,
     ];
+}
+
+/** Report the latest observed Java range event, including manual ranges. Never infer completion from an HTTP timeout. */
+function lts_media_range_log_status(string $path): string {
+    if (!is_readable($path)) {
+        return __('The Java range log is unavailable.', 'lavka-total-sync');
+    }
+    $tail = lts_media_mismatch_log_tail($path, 1024 * 1024);
+    $lines = explode("\n", $tail['content']);
+    array_pop($lines); // Ignore a line still being written.
+    foreach (array_reverse($lines) as $line) {
+        if (strpos($line, '[sync.ops] img-range ') === false ||
+            !preg_match('/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\.\d+ \[.*?\] \[.*?\] INFO\s+\S+ - \[sync\.ops\] img-range (.+)$/D', rtrim($line), $event)) {
+            continue;
+        }
+        if (preg_match('/^done processed=(\d+) applied=(\d+) warnings=(\d+)$/D', $event[2], $counts)) {
+            return sprintf(__('%1$s · Completed. SKUs processed: %2$d. Actions applied: %3$d. Warnings: %4$d.', 'lavka-total-sync'),
+                $event[1], $counts[1], $counts[2], $counts[3]);
+        }
+        if (strpos($event[2], 'start ') === 0 || strpos($event[2], 'chunk done ') === 0) {
+            return sprintf(__('%s · Range activity recorded. Completion has not been confirmed.', 'lavka-total-sync'), $event[1]);
+        }
+    }
+    return __('No recent range event in the current Java log.', 'lavka-total-sync');
 }
 
 /** Turn a Java mismatch message into an operator-facing explanation. */
@@ -2571,6 +2602,8 @@ CR-CE0900056100"></textarea>
             <button id="lts_mc_stat" class="button"><?php _e('Refresh status','lavka-total-sync'); ?></button>
             <span id="lts_mc_info" style="margin-left:.6rem;color:#555;"></span>
         </p>
+        <p><strong><?php esc_html_e('Latest range event in Java (log time)', 'lavka-total-sync'); ?></strong>
+            <span id="lts_mc_java" aria-live="polite"></span></p>
         <p id="lts_mc_next">
             <strong><?php _e('Next run', 'lavka-total-sync'); ?>:</strong>
             <span id="lts_mc_site"></span>
@@ -2588,6 +2621,7 @@ CR-CE0900056100"></textarea>
             function updNext() {
                 $.post(ajaxUrl, {action:'lts_media_cron_status', nonce:nonce}).done(function(res){
                     if (res && res.success) {
+                        $('#lts_mc_java').text(res.data.java_event);
                         $('#lts_mc_site').text(res.data.site_time);
                         $('#lts_mc_utc').text(res.data.utc_time);
                         if (res.data.next_ts) {

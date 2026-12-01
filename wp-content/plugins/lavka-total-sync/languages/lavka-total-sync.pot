@@ -1512,3 +1512,21 @@ msgstr ""
 #: inc/operator-help.php
 msgid "Upload new product images"
 msgstr ""
+
+msgid "Java completion is unconfirmed. Check the range log on the media page before retrying."
+msgstr ""
+
+msgid "The Java range log is unavailable."
+msgstr ""
+
+msgid "%1$s · Completed. SKUs processed: %2$d. Actions applied: %3$d. Warnings: %4$d."
+msgstr ""
+
+msgid "%s · Range activity recorded. Completion has not been confirmed."
+msgstr ""
+
+msgid "No recent range event in the current Java log."
+msgstr ""
+
+msgid "Latest range event in Java (log time)"
+msgstr ""
