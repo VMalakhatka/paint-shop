@@ -5218,3 +5218,24 @@ msgstr "Підготувати пропозицію за цими артикул
 #: inc/broadcast-view.php inc/ManagerHelp.php
 msgid "For an attachment, the brand and category limit the product list. Each recipient's interests can narrow it further. For a message without a file, choose what the message is about."
 msgstr "Бренд і категорія обмежують перелік товарів у файлі. Підписки одержувача можуть додатково звузити цей перелік. Для повідомлення без файла виберіть бренд і категорію, яких воно стосується."
+
+#: inc/broadcast-view.php
+#, php-format
+msgid "Selected products: %d"
+msgstr "Вибрано товарів: %d"
+
+#: inc/broadcast-view.php
+msgid "Narrow this offer by SKU"
+msgstr "Звузити пропозицію за артикулами"
+
+#: inc/broadcast-view.php
+msgid "Excel preparation stopped before the file was saved. Narrow the offer by SKU and prepare it again."
+msgstr "Підготовка Excel зупинилася до збереження файла. Звузьте пропозицію за артикулами та повторіть підготовку."
+
+#: inc/ManagerHelp.php
+msgid "While offer photos are being prepared, check the selected product count for each price group. Use Narrow this offer by SKU to change the selection before Excel is built. Previously checked photos are reused. Each attachment can be up to 8 MB."
+msgstr "Поки готуються фото, перевірте кількість вибраних товарів у кожній ціновій групі. До початку складання Excel можна натиснути «Звузити пропозицію за артикулами». Уже перевірені фото використовуються повторно. Максимальний розмір вкладення — 8 МБ."
+
+#: inc/BroadcastPricing.php
+msgid "The photos alone exceed the 8 MB attachment limit. Narrow the offer by SKU or use a standard price list."
+msgstr "Самі фото перевищують ліміт вкладення 8 МБ. Звузьте пропозицію за артикулами або виберіть стандартний прайс."

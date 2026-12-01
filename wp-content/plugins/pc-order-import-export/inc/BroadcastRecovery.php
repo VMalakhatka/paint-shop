@@ -5,8 +5,10 @@ defined('ABSPATH') || exit;
 /** Restrict an interrupted offer to a manager's list, retaining the original audience and photo cache. */
 final class BroadcastRecovery {
     public static function available(array $data): bool {
-        if ($data['status'] !== 'error' || ($data['format'] ?? '') !== 'offer' || !$data['groups'] || !$data['recipients']) return false;
-        foreach ($data['groups'] as $group) if (!empty($group['ready'])) return false;
+        if (!in_array($data['status'], ['preparing', 'error'], true) || ($data['format'] ?? '') !== 'offer' || !$data['groups'] || !$data['recipients']) return false;
+        foreach ($data['groups'] as $group) {
+            if (!empty($group['ready']) || ($data['status'] === 'preparing' && !empty($group['building']))) return false;
+        }
         foreach ($data['recipients'] as $recipient) if ($recipient['status'] !== 'pending') return false;
         return true;
     }
@@ -56,6 +58,7 @@ final class BroadcastRecovery {
             }
             $data['error'] = '';
             $data['status'] = 'preparing';
+            $data['preparation_revision'] = ($data['preparation_revision'] ?? 0) + 1;
             // Queue under the same lock before saving. A failed enqueue leaves the error state retryable.
             Broadcasts::queue_preparation($id);
             BroadcastStore::save($id, $data);

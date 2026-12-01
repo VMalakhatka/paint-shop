@@ -78,7 +78,7 @@ final class CommercialOffer {
         $sheet->getRowDimension($header)->setRowHeight(48);
         $rows=array_values(array_filter($entries,static fn($e)=>isset($e['values'])));
         $packing=self::packaging(array_column(array_column($rows,'values'),0));
-        $row=$header;$photos=0;$bytes=0;$deadline=microtime(true)+25;
+        $processed=0;$row=$header;$photos=0;$bytes=0;$deadline=microtime(true)+25;
         $headings=[];$categoryPath=[];
         foreach($entries as $entry){
             if(isset($entry['heading'])){
@@ -131,6 +131,7 @@ final class CommercialOffer {
             }else{
                 $sheet->setCellValueExplicit('G'.$row,__('View product','pc-order-import-export'),DataType::TYPE_STRING);$sheet->getCell('G'.$row)->getHyperlink()->setUrl($v[8]);
             }
+            if (++$processed % 250 === 0 && wp_cache_supports('flush_runtime')) wp_cache_flush_runtime();
         }
         foreach(['A'=>23,'B'=>20,'C'=>44,'D'=>64,'E'=>19,'F'=>18,'G'=>25,'H'=>19,'I'=>18,'J'=>18,'K'=>23,'L'=>28,'M'=>42] as $col=>$width)$sheet->getColumnDimension($col)->setWidth($width);
         if($row>$header){

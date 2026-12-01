@@ -10,7 +10,7 @@ final class BroadcastPhotos {
         $ids=[];
         foreach($data['groups'] as $group)foreach(BroadcastSelection::group_ids($group,$data) as $product)$ids[(int)$product]=true;
         $ids=array_keys($ids);
-        $data['photo_progress']=$data['photo_progress']??['done'=>[],'attempts'=>[], 'total'=>count($ids)];
+        $data['photo_progress']=$data['photo_progress']??['done'=>[],'attempts'=>[], 'total'=>count($ids),'jpeg_bytes'=>0];
         $progress=&$data['photo_progress'];$deadline=microtime(true)+15;$processed=0;
         foreach($ids as $product){
             if(isset($progress['done'][$product]))continue;
@@ -25,6 +25,8 @@ final class BroadcastPhotos {
                 if(!$jpeg)throw new \RuntimeException('Photo encoding failed');
                 BroadcastStore::put_file($id,self::key($product),['content'=>base64_encode($jpeg),'sha256'=>hash('sha256',$jpeg)]);
                 $progress['done'][$product]='ready';
+                // Older campaigns have no complete total. Leave it unknown for the preflight.
+                if (isset($progress['jpeg_bytes'])) $progress['jpeg_bytes'] += strlen($jpeg);
             }elseif($progress['attempts'][$product]>=2){
                 $progress['done'][$product]='unavailable';
             }

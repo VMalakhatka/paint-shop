@@ -4,6 +4,8 @@ defined('ABSPATH') || exit;
 
 /** Scope catalogue reads to a customer without touching authentication or their cart. */
 final class BroadcastPricing {
+    private const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
+
     public static function scope(int $user, callable $fn) {
         $previous=$GLOBALS['current_user']??null; $customer=WC()->customer; $session=WC()->session;
         $allow=static fn()=>true; $switched=false;
@@ -60,10 +62,83 @@ final class BroadcastPricing {
         }
     }
 
+    /** Update the existing v5 JSON signature one list element at a time. */
+    private static function hash_list(\HashContext $hash, iterable $items): void {
+        hash_update($hash, '[');
+        $separator = '';
+        foreach ($items as $item) {
+            $json = wp_json_encode($item);
+            if ($json === false) throw new \RuntimeException('File comparison failed');
+            hash_update($hash, $separator);
+            hash_update($hash, $json);
+            $separator = ',';
+        }
+        hash_update($hash, ']');
+    }
+
+    private static function offer_details(array $rows): \Generator {
+        $count = 0;
+        foreach ($rows as $row) {
+            if (!isset($row['product_id'])) continue;
+            $product = wc_get_product($row['product_id']);
+            $parent = $product && $product->get_parent_id() ? wc_get_product($product->get_parent_id()) : null;
+            foreach ([$product, $parent] as $p) {
+                if (!$p) {
+                    yield null;
+                    continue;
+                }
+                $regular = $p->get_regular_price('edit');
+                yield [$p->get_id(), $p->get_short_description(), $p->get_description(), $p->get_image_id(),
+                    $p->get_meta('_edin_izmer'), $p->get_attribute('pa_edin_izmer'),
+                    $regular === '' ? null : wc_get_price_to_display($p, ['price'=>(float)$regular])];
+            }
+            if (++$count % 250 === 0 && wp_cache_supports('flush_runtime')) wp_cache_flush_runtime();
+        }
+    }
+
+    private static function signature(array $rows, string $format): string {
+        $hash = hash_init('sha256');
+        hash_update($hash, '["grouped-offer-v5-batched-photos",');
+        self::hash_list($hash, $rows);
+        hash_update($hash, ',');
+        self::hash_list($hash, $format === 'offer' ? self::offer_details($rows) : []);
+        $tail = wp_json_encode([PriceList::headers(), get_locale(), get_woocommerce_currency(), $format]);
+        if ($tail === false) throw new \RuntimeException('File comparison failed');
+        hash_update($hash, ','.substr($tail, 1));
+        return hash_final($hash);
+    }
+
+    /** A ZIP containing only visible rows' JPEGs is smaller than the complete workbook. */
+    private static function check_photo_size(array $rows, callable $photos): void {
+        $stream = fopen('php://temp/maxmemory:131072', 'w+b');
+        if (!$stream) throw new \RuntimeException('Temporary file unavailable');
+        try {
+            $archive = \PhpOffice\PhpSpreadsheet\Writer\ZipStream0::newZipStream($stream);
+            $count = 0;
+            foreach ($rows as $row) {
+                if (!isset($row['product_id'])) continue;
+                $id = (int)$row['product_id'];
+                $jpeg = $photos($id);
+                if ($jpeg !== null) {
+                    // Same compressor as the XLSX writer, shorter filenames, no sheet or directory overhead.
+                    $archive->addFile((string)$id, $jpeg);
+                    if (ftell($stream) > self::MAX_ATTACHMENT_BYTES) {
+                        throw new \RuntimeException(__('The photos alone exceed the 8 MB attachment limit. Narrow the offer by SKU or use a standard price list.', 'pc-order-import-export'));
+                    }
+                }
+                if (++$count % 250 === 0 && wp_cache_supports('flush_runtime')) wp_cache_flush_runtime();
+            }
+        } finally {
+            fclose($stream);
+        }
+    }
+
     /** Persist XLSX bytes privately in WordPress; no public media/upload URL. */
     public static function file(int $user,array $ids,array $options=[], array $prepared=[], ?callable $photos=null): array {
+        // A narrowed campaign may retain a larger total. Check its actual output rows before rejecting.
+        $check_photos = $photos !== null && ($options['photo_progress']['jpeg_bytes'] ?? PHP_INT_MAX) > self::MAX_ATTACHMENT_BYTES;
         $options=CommercialOffer::options($options);
-        return self::scope($user,static function()use($ids,$options,$prepared,$photos){
+        return self::scope($user,static function()use($ids,$options,$prepared,$photos,$check_photos){
             if(!ApprovalWorkbook::available())throw new \RuntimeException(__('Excel export is unavailable. Contact the site administrator.','pc-order-import-export'));
             $locations=PriceList::location_ids();
             if(!$locations)throw new \RuntimeException(__('Selling warehouses are not mapped.','pc-order-import-export'));
@@ -71,33 +146,21 @@ final class BroadcastPricing {
             $rows=iterator_to_array(PriceList::catalogue_rows(self::products($ids),$locations),false);
             $count=count(array_filter($rows,static fn($row)=>isset($row['values'])));
             if(!$count)throw new \RuntimeException(__('No published products are available for this mailing.','pc-order-import-export'));
-            // Compare actual output inputs in the customer's price/locale/tax scope.
-            // Unknown price hooks still isolate the initial context; equal results can share a file.
-            $extra=[];
-            if($options['format']==='offer')foreach($rows as $row){
-                if(!isset($row['product_id']))continue;
-                $product=wc_get_product($row['product_id']);
-                foreach([$product,$product && $product->get_parent_id()?wc_get_product($product->get_parent_id()):null] as $p){
-                    if(!$p){$extra[]=null;continue;}
-                    $regular=$p->get_regular_price('edit');
-                    $extra[]=[$p->get_id(),$p->get_short_description(),$p->get_description(),$p->get_image_id(),
-                        $p->get_meta('_edin_izmer'),$p->get_attribute('pa_edin_izmer'),
-                        $regular===''?null:wc_get_price_to_display($p,['price'=>(float)$regular])];
-                }
-            }
-            $inputs=wp_json_encode(['grouped-offer-v5-batched-photos',$rows,$extra,PriceList::headers(),get_locale(),get_woocommerce_currency(),$options['format']]);
-            if($inputs===false)throw new \RuntimeException('File comparison failed');
-            $signature=hash('sha256',$inputs);
-            unset($inputs,$extra);
+            $signature=self::signature($rows,$options['format']);
             if(isset($prepared[$signature]))return ['reuse'=>$prepared[$signature]];
+            if ($options['format']==='offer' && $check_photos) self::check_photo_size($rows,$photos);
             $offer=$options['format']==='offer'?CommercialOffer::workbook($rows,$options['quantity'],$photos):null;
             $book=$offer?$offer['book']:PriceList::from_rows(PriceList::headers(),$rows);
             unset($rows);
             $path=BroadcastStore::temporary_file();
             try {
                 $writer=new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book);$writer->setPreCalculateFormulas(false);$writer->save($path);
+                clearstatcache(true,$path);
+                $size=filesize($path);
+                if(!$size)throw new \RuntimeException(__('The prepared file is unavailable. Create a new mailing.','pc-order-import-export'));
+                if($size>self::MAX_ATTACHMENT_BYTES)throw new \RuntimeException(__('The attachment exceeds the 8 MB mailing limit.','pc-order-import-export'));
                 $bytes=file_get_contents($path);
-                if(!$bytes || strlen($bytes)>8*1024*1024)throw new \RuntimeException(__('The attachment exceeds the 8 MB mailing limit.','pc-order-import-export'));
+                if($bytes===false || strlen($bytes)!==$size)throw new \RuntimeException(__('The prepared file is unavailable. Create a new mailing.','pc-order-import-export'));
                 return ['signature'=>$signature,'content'=>base64_encode($bytes),'sha256'=>hash('sha256',$bytes),'count'=>$count,'photos'=>$offer['photos']??0,'at'=>gmdate('c')];
             } finally {
                 if(is_file($path))unlink($path);

@@ -118,8 +118,10 @@ final class Broadcasts {
     }
 
     public static function tick(int $id, bool $prepare_only=false): void {
-        try{BroadcastStore::lock(static function()use($id,$prepare_only){
+        $preparation_revision=null;
+        try{BroadcastStore::lock(static function()use($id,$prepare_only,&$preparation_revision){
             $d=BroadcastStore::get($id);
+            if ($d['status']==='preparing') $preparation_revision=$d['preparation_revision']??0;
             if ($prepare_only && $d['status']!=='preparing') return;
             if(!in_array($d['status'],['preparing','running'],true))return;
             // Schedule recovery before work: a fatal error must not strand the queue.
@@ -168,8 +170,10 @@ final class Broadcasts {
             }
             // Never erase a sending claim after an unknown failure. A later worker
             // will turn it into unknown instead of automatically repeating the mail.
-            try{BroadcastStore::lock(static function()use($id,$e,$prepare_only){
+            try{BroadcastStore::lock(static function()use($id,$e,$prepare_only,$preparation_revision){
                 $d=BroadcastStore::get($id);
+                // A manager may have narrowed the selection between failure and reacquiring the lock.
+                if ($preparation_revision!==null && ($d['status']!=='preparing' || $preparation_revision!==($d['preparation_revision']??0))) return;
                 if ($prepare_only && $d['status']!=='preparing') return;
                 $d['error']=sanitize_text_field($e->getMessage());
                 if($d['status']==='preparing')$d['status']='error';

@@ -10,7 +10,7 @@ $d=BroadcastStore::get($id);$counts=array_count_values(array_column($d['recipien
 <?php if($d['status']==='preparing' && !empty($_GET['preparation_requested'])): ?><p role="status"><?php esc_html_e('File preparation has been queued. Refresh the status to see completed files.','pc-order-import-export'); ?></p><?php endif; ?>
 <?php if(isset($d['subscription_audience'])): ?><p><?php echo esc_html(CustomerSubscriptions::topics()[$d['subscription_audience']['topic']]); ?></p><?php endif; ?>
 <p><strong><?php echo esc_html(BroadcastUi::label($d['status'])); ?></strong> · <?php echo esc_html(sprintf(__('Recipients: %s','pc-order-import-export'),count($d['recipients']))); ?></p>
-<?php if($d['error']): ?><p role="alert"><?php echo esc_html(BroadcastRecovery::available($d) && $d['error'] === __('File preparation was interrupted. Create a new mailing.','pc-order-import-export') ? __('File preparation was interrupted.', 'pc-order-import-export') : $d['error']); ?></p><?php endif; ?>
+<?php if($d['error']): ?><p role="alert"><?php echo esc_html(BroadcastRecovery::available($d) && $d['error'] === __('File preparation was interrupted. Create a new mailing.','pc-order-import-export') ? __('Excel preparation stopped before the file was saved. Narrow the offer by SKU and prepare it again.', 'pc-order-import-export') : $d['error']); ?></p><?php endif; ?>
 <div style="white-space:pre-wrap;overflow-wrap:anywhere"><?php echo esc_html($d['message']); ?></div>
 <?php if($d['kind']!=='text'): ?><p><?php echo esc_html(CommercialOffer::format_label($d['format']??'price')); ?></p><?php endif; ?>
 <?php if($d['source']): ?><p><?php echo esc_html(sprintf(__('Document selection: warehouse %1$s, date %2$s, document ID %3$s','pc-order-import-export'),$d['source']['warehouse'],$d['source']['date'],$d['source']['document'])); ?></p><?php endif; ?>
@@ -22,19 +22,24 @@ $d=BroadcastStore::get($id);$counts=array_count_values(array_column($d['recipien
 <?php if($group['ready']): $url=wp_nonce_url(add_query_arg(['action'=>'pcoe_broadcast_file','mailing'=>$id,'group'=>$key],admin_url('admin-post.php')),'pcoe_broadcast_file_'.$id); ?>
 <a href="<?php echo esc_url($url); ?>"><?php esc_html_e('Download price preview','pc-order-import-export'); ?></a> · <?php echo esc_html(sprintf(__('Products: %1$s. Prepared: %2$s','pc-order-import-export'),$group['products'],wp_date(get_option('date_format').' H:i',strtotime($group['at'])))); ?>
 <?php if(($d['format']??'price')==='offer')echo ' · '.esc_html(sprintf(__('Embedded photos: %1$s of %2$s. Other rows contain product links.','pc-order-import-export'),$group['photos']??0,$group['products'])); ?>
-<?php else: echo esc_html($d['status']==='preparing' ? BroadcastUi::label('preparing') : __('File not prepared','pc-order-import-export')); endif; ?></p>
+<?php else: echo esc_html($d['status']==='preparing' ? BroadcastUi::label('preparing') : __('File not prepared','pc-order-import-export'));
+    if (($d['format'] ?? '') === 'offer') echo ' · '.esc_html(sprintf(__('Selected products: %d', 'pc-order-import-export'), count(BroadcastSelection::group_ids($group,$d))));
+endif; ?></p>
 <?php endforeach; ?>
 <?php if (isset($d['recovery_skus'])): ?>
 <p><?php echo esc_html(sprintf(__('Selected products from the original mailing: %d.', 'pc-order-import-export'), $d['recovery_skus']['matched'])); ?></p>
 <?php if ($d['recovery_skus']['missing']): ?><p><?php esc_html_e('SKUs outside the original selection or missing from the catalogue:', 'pc-order-import-export'); ?> <?php echo esc_html(implode(', ', $d['recovery_skus']['missing'])); ?></p><?php endif; ?>
 <?php endif; ?>
 <?php if (BroadcastRecovery::available($d)): ?>
+<details<?php if ($d['status'] === 'error') echo ' open'; ?>>
+    <summary><?php esc_html_e('Narrow this offer by SKU', 'pc-order-import-export'); ?></summary>
 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
     <?php wp_nonce_field('pcoe_broadcast'); BroadcastUi::hidden('action','pcoe_broadcast'); BroadcastUi::hidden('operation','recover_offer'); BroadcastUi::hidden('mailing',$id); ?>
     <label><?php esc_html_e('SKUs, one per line','pc-order-import-export'); ?><br><textarea name="skus" rows="4" class="large-text" required></textarea></label>
     <p><?php esc_html_e('Select products from this offer. Previously checked photos are reused. Review the new Excel file before sending.', 'pc-order-import-export'); ?></p>
     <button class="button button-primary"><?php esc_html_e('Prepare offer for these SKUs','pc-order-import-export'); ?></button>
 </form>
+</details>
 <?php endif; ?>
 <?php if($d['missing']): ?><p role="alert"><?php esc_html_e('These document SKUs are missing or not published on the site and will not be included:','pc-order-import-export'); ?> <?php echo esc_html(implode(', ',$d['missing'])); ?></p><?php endif; ?>
 <?php if($d['skipped']): ?><p><?php echo esc_html(sprintf(__('Excluded before preparation (email, unsubscribe or interests): %s','pc-order-import-export'),$d['skipped'])); ?></p><?php endif; ?>

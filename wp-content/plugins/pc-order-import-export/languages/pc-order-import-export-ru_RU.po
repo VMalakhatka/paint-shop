@@ -5216,3 +5216,24 @@ msgstr "Подготовить предложение по этим артику
 #: inc/broadcast-view.php inc/ManagerHelp.php
 msgid "For an attachment, the brand and category limit the product list. Each recipient's interests can narrow it further. For a message without a file, choose what the message is about."
 msgstr "Бренд и категория ограничивают перечень товаров в файле. Подписки получателя могут дополнительно сузить этот перечень. Для сообщения без файла выберите бренд и категорию, о которых пишете."
+
+#: inc/broadcast-view.php
+#, php-format
+msgid "Selected products: %d"
+msgstr "Выбрано товаров: %d"
+
+#: inc/broadcast-view.php
+msgid "Narrow this offer by SKU"
+msgstr "Сузить предложение по артикулам"
+
+#: inc/broadcast-view.php
+msgid "Excel preparation stopped before the file was saved. Narrow the offer by SKU and prepare it again."
+msgstr "Подготовка Excel остановилась до сохранения файла. Сузьте предложение по артикулам и повторите подготовку."
+
+#: inc/ManagerHelp.php
+msgid "While offer photos are being prepared, check the selected product count for each price group. Use Narrow this offer by SKU to change the selection before Excel is built. Previously checked photos are reused. Each attachment can be up to 8 MB."
+msgstr "Пока готовятся фото, проверьте количество выбранных товаров в каждой ценовой группе. До начала сборки Excel можно нажать «Сузить предложение по артикулам». Уже проверенные фото используются повторно. Максимальный размер вложения — 8 МБ."
+
+#: inc/BroadcastPricing.php
+msgid "The photos alone exceed the 8 MB attachment limit. Narrow the offer by SKU or use a standard price list."
+msgstr "Одни фотографии превышают лимит вложения 8 МБ. Сузьте предложение по артикулам или выберите стандартный прайс."
