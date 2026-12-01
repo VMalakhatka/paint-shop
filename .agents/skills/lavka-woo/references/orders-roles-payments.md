@@ -869,3 +869,8 @@ for corrections. If shipping names differ from billing, ask for the actual
 recipient’s number. The operator steps are in the manager guide under «Підготувати
 відправлення НП». Regression checks: PNPM `checkout-delivery-local.php` and
 `manager-preparation-ui.cjs`.
+
+
+## Ассортиментный отчёт оптовика
+
+Отбор ведётся по одной организации ФОЛІО и текущей ценовой роли Woo. Сравниваются наши действующие учтённые отгрузки за вычетом возвратов за общий период по складам. Режим сети включает розницу. Покупатель видит товары и собственные цены. Источники и сценарии описаны в `docs/CUSTOMER_RECOMMENDATIONS_PLAN.md` и `docs/MANAGER_CUSTOMER_GUIDE_UK.md#assortment-report`.

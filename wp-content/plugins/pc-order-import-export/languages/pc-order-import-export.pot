@@ -4854,3 +4854,90 @@ msgstr ""
 
 msgid "The customer opted out of news and price lists."
 msgstr ""
+
+msgid "Assortment report"
+msgstr ""
+
+msgid "Select a wholesale customer."
+msgstr ""
+
+msgid "The report requires a personal Folio customer link and one wholesale price role."
+msgstr ""
+
+msgid "The sales history is incomplete or temporarily unavailable. Please try again later."
+msgstr ""
+
+msgid "Invalid report parameters."
+msgstr ""
+
+msgid "The catalogue could not be read."
+msgstr ""
+
+msgid "The report could not be saved."
+msgstr ""
+
+msgid "This report is unavailable for this account."
+msgstr ""
+
+msgid "Check the mail journal before repeating this delivery."
+msgstr ""
+
+msgid "Your assortment report"
+msgstr ""
+
+msgid "Your assortment report for %1$s – %2$s is ready. Sign in to your account to view the products and choose items for a draft."
+msgstr ""
+
+msgid "The mail service did not accept the report."
+msgstr ""
+
+msgid "Email is unavailable for this customer. You can save the selection as a draft."
+msgstr ""
+
+msgid "Enter quantities for the products to put in the draft."
+msgstr ""
+
+msgid "My price group (%s)"
+msgstr ""
+
+msgid "Products other customers bought from us, with no positive net purchases on your Folio account in the same period. Returns are deducted."
+msgstr ""
+
+msgid "Compare with"
+msgstr ""
+
+msgid "Whole network, including retail"
+msgstr ""
+
+msgid "Period"
+msgstr ""
+
+msgid "%s days"
+msgstr ""
+
+msgid "Generate report"
+msgstr ""
+
+msgid "No matching catalogue products for this period."
+msgstr ""
+
+msgid "The mail service accepted the report link."
+msgstr ""
+
+msgid "Email the full report link to the customer"
+msgstr ""
+
+msgid "Quantity for draft"
+msgstr ""
+
+msgid "Save selected products to a new draft"
+msgstr ""
+
+msgid "First page"
+msgstr ""
+
+msgid "Choose a period and compare with your current price group or the whole network, including retail. The group uses Folio customers linked to website accounts with that role. The report ranks catalogue items by the number of other buyers with positive purchases after returns. Enter quantities on the current page to create an ordinary draft."
+msgstr ""
+
+msgid "Open the wholesale customer card and select Assortment report. Generate the report, then email its private link to the address shown or enter quantities and save a new draft for this customer. Mail exclusions apply."
+msgstr ""

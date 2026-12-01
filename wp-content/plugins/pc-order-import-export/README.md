@@ -1,5 +1,11 @@
 # Wholesale Price List
 
+## Customer assortment report
+
+Open **Assortment report** in My Account or from a wholesale customer's manager card. A personal Folio organisation and one current wholesale role are required. The report ranks public catalogue SKUs by the number of other organisations with positive net shipments over 30, 90, 180 or 365 days. The group uses linked Woo price roles. The network includes retail. Sources are published Paint_Ua movement facts and a private Java quantity supplement for remaining warehouses, including warehouses without economic snapshots. The period ends on the last common available day up to yesterday. Unavailable data prevents report creation. Archived document copies, orders, invoices and transfers are outside the sales calculation.
+
+The private report preserves the recipient and ranked catalogue selection. Each view checks the current link, role, product visibility and prices. A manager can email the complete report under the mailing exclusion lock. Unknown mail transport outcomes need journal review. The customer or manager can create a regular draft with quantities from one page. Draft receipts deduplicate retries. Integration coverage: `tests/assortment-isolated.php` on a disposable WooCommerce installation.
+
 ## NP order preparation adapter (2026-10-18, local)
 
 `ManagerOrderDetails` emits `pcoe_manager_order_shipments` for the displayed saved

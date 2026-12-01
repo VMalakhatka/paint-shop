@@ -4,6 +4,7 @@ namespace PaintCore\PCOE;
 class Plugin {
     public function init(){
         CustomerPermissions::hooks();
+        AssortmentWorkspace::hooks();
         PartnerCatalog::hooks();
         CrmCatalog::hooks();
         PromotionCoupons::hooks();

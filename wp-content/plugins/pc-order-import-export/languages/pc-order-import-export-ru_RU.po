@@ -5046,3 +5046,90 @@ msgstr "Вы можете попросить менеджера отключит
 
 msgid "The customer opted out of news and price lists."
 msgstr "Клиент самостоятельно отказался от новостей и прайсов."
+
+msgid "Assortment report"
+msgstr "Ассортиментный отчёт"
+
+msgid "Select a wholesale customer."
+msgstr "Выберите оптового клиента."
+
+msgid "The report requires a personal Folio customer link and one wholesale price role."
+msgstr "Для отчёта нужна привязка к собственной карточке клиента ФОЛИО и одна оптовая ценовая роль."
+
+msgid "The sales history is incomplete or temporarily unavailable. Please try again later."
+msgstr "История продаж неполная или временно недоступна. Попробуйте позже."
+
+msgid "Invalid report parameters."
+msgstr "Проверьте параметры отчёта."
+
+msgid "The catalogue could not be read."
+msgstr "Не удалось прочитать каталог."
+
+msgid "The report could not be saved."
+msgstr "Не удалось сохранить отчёт."
+
+msgid "This report is unavailable for this account."
+msgstr "Этот отчёт недоступен для этой учётной записи."
+
+msgid "Check the mail journal before repeating this delivery."
+msgstr "Перед повторной отправкой проверьте журнал почты."
+
+msgid "Your assortment report"
+msgstr "Ваш ассортиментный отчёт"
+
+msgid "Your assortment report for %1$s – %2$s is ready. Sign in to your account to view the products and choose items for a draft."
+msgstr "Ваш ассортиментный отчёт за %1$s – %2$s готов. Войдите в личный кабинет, чтобы посмотреть товары и выбрать позиции для черновика."
+
+msgid "The mail service did not accept the report."
+msgstr "Почтовый сервис не принял письмо с отчётом."
+
+msgid "Email is unavailable for this customer. You can save the selection as a draft."
+msgstr "Для этого клиента отправка письма недоступна. Выбранные товары можно сохранить в черновик."
+
+msgid "Enter quantities for the products to put in the draft."
+msgstr "Укажите количество товаров, которые хотите добавить в черновик."
+
+msgid "My price group (%s)"
+msgstr "Моя ценовая группа (%s)"
+
+msgid "Products other customers bought from us, with no positive net purchases on your Folio account in the same period. Returns are deducted."
+msgstr "Товары, которые другие клиенты покупали у нас, а вы за тот же период не брали или полностью вернули. Учтены отгрузки и возвраты в ФОЛИО."
+
+msgid "Compare with"
+msgstr "С кем сравнить"
+
+msgid "Whole network, including retail"
+msgstr "Вся сеть, включая розницу"
+
+msgid "Period"
+msgstr "Период"
+
+msgid "%s days"
+msgstr "%s дней"
+
+msgid "Generate report"
+msgstr "Сформировать отчёт"
+
+msgid "No matching catalogue products for this period."
+msgstr "За этот период подходящих товаров в каталоге нет."
+
+msgid "The mail service accepted the report link."
+msgstr "Почтовый сервис принял письмо со ссылкой на отчёт."
+
+msgid "Email the full report link to the customer"
+msgstr "Отправить клиенту ссылку на весь отчёт"
+
+msgid "Quantity for draft"
+msgstr "Количество в черновик"
+
+msgid "Save selected products to a new draft"
+msgstr "Сохранить выбранные товары в новый черновик"
+
+msgid "First page"
+msgstr "Первая страница"
+
+msgid "Choose a period and compare with your current price group or the whole network, including retail. The group uses Folio customers linked to website accounts with that role. The report ranks catalogue items by the number of other buyers with positive purchases after returns. Enter quantities on the current page to create an ordinary draft."
+msgstr "Выберите период и сравнение со своей ценовой группой или всей сетью, включая розницу. В группе учитываются клиенты ФОЛИО, привязанные к аккаунтам сайта с этой ролью. Выше в списке товары, которые после вычета возвратов приобрело больше других покупателей. Укажите количества на текущей странице, чтобы создать обычный черновик."
+
+msgid "Open the wholesale customer card and select Assortment report. Generate the report, then email its private link to the address shown or enter quantities and save a new draft for this customer. Mail exclusions apply."
+msgstr "В карточке оптового клиента откройте «Ассортиментный отчёт». Сформируйте отчёт и отправьте приватную ссылку на указанный адрес или введите количества и сохраните новый черновик клиента. Действует отказ от рассылок."

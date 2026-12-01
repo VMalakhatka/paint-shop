@@ -81,6 +81,10 @@ final class ManagerHelp {
             'balance-export' => [__('Generate, export or print a balance', 'pcoe-manager-help'), [
                 __('Choose the start date or All time and generate the report. Wait until the report is ready; then use Excel export or Print. Check the selected customer and report date before sharing. These files contain customer financial data and should be sent only to the authorised recipient.', 'pcoe-manager-help'),
             ]],
+            'assortment-report' => [__('Assortment report','pc-order-import-export'), [
+                __('Open the wholesale customer card and select Assortment report. Generate the report, then email its private link to the address shown or enter quantities and save a new draft for this customer. Mail exclusions apply.','pc-order-import-export'),
+                __('Choose a period and compare with your current price group or the whole network, including retail. The group uses Folio customers linked to website accounts with that role. The report ranks catalogue items by the number of other buyers with positive purchases after returns. Enter quantities on the current page to create an ordinary draft.','pc-order-import-export'),
+            ]],
             'mailings' => [__('Email mailings: message, price list or document products', 'pcoe-manager-help'), [
                 __('In the customer card, open Customer subscriptions, select Exclude from all mailings and save the mailing settings. This also skips queued messages and waiting-list alerts. Clearing the setting restores the customer’s own preferences.', 'pc-order-import-export'),
                 __('Open Customer workspace → Mailings. Filter customers by name, company, email, role or billing city. Tick individual recipients or Select all matching customers (up to 2000); the table shows the first 100 matches. Invalid or duplicate email addresses and customers who declined mailings are excluded. Check the final recipient list before starting.', 'pcoe-manager-help'),

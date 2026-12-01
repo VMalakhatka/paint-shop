@@ -35,6 +35,7 @@ $form_fields = static function (string $operation) use ($customer_id, $order): v
 <?php if ($orders_tab) { require __DIR__ . '/manager-orders-view.php'; echo '</div>'; return; } ?>
 <?php if ($error): ?><div class="notice notice-error"><p><?php echo esc_html($error); ?></p></div><?php endif; ?>
 <div id="pcoe-manager-status" role="status" aria-live="polite"></div>
+<?php if ($user && !$error && ($_GET['view'] ?? '') === 'assortment') { AssortmentWorkspace::render($customer_id,true); echo '</div>'; return; } ?>
 <?php if (!$user):
 $role = sanitize_key($_GET['customer_role'] ?? '');
 $city = sanitize_text_field(wp_unslash($_GET['customer_city'] ?? ''));
@@ -97,6 +98,7 @@ $context = function_exists('pc_folio_balance_user_context') ? pc_folio_balance_u
 <a class="button" href="<?php echo esc_url(pc_folio_balance_admin_url($customer_id)); ?>"><?php esc_html_e('Customer balance', 'pc-order-import-export'); ?></a><?php endif; ?></nav>
 <?php if (!$context): ?><p class="pcoe-warning"><?php esc_html_e('Link the customer to Folio in the user profile before preparing Folio documents. Drafts are available now.', 'pc-order-import-export'); ?></p><?php endif; ?>
 </section>
+<?php if (AssortmentWorkspace::wholesale($customer_id)): ?><p><a class="button" href="<?php echo esc_url(AssortmentWorkspace::url($customer_id,true)); ?>"><?php esc_html_e('Assortment report','pc-order-import-export'); ?></a></p><?php endif; ?>
 <?php CustomerInternalNotes::summary($customer_id); CustomerSubscriptions::summary($customer_id, $order_id); ?>
 <?php CustomerManagers::render($customer_id); ?>
 <?php if (!$order): ?>

@@ -296,6 +296,7 @@ function pc_wholesale_help_render_endpoint(): void {
             <a href="#crm-catalog"><span>↗</span><?php esc_html_e('Purchase price feed for CRM / SalesDrive', 'pc-wholesale-help'); ?></a>
             <a href="#partner-catalog"><span>↗</span><?php esc_html_e('Data and photos for your website', 'pc-wholesale-help'); ?></a>
             <a href="#chernetky"><span>7</span><?php esc_html_e('Drafts', 'pc-wholesale-help'); ?></a>
+            <a href="#assortment-report"><?php esc_html_e('Assortment report', 'pc-order-import-export'); ?></a>
             <a href="#email-mailings"><?php esc_html_e('News and price lists by email', 'pc-wholesale-help'); ?></a>
             <a href="#messages"><?php esc_html_e('Messages with your manager', 'pc-wholesale-help'); ?></a>
             <a href="#order-details"><?php esc_html_e('Order details and delivery', 'pc-wholesale-help'); ?></a>
@@ -556,6 +557,12 @@ function pc_wholesale_help_render_endpoint(): void {
                 <div class="pc-help-card"><h3><?php esc_html_e('Stock shortage', 'pc-wholesale-help'); ?></h3><p><?php esc_html_e('The available part may be processed while the missing part waits for a manager review.', 'pc-wholesale-help'); ?></p></div>
             </div>
             <div class="pc-help-note"><strong><?php esc_html_e('Do not pay linked child orders separately', 'pc-wholesale-help'); ?></strong> <?php esc_html_e('unless a manager clearly asks you to do so.', 'pc-wholesale-help'); ?></div>
+        </section>
+
+        <section class="pc-help-section" id="assortment-report">
+            <h2><?php esc_html_e('Assortment report', 'pc-order-import-export'); ?></h2>
+            <p><?php esc_html_e('Choose a period and compare with your current price group or the whole network, including retail. The group uses Folio customers linked to website accounts with that role. The report ranks catalogue items by the number of other buyers with positive purchases after returns. Enter quantities on the current page to create an ordinary draft.', 'pc-order-import-export'); ?></p>
+            <?php pc_wholesale_help_image('assortment-report-uk.png', __('Assortment report', 'pc-order-import-export'), __('Click the image to enlarge it.', 'pc-wholesale-help')); ?>
         </section>
 
         <section class="pc-help-section" id="email-mailings">
