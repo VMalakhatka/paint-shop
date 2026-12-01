@@ -26,13 +26,12 @@ final class BroadcastUi {
             $input=wp_unslash($_POST);$operation=(string)($input['operation']??'');$id=absint($input['mailing']??0);
             if($operation==='create')$id=Broadcasts::create($input);
             elseif($operation==='prepare'){
-                if(BroadcastStore::get($id)['status']!=='preparing')throw new \RuntimeException('Invalid state');
-                Broadcasts::tick($id);
+                Broadcasts::queue_preparation($id);
             }else{
                 if(in_array($operation,['start','resume','retry'],true) && ($input['confirm']??'')!=='1')throw new \RuntimeException(__('Confirm sending after reviewing the mailing.','pc-order-import-export'));
                 Broadcasts::control($id,$operation);
             }
-            wp_safe_redirect(self::url($id));exit;
+            wp_safe_redirect($operation==='prepare' ? add_query_arg('preparation_requested',1,self::url($id)) : self::url($id));exit;
         }catch(\Throwable $e){wp_die(esc_html($e->getMessage()),'',['response'=>409,'back_link'=>true]);}
     }
     public static function receipts(): void {

@@ -5165,3 +5165,15 @@ msgstr "Частки розраховано від загальних прода
 
 msgid "Turnover shares use all shipments less returns in the selected scope and period. Download the full Excel report, or ask your manager to email it as an attachment."
 msgstr "Частки враховують усі відвантаження й повернення у вибраній групі або по всій мережі за період. Завантажте повний звіт Excel або попросіть менеджера надіслати файл електронною поштою."
+
+#: inc/broadcast-view.php
+msgid "File preparation has been queued. Refresh the status to see completed files."
+msgstr "Підготовку файлів поставлено в чергу. Натисніть «Оновити статус», щоб побачити готові файли."
+
+#: inc/Broadcasts.php
+msgid "Could not queue file preparation. Refresh the status and try again."
+msgstr "Не вдалося поставити підготовку файлів у чергу. Оновіть статус і спробуйте ще раз."
+
+#: inc/BroadcastSelection.php
+msgid "The product selection for this mailing is missing."
+msgstr "Не знайдено збереженої добірки товарів для цієї розсилки."

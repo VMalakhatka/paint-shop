@@ -648,6 +648,7 @@ per recipient. Unknown price providers require matching effective file inputs be
 `BroadcastStore` owns private `pcoe-mailing` posts, meta and a MariaDB named lock.
 `Broadcasts` owns bounded WP-Cron batches, a global five-attempts/minute quota,
 durable sending claims, an explicitly reviewed start and failed-only retries.
+The manual preparation button queues a preparation-only cron event. Full-catalogue groups inherit the campaign product list. Groups with filtered selections reference a shared ordered subset. Legacy inline selections are compacted on the next state write. Finish or cancel active filtered campaigns before downgrading to a worker that cannot read these references.
 Request UUID prevents repeated preparation. Recovery is scheduled before work;
 a fatal sending interruption becomes unknown, an interrupted workbook becomes
 preparation error. No automatic retry of uncertain sends. Pause/cancel only affect

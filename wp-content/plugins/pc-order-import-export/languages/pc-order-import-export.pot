@@ -4971,3 +4971,15 @@ msgstr ""
 
 msgid "Turnover shares use all shipments less returns in the selected scope and period. Download the full Excel report, or ask your manager to email it as an attachment."
 msgstr ""
+
+#: inc/broadcast-view.php
+msgid "File preparation has been queued. Refresh the status to see completed files."
+msgstr ""
+
+#: inc/Broadcasts.php
+msgid "Could not queue file preparation. Refresh the status and try again."
+msgstr ""
+
+#: inc/BroadcastSelection.php
+msgid "The product selection for this mailing is missing."
+msgstr ""

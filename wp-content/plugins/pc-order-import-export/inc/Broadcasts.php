@@ -5,11 +5,13 @@ defined('ABSPATH') || exit;
 /** Explicit preview/start; durable per-recipient outcomes. Never sends on a GET. */
 final class Broadcasts {
     public const HOOK='pcoe_broadcast_tick';
+    public const PREPARE_HOOK='pcoe_broadcast_prepare';
     public const OPT_OUT='_pcoe_broadcast_opt_out';
     public static function hooks(): void {
         add_action('init',[BroadcastStore::class,'register']);
         add_action('before_delete_post',[BroadcastStore::class,'delete_files']);
         add_action(self::HOOK,[self::class,'tick']);
+        add_action(self::PREPARE_HOOK,static fn(int $id)=>self::tick($id,true));
         add_action('admin_post_pcoe_customer_mailing_exclusion',[CustomerSubscriptions::class,'post_mailing_exclusion']);
         add_action('admin_post_pcoe_broadcast',[BroadcastUi::class,'post']);
         add_action('wp_ajax_pcoe_broadcast_receipts',[BroadcastUi::class,'receipts']);
@@ -54,7 +56,7 @@ final class Broadcasts {
             $kind=(string)($input['kind']??'');$subject=trim(sanitize_text_field($input['subject']??''));$text=trim(sanitize_textarea_field($input['message']??''));
             if(!in_array($kind,['text','price','arrival'],true) || !$subject || !$text || mb_strlen($subject)>180 || mb_strlen($text)>10000)throw new \RuntimeException(__('Enter a subject and message, and select the mailing type.','pc-order-import-export'));
             $options=CommercialOffer::options($kind==='text'?[]:$input);
-            $recipients=self::recipients($input);$catalogue=BroadcastSources::products($kind,$input);$groups=[];
+            $recipients=self::recipients($input);$catalogue=BroadcastSources::products($kind,$input);$groups=[];$selections=[];
             $audience=CustomerSubscriptions::campaign($input,$kind);
             if($kind!=='text' && !$catalogue['ids'])throw new \RuntimeException(__('No published products are available for this mailing.','pc-order-import-export'));
             foreach(array_keys($recipients['rows']) as $user){
@@ -69,12 +71,14 @@ final class Broadcasts {
                 // Bind the audience to the same profile snapshot used to filter products.
                 $recipients['rows'][$user]['subscription_fingerprint']=hash('sha256',wp_json_encode($profile));
                 if($keyGroup && !isset($groups[$keyGroup]))$groups[$keyGroup]=['user'=>$user,'count'=>0,'ready'=>false,
-                    'pricing_context'=>$context,'ids'=>$ids,'label'=>implode(', ',get_userdata($user)->roles).' / '.get_user_locale($user)];
+                    'pricing_context'=>$context,'label'=>implode(', ',get_userdata($user)->roles).' / '.get_user_locale($user)]
+                    + BroadcastSelection::reference($ids, $catalogue['ids'], $selections);
                 if($keyGroup)$groups[$keyGroup]['count']++;
             }
             if(!$recipients['rows'])throw new \RuntimeException(__('No selected customer subscribes to this topic and product selection.','pc-order-import-export'));
             $data=array_merge($catalogue,$options,['status'=>$groups?'preparing':'ready','subject'=>$subject,'message'=>$text,'kind'=>$kind,
                 'subscription_audience'=>$audience,'actor'=>get_current_user_id(),'created_at'=>time(),'ready_at'=>$groups?0:time(),'recipients'=>$recipients['rows'],'skipped'=>$recipients['skipped'],'groups'=>$groups,'error'=>'']);
+            if ($selections) $data['selections']=$selections;
             $id=wp_insert_post(['post_type'=>BroadcastStore::TYPE,'post_status'=>'private','post_author'=>get_current_user_id(),'post_title'=>wp_slash($subject)],true);
             if(is_wp_error($id))throw new \RuntimeException(__('Mailing state could not be saved.','pc-order-import-export'));
             BroadcastStore::save($id,$data);update_post_meta($id,'_pcoe_broadcast_request',$key);
@@ -102,9 +106,21 @@ final class Broadcasts {
             BroadcastStore::save($id,$d);if($d['status']==='cancelled')BroadcastPhotos::delete($id,$d);if($d['status']==='running')self::schedule($id);
         });
     }
-    public static function tick(int $id): void {
-        try{BroadcastStore::lock(static function()use($id){
+    public static function queue_preparation(int $id): void {
+        $post=get_post($id);
+        if (!$post || $post->post_type!==BroadcastStore::TYPE || $post->post_status!=='private') throw new \RuntimeException(__('Mailing not found.','pc-order-import-export'));
+        $args=[$id];
+        if (wp_next_scheduled(self::PREPARE_HOOK,$args)) return;
+        $result=wp_schedule_single_event(time(),self::PREPARE_HOOK,$args,true);
+        if ($result!==true && !(is_wp_error($result) && $result->get_error_code()==='duplicate_event')) {
+            throw new \RuntimeException(__('Could not queue file preparation. Refresh the status and try again.','pc-order-import-export'));
+        }
+    }
+
+    public static function tick(int $id, bool $prepare_only=false): void {
+        try{BroadcastStore::lock(static function()use($id,$prepare_only){
             $d=BroadcastStore::get($id);
+            if ($prepare_only && $d['status']!=='preparing') return;
             if(!in_array($d['status'],['preparing','running'],true))return;
             // Schedule recovery before work: a fatal error must not strand the queue.
             self::schedule($id,60);
@@ -120,7 +136,7 @@ final class Broadcasts {
                     $d['groups'][$key]['building']=true;BroadcastStore::save($id,$d);
                     // This account supplies a shared price snapshot. Its mailing override is checked separately for delivery.
                     if(!self::subscribed_customer($group['user']) || BroadcastPricing::group($group['user'])!==($group['pricing_context']??$key))throw new \RuntimeException(__('Customer pricing conditions changed. Create a new mailing.','pc-order-import-export'));
-                    $file=BroadcastPricing::file($group['user'],$group['ids']??$d['ids'],$d,$prepared,($d['format']??'price')==='offer'?static fn($product)=>BroadcastPhotos::bytes($id,$product,$d):null);
+                    $file=BroadcastPricing::file($group['user'],BroadcastSelection::group_ids($group,$d),$d,$prepared,($d['format']??'price')==='offer'?static fn($product)=>BroadcastPhotos::bytes($id,$product,$d):null);
                     if(isset($file['reuse'])){
                         $target=$file['reuse'];
                         // Preserve each recipient's context for the independent pre-send check.
@@ -145,15 +161,21 @@ final class Broadcasts {
             }
             self::deliver($id,$d);
         });}catch(\Throwable $e){
-            if($e->getCode()===423){self::schedule($id,60);return;}
+            if($e->getCode()===423){
+                if ($prepare_only) wp_schedule_single_event(time()+60,self::PREPARE_HOOK,[$id]);
+                else self::schedule($id,60);
+                return;
+            }
             // Never erase a sending claim after an unknown failure. A later worker
             // will turn it into unknown instead of automatically repeating the mail.
-            try{BroadcastStore::lock(static function()use($id,$e){
-                $d=BroadcastStore::get($id);$d['error']=sanitize_text_field($e->getMessage());
+            try{BroadcastStore::lock(static function()use($id,$e,$prepare_only){
+                $d=BroadcastStore::get($id);
+                if ($prepare_only && $d['status']!=='preparing') return;
+                $d['error']=sanitize_text_field($e->getMessage());
                 if($d['status']==='preparing')$d['status']='error';
                 elseif($d['status']==='running')$d['status']='paused';
                 BroadcastStore::save($id,$d);
-            });}catch(\Throwable $ignored){self::schedule($id,60);}
+            });}catch(\Throwable $ignored){if (!$prepare_only) self::schedule($id,60);}
         }
     }
     private static function deliver(int $id,array $d): void {

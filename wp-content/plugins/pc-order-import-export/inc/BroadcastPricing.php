@@ -88,9 +88,11 @@ final class BroadcastPricing {
             $inputs=wp_json_encode(['grouped-offer-v5-batched-photos',$rows,$extra,PriceList::headers(),get_locale(),get_woocommerce_currency(),$options['format']]);
             if($inputs===false)throw new \RuntimeException('File comparison failed');
             $signature=hash('sha256',$inputs);
+            unset($inputs,$extra);
             if(isset($prepared[$signature]))return ['reuse'=>$prepared[$signature]];
             $offer=$options['format']==='offer'?CommercialOffer::workbook($rows,$options['quantity'],$photos):null;
             $book=$offer?$offer['book']:PriceList::from_rows(PriceList::headers(),$rows);
+            unset($rows);
             $path=BroadcastStore::temporary_file();
             try {
                 $writer=new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book);$writer->setPreCalculateFormulas(false);$writer->save($path);

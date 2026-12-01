@@ -8,7 +8,7 @@ final class BroadcastPhotos {
 
     public static function prepare(int $id,array &$data): bool {
         $ids=[];
-        foreach($data['groups'] as $group)foreach($group['ids']??$data['ids'] as $product)$ids[(int)$product]=true;
+        foreach($data['groups'] as $group)foreach(BroadcastSelection::group_ids($group,$data) as $product)$ids[(int)$product]=true;
         $ids=array_keys($ids);
         $data['photo_progress']=$data['photo_progress']??['done'=>[],'attempts'=>[], 'total'=>count($ids)];
         $progress=&$data['photo_progress'];$deadline=microtime(true)+15;$processed=0;
@@ -42,8 +42,12 @@ final class BroadcastPhotos {
 
     public static function delete(int $id,array $data): void {
         // Also covers a blob saved immediately before an interrupted progress write.
-        $ids=$data['ids']??[];
-        foreach($data['groups']??[] as $group)$ids=array_merge($ids,$group['ids']??[]);
-        foreach(array_unique($ids) as $product)delete_option('_pcoe_mail_file_'.$id.'_'.self::key((int)$product));
+        if (($data['format'] ?? 'price') !== 'offer' && empty($data['photo_progress'])) return;
+        $ids=array_fill_keys($data['ids']??[],true);
+        foreach($data['groups']??[] as $group){
+            if (!isset($group['ids']) && !isset($group['selection_key'])) continue;
+            foreach(BroadcastSelection::group_ids($group,$data) as $product) $ids[$product]=true;
+        }
+        foreach(array_keys($ids) as $product)delete_option('_pcoe_mail_file_'.$id.'_'.self::key((int)$product));
     }
 }

@@ -15,11 +15,15 @@ final class BroadcastStore {
     public static function get(int $id): array {
         $p=get_post($id);
         if(!$p || $p->post_type!==self::TYPE || $p->post_status!=='private')throw new \RuntimeException(__('Mailing not found.','pc-order-import-export'));
+        // Legacy campaigns can contain hundreds of redundant lists before the first compact save.
+        wp_raise_memory_limit('admin');
         wp_cache_delete($id,'post_meta');$data=get_post_meta($id,'_pcoe_mailing',true);
         if(!is_array($data) || !isset($data['status'],$data['recipients'],$data['groups']))throw new \RuntimeException('Invalid mailing');
+        BroadcastSelection::compact($data);
         return $data;
     }
     public static function save(int $id,array $data): void {
+        BroadcastSelection::compact($data);
         $data['updated_at']=time();
         update_post_meta($id,'_pcoe_mailing',wp_slash($data));wp_cache_delete($id,'post_meta');
         if(get_post_meta($id,'_pcoe_mailing',true)!==$data)throw new \RuntimeException(__('Mailing state could not be saved.','pc-order-import-export'));

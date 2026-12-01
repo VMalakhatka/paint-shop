@@ -7,6 +7,7 @@ $d=BroadcastStore::get($id);$counts=array_count_values(array_column($d['recipien
 ?>
 <section class="pcoe-card">
 <h3><?php echo esc_html($d['subject']); ?></h3>
+<?php if($d['status']==='preparing' && !empty($_GET['preparation_requested'])): ?><p role="status"><?php esc_html_e('File preparation has been queued. Refresh the status to see completed files.','pc-order-import-export'); ?></p><?php endif; ?>
 <?php if(isset($d['subscription_audience'])): ?><p><?php echo esc_html(CustomerSubscriptions::topics()[$d['subscription_audience']['topic']]); ?></p><?php endif; ?>
 <p><strong><?php echo esc_html(BroadcastUi::label($d['status'])); ?></strong> · <?php echo esc_html(sprintf(__('Recipients: %s','pc-order-import-export'),count($d['recipients']))); ?></p>
 <?php if($d['error']): ?><p role="alert"><?php echo esc_html($d['error']); ?></p><?php endif; ?>

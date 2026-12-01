@@ -5163,3 +5163,15 @@ msgstr "Доли рассчитаны от всех продаж по выбра
 
 msgid "Turnover shares use all shipments less returns in the selected scope and period. Download the full Excel report, or ask your manager to email it as an attachment."
 msgstr "Доли учитывают все отгрузки и возвраты в выбранной группе или по всей сети за период. Скачайте полный отчёт Excel или попросите менеджера отправить файл по почте."
+
+#: inc/broadcast-view.php
+msgid "File preparation has been queued. Refresh the status to see completed files."
+msgstr "Подготовка файлов поставлена в очередь. Обновите статус, чтобы увидеть готовые файлы."
+
+#: inc/Broadcasts.php
+msgid "Could not queue file preparation. Refresh the status and try again."
+msgstr "Не удалось поставить подготовку файлов в очередь. Обновите статус и попробуйте ещё раз."
+
+#: inc/BroadcastSelection.php
+msgid "The product selection for this mailing is missing."
+msgstr "Сохранённая подборка товаров для этой рассылки не найдена."

@@ -15,6 +15,7 @@ namespace {
 define('ABSPATH',__DIR__);
 require dirname(__DIR__,3).'/vendor/autoload.php';
 require dirname(__DIR__).'/inc/CommercialOffer.php';
+require dirname(__DIR__).'/inc/BroadcastSelection.php';
 require dirname(__DIR__).'/inc/BroadcastPhotos.php';
 function __($s,$domain=null){return $s;}
 function get_bloginfo($s){return 'Fixture';}

@@ -54,6 +54,7 @@ namespace {
     function get_terms($args){return [term(100,'Clay','product_cat'),term(101,'Polymer clay','product_cat'),term(200,'Paint','product_cat')];}
     function get_term($id,$taxonomy){return term($id,'Parent '.$id,$taxonomy);}
     require __DIR__.'/../inc/CustomerSubscriptions.php';
+    require __DIR__.'/../inc/BroadcastSelection.php';
     require __DIR__.'/../inc/Broadcasts.php';
     use PaintCore\PCOE\CustomerSubscriptions as S;
     use PaintCore\PCOE\Broadcasts as B;
@@ -83,7 +84,7 @@ namespace {
     B::create($input);$d=Store::$data[456];
     check(count($d['recipients'])===3 && count($d['groups'])===2,'Identical interests share one group; different subset gets another');
     check($d['recipients'][1]['group']===$d['recipients'][2]['group'],'Same prices and products reuse group');
-    check($d['groups'][$d['recipients'][1]['group']]['ids']===[1,2],'Group stores filtered product IDs');
+    check(\PaintCore\PCOE\BroadcastSelection::group_ids($d['groups'][$d['recipients'][1]['group']],$d)===[1,2],'Group retains filtered product IDs');
     check($d['recipients'][1]['pricing_context']==='same-prices','Original pricing context preserved for delivery');
     check(B::subscription_current(1,$d['recipients'][1]),'Unchanged preferences permit delivery');
     $GLOBALS['meta'][1][S::META]['topics']=[];
