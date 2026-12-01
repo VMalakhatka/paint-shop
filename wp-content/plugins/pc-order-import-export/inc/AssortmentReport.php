@@ -37,6 +37,13 @@ final class AssortmentReport {
         $response = lps_java_post('/admin/folio/assortment/supplement',$request,['timeout'=>40,'redirection'=>0]);
         if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) self::unavailable();
         $body = json_decode(wp_remote_retrieve_body($response),true);
+        // Jackson can echo LocalDate as [year, month, day] or ISO text.
+        foreach (['from', 'through'] as $key) {
+            $expectedParts = array_map('intval', explode('-', $request[$key]));
+            if (($body[$key] ?? null) === $expectedParts) {
+                $body[$key] = $request[$key];
+            }
+        }
         foreach ($request as $key=>$value) if (($body[$key] ?? null) !== $value) self::unavailable();
         if (!is_array($body['rows'] ?? null) || !array_is_list($body['rows']) || count($body['rows']) > 50000) self::unavailable();
         foreach ($body['rows'] as $row) {

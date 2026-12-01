@@ -9,6 +9,12 @@ global $wpdb;
 function lps_java_post($path,$request,$options) {
     if ($path!=='/admin/folio/assortment/supplement' || $request['publishedWarehouses']!==[1,5]) throw new RuntimeException('Unexpected supplement scope');
     if ($GLOBALS['supplement_error'] ?? false) return new WP_Error('fixture','unavailable');
+    if ($GLOBALS['jackson_dates'] ?? false) {
+        foreach (['from', 'through'] as $key) {
+            $request[$key] = array_map('intval', explode('-', $request[$key]));
+        }
+    }
+    $request = array_replace($request, $GLOBALS['changed_scope'] ?? []);
     return ['response'=>['code'=>200],'body'=>wp_json_encode($request+['rows'=>$GLOBALS['extra_rows'] ?? []])];
 }
 $count = 0;
@@ -46,6 +52,13 @@ $check($group['skus']===$arr(['HIDDEN','OTHER','RETURNED']), 'Same role, net ret
 $check($network['skus']===$arr(['HIDDEN','OPT','OTHER','RETURNED','SHOP']), 'Network includes retail and other wholesale roles');
 $check(Report::build($opt,'group',90)['skus']===[], 'Other role has its own cohort');
 $reject(fn()=>Report::build($manager,'network',90));$reject(fn()=>Report::build($owner,'custom',90));
+$GLOBALS['jackson_dates'] = true;
+$check(Report::build($owner,'group',90) === $group, 'Jackson date arrays preserve the exact report period');
+foreach (['from'=>[2000,1,1], 'through'=>[2026,1], 'publishedWarehouses'=>[1]] as $key=>$value) {
+    $GLOBALS['changed_scope'] = [$key=>$value];
+    $reject(fn()=>Report::build($owner,'group',90));
+}
+unset($GLOBALS['changed_scope']);
 $wpdb->query("INSERT INTO folio_product_snapshot_generation VALUES (4,7,'Paint_Ua','FAILED',NULL,NULL,36,7)");
 $GLOBALS['extra_rows']=[
     ['sku'=>'OTHER-'.$suffix,'org'=>'A'.$suffix,'units'=>'1'],
