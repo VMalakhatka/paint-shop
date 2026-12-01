@@ -5135,3 +5135,33 @@ msgstr "Виберіть період і порівняння зі своєю ц
 
 msgid "Open the wholesale customer card and select Assortment report. Generate the report, then email its private link to the address shown or enter quantities and save a new draft for this customer. Mail exclusions apply."
 msgstr "У картці оптового клієнта відкрийте «Асортиментний звіт». Сформуйте звіт і надішліть приватне посилання на вказану адресу або введіть кількість та збережіть нову чернетку клієнта. Діє відмова від розсилок."
+
+msgid "Share of units sold"
+msgstr "Частка за кількістю, %"
+
+msgid "Share of sales value"
+msgstr "Частка за сумою продажів, %"
+
+msgid "Email Excel to the customer"
+msgstr "Надіслати Excel клієнту"
+
+msgid "Download the full report (Excel)"
+msgstr "Завантажити весь звіт (Excel)"
+
+msgid "The mail service accepted the Excel report."
+msgstr "Поштова служба прийняла лист зі звітом Excel."
+
+msgid "The Excel file with the full report is attached."
+msgstr "Повний звіт у форматі Excel додано до листа."
+
+msgid "Generate the report again to see turnover shares and export Excel."
+msgstr "Сформуйте звіт знову, щоб переглянути частки в обороті та отримати Excel."
+
+msgid "Shares are based on all units and sales value for the selected group or network during the period, after returns. A dash means the total is zero or negative."
+msgstr "Частки розраховано від загальної кількості та суми відвантажень за вирахуванням повернень для вибраної групи або мережі за цей період. Риска означає, що відповідний підсумок нульовий або від’ємний."
+
+msgid "Shares are based on total net sales for the selected scope and period. An empty share means the total is zero or negative."
+msgstr "Частки розраховано від загальних продажів за вибраний період і групу з урахуванням повернень. Порожня частка означає нульовий або від’ємний загальний підсумок."
+
+msgid "Turnover shares use all shipments less returns in the selected scope and period. Download the full Excel report, or ask your manager to email it as an attachment."
+msgstr "Частки враховують усі відвантаження й повернення у вибраній групі або по всій мережі за період. Завантажте повний звіт Excel або попросіть менеджера надіслати файл електронною поштою."

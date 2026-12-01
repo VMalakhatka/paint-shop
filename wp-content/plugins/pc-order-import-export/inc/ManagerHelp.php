@@ -83,6 +83,7 @@ final class ManagerHelp {
             ]],
             'assortment-report' => [__('Assortment report','pc-order-import-export'), [
                 __('Open the wholesale customer card and select Assortment report. Generate the report, then email its private link to the address shown or enter quantities and save a new draft for this customer. Mail exclusions apply.','pc-order-import-export'),
+                __('Turnover shares use all shipments less returns in the selected scope and period. Download the full Excel report, or ask your manager to email it as an attachment.', 'pc-order-import-export'),
                 __('Choose a period and compare with your current price group or the whole network, including retail. The group uses Folio customers linked to website accounts with that role. The report ranks catalogue items by the number of other buyers with positive purchases after returns. Enter quantities on the current page to create an ordinary draft.','pc-order-import-export'),
             ]],
             'mailings' => [__('Email mailings: message, price list or document products', 'pcoe-manager-help'), [

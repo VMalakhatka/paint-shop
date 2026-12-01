@@ -45,10 +45,12 @@ final class AssortmentReport {
             }
         }
         foreach ($request as $key=>$value) if (($body[$key] ?? null) !== $value) self::unavailable();
+        if (($body['turnoverVersion'] ?? null) !== 1) self::unavailable();
         if (!is_array($body['rows'] ?? null) || !array_is_list($body['rows']) || count($body['rows']) > 50000) self::unavailable();
         foreach ($body['rows'] as $row) {
             if (!is_string($row['sku'] ?? null) || $row['sku'] === '' || mb_strlen($row['sku']) > 64
                 || !is_string($row['org'] ?? null) || mb_strlen($row['org']) > 32
+                || !is_string($row['salesAmount'] ?? null) || !preg_match('/^-?[0-9]{1,16}(?:\.[0-9]{1,4})?$/D',$row['salesAmount'])
                 || !is_string($row['units'] ?? null) || !preg_match('/^-?[0-9]{1,16}(?:\.[0-9]{1,4})?$/D',$row['units'])) self::unavailable();
         }
         return wp_json_encode($body['rows']);
@@ -91,24 +93,44 @@ final class AssortmentReport {
                    AND caps.meta_key=%s AND caps.meta_value LIKE %s)";
             array_push($params,$customer['org'],$wpdb->get_blog_prefix().'capabilities','%'.$wpdb->esc_like('"'.$customer['role'].'";b:1;').'%');
         }
-        $sql = "SELECT sku FROM (
-            SELECT moves.sku,moves.org,CASE WHEN moves.org=%s THEN 1 ELSE 0 END AS own_purchase,SUM(moves.units) AS net_units
+        $sql = "WITH customer_sales AS (
+            SELECT moves.sku,moves.org,CASE WHEN moves.org=%s THEN 1 ELSE 0 END AS own_purchase,
+                   SUM(moves.units) AS net_units,SUM(moves.amount) AS net_amount
               FROM (
                 SELECT f.sku,COALESCE(f.counterparty_short_name,'') AS org,
-                       CASE WHEN f.movement_class='SALE' THEN f.quantity ELSE -f.quantity END AS units
+                       CASE WHEN f.movement_class='SALE' THEN f.quantity ELSE -f.quantity END AS units,
+                       CASE WHEN f.movement_class='SALE' THEN f.sale_amount ELSE -f.sale_amount END AS amount
                   FROM folio_product_movement_fact f WHERE f.generation_id IN ($idList) AND f.source_database='Paint_Ua'
                    AND f.accounted=1 AND f.document_date BETWEEN %s AND %s
                    AND ((f.movement_class='SALE' AND f.document_type='Р') OR (f.movement_class='CUSTOMER_RETURN' AND f.document_type='П'))
                 UNION ALL
                 SELECT CONVERT(j.sku USING utf8mb4) COLLATE utf8mb4_unicode_ci,
-                       CONVERT(j.org USING utf8mb4) COLLATE utf8mb4_unicode_ci,j.units
-                  FROM JSON_TABLE(%s,'$[*]' COLUMNS (sku VARCHAR(64) PATH '$.sku',org VARCHAR(32) PATH '$.org',units DECIMAL(20,4) PATH '$.units')) j
-              ) moves $groupFilter GROUP BY moves.sku,moves.org HAVING net_units>0
-        ) purchases GROUP BY sku HAVING MAX(own_purchase)=0 ORDER BY COUNT(*) DESC,sku";
+                       CONVERT(j.org USING utf8mb4) COLLATE utf8mb4_unicode_ci,j.units,j.amount
+                  FROM JSON_TABLE(%s,'$[*]' COLUMNS (sku VARCHAR(64) PATH '$.sku',org VARCHAR(32) PATH '$.org',units DECIMAL(20,4) PATH '$.units',amount DECIMAL(20,4) PATH '$.salesAmount')) j
+              ) moves $groupFilter GROUP BY moves.sku,moves.org
+        ), sku_sales AS (
+            SELECT sku, SUM(net_units) AS units, SUM(net_amount) AS amount,
+                   SUM(CASE WHEN net_units>0 AND own_purchase=0 THEN 1 ELSE 0 END) AS buyers,
+                   MAX(CASE WHEN net_units>0 AND own_purchase=1 THEN 1 ELSE 0 END) AS already_bought
+              FROM customer_sales GROUP BY sku
+        ), turnover AS (
+            SELECT sku,buyers,already_bought,units,amount,
+                   SUM(units) OVER () AS total_units, SUM(amount) OVER () AS total_amount
+              FROM sku_sales
+        )
+        SELECT sku,units,amount,total_units,total_amount FROM turnover
+         WHERE buyers>0 AND already_bought=0 ORDER BY buyers DESC,sku";
         $previous = $wpdb->suppress_errors(true);
-        try { $skus = $wpdb->get_col($wpdb->prepare($sql,$params)); }
+        try { $rows = $wpdb->get_results($wpdb->prepare($sql,$params)); }
         finally { $wpdb->suppress_errors($previous); }
         if ($wpdb->last_error || self::generations() !== $ids) self::unavailable();
-        return ['from'=>$from, 'end'=>$end, 'scope'=>$scope, 'days'=>$days, 'skus'=>$skus];
+        $shares = [];
+        foreach ($rows as $row) {
+            $shares[mb_strtolower($row->sku)] = [
+                'quantity' => $row->total_units > 0 ? (float)$row->units / (float)$row->total_units : null,
+                'amount' => $row->total_amount > 0 ? (float)$row->amount / (float)$row->total_amount : null,
+            ];
+        }
+        return ['from'=>$from, 'end'=>$end, 'scope'=>$scope, 'days'=>$days, 'skus'=>array_column($rows,'sku'), 'shares'=>$shares];
     }
 }

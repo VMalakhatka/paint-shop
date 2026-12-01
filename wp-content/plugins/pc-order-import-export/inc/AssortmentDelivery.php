@@ -35,6 +35,9 @@ final class AssortmentDelivery {
         $owner = self::owner_key($user);
         $data = AssortmentReport::build($user, $scope, $days);
         $data['products'] = self::products($data['skus']);
+        $shares = [];
+        foreach ($data['products'] as $id=>$sku) $shares[$id] = $data['shares'][mb_strtolower($sku)];
+        $data['shares'] = $shares;
         unset($data['skus']);
         $data['owner'] = $owner;
         $slug = hash('sha256', $user.':'.wp_json_encode($data));
@@ -82,31 +85,42 @@ final class AssortmentDelivery {
         return Broadcasts::allowed($user) && !empty(CustomerSubscriptions::profile($user)['topics']);
     }
 
-    public static function email(int $user, int $report): void {
+    public static function email(int $user, int $report, bool $excel = false): void {
         if (!current_user_can('manage_woocommerce')) self::unavailable();
-        $sent = CustomerSubscriptions::while_mailing_allowed($user, static function () use ($user, $report) {
-            $account = get_userdata($user);
-            if (!self::can_email($user) || !is_email($account->user_email)) self::mail_blocked();
-            wp_cache_delete($report, 'post_meta');
-            $data = self::read($user, $report);
-            $state = get_post_meta($report, '_pcoe_assortment_mail', true);
-            if ($state === 'accepted') return;
-            if ($state === 'sending') throw new \RuntimeException(__('Check the mail journal before repeating this delivery.', 'pc-order-import-export'));
-            if (!update_post_meta($report, '_pcoe_assortment_mail', 'sending')) throw new \RuntimeException(__('The report could not be saved.', 'pc-order-import-export'));
-            $switched = switch_to_locale(get_user_locale($user));
-            try {
-                $subject = __('Your assortment report', 'pc-order-import-export');
-                $body = sprintf(__('Your assortment report for %1$s – %2$s is ready. Sign in to your account to view the products and choose items for a draft.', 'pc-order-import-export'), $data['from'], $data['end']);
+        self::read($user,$report);
+        if (!self::can_email($user)) self::mail_blocked();
+        $key = $excel ? '_pcoe_assortment_mail_xlsx' : '_pcoe_assortment_mail';
+        if (self::already_sent($report,$key)) return;
+        // The recipient may opt out while a long workbook is being prepared.
+        $files = $excel ? AssortmentWorkbook::attachment($user,$report) : [];
+        try {
+            $allowed = CustomerSubscriptions::while_mailing_allowed($user, static function () use ($user,$report,$key,$excel,$files) {
+                $account = get_userdata($user);
+                if (!self::can_email($user) || !is_email($account->user_email)) self::mail_blocked();
+                $data = self::read($user,$report);
+                if (self::already_sent($report,$key)) return;
+                $switched = switch_to_locale(get_user_locale($user));
                 try {
-                    $ok = wp_mail($account->user_email, $subject, $body."\n\n".AssortmentWorkspace::url($user, false, $report));
-                } catch (\Throwable $e) {
-                    throw new \RuntimeException(__('Check the mail journal before repeating this delivery.', 'pc-order-import-export'));
-                }
-                if (!update_post_meta($report,'_pcoe_assortment_mail',$ok ? 'accepted' : 'failed')) throw new \RuntimeException(__('Check the mail journal before repeating this delivery.', 'pc-order-import-export'));
-                if (!$ok) throw new \RuntimeException(__('The mail service did not accept the report.', 'pc-order-import-export'));
-            } finally { if ($switched) restore_previous_locale(); }
-        });
-        if (!$sent) self::mail_blocked();
+                    $subject = __('Your assortment report', 'pc-order-import-export');
+                    $body = sprintf(__('Your assortment report for %1$s – %2$s is ready. Sign in to your account to view the products and choose items for a draft.', 'pc-order-import-export'), $data['from'], $data['end']);
+                    if ($excel) $body .= "\n".__('The Excel file with the full report is attached.', 'pc-order-import-export');
+                    $body .= "\n\n".AssortmentWorkspace::url($user,false,$report);
+                    if (!update_post_meta($report,$key,'sending')) throw new \RuntimeException(__('The report could not be saved.', 'pc-order-import-export'));
+                    try { $ok = wp_mail($account->user_email,$subject,$body,[],$files); }
+                    catch (\Throwable $e) { throw new \RuntimeException(__('Check the mail journal before repeating this delivery.', 'pc-order-import-export')); }
+                    if (!update_post_meta($report,$key,$ok ? 'accepted' : 'failed')) throw new \RuntimeException(__('Check the mail journal before repeating this delivery.', 'pc-order-import-export'));
+                    if (!$ok) throw new \RuntimeException(__('The mail service did not accept the report.', 'pc-order-import-export'));
+                } finally { if ($switched) restore_previous_locale(); }
+            });
+            if (!$allowed) self::mail_blocked();
+        } finally { foreach ($files as $path) if (is_file($path)) unlink($path); }
+    }
+
+    private static function already_sent(int $report, string $key): bool {
+        wp_cache_delete($report,'post_meta');
+        $state = get_post_meta($report,$key,true);
+        if ($state === 'sending') throw new \RuntimeException(__('Check the mail journal before repeating this delivery.', 'pc-order-import-export'));
+        return $state === 'accepted';
     }
 
     private static function mail_blocked(): void {

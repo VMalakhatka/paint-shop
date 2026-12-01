@@ -77,8 +77,11 @@ final class AssortmentWorkspace {
                 $report = AssortmentDelivery::prepare($user,sanitize_key($_POST['scope'] ?? ''),absint($_POST['days'] ?? 0));
                 $url = self::url($user,$manager,$report);
             } else {
-                if ($manager && $operation === 'email') {
-                    AssortmentDelivery::email($user,$report);
+                if ($operation === 'download_xlsx') {
+                    AssortmentWorkbook::download($user,$report);
+                    exit;
+                } elseif ($manager && in_array($operation, ['email','email_xlsx'], true)) {
+                    AssortmentDelivery::email($user,$report,$operation === 'email_xlsx');
                     $url = add_query_arg('assortment_sent',1,self::url($user,true,$report));
                 } elseif ($operation === 'draft') {
                     $id = AssortmentDelivery::draft($user,$report,(array)($_POST['quantity'] ?? []),$request);
@@ -92,7 +95,8 @@ final class AssortmentWorkspace {
         }
     }
 
-    private static function group_label(string $role): string {
+    public static function scope_label(string $scope, string $role): string {
+        if ($scope === 'network') return __('Whole network, including retail','pc-order-import-export');
         return sprintf(__('My price group (%s)', 'pc-order-import-export'), translate_user_role(wp_roles()->get_names()[$role] ?? $role));
     }
 
@@ -114,13 +118,17 @@ final class AssortmentWorkspace {
             echo '<form method="post" action="'.$action.'">';
             self::fields($user,$manager);
             echo '<label>'.esc_html__('Compare with','pc-order-import-export').' <select name="scope">';
-            $labels = ['group'=>self::group_label($context['role']),'network'=>__('Whole network, including retail','pc-order-import-export')];
+            $labels = ['group'=>self::scope_label('group',$context['role']),'network'=>self::scope_label('network',$context['role'])];
             foreach ($labels as $value=>$label) echo '<option value="'.esc_attr($value).'" '.selected($data['scope'] ?? 'group',$value,false).'>'.esc_html($label).'</option>';
             echo '</select></label> <label>'.esc_html__('Period','pc-order-import-export').' <select name="days">';
             foreach ([30,90,180,365] as $days) echo '<option value="'.$days.'" '.selected($data['days'] ?? 90,$days,false).'>'.esc_html(sprintf(__('%s days','pc-order-import-export'),$days)).'</option>';
             echo '</select></label> <button class="button" name="operation" value="build">'.esc_html__('Generate report','pc-order-import-export').'</button></form>';
             if ($data) {
                 echo '<h3>'.esc_html($labels[$data['scope']].' · '.$data['from'].' – '.$data['end']).'</h3>';
+                $note = isset($data['shares'])
+                    ? __('Shares are based on all units and sales value for the selected group or network during the period, after returns. A dash means the total is zero or negative.', 'pc-order-import-export')
+                    : __('Generate the report again to see turnover shares and export Excel.', 'pc-order-import-export');
+                echo '<p>'.esc_html($note).'</p>';
                 self::table($user,$manager,$id,$data);
             }
         } catch (\RuntimeException $e) { echo '<p role="alert">'.esc_html($e->getMessage()).'</p>'; }
@@ -149,6 +157,17 @@ final class AssortmentWorkspace {
             return;
         }
         $action = esc_url(admin_url('admin-post.php'));
+        if (isset($data['shares']) && $rows) {
+            echo '<form method="post" action="'.$action.'">';
+            self::fields($user,$manager,$id);
+            echo '<button class="button" name="operation" value="download_xlsx">'.esc_html__('Download the full report (Excel)','pc-order-import-export').'</button>';
+            if ($manager && get_post_meta($id,'_pcoe_assortment_mail_xlsx',true) === 'accepted') {
+                echo ' <span role="status">'.esc_html__('The mail service accepted the Excel report.','pc-order-import-export').'</span>';
+            } elseif ($manager && AssortmentDelivery::can_email($user)) {
+                echo ' <button class="button" name="operation" value="email_xlsx">'.esc_html__('Email Excel to the customer','pc-order-import-export').'</button>';
+            }
+            echo '</form>';
+        }
         if ($manager && $rows) {
             echo '<form method="post" action="'.$action.'">';
             self::fields($user,true,$id);
@@ -163,10 +182,15 @@ final class AssortmentWorkspace {
             echo '<form method="post" action="'.$action.'">';
             self::fields($user,$manager,$id);
             echo '<div style="overflow-x:auto"><table class="shop_table widefat"><thead><tr>';
-            foreach ([__('SKU','pc-order-import-export'),__('Product','pc-order-import-export'),__('Your price','pc-order-import-export'),__('Quantity for draft','pc-order-import-export')] as $label) echo '<th scope="col">'.esc_html($label).'</th>';
+            foreach ([__('SKU','pc-order-import-export'),__('Product','pc-order-import-export'),__('Your price','pc-order-import-export'),__('Share of units sold','pc-order-import-export'),__('Share of sales value','pc-order-import-export'),__('Quantity for draft','pc-order-import-export')] as $label) echo '<th scope="col">'.esc_html($label).'</th>';
             echo '</tr></thead><tbody>';
             foreach ($rows as $row) {
-                echo '<tr><td>'.esc_html($row['sku']).'</td><td><a href="'.esc_url($row['url']).'">'.esc_html($row['name']).'</a></td><td>'.wp_kses_post($row['price']).'</td><td>';
+                echo '<tr><td>'.esc_html($row['sku']).'</td><td><a href="'.esc_url($row['url']).'">'.esc_html($row['name']).'</a></td><td>'.wp_kses_post($row['price']).'</td>';
+                foreach (['quantity','amount'] as $key) {
+                    $share = $data['shares'][$row['id']][$key] ?? null;
+                    echo '<td>'.esc_html($share === null ? '—' : number_format_i18n($share*100,4).' %').'</td>';
+                }
+                echo '<td>';
                 if ($row['can_draft']) echo '<input type="number" min="0" step="1" style="width:6em" name="quantity['.(int)$row['id'].']" aria-label="'.esc_attr($row['sku'].' · '.__('Quantity for draft','pc-order-import-export')).'">';
                 echo '</td></tr>';
             }

@@ -6,6 +6,8 @@ Open **Assortment report** in My Account or from a wholesale customer's manager 
 
 The private report preserves the recipient and ranked catalogue selection. Each view checks the current link, role, product visibility and prices. A manager can email the complete report under the mailing exclusion lock. Unknown mail transport outcomes need journal review. The customer or manager can create a regular draft with quantities from one page. Draft receipts deduplicate retries. Integration coverage: `tests/assortment-isolated.php` on a disposable WooCommerce installation.
 
+Turnover shares use signed Folio invoice quantities and actual amounts from all SKUs in the selected scope, including the report customer's own movements. Returns reduce both measures. The saved report keeps only relative weights. For nonpositive denominators, the table shows a dash and the workbook leaves that numeric cell empty. Pre-upgrade reports remain readable and can be regenerated with weights. XLSX download and manager attachment use all visible rows, current customer prices and numeric percentage cells. Excel delivery respects mailing exclusions and has its own retry receipt.
+
 ## NP order preparation adapter (2026-10-18, local)
 
 `ManagerOrderDetails` emits `pcoe_manager_order_shipments` for the displayed saved

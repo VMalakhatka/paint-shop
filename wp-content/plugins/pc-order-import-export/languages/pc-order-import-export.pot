@@ -4941,3 +4941,33 @@ msgstr ""
 
 msgid "Open the wholesale customer card and select Assortment report. Generate the report, then email its private link to the address shown or enter quantities and save a new draft for this customer. Mail exclusions apply."
 msgstr ""
+
+msgid "Share of units sold"
+msgstr ""
+
+msgid "Share of sales value"
+msgstr ""
+
+msgid "Email Excel to the customer"
+msgstr ""
+
+msgid "Download the full report (Excel)"
+msgstr ""
+
+msgid "The mail service accepted the Excel report."
+msgstr ""
+
+msgid "The Excel file with the full report is attached."
+msgstr ""
+
+msgid "Generate the report again to see turnover shares and export Excel."
+msgstr ""
+
+msgid "Shares are based on all units and sales value for the selected group or network during the period, after returns. A dash means the total is zero or negative."
+msgstr ""
+
+msgid "Shares are based on total net sales for the selected scope and period. An empty share means the total is zero or negative."
+msgstr ""
+
+msgid "Turnover shares use all shipments less returns in the selected scope and period. Download the full Excel report, or ask your manager to email it as an attachment."
+msgstr ""

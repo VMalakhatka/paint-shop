@@ -562,6 +562,7 @@ function pc_wholesale_help_render_endpoint(): void {
         <section class="pc-help-section" id="assortment-report">
             <h2><?php esc_html_e('Assortment report', 'pc-order-import-export'); ?></h2>
             <p><?php esc_html_e('Choose a period and compare with your current price group or the whole network, including retail. The group uses Folio customers linked to website accounts with that role. The report ranks catalogue items by the number of other buyers with positive purchases after returns. Enter quantities on the current page to create an ordinary draft.', 'pc-order-import-export'); ?></p>
+            <p><?php esc_html_e('Turnover shares use all shipments less returns in the selected scope and period. Download the full Excel report, or ask your manager to email it as an attachment.', 'pc-order-import-export'); ?></p>
             <?php pc_wholesale_help_image('assortment-report-uk.png', __('Assortment report', 'pc-order-import-export'), __('Click the image to enlarge it.', 'pc-wholesale-help')); ?>
         </section>
 
