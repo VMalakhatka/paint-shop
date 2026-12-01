@@ -30,11 +30,34 @@ final class BroadcastSources {
         if(($params['documentType']??'receipt')!=='receipt' && !in_array('invoice',$data['documentTypes']??[],true))throw new \RuntimeException(__('Update the Folio service to select invoices for mailings.','pc-order-import-export'));
         return $data;
     }
+    /** Catalogue terms are assigned to the parent of a variation. A category includes its descendants. */
+    private static function matching_catalogue_products(int $brand, int $category): ?array {
+        $allowed = null;
+        foreach (['product_brand' => $brand, 'product_cat' => $category] as $taxonomy => $term) {
+            if (!$term) continue;
+            $terms = [$term];
+            if ($taxonomy === 'product_cat') {
+                $children = get_term_children($term, $taxonomy);
+                if (is_wp_error($children)) throw new \RuntimeException(__('Product interests could not be checked. Try again.', 'pc-order-import-export'));
+                $terms = array_merge($terms, $children);
+            }
+            $ids = get_objects_in_term($terms, $taxonomy);
+            if (is_wp_error($ids)) throw new \RuntimeException(__('Product interests could not be checked. Try again.', 'pc-order-import-export'));
+            $set = array_fill_keys($ids, true);
+            $allowed = $allowed === null ? $set : array_intersect_key($allowed, $set);
+        }
+        return $allowed;
+    }
+
     public static function products(string $kind,array $input): array {
         if($kind==='text')return ['ids'=>[],'missing'=>[],'source'=>[]];
+        $allowed = self::matching_catalogue_products(absint($input['mail_brand'] ?? 0), absint($input['mail_category'] ?? 0));
         if($kind==='price'){
             wp_raise_memory_limit('admin');wc_set_time_limit(180);
-            $ids=[];foreach(PriceList::products() as $p)$ids[]=$p->get_id();
+            $ids=[];
+            foreach(PriceList::products() as $p){
+                if ($allowed === null || isset($allowed[$p->get_parent_id() ?: $p->get_id()])) $ids[]=$p->get_id();
+            }
             return ['ids'=>$ids,'missing'=>[],'source'=>[]];
         }
         $warehouse=absint($input['warehouse']??0);$date=sanitize_text_field($input['date']??'');$doc=absint($input['document']??0);
@@ -53,7 +76,10 @@ final class BroadcastSources {
             if($p && PriceList::eligible($p)){
                 $categories=wp_get_object_terms($p->get_parent_id()?:$id,'product_cat',['fields'=>'ids']);
                 if(is_wp_error($categories))throw new \RuntimeException('Product categories unavailable');
-                if(array_intersect($categories,array_keys($visible))){$ids[]=$id;continue;}
+                if(array_intersect($categories,array_keys($visible))){
+                    if ($allowed === null || isset($allowed[$p->get_parent_id() ?: $id])) $ids[]=$id;
+                    continue;
+                }
             }
             $missing[]=sanitize_text_field($sku);
         }

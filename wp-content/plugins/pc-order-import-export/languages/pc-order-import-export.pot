@@ -4983,3 +4983,44 @@ msgstr ""
 #: inc/BroadcastSelection.php
 msgid "The product selection for this mailing is missing."
 msgstr ""
+
+#: inc/BroadcastRecovery.php
+msgid "Enter one product SKU per line."
+msgstr ""
+
+#: inc/BroadcastRecovery.php
+msgid "Could not read product SKUs. Try again."
+msgstr ""
+
+#: inc/BroadcastRecovery.php
+msgid "The SKU list has no products in a recipient’s original selection."
+msgstr ""
+
+#: inc/Broadcasts.php inc/broadcast-view.php
+msgid "File preparation was interrupted."
+msgstr ""
+
+#: inc/broadcast-view.php
+msgid "File not prepared"
+msgstr ""
+
+#: inc/broadcast-view.php
+#, php-format
+msgid "Selected products from the original mailing: %d."
+msgstr ""
+
+#: inc/broadcast-view.php
+msgid "SKUs outside the original selection or missing from the catalogue:"
+msgstr ""
+
+#: inc/broadcast-view.php inc/ManagerHelp.php
+msgid "Select products from this offer. Previously checked photos are reused. Review the new Excel file before sending."
+msgstr ""
+
+#: inc/broadcast-view.php
+msgid "Prepare offer for these SKUs"
+msgstr ""
+
+#: inc/broadcast-view.php inc/ManagerHelp.php
+msgid "For an attachment, the brand and category limit the product list. Each recipient's interests can narrow it further. For a message without a file, choose what the message is about."
+msgstr ""

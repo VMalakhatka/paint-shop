@@ -25,7 +25,9 @@ final class BroadcastUi {
         try {
             $input=wp_unslash($_POST);$operation=(string)($input['operation']??'');$id=absint($input['mailing']??0);
             if($operation==='create')$id=Broadcasts::create($input);
-            elseif($operation==='prepare'){
+            elseif($operation==='recover_offer'){
+                BroadcastRecovery::prepare($id,is_string($input['skus']??null)?$input['skus']:'');
+            }elseif($operation==='prepare'){
                 Broadcasts::queue_preparation($id);
             }else{
                 if(in_array($operation,['start','resume','retry'],true) && ($input['confirm']??'')!=='1')throw new \RuntimeException(__('Confirm sending after reviewing the mailing.','pc-order-import-export'));

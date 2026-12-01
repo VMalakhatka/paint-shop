@@ -10,7 +10,7 @@ $d=BroadcastStore::get($id);$counts=array_count_values(array_column($d['recipien
 <?php if($d['status']==='preparing' && !empty($_GET['preparation_requested'])): ?><p role="status"><?php esc_html_e('File preparation has been queued. Refresh the status to see completed files.','pc-order-import-export'); ?></p><?php endif; ?>
 <?php if(isset($d['subscription_audience'])): ?><p><?php echo esc_html(CustomerSubscriptions::topics()[$d['subscription_audience']['topic']]); ?></p><?php endif; ?>
 <p><strong><?php echo esc_html(BroadcastUi::label($d['status'])); ?></strong> · <?php echo esc_html(sprintf(__('Recipients: %s','pc-order-import-export'),count($d['recipients']))); ?></p>
-<?php if($d['error']): ?><p role="alert"><?php echo esc_html($d['error']); ?></p><?php endif; ?>
+<?php if($d['error']): ?><p role="alert"><?php echo esc_html(BroadcastRecovery::available($d) && $d['error'] === __('File preparation was interrupted. Create a new mailing.','pc-order-import-export') ? __('File preparation was interrupted.', 'pc-order-import-export') : $d['error']); ?></p><?php endif; ?>
 <div style="white-space:pre-wrap;overflow-wrap:anywhere"><?php echo esc_html($d['message']); ?></div>
 <?php if($d['kind']!=='text'): ?><p><?php echo esc_html(CommercialOffer::format_label($d['format']??'price')); ?></p><?php endif; ?>
 <?php if($d['source']): ?><p><?php echo esc_html(sprintf(__('Document selection: warehouse %1$s, date %2$s, document ID %3$s','pc-order-import-export'),$d['source']['warehouse'],$d['source']['date'],$d['source']['document'])); ?></p><?php endif; ?>
@@ -22,8 +22,20 @@ $d=BroadcastStore::get($id);$counts=array_count_values(array_column($d['recipien
 <?php if($group['ready']): $url=wp_nonce_url(add_query_arg(['action'=>'pcoe_broadcast_file','mailing'=>$id,'group'=>$key],admin_url('admin-post.php')),'pcoe_broadcast_file_'.$id); ?>
 <a href="<?php echo esc_url($url); ?>"><?php esc_html_e('Download price preview','pc-order-import-export'); ?></a> · <?php echo esc_html(sprintf(__('Products: %1$s. Prepared: %2$s','pc-order-import-export'),$group['products'],wp_date(get_option('date_format').' H:i',strtotime($group['at'])))); ?>
 <?php if(($d['format']??'price')==='offer')echo ' · '.esc_html(sprintf(__('Embedded photos: %1$s of %2$s. Other rows contain product links.','pc-order-import-export'),$group['photos']??0,$group['products'])); ?>
-<?php else: esc_html_e('Preparing files','pc-order-import-export'); endif; ?></p>
+<?php else: echo esc_html($d['status']==='preparing' ? BroadcastUi::label('preparing') : __('File not prepared','pc-order-import-export')); endif; ?></p>
 <?php endforeach; ?>
+<?php if (isset($d['recovery_skus'])): ?>
+<p><?php echo esc_html(sprintf(__('Selected products from the original mailing: %d.', 'pc-order-import-export'), $d['recovery_skus']['matched'])); ?></p>
+<?php if ($d['recovery_skus']['missing']): ?><p><?php esc_html_e('SKUs outside the original selection or missing from the catalogue:', 'pc-order-import-export'); ?> <?php echo esc_html(implode(', ', $d['recovery_skus']['missing'])); ?></p><?php endif; ?>
+<?php endif; ?>
+<?php if (BroadcastRecovery::available($d)): ?>
+<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+    <?php wp_nonce_field('pcoe_broadcast'); BroadcastUi::hidden('action','pcoe_broadcast'); BroadcastUi::hidden('operation','recover_offer'); BroadcastUi::hidden('mailing',$id); ?>
+    <label><?php esc_html_e('SKUs, one per line','pc-order-import-export'); ?><br><textarea name="skus" rows="4" class="large-text" required></textarea></label>
+    <p><?php esc_html_e('Select products from this offer. Previously checked photos are reused. Review the new Excel file before sending.', 'pc-order-import-export'); ?></p>
+    <button class="button button-primary"><?php esc_html_e('Prepare offer for these SKUs','pc-order-import-export'); ?></button>
+</form>
+<?php endif; ?>
 <?php if($d['missing']): ?><p role="alert"><?php esc_html_e('These document SKUs are missing or not published on the site and will not be included:','pc-order-import-export'); ?> <?php echo esc_html(implode(', ',$d['missing'])); ?></p><?php endif; ?>
 <?php if($d['skipped']): ?><p><?php echo esc_html(sprintf(__('Excluded before preparation (email, unsubscribe or interests): %s','pc-order-import-export'),$d['skipped'])); ?></p><?php endif; ?>
 <p><?php esc_html_e('Each customer receives a separate email. Prices are fixed at preparation time. Accepted by the mail service does not prove inbox delivery. Unknown results are never retried automatically.','pc-order-import-export'); ?></p>
@@ -63,7 +75,7 @@ $directory=ManagerWorkspace::directory($search,$role,$city,1,100);$roles=wp_role
 <?php foreach(['text'=>__('Message only','pc-order-import-export'),'price'=>__('Full price list','pc-order-import-export'),'arrival'=>__('Products from a Folio document','pc-order-import-export')] as $k=>$v): ?><option value="<?php echo esc_attr($k); ?>"><?php echo esc_html($v); ?></option><?php endforeach; ?></select></label></p>
 <fieldset style="padding:12px;border:1px solid #ddd"><legend><?php esc_html_e('Subscription audience','pc-order-import-export'); ?></legend>
 <p><label><?php esc_html_e('Topic','pc-order-import-export'); ?> <select name="mail_topic"><option value=""><?php esc_html_e('Automatic: news, price list or arrivals by mailing type','pc-order-import-export'); ?></option><?php foreach(CustomerSubscriptions::topics() as $key=>$label): ?><option value="<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label></p>
-<p><?php esc_html_e('For messages without a file, specify the brand and category discussed. For files, interests are checked against each product and the attachment contains only matching products.','pc-order-import-export'); ?></p>
+<p><?php esc_html_e('For an attachment, the brand and category limit the product list. Each recipient\'s interests can narrow it further. For a message without a file, choose what the message is about.','pc-order-import-export'); ?></p>
 <p><label><?php esc_html_e('Catalogue brand','pc-order-import-export'); ?> <?php CustomerSubscriptions::select('mail_brand',CustomerSubscriptions::brands(),0,__('No brand specified','pc-order-import-export')); ?></label></p>
 <p><label><?php esc_html_e('Category','pc-order-import-export'); ?> <?php CustomerSubscriptions::select('mail_category',CustomerSubscriptions::categories(),0,__('No category specified','pc-order-import-export')); ?></label></p>
 <p><?php esc_html_e('Customers who do not match are excluded before preparation. Changed preferences are checked again before sending. Review the recipient count and file previews before starting.','pc-order-import-export'); ?></p>

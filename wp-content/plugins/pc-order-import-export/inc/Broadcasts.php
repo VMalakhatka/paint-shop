@@ -56,8 +56,8 @@ final class Broadcasts {
             $kind=(string)($input['kind']??'');$subject=trim(sanitize_text_field($input['subject']??''));$text=trim(sanitize_textarea_field($input['message']??''));
             if(!in_array($kind,['text','price','arrival'],true) || !$subject || !$text || mb_strlen($subject)>180 || mb_strlen($text)>10000)throw new \RuntimeException(__('Enter a subject and message, and select the mailing type.','pc-order-import-export'));
             $options=CommercialOffer::options($kind==='text'?[]:$input);
-            $recipients=self::recipients($input);$catalogue=BroadcastSources::products($kind,$input);$groups=[];$selections=[];
             $audience=CustomerSubscriptions::campaign($input,$kind);
+            $recipients=self::recipients($input);$catalogue=BroadcastSources::products($kind,$input);$groups=[];$selections=[];
             if($kind!=='text' && !$catalogue['ids'])throw new \RuntimeException(__('No published products are available for this mailing.','pc-order-import-export'));
             foreach(array_keys($recipients['rows']) as $user){
                 $profile=CustomerSubscriptions::profile($user);

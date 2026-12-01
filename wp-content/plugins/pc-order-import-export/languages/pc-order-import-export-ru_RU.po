@@ -5175,3 +5175,44 @@ msgstr "Не удалось поставить подготовку файлов
 #: inc/BroadcastSelection.php
 msgid "The product selection for this mailing is missing."
 msgstr "Сохранённая подборка товаров для этой рассылки не найдена."
+
+#: inc/BroadcastRecovery.php
+msgid "Enter one product SKU per line."
+msgstr "Введите артикулы товаров, по одному в строке."
+
+#: inc/BroadcastRecovery.php
+msgid "Could not read product SKUs. Try again."
+msgstr "Не удалось прочитать артикулы. Попробуйте ещё раз."
+
+#: inc/BroadcastRecovery.php
+msgid "The SKU list has no products in a recipient’s original selection."
+msgstr "Для одного из получателей ни один артикул из списка не входит в исходную подборку."
+
+#: inc/Broadcasts.php inc/broadcast-view.php
+msgid "File preparation was interrupted."
+msgstr "Подготовка файла прервана."
+
+#: inc/broadcast-view.php
+msgid "File not prepared"
+msgstr "Файл не подготовлен"
+
+#: inc/broadcast-view.php
+#, php-format
+msgid "Selected products from the original mailing: %d."
+msgstr "Выбрано товаров из исходной рассылки: %d."
+
+#: inc/broadcast-view.php
+msgid "SKUs outside the original selection or missing from the catalogue:"
+msgstr "Артикулы вне исходной подборки или отсутствуют в каталоге:"
+
+#: inc/broadcast-view.php inc/ManagerHelp.php
+msgid "Select products from this offer. Previously checked photos are reused. Review the new Excel file before sending."
+msgstr "Выберите товары из этого предложения. Сайт использует ранее проверенные фото. Перед отправкой проверьте новый файл Excel."
+
+#: inc/broadcast-view.php
+msgid "Prepare offer for these SKUs"
+msgstr "Подготовить предложение по этим артикулам"
+
+#: inc/broadcast-view.php inc/ManagerHelp.php
+msgid "For an attachment, the brand and category limit the product list. Each recipient's interests can narrow it further. For a message without a file, choose what the message is about."
+msgstr "Бренд и категория ограничивают перечень товаров в файле. Подписки получателя могут дополнительно сузить этот перечень. Для сообщения без файла выберите бренд и категорию, о которых пишете."

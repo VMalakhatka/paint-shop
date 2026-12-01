@@ -5177,3 +5177,44 @@ msgstr "Не вдалося поставити підготовку файлів
 #: inc/BroadcastSelection.php
 msgid "The product selection for this mailing is missing."
 msgstr "Не знайдено збереженої добірки товарів для цієї розсилки."
+
+#: inc/BroadcastRecovery.php
+msgid "Enter one product SKU per line."
+msgstr "Введіть артикули товарів, по одному в рядку."
+
+#: inc/BroadcastRecovery.php
+msgid "Could not read product SKUs. Try again."
+msgstr "Не вдалося прочитати артикули. Спробуйте ще раз."
+
+#: inc/BroadcastRecovery.php
+msgid "The SKU list has no products in a recipient’s original selection."
+msgstr "Для одного з одержувачів жоден артикул зі списку не входить до початкової добірки."
+
+#: inc/Broadcasts.php inc/broadcast-view.php
+msgid "File preparation was interrupted."
+msgstr "Підготовку файла перервано."
+
+#: inc/broadcast-view.php
+msgid "File not prepared"
+msgstr "Файл не підготовлено"
+
+#: inc/broadcast-view.php
+#, php-format
+msgid "Selected products from the original mailing: %d."
+msgstr "Вибрано товарів із початкової розсилки: %d."
+
+#: inc/broadcast-view.php
+msgid "SKUs outside the original selection or missing from the catalogue:"
+msgstr "Артикули поза початковою добіркою або відсутні в каталозі:"
+
+#: inc/broadcast-view.php inc/ManagerHelp.php
+msgid "Select products from this offer. Previously checked photos are reused. Review the new Excel file before sending."
+msgstr "Виберіть товари з цієї пропозиції. Сайт використає раніше перевірені фото. Перед надсиланням перевірте новий файл Excel."
+
+#: inc/broadcast-view.php
+msgid "Prepare offer for these SKUs"
+msgstr "Підготувати пропозицію за цими артикулами"
+
+#: inc/broadcast-view.php inc/ManagerHelp.php
+msgid "For an attachment, the brand and category limit the product list. Each recipient's interests can narrow it further. For a message without a file, choose what the message is about."
+msgstr "Бренд і категорія обмежують перелік товарів у файлі. Підписки одержувача можуть додатково звузити цей перелік. Для повідомлення без файла виберіть бренд і категорію, яких воно стосується."
