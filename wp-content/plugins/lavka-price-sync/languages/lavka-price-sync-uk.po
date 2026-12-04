@@ -7251,3 +7251,79 @@ msgstr "Введіть артикул і кількість у кожному р
 
 msgid "Supplier offers have different minimum quantities. Enter the minimum for the selected offer."
 msgstr "Пропозиції постачальника мають різні мінімальні партії. Вкажіть мінімум для обраної пропозиції."
+
+#: inc/monthly-investment.php
+msgid "Monthly inventory investment"
+msgstr "Щомісячні вкладення в запаси"
+
+#: inc/monthly-investment.php
+msgid "Could not read the monthly inventory snapshots."
+msgstr "Не вдалося прочитати місячні дані зі знімків."
+
+#: inc/monthly-investment.php
+msgid "Select a valid group and a period of up to ten years of completed months."
+msgstr "Виберіть групу та період до десяти років із завершених місяців."
+
+#: inc/monthly-investment.php
+msgid "Kyiv wholesale"
+msgstr "Київ ОПТ"
+
+#: inc/monthly-investment.php
+msgid "Kyiv"
+msgstr "Київ"
+
+#: inc/monthly-investment.php
+msgid "Odesa"
+msgstr "Одеса"
+
+#: inc/monthly-investment.php
+msgid "Network total"
+msgstr "Разом по мережі"
+
+#: inc/monthly-investment.php
+msgid "Closing stock at cost"
+msgstr "Залишок на кінець місяця за собівартістю"
+
+#: inc/monthly-investment.php
+msgid "Average investment"
+msgstr "Середні вкладення"
+
+#: inc/monthly-investment.php
+msgid "Turnover"
+msgstr "Оборот"
+
+#: inc/monthly-investment.php
+msgid "From month"
+msgstr "З місяця"
+
+#: inc/monthly-investment.php
+msgid "Through month"
+msgstr "До місяця включно"
+
+#: inc/monthly-investment.php
+msgid "All suppliers"
+msgstr "Усі постачальники"
+
+#: inc/monthly-investment.php
+msgid "Group or subgroup"
+msgstr "Група або підгрупа"
+
+#: inc/monthly-investment.php
+msgid "All groups"
+msgstr "Усі групи"
+
+#: inc/monthly-investment.php
+msgid "Show report"
+msgstr "Показати звіт"
+
+#: inc/monthly-investment.php
+msgid "UAH. Regular sales and gross profit before returns, excluding one-off sales. Supplier and group follow the published catalogue. A dash indicates missing coverage."
+msgstr "Грн. Оборот і валовий прибуток до повернень за регулярними продажами, без *РАЗОВАЯ. Постачальник і група — за опублікованим каталогом. Прочерк означає відсутність даних."
+
+#: inc/monthly-investment.php
+msgid "Period totals use the last closing balance, the mean of monthly average investments, and the sum of turnover and gross profit. Monthly average investment is the mean of opening and closing stock at cost."
+msgstr "За період показано останній кінцевий залишок, середнє місячних вкладень, суму обороту та прибутку. Середні вкладення за місяць дорівнюють півсумі початкового й кінцевого запасу за собівартістю."
+
+#: inc/monthly-investment.php
+msgid "Selected period"
+msgstr "За вибраний період"

@@ -176,6 +176,8 @@ layer для frontend URL Stock Locations. Версия ресурса зави�
 
 ## Товарная аналитика: карта реализации
 
+[Помесячные вложения по складам](FOLIO_PRODUCT_ANALYTICS_FILTERS_PLAN.md#помесячные-вложения-по-складам) читают текущую классификацию SKU и месячные экономические показатели в одной транзакции MariaDB.
+
 Проверено: 2026-09-10, локальные исходники WordPress и Java; production не проверялся.
 Доменный владелец — `$folio-inventory-profit-planning`; WordPress сопровождает
 `$lavka-woo`, Java/ФОЛІО — `$work-with-folio-mssql`, документы —

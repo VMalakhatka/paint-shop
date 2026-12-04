@@ -7048,3 +7048,79 @@ msgstr ""
 
 msgid "Supplier offers have different minimum quantities. Enter the minimum for the selected offer."
 msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Monthly inventory investment"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Could not read the monthly inventory snapshots."
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Select a valid group and a period of up to ten years of completed months."
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Kyiv wholesale"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Kyiv"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Odesa"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Network total"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Closing stock at cost"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Average investment"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Turnover"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "From month"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Through month"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "All suppliers"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Group or subgroup"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "All groups"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Show report"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "UAH. Regular sales and gross profit before returns, excluding one-off sales. Supplier and group follow the published catalogue. A dash indicates missing coverage."
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Period totals use the last closing balance, the mean of monthly average investments, and the sum of turnover and gross profit. Monthly average investment is the mean of opening and closing stock at cost."
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Selected period"
+msgstr ""

@@ -1,6 +1,7 @@
 <?php
 if (!defined('ABSPATH')) exit;
 require_once __DIR__ . '/analytics-period.php';
+require_once __DIR__ . '/monthly-investment.php';
 require_once __DIR__ . '/analytics-conditions.php';
 
 const LPS_PRODUCT_ANALYTICS_PAGE = 'lps-product-analytics';
@@ -23,7 +24,7 @@ add_action('admin_menu', function (): void {
 
 add_action('admin_enqueue_scripts', function (): void {
     $page = sanitize_key(wp_unslash($_GET['page'] ?? ''));
-    if ($page !== LPS_PRODUCT_ANALYTICS_PAGE) return;
+    if ($page !== LPS_PRODUCT_ANALYTICS_PAGE || ($_GET['view'] ?? '') === 'monthly-investment') return;
 
     $plugin_file = dirname(__DIR__) . '/lavka-price-sync.php';
     $css_path = dirname(__DIR__) . '/assets/product-analytics.css';
@@ -379,6 +380,7 @@ function lps_render_product_analytics_v4_page(): void {
                 <h1><?php echo esc_html__('Folio product analytics', 'lavka-price-sync'); ?></h1>
                 <p class="description"><?php echo esc_html__('Read-only multi-warehouse stock, movement and profitability analytics from active Folio snapshots.', 'lavka-price-sync'); ?></p>
             </div>
+            <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=' . LPS_PRODUCT_ANALYTICS_PAGE . '&view=monthly-investment')); ?>"><?php esc_html_e('Monthly inventory investment', 'lavka-price-sync'); ?></a>
             <div class="lps-pa-snapshot" id="lps-pa-snapshot"></div>
         </div>
 
@@ -561,6 +563,10 @@ function lps_render_product_analytics_v4_page(): void {
 
 function lps_render_product_analytics_page(): void {
     if (!current_user_can(LPS_CAP)) return;
+    if (($_GET['view'] ?? '') === 'monthly-investment') {
+        lps_render_monthly_investment();
+        return;
+    }
     lps_render_product_analytics_v4_page();
     return;
     ?>
