@@ -7124,3 +7124,7 @@ msgstr ""
 #: inc/monthly-investment.php
 msgid "Selected period"
 msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Selected warehouses total"
+msgstr ""

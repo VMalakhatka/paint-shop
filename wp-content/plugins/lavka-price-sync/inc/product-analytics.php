@@ -24,7 +24,14 @@ add_action('admin_menu', function (): void {
 
 add_action('admin_enqueue_scripts', function (): void {
     $page = sanitize_key(wp_unslash($_GET['page'] ?? ''));
-    if ($page !== LPS_PRODUCT_ANALYTICS_PAGE || ($_GET['view'] ?? '') === 'monthly-investment') return;
+    if ($page !== LPS_PRODUCT_ANALYTICS_PAGE) return;
+    if (($_GET['view'] ?? '') === 'monthly-investment') {
+        lps_analytics_conditions_enqueue();
+        $asset = 'assets/monthly-investment.js';
+        wp_enqueue_script('lps-monthly-investment', plugins_url($asset, dirname(__DIR__) . '/lavka-price-sync.php'),
+            ['lps-analytics-conditions'], filemtime(dirname(__DIR__) . '/' . $asset), true);
+        return;
+    }
 
     $plugin_file = dirname(__DIR__) . '/lavka-price-sync.php';
     $css_path = dirname(__DIR__) . '/assets/product-analytics.css';

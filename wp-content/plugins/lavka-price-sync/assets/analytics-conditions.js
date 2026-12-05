@@ -4,7 +4,7 @@
     const t = key => text[key] || key;
     const copy = value => JSON.parse(JSON.stringify(value));
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
-    window.LPS_CONDITIONS = function (root, prefix, labels) {
+    window.LPS_CONDITIONS = function (root, prefix, labels, treeMount) {
         const as = prefix === 'lps-as', selectionAttr = as ? 'data-lps-as-selection' : 'data-lps-selection';
         const sectionAttr = as ? 'data-lps-as-section' : 'data-lps-section';
         const grid = root.querySelector('#' + prefix + '-product-filter-grid');
@@ -12,7 +12,8 @@
         box.innerHTML = '<h2>' + esc(t('title')) + '</h2><p>' + esc(t('rule')) + '</p><div class="lps-condition-set" aria-live="polite"></div>' +
             '<h3>' + esc(t('tree')) + '</h3><p class="lps-tree-warning"></p><label>' + esc(t('search')) +
             '<input type="search" class="lps-tree-search"></label><div class="lps-group-tree"></div>';
-        grid.closest('details').before(box);
+        if (treeMount) treeMount.append(box);
+        else grid.closest('details').before(box);
         let filters = {product:{}, movement:{}}, paths = [], supported = false;
         const editing = new Set();
         const cards = () => [...root.querySelectorAll('[' + selectionAttr + ']')];

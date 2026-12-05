@@ -7343,3 +7343,7 @@ msgstr "За период показаны последний конечный �
 #: inc/monthly-investment.php
 msgid "Selected period"
 msgstr "За выбранный период"
+
+#: inc/monthly-investment.php
+msgid "Selected warehouses total"
+msgstr "Итого по выбранным складам"
