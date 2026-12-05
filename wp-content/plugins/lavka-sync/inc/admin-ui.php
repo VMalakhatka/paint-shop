@@ -1970,6 +1970,8 @@ add_action('lavka_auto_pull_all', function () {
 
     $lock_token = $lock['token'] ?? null;
 
+    $trace = new Lavka_Full_Stock_Trace();
+    try {
     $next = lavka_calc_next_ts($cfg, time());
 
     if ($next > 0) {
@@ -1977,19 +1979,14 @@ add_action('lavka_auto_pull_all', function () {
         wp_schedule_single_event($next, 'lavka_auto_pull_all');
     }
 
-    try {
-    $t0 = microtime(true);
-
     $batch = max(
         LAVKA_BATCH_MIN,
         min(LAVKA_BATCH_MAX, (int)$cfg['batch'])
     );
 
+    $trace->stage('COUNT_SKUS');
     $total = lavka_count_all_skus();
     $pages = (int)ceil($total / $batch);
-
-    $updated = 0;
-    $notFound = 0;
 
     $detUpdated = [];
     $detNotFound = [];
@@ -1998,6 +1995,7 @@ add_action('lavka_auto_pull_all', function () {
     $truncated = false;
 
     for ($page = 0; $page < $pages; $page++) {
+        $trace->page($page + 1, $pages);
         $skus = lavka_get_skus_slice(
             $page * $batch,
             $batch
@@ -2007,23 +2005,24 @@ add_action('lavka_auto_pull_all', function () {
             continue;
         }
 
+        $trace->stage('PREPARE_MAPPING');
         $res = lavka_sync_java_query_and_apply(
             $skus,
-            ['dry' => false]
+            ['dry' => false],
+            $trace
         );
         
         // Log after successful call and before error check
 
         if (empty($res['ok'])) {
-
+            $trace->pageFailed($res['diagnostic'] ?? 'PAGE_ERROR');
             unset($skus);
             unset($res);
             lavka_sync_release_memory();
             continue;
         }
 
-        $updated += (int)($res['processed'] ?? 0);
-        $notFound += (int)($res['not_found'] ?? 0);
+        $trace->pageDone((int)($res['processed'] ?? 0), (int)($res['not_found'] ?? 0));
 
         $updatedRows = [];
         $notFoundRows = [];
@@ -2096,31 +2095,20 @@ add_action('lavka_auto_pull_all', function () {
         lavka_sync_release_memory();
     }
 
-    $durationMs = (int)round(
-        (microtime(true) - $t0) * 1000
-    );
-
-    $logId = lavka_log_write([
-        'action'      => 'auto_pull_all',
-        'supplier'    => '',
-        'stock_id'    => 0,
-        'dry'         => 0,
-        'updated'     => $updated,
-        'not_found'   => $notFound,
-        'duration_ms' => $durationMs,
-        'status'      => 'OK',
-        'message'     => sprintf(
-            'Auto paged pull completed (batch=%d, pages=%d)',
+    $trace->finish(sprintf(
+            'Auto paged pull finished (batch=%d, pages=%d)',
             $batch,
             $pages
         ),
-        'errors'      => wp_json_encode([
+        (string)wp_json_encode([
             'updated'   => $detUpdated,
             'not_found' => $detNotFound,
             'truncated' => $truncated ? 1 : 0,
-        ], JSON_UNESCAPED_UNICODE),
-        'user_id'     => 0,
-    ]);
+        ], JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) {
+        $trace->interrupt('PHP_EXCEPTION type=' . (new ReflectionClass($e))->getShortName()
+            . ' at=' . basename($e->getFile()) . ':' . $e->getLine());
+        throw $e;
     } finally {
         lavka_sync_lock_release($lock_token);
     }

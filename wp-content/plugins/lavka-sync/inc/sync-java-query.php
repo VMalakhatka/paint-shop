@@ -6,7 +6,7 @@ if (!defined('ABSPATH')) exit;
  *   { skus: [...], locations: [{id: <term_id>, codes: [..]}, ...] }
  * Затем POST к /admin/stock/stock/query и применение ответа к Woo.
  */
-function lavka_sync_java_query_and_apply(array $skus, array $opts = []): array {
+function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_Full_Stock_Trace $trace = null): array {
     $o = lavka_sync_get_options();
 
      static $cache_logged = false;
@@ -24,7 +24,7 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = []): array {
     }, $skus))));
 
     if (!$skus) {
-        return ['ok'=>false, 'error'=>'Empty SKUs list'];
+        return ['ok'=>false, 'error'=>'Empty SKUs list', 'diagnostic'=>'EMPTY_SKUS'];
     }
 
 // берём мэппинг и ГОТОВИМ locations
@@ -41,7 +41,7 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = []): array {
         }
     }
     if (!$locations) {
-        return ['ok'=>false, 'error'=>'No locations mapping available'];
+        return ['ok'=>false, 'error'=>'No locations mapping available', 'diagnostic'=>'NO_LOCATIONS'];
     }
 
     // 3) Флаги записи
@@ -66,6 +66,7 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = []): array {
     ];
     lavka_sync_debug_log('[lavka] stock query payload: '.wp_json_encode($payload));
 
+    if ($trace) $trace->stage('JAVA_STOCK_QUERY');
     $resp = wp_remote_post($url, [
         'timeout' => 160,
         'headers' => [
@@ -77,7 +78,9 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = []): array {
     ]);
 
     if (is_wp_error($resp)) {
-        return ['ok'=>false, 'error'=>$resp->get_error_message()];
+        $error = $resp->get_error_message();
+        $kind = preg_match('/cURL error (\d{1,3})\b/i', $error, $m) ? 'JAVA_CURL_' . $m[1] : 'JAVA_TRANSPORT';
+        return ['ok'=>false, 'error'=>$error, 'diagnostic'=>$kind];
     }
     $code = wp_remote_retrieve_response_code($resp);
 
@@ -88,14 +91,15 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = []): array {
     if (json_last_error() !== JSON_ERROR_NONE) {
         return [
             'ok'    => false,
-            'error' => 'JSON decode error: '.json_last_error_msg()
+            'error' => 'JSON decode error: '.json_last_error_msg(), 'diagnostic' => 'JAVA_JSON_HTTP_' . (int)$code
         ];
     }
     if ($code < 200 || $code >= 300) {
-        return ['ok'=>false, 'error'=>"Java status $code", 'body'=>$body];
+        return ['ok'=>false, 'error'=>"Java status $code", 'body'=>$body, 'diagnostic'=>'JAVA_HTTP_' . (int)$code];
     }
 
     // 5) Применяем к Woo
+    if ($trace) $trace->stage('APPLY_WOO_STOCK');
     $items = (array)($body['items'] ?? []);
 
     $results = [];
@@ -114,11 +118,13 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = []): array {
 
         if ($sku && $lines) {
 
+            if ($trace) $trace->applying($sku);
             $res = lavka_write_stock_for_sku(
                 $sku,
                 $lines,
                 $flags
             );
+            if ($trace) $trace->applying('');
 
             $results[] = $res;
 

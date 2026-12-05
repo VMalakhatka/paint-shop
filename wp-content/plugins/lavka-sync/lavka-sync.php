@@ -2,14 +2,14 @@
     /**
      * Plugin Name: Lavka Sync
      * Description:Provides buttons and settings to synchronize with the Java service and exposes a REST API.
-     * Version: 0.2.0
+     * Version: 0.2.1
      * Text Domain: lavka-sync
      * Domain Path: /languages
      */
 
     if (!defined('ABSPATH')) exit;
 
-    define('LAVKA_SYNC_VER', '0.2.0');
+    define('LAVKA_SYNC_VER', '0.2.1');
     define('LAVKA_SYNC_DIR', plugin_dir_path(__FILE__));
     define('LAVKA_SYNC_URL', plugin_dir_url(__FILE__));
     define('LAVKA_SYNC_INC', LAVKA_SYNC_DIR . 'inc');
@@ -31,7 +31,7 @@
     });
 
     /** загрузка модулей */
-    foreach (['core.php', 'admin-ui.php', 'lavka-logs-csv.php' ,'rest-api.php'
+    foreach (['core.php', 'full-stock-trace.php', 'admin-ui.php', 'lavka-logs-csv.php' ,'rest-api.php'
         , 'warehouse-map.php', 'sync-java-query.php', 'sync.php'] as $f) {
         $p = LAVKA_SYNC_INC . '/' . $f;
         if (file_exists($p)) {

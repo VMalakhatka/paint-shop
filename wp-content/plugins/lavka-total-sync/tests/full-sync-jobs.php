@@ -122,7 +122,12 @@ $bad=status_response('COMPLETED',true); $bad['data']['limit']=1; $http=[$bad]; l
 check(lavka_ecosystem_lock_get()!==null,'Different payload completion released lock');
 $bad=status_response('COMPLETED','true'); $http=[$bad]; lts_full_job_tick();
 check(lavka_ecosystem_lock_get()!==null,'Non-boolean proof released lock');
-$http=[status_response('COMPLETED_WITH_ERRORS',true)]; lts_full_job_tick();
+$failure=status_response('COMPLETED_WITH_ERRORS',true);
+$failure['data']['error']='CHUNK_READ_OR_PREPARATION_FAILED';
+$detail='chunk=24 after=DR-DU425R stage=READ_WOO_SKU_ALIASES SQLSTATE=HY000 vendorCode=1270';
+$failure['data']['errors']=[$detail]; $failure['data']['errorCount']=1;
+$http=[$failure]; lts_full_job_tick();
+check(end($logs)[2]['ctx']['errors']===[$detail],'Terminal diagnostic missing from Total Sync log details');
 check(lavka_ecosystem_lock_get()===null,'Known terminal errors blocked future jobs');
 check(!str_contains(json_encode($logs), 'lock_token'),'Lock token exposed in task logs');
 
