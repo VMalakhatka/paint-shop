@@ -240,6 +240,7 @@ function lps_render_monthly_investment(): void {
         <p><?php esc_html_e('UAH. Regular sales and gross profit before returns, excluding one-off sales. Supplier and group follow the published catalogue. A dash indicates missing coverage.', 'lavka-price-sync'); ?></p>
         <p><?php esc_html_e('Period totals use the last closing balance, the mean of monthly average investments, and the sum of turnover and gross profit. Monthly average investment is the mean of opening and closing stock at cost.', 'lavka-price-sync'); ?></p>
         <?php [$grid, $summary] = lps_investment_grid($from, $to, $data, $warehouse_ids); ?>
+        <?php lps_investment_export_button(compact('from', 'to', 'supplier', 'rules', 'warehouses', 'metrics', 'grid', 'summary')); ?>
         <div style="overflow-x:auto"><table class="widefat striped" style="width:max-content;min-width:100%"><thead>
         <tr><th rowspan="2"><?php esc_html_e('Month', 'lavka-price-sync'); ?></th>
         <?php foreach ($metrics as $label): ?><th scope="colgroup" colspan="<?php echo count($warehouses); ?>" style="text-align:center"><?php echo esc_html($label); ?></th><?php endforeach; ?></tr>

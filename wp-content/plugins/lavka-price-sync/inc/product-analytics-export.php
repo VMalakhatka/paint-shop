@@ -214,7 +214,7 @@ function lps_product_analytics_export_csv(array $columns, array $rows, string $f
     exit;
 }
 
-function lps_product_analytics_export_xlsx_sheet($sheet, array $columns, array $rows): void {
+function lps_product_analytics_export_xlsx_sheet($sheet, array $columns, array $rows, bool $omit_missing_values = false): void {
     foreach ($columns as $index => $column) {
         $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($index + 1) . '1';
         $sheet->setCellValueExplicit($cell, (string)$column['label'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
@@ -223,6 +223,7 @@ function lps_product_analytics_export_xlsx_sheet($sheet, array $columns, array $
         $excel_row = $index + 2;
         foreach ($columns as $column_index => $column) {
             $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($column_index + 1) . $excel_row;
+            if ($omit_missing_values && !isset($row[$column['key']])) continue;
             $value = $row[$column['key']] ?? '';
             if (in_array($column['key'], ['sku', 'gtin', 'supplierArticle'], true)) {
                 $sheet->setCellValueExplicit($cell, (string)$value, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
@@ -294,6 +295,10 @@ function lps_product_analytics_export_xlsx_workbook(array $columns, array $rows,
 
 function lps_product_analytics_export_xlsx(array $columns, array $rows, array $metadata, string $filename, array $detail_sheets = [], string $title = ''): void {
     $spreadsheet = lps_product_analytics_export_xlsx_workbook($columns, $rows, $metadata, $detail_sheets, $title);
+    lps_product_analytics_send_xlsx($spreadsheet, $filename);
+}
+
+function lps_product_analytics_send_xlsx($spreadsheet, string $filename): void {
     while (ob_get_level()) ob_end_clean();
     nocache_headers();
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
