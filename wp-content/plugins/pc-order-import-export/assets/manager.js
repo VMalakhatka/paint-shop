@@ -106,7 +106,7 @@
         return json.data;
     }
     const progress = root.querySelector('[data-quick-progress]');
-    if (progress && progress.querySelector('[data-quick-active]')) {
+    if (progress) {
         const feedback = root.querySelector('[data-quick-feedback]');
         let timer;
         let forceInFlight = false;
@@ -139,7 +139,7 @@
             }
             const run = progress.querySelector('[data-quick-run]');
             if (run) run.disabled = forceInFlight;
-            return run?.dataset.quickRun;
+            return run && !run.hasAttribute('data-quick-retry') ? run.dataset.quickRun : '';
         }
         async function poll() {
             const current = ++generation;
@@ -167,6 +167,7 @@
                     const data = await request('quick_run', step);
                     ++generation;
                     const next = show(data);
+                    schedule();
                     if (!data.processed || next === step) {
                         feedback.textContent = progress.querySelector('[data-quick-active]') ? pcoeManager.quickWait : '';
                         break;
@@ -176,6 +177,7 @@
                 }
             } catch (error) {
                 feedback.textContent = error.message || pcoeManager.error;
+                await poll();
             } finally {
                 forceInFlight = false;
                 const run = progress.querySelector('[data-quick-run]');

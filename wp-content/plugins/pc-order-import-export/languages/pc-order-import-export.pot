@@ -5041,3 +5041,15 @@ msgstr ""
 #: inc/ManagerOrderFlow.php
 msgid "The linked Folio account changed. Check its number, warehouse and accounting status before creating reserved orders."
 msgstr ""
+
+#: inc/ManagerQuickOrder.php
+msgid "Folio rolled back this attempt after a database lock conflict. Retry to check current stock and create orders using the saved warehouses."
+msgstr ""
+
+#: inc/ManagerQuickOrder.php
+msgid "Customer confirmation emails are enabled for this order."
+msgstr ""
+
+#: inc/ManagerQuickOrder.php
+msgid "Retry order creation now"
+msgstr ""

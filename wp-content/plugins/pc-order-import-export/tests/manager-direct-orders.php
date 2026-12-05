@@ -219,6 +219,51 @@ try {
     $check(!$draft->get_meta(DirectQuick::META) && isset($draft->get_meta(DirectQuick::HISTORY)[$job['key']]) && $direct_ids()===$before_ids,'Returning archives failed direct check without manufacturing or deleting Woo records');
     $preview_failure=false;
 
+    // A real Java deadlock envelope can be present in a job saved by an earlier release.
+    $draft = $customer_source();
+    $written = $writes;
+    $sent = count($test_mails);
+    $failure = ['status'=>503,'error'=>'Service Unavailable','title'=>'Database error',
+        'reqId'=>wp_generate_uuid4(),'path'=>'/admin/folio/manager-order-accounts/v2',
+        'reason'=>'SQLException','message'=>'Transaction (Process ID 42) was deadlocked on lock resources with another process and has been chosen as the deadlock victim. Rerun the transaction.'];
+    $reject_write = static function($response, $args, $url) use ($failure) {
+        if (!str_ends_with($url,$failure['path'])) return $response;
+        $body = json_decode($args['body'], true);
+        return $body['order']['preview_only'] ? $response : ['response'=>['code'=>503], 'headers'=>[], 'body'=>wp_json_encode($failure)];
+    };
+    add_filter('pre_http_request', $reject_write, PHP_INT_MAX, 3);
+    try {
+        DirectQuick::start($draft,$user,$direct_input($draft,['auxiliary'=>[903],'send_confirmation'=>'1']));
+        DirectQuick::run($draft->get_id());
+    } finally { remove_filter('pre_http_request', $reject_write, PHP_INT_MAX); }
+    $failed = $direct_job($draft->get_id());
+    $key = $failed['key'];
+    $step = 'retry-'.$failure['reqId'];
+    $check($failed['status']==='review' && $failed['step']==='documents' && count($test_mails)===$sent
+        && str_contains(DirectQuick::progress($draft,$key)['html'], 'data-quick-run="'.$step.'"'), 'Manager can see and deliberately retry a confirmed rollback on the original draft');
+    $evidence = new ReflectionMethod(DirectQuick::class, 'rolled_back_request');
+    foreach ([['observed_response'=>[]],['response'=>['documents'=>[1]]],['slots'=>[1=>'creating']],['children'=>[1]],
+        ['observed_response'=>array_merge($failure,['message'=>'Request timed out'])],
+        ['observed_response'=>array_merge($failure,['path'=>'/ref/warehouses'])]] as $change) {
+        $check($evidence->invoke(null,$draft,$change+$failed)==='', 'Unknown, contradictory or partial writes do not enable retry');
+    }
+    wp_set_current_user($user->ID);
+    try { $expect_error(fn()=>$expedite($draft,$key,$step)); } finally { wp_set_current_user($manager_id); }
+    $check(!$expedite($draft,$key,'retry-'.wp_generate_uuid4())['processed'] && $writes===$written+1,
+        'A stale attempt cannot retry a newer rollback');
+    $check($expedite($draft,$key,$step)['processed'], 'Explicit manager click resumes the existing operation');
+    $resumed = $direct_job($draft->get_id());
+    $check($resumed['rolled_back_writes'][$failure['reqId']]['response']===$failed['observed_response'] && $resumed['status']==='queued'
+        && $resumed['send']===$failed['send'] && $resumed['preference']===$failed['preference'] && $resumed['key']===$key
+        && $resumed['source_customer_account']===$failed['source_customer_account'], 'Rollback is journaled with original source, allocation, email choice and Folio operation key');
+    $check(!$expedite($draft,$key,$step)['processed'], 'Double-click cannot schedule a second retry');
+    $check($expedite($draft,$key,'queued')['processed'], 'Expedited retry runs without waiting for the general queue');
+    $resumed = $direct_job($draft->get_id());
+    $check($resumed['status']==='approvals' && count($direct_children($resumed))===1 && $writes===$written+2
+        && $resumed['response']['documents'][0]['source_external_request_id']===$key.':wh:901', 'One reserved order after rollback uses the same accounting key');
+    $check($expedite($draft,$key,'approvals-0')['processed'] && count($test_mails)===$sent+1
+        && !$expedite($draft,$key,$step)['processed'], 'Client receives the selected confirmation only once');
+
     // Unknown accounting write is never reinterpreted as a preflight failure.
     $draft=$direct_fixture();$http_failure=true;$before_ids=$direct_ids();$written=$writes;$sent=count($test_mails);
     DirectQuick::start($draft,$user,$direct_input($draft,['send_confirmation'=>'1']));DirectQuick::run($draft->get_id());

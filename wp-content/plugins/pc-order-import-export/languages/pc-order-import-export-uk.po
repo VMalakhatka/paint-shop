@@ -5235,3 +5235,15 @@ msgstr "Самі фото перевищують ліміт вкладення 8
 #: inc/ManagerOrderFlow.php
 msgid "The linked Folio account changed. Check its number, warehouse and accounting status before creating reserved orders."
 msgstr "Прив’язаний рахунок ФОЛІО змінився. Перед резервуванням звірте його номер, склад та ознаку обліку."
+
+#: inc/ManagerQuickOrder.php
+msgid "Folio rolled back this attempt after a database lock conflict. Retry to check current stock and create orders using the saved warehouses."
+msgstr "ФОЛІО скасувало цю спробу через конфлікт блокувань у базі. Повторіть оформлення, щоб перевірити поточні залишки та створити замовлення за вибраними складами."
+
+#: inc/ManagerQuickOrder.php
+msgid "Customer confirmation emails are enabled for this order."
+msgstr "Для цього замовлення вибрано надсилання запитів на підтвердження клієнту електронною поштою."
+
+#: inc/ManagerQuickOrder.php
+msgid "Retry order creation now"
+msgstr "Повторити оформлення зараз"

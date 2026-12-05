@@ -266,11 +266,57 @@ final class ManagerQuickOrder {
         return ['html'=>ob_get_clean()];
     }
 
-    /** Called under the same source order lock as the background worker. Run only an existing pending action. */
+    /** Both order-account endpoints wrap their whole write in a single Folio transaction. */
+    private static function rolled_back_request(\WC_Order $source, array $job): string {
+        if (($job['flow'] ?? '') !== ManagerDraftOrders::FLOW || ($job['status'] ?? '') !== 'review'
+            || ($job['step'] ?? '') !== 'documents' || empty($job['write_started_at'])
+            || !$source->has_status('pc-draft') || $source->get_parent_id() || $source->get_meta('_pcoe_execution_source_id')) return '';
+        foreach (['work_order','response','children','slots','orders','approvals'] as $field) {
+            if (!empty($job[$field])) return '';
+        }
+        $payload = $job['payload'] ?? [];
+        if (($payload['folio_account_header']['externalRequestId'] ?? '') !== $job['key']
+            || (int)($payload['woo_order']['id'] ?? 0) !== $source->get_id()) return '';
+
+        // Existing jobs contain the Java Database error envelope and the SQL Server 1205 message.
+        $reply = $job['observed_response'] ?? [];
+        $request = $reply['reqId'] ?? '';
+        $path = empty($payload['manager_stock_pool']) ? '/admin/folio/order-accounts' : '/admin/folio/manager-order-accounts/v2';
+        if (($reply['path'] ?? '') !== $path || ($reply['status'] ?? null) !== 503 || ($reply['title'] ?? '') !== 'Database error'
+            || isset($reply['ok']) || !is_string($request) || !wp_is_uuid($request) || isset($job['rolled_back_writes'][$request]) || !empty($reply['documents'])
+            || !preg_match('/\ATransaction \(Process ID [0-9]+\) was deadlocked on [a-z |]+ resources with another process and has been chosen as the deadlock victim\. Rerun the transaction\.\z/i', (string)($reply['message'] ?? ''))) return '';
+        if ($source->get_meta('_pcoe_execution_children') || $source->get_meta('_folio_child_order_ids')
+            || wc_get_orders(['parent'=>$source->get_id(), 'limit'=>1, 'return'=>'ids'])) return '';
+        return $request;
+    }
+
+    /** Called under the source lock. Store the rollback and queue the same operation as one state change. */
+    private static function retry_rolled_back(\WC_Order $source, array $job, string $request): void {
+        if (ManagerWorkspace::revision($source) !== $job['revision'] || OrderExecution::context($source) !== $job['folio']) OrderExecution::fail();
+        $job['rolled_back_writes'][$request] = [
+            'started_at'=>$job['started_at'], 'write_started_at'=>$job['write_started_at'], 'response'=>$job['observed_response'],
+            'actor'=>$job['actor'], 'retried_by'=>get_current_user_id(), 'retried_at'=>gmdate('c'),
+        ];
+        unset($job['write_started_at'], $job['observed_response'], $job['error'], $job['step']);
+        $job['status'] = 'queued';
+        $job['started_at'] = gmdate('c');
+        $job['actor'] = get_current_user_id();
+        // Queue before saving: if enqueue fails, the manager can still retry the recorded rollback.
+        self::enqueue($source->get_id());
+        self::save($source, $job);
+    }
+
+    /** Called under the same source order lock as the background worker. */
     public static function expedite(\WC_Order $source,string $key,string $step): array {
         $job=self::checked_job($source,$key);
         $advanced=false;
-        if ($step!=='' && self::runnable_step($job)===$step) {
+        if (str_starts_with($step, 'retry-')) {
+            $request = self::rolled_back_request($source, $job);
+            if ($request !== '' && $step === 'retry-'.$request) {
+                self::retry_rolled_back($source, $job, $request);
+                $advanced = true;
+            }
+        } elseif ($step!=='' && self::runnable_step($job)===$step) {
             $ids=as_get_scheduled_actions(['hook'=>self::JOB,'group'=>self::GROUP,'args'=>[$source->get_id()],
                 'status'=>\ActionScheduler_Store::STATUS_PENDING,'claimed'=>false,'per_page'=>1], 'ids');
             if ($ids) {
@@ -304,7 +350,12 @@ final class ManagerQuickOrder {
         if (!empty($job['work_order']) && !$settings_available) echo '<p><a class="button" href="'.esc_url(ManagerWorkspace::url($order->get_customer_id(),$job['work_order'])).'">'.esc_html__('Open created orders and Folio documents','pc-order-import-export').'</a></p>';
         if (($job['flow']??'')===ManagerDraftOrders::FLOW) ManagerDraftOrders::render($order,$job);
         echo '<p>'.esc_html(sprintf(__('Operation ID: %s','pc-order-import-export'),$job['key'])).'</p>';
-        if (!empty($job['error'])) echo '<p>'.esc_html($job['error']).'</p>';
+        $rollback = self::rolled_back_request($order, $job);
+        if ($rollback !== '') {
+            echo '<p>'.esc_html__('Folio rolled back this attempt after a database lock conflict. Retry to check current stock and create orders using the saved warehouses.', 'pc-order-import-export').'</p>';
+            if (!empty($job['send'])) echo '<p>'.esc_html__('Customer confirmation emails are enabled for this order.', 'pc-order-import-export').'</p>';
+            echo '<button type="button" class="button button-primary" data-quick-retry data-quick-run="retry-'.esc_attr($rollback).'">'.esc_html__('Retry order creation now', 'pc-order-import-export').'</button>';
+        } elseif (!empty($job['error'])) echo '<p>'.esc_html($job['error']).'</p>';
         if ($settings_available) {
             echo '<p>'.esc_html__('The preliminary check stopped before document creation. Return to settings to select warehouses again. This does not create orders, reserve goods or send emails. The stopped attempt stays in history.','pc-order-import-export').'</p><form data-pcoe-manager>';
             foreach (['operation'=>'quick_settings','customer_id'=>$order->get_customer_id(),'order_id'=>$order->get_id(),'operation_key'=>$job['key'],'revision'=>ManagerWorkspace::revision($order)] as $k=>$v) echo '<input type="hidden" name="'.esc_attr($k).'" value="'.esc_attr($v).'">';
