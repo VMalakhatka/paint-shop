@@ -94,6 +94,65 @@ try {
     $check($job['status']==='complete' && count($children)===1 && empty($job['work_order']),'Ordinary non-accounting source can create direct reserved orders without copying');
     $check($direct_snapshot(wc_get_order($source->get_id()))===$before,'Existing non-accounting source document and original journal are preserved');
 
+    // Exercise the customer save path, which has no manager-command journal.
+    $customer_source = static function () use ($direct_fixture, $non_order, &$test_docs) {
+        $draft = $direct_fixture();
+        $result = pc_folio_get_order_documents_result($non_order);
+        $result['woo_order_id'] = $draft->get_id();
+        $doc = &$result['documents'][0];
+        $id = 810000 + $draft->get_id();
+        $doc['document_id'] = $id;
+        $doc['document_number'] = (string)$id;
+        $test_docs[$id] = ['documentId'=>$id, 'documentNumber'=>(string)$id, 'documentType'=>'ACCOUNT',
+            'accounted'=>false, 'warehouseId'=>$doc['folio_warehouse_id'], 'additionalInfo'=>'Черновик Int '.$draft->get_id(),
+            'items'=>$doc['items'], 'totalAmount'=>array_sum(array_column($doc['items'], 'amount'))];
+        (new ReflectionMethod(\PaintCore\PCOE\DraftFolioWorkflow::class, 'save_response'))->invoke(
+            null, $draft, $result, [], $doc['folio_warehouse_id'], 'whole_draft'
+        );
+        return wc_get_order($draft->get_id());
+    };
+    $GLOBALS['PC_ALLOW_STOCK_WRITE'] = true;
+    foreach ($terms as $tid) update_post_meta($product->get_id(), '_stock_at_'.$tid, '10');
+    unset($GLOBALS['PC_ALLOW_STOCK_WRITE']);
+    $draft = $customer_source();
+    $before = $direct_snapshot($draft);
+    $input = $direct_input($draft, ['warehouse_mode'=>'auto']);
+    $check(DirectQuick::eligible($draft) && !DirectWorkspace::editable($draft), 'A customer-saved account allows allocation but keeps the source locked');
+    $written = $writes;
+    $preview = DirectQuick::preview($draft, $user, $input);
+    $check(!empty($preview['quick_preview_html']) && $written === $writes, 'Customer source supports read-only manager preview');
+    DirectQuick::start($draft, $user, $input);
+    DirectQuick::run($draft->get_id());
+    $job = $direct_job($draft->get_id());
+    $children = $direct_children($job);
+    $check($job['status'] === 'complete' && count($children) === 2 && $writes === $written + 1, 'Automatic allocation per warehouse: '.wp_json_encode([$job['status'],count($children),$writes-$written,$job['error']??'']));
+    $check($direct_snapshot(wc_get_order($draft->get_id())) === $before, 'The customer-created non-accounting account stays linked to the source draft');
+    foreach ($children as $id) {
+        $child = wc_get_order($id);
+        $check($child->get_parent_id() === $draft->get_id() && $child->has_status('processing')
+            && $child->get_meta('_folio_document_id') !== $draft->get_meta('_folio_document_id'), 'New reservations have their own documents and share the original source');
+    }
+
+    $draft = $customer_source();
+    $doc_id = (int)$draft->get_meta('_folio_document_id');
+    $input = $direct_input($draft);
+    $written = $writes;
+    $test_docs[$doc_id]['additionalInfo'] = 'ПРД Int '.$draft->get_id();
+    $expect_error(fn()=>DirectQuick::preview($draft, $user, $input));
+    $test_docs[$doc_id]['additionalInfo'] = 'Черновик';
+    DirectQuick::start($draft, $user, $input);
+    $test_docs[$doc_id]['accounted'] = true;
+    DirectQuick::run($draft->get_id());
+    $job = $direct_job($draft->get_id());
+    $check($job['status'] === 'review' && empty($job['write_started_at']) && !$direct_children($job)
+        && $writes === $written, 'Reclassification in Folio before execution stops the job before any reservation');
+    $draft->delete_meta_data(DirectQuick::META);
+    $draft->update_meta_data('_pcoe_folio_non_accounting_mode', 'partial_to_cart');
+    $check(!DirectQuick::eligible($draft), 'A partial cart transfer is never replayed as a whole customer draft');
+    $draft->update_meta_data('_pcoe_folio_non_accounting_mode', 'whole_draft');
+    $draft->update_meta_data('_folio_document_id', $doc_id + 1);
+    $check(!DirectQuick::eligible($draft), 'A mismatched primary document cannot enable conversion');
+
     // Ready, waiting-transfer and shortage results are distinct and all attach directly to the source.
     $draft=$direct_fixture();$with_shortage=true;$with_waiting=true;$before_ids=$direct_ids();$sent=count($test_mails);$written=$writes;
     DirectQuick::start($draft,$user,$direct_input($draft,['auxiliary'=>[903],'send_confirmation'=>'1']));

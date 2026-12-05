@@ -100,6 +100,8 @@ final class ManagerQuickOrder {
         $job=['key'=>wp_generate_uuid4(),'flow'=>ManagerDraftOrders::FLOW,'status'=>'queued','actor'=>get_current_user_id(),'customer'=>$user->ID,
             'folio'=>OrderExecution::context($order),'revision'=>ManagerWorkspace::revision($order),'pool'=>$pool,
             'preference'=>$preference,'send'=>!empty($input['send_confirmation']),'work_order'=>0,'orders'=>[],'approvals'=>[],'cursor'=>0,'started_at'=>gmdate('c')];
+        $account=ManagerOrderFlow::customer_draft_account($order);
+        if ($account) $job['source_customer_account']=$account;
         if (!$job['folio']) self::fail();
         self::save($order,$job); self::enqueue($order->get_id());
         return ['url'=>ManagerWorkspace::url($user->ID,$order->get_id()).'#pcoe-quick-order'];
@@ -225,6 +227,8 @@ final class ManagerQuickOrder {
         if (!current_user_can('manage_woocommerce') || $order->get_customer_id()!==$user->ID || !self::eligible($order)
             || $order->get_meta(self::META) || !hash_equals(ManagerWorkspace::revision($order),(string)($input['revision']??''))) self::fail();
         if (DraftPurpose::current($order)==='preorder' && pc_folio_order_has_saved_documents($order)) self::fail();
+        $account=ManagerOrderFlow::customer_draft_account($order);
+        if ($account) ManagerOrderFlow::verify_customer_draft_account($order,$account);
         $preference=self::preferences($input);
         $response=ManagerWorkspace::send(ManagerWorkspace::payload($order,$user,'accounts',$preference,wp_generate_uuid4()),true);
         ob_start(); ManagerWorkspace::documents_table($response); $html=ob_get_clean();

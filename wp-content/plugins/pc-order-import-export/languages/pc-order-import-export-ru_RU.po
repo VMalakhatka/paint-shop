@@ -2374,20 +2374,12 @@ msgid "No quantities are available for reservation. Customer order creation is u
 msgstr "Нет доступного количества для резервирования. Оформление заказа недоступно: проверьте остатки или измените группу складов и повторите просмотр."
 
 #: inc/ManagerOrderFlow.php inc/manager-view.php inc/ManagerWorkspace.php
-msgid "Only a non-accounting document was saved. To place a customer order with stock reservation, prepare a new draft using the button above. The saved Folio document and this operation remain unchanged."
-msgstr "Сохранён только неучитываемый документ. Чтобы оформить заказ клиента с резервом товара, подготовьте новый черновик кнопкой выше. Сохранённый документ ФОЛИО и эта операция останутся без изменений."
-
-#: inc/ManagerOrderFlow.php inc/manager-view.php inc/ManagerWorkspace.php
 msgid "Open each reserved order to request customer confirmation. The customer chooses delivery and payment preferences in that confirmation; nothing is sent automatically here."
 msgstr "Откройте каждый заказ с резервом, чтобы запросить подтверждение клиента. При подтверждении клиент выбирает пожелания по доставке и оплате; здесь ничего не отправляется автоматически."
 
 #: inc/ManagerOrderFlow.php inc/manager-view.php inc/ManagerWorkspace.php
 msgid "Place customer order from this draft"
 msgstr "Оформить заказ клиента из этого черновика"
-
-#: inc/ManagerOrderFlow.php inc/manager-view.php inc/ManagerWorkspace.php
-msgid "Prepare customer order in a new draft"
-msgstr "Подготовить заказ клиента в новом черновике"
 
 #: inc/ManagerOrderFlow.php inc/manager-view.php inc/ManagerWorkspace.php
 msgid "Prepare the available quantities as Woo orders with accounting Folio accounts and reservation, then request customer confirmation. Shortages are shown separately."
@@ -5237,3 +5229,7 @@ msgstr "Пока готовятся фото, проверьте количес�
 #: inc/BroadcastPricing.php
 msgid "The photos alone exceed the 8 MB attachment limit. Narrow the offer by SKU or use a standard price list."
 msgstr "Одни фотографии превышают лимит вложения 8 МБ. Сузьте предложение по артикулам или выберите стандартный прайс."
+
+#: inc/ManagerOrderFlow.php
+msgid "The linked Folio account changed. Check its number, warehouse and accounting status before creating reserved orders."
+msgstr "Привязанный счёт ФОЛІО изменился. Перед резервированием сверьте его номер, склад и признак учёта."

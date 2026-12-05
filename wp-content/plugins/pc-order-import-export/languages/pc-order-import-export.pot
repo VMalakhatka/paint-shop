@@ -2178,19 +2178,11 @@ msgid "No quantities are available for reservation. Customer order creation is u
 msgstr ""
 
 #: inc/ManagerOrderFlow.php inc/manager-view.php inc/ManagerWorkspace.php
-msgid "Only a non-accounting document was saved. To place a customer order with stock reservation, prepare a new draft using the button above. The saved Folio document and this operation remain unchanged."
-msgstr ""
-
-#: inc/ManagerOrderFlow.php inc/manager-view.php inc/ManagerWorkspace.php
 msgid "Open each reserved order to request customer confirmation. The customer chooses delivery and payment preferences in that confirmation; nothing is sent automatically here."
 msgstr ""
 
 #: inc/ManagerOrderFlow.php inc/manager-view.php inc/ManagerWorkspace.php
 msgid "Place customer order from this draft"
-msgstr ""
-
-#: inc/ManagerOrderFlow.php inc/manager-view.php inc/ManagerWorkspace.php
-msgid "Prepare customer order in a new draft"
 msgstr ""
 
 #: inc/ManagerOrderFlow.php inc/manager-view.php inc/ManagerWorkspace.php
@@ -5044,4 +5036,8 @@ msgstr ""
 
 #: inc/BroadcastPricing.php
 msgid "The photos alone exceed the 8 MB attachment limit. Narrow the offer by SKU or use a standard price list."
+msgstr ""
+
+#: inc/ManagerOrderFlow.php
+msgid "The linked Folio account changed. Check its number, warehouse and accounting status before creating reserved orders."
 msgstr ""

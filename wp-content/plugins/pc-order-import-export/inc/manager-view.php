@@ -130,7 +130,6 @@ $list = wc_get_orders(['customer_id' => $customer_id, 'limit' => 25, 'page' => $
 <?php else:
 $editable = ManagerWorkspace::editable($order);
 $command = ManagerWorkspace::command($order);
-$non_accounting_only = ManagerOrderFlow::non_accounting_only($order);
 
 ?>
 <?php if (ManagerQuickOrder::eligible($order) && $context): ?><p class="pcoe-actions"><a class="button button-primary" href="#pcoe-place-order"><?php esc_html_e('Go to order preparation','pc-order-import-export'); ?></a></p><?php endif; ?>
@@ -140,8 +139,7 @@ $non_accounting_only = ManagerOrderFlow::non_accounting_only($order);
 <section class="pcoe-card"><h2><?php echo esc_html(sprintf(__('Order #%s', 'pc-order-import-export'), $order->get_order_number())); ?></h2>
 <div class="pcoe-actions"><a class="button" href="<?php echo esc_url($order->get_edit_order_url()); ?>"><?php esc_html_e('Open WooCommerce order', 'pc-order-import-export'); ?></a>
 <?php foreach (['csv' => 'CSV', 'xlsx' => 'Excel'] as $fmt => $label): ?><a class="button" href="<?php echo esc_url(add_query_arg(['action' => 'pcoe_export', 'type' => 'order', 'order_id' => $order->get_id(), 'fmt' => $fmt, '_wpnonce' => wp_create_nonce('pcoe_export')], admin_url('admin-ajax.php'))); ?>"><?php echo esc_html($label); ?></a><?php endforeach; ?>
-<form data-pcoe-manager><?php $form_fields('copy'); ?><button class="button"><?php echo esc_html($non_accounting_only ? __('Prepare customer order in a new draft','pc-order-import-export') : __('Copy to a new draft', 'pc-order-import-export')); ?></button></form></div>
-<?php if ($non_accounting_only): ?><p class="pcoe-warning"><?php esc_html_e('Only a non-accounting document was saved. To place a customer order with stock reservation, prepare a new draft using the button above. The saved Folio document and this operation remain unchanged.','pc-order-import-export'); ?></p><?php endif; ?>
+<form data-pcoe-manager><?php $form_fields('copy'); ?><button class="button"><?php esc_html_e('Copy to a new draft', 'pc-order-import-export'); ?></button></form></div>
 <?php if ($command): ?><p class="pcoe-warning"><?php echo esc_html(($command['status'] ?? '') === 'complete' ? __('Folio documents were created. This draft is locked against duplicate creation.', 'pc-order-import-export') : __('Operation needs review. Do not submit it again or create a replacement until its Folio result is checked.', 'pc-order-import-export')); ?></p>
 <p><?php esc_html_e('Operation ID:', 'pc-order-import-export'); ?> <code><?php echo esc_html($command['token'] ?? ''); ?></code></p><?php endif; ?>
 <form data-pcoe-manager><?php $form_fields('save'); ?>

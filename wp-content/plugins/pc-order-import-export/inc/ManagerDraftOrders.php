@@ -21,6 +21,7 @@ final class ManagerDraftOrders {
         $fresh=wc_get_order($source->get_id());$fresh->read_meta_data(true);
         if (!hash_equals($job['revision'],ManagerWorkspace::revision($fresh)) || OrderExecution::context($fresh)!==$job['folio']
             || wp_json_encode($payload)!==wp_json_encode(ManagerWorkspace::payload($fresh,$user,'accounts',$job['preference'],$job['key']))) self::fail();
+        ManagerOrderFlow::verify_customer_draft_account($fresh, $job['source_customer_account'] ?? []);
         $job['payload']=$payload;$job['step']='documents';$job['write_started_at']=gmdate('c');
         ManagerQuickOrder::save($source,$job);
         $response=ManagerWorkspace::send($payload,false,static function(array $observed)use($source,&$job):void{
