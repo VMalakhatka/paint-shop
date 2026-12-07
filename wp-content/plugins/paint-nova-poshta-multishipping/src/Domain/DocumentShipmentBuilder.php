@@ -4,6 +4,8 @@ defined('ABSPATH') || exit;
 
 /** Quote saved documents without allocating today's stock or touching the cart. */
 final class DocumentShipmentBuilder {
+    private ?array $warehouseLocations = null;
+
     public function build(?\WC_Order $order, array $snapshot): array {
         $contents = [];
         if ($order) {
@@ -44,19 +46,10 @@ final class DocumentShipmentBuilder {
     }
 
     private function location(string $folio): int {
-        if ($folio === '') $this->fail();
-        $terms = get_terms(['taxonomy'=>'location', 'hide_empty'=>false]);
-        $matches = [];
-        if (!is_wp_error($terms)) foreach ($terms as $term) {
-            $ids = function_exists('lavka_get_location_folio_warehouses')
-                ? lavka_get_location_folio_warehouses($term->term_id)
-                : get_term_meta($term->term_id, 'lavka_folio_warehouses', true);
-            if (is_array($ids)) foreach ($ids as $row) {
-                if (is_array($row) && (string)($row['id'] ?? '') === $folio) { $matches[] = $term->term_id; break; }
-            }
-        }
-        if (count($matches) !== 1) $this->fail();
-        return (int)$matches[0];
+        $this->warehouseLocations ??= FolioWarehouseLocations::byWarehouse();
+        $location = $this->warehouseLocations[$folio] ?? 0;
+        if (!$location) $this->fail();
+        return $location;
     }
 
     private function fail(): never {

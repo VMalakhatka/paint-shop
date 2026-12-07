@@ -323,6 +323,7 @@ try {
         file_put_contents($dir.'/lifecycle-mobile.html',str_replace('max-width:1050px','max-width:390px',$page));
         restore_previous_locale();
     }
+    require __DIR__.'/split-shipment-cases.php';
     echo "Shipment lifecycle: {$checks} checks passed. All HTTP/mail intercepted; synthetic fixtures cleaned.\n";
 } finally {
     global $wpdb;

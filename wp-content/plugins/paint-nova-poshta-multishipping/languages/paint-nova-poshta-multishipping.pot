@@ -3358,3 +3358,23 @@ msgstr ""
 
 msgid "Nova Poshta rejected the recipient contact. The recipient record may already exist. The TTN request was not sent."
 msgstr ""
+
+#: src/Domain/SplitShipmentPlan.php
+msgid "Check the linked warehouse orders, their original items and the Folio warehouse mapping before preparing shipments."
+msgstr ""
+
+#: src/Domain/SplitShipmentPlan.php
+msgid "No active warehouse invoices are ready for shipment."
+msgstr ""
+
+#: src/Infrastructure/ManagerPreparation.php
+msgid "Warehouse invoice contents changed. Review and save the preparation again."
+msgstr ""
+
+#: src/Admin/ManagerPreparationPanel.php
+msgid "Warehouse orders in this TTN:"
+msgstr ""
+
+#: src/Admin/ManagerPreparationPanel.php
+msgid "Warehouse orders excluded from this shipment (unavailable, closed or awaiting transfer):"
+msgstr ""

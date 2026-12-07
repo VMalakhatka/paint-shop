@@ -2464,3 +2464,23 @@ msgstr "Перевозчик сообщил о некорректном знач
 
 msgid "Nova Poshta rejected the recipient contact. The recipient record may already exist. The TTN request was not sent."
 msgstr "Новая почта отклонила контактное лицо получателя. Карточка получателя могла сохраниться. Запрос на создание ТТН ещё не отправлялся."
+
+#: src/Domain/SplitShipmentPlan.php
+msgid "Check the linked warehouse orders, their original items and the Folio warehouse mapping before preparing shipments."
+msgstr "Перед подготовкой отправлений проверьте связанные складские заказы, их исходные позиции и соответствие складов ФОЛИО группам отправки."
+
+#: src/Domain/SplitShipmentPlan.php
+msgid "No active warehouse invoices are ready for shipment."
+msgstr "Нет активных складских счетов, готовых к отправке."
+
+#: src/Infrastructure/ManagerPreparation.php
+msgid "Warehouse invoice contents changed. Review and save the preparation again."
+msgstr "Складские счета изменились. Проверьте состав посылки и сохраните подготовку ещё раз."
+
+#: src/Admin/ManagerPreparationPanel.php
+msgid "Warehouse orders in this TTN:"
+msgstr "Складские заказы в этой ТТН:"
+
+#: src/Admin/ManagerPreparationPanel.php
+msgid "Warehouse orders excluded from this shipment (unavailable, closed or awaiting transfer):"
+msgstr "Складские заказы вне этой отправки (нехватка, закрыты или ожидают перемещения):"

@@ -2,6 +2,7 @@
 namespace Paint\NovaPoshta\Infrastructure;
 
 use Paint\NovaPoshta\Domain\AllocationSnapshotBuilder;
+use Paint\NovaPoshta\Domain\SplitShipmentPlan;
 use Paint\NovaPoshta\Domain\DeliveryPolicy;
 use Paint\NovaPoshta\Domain\CashOnDelivery;
 
@@ -32,14 +33,13 @@ final class ManagerPreparation
         if ($order->get_meta('_folio_parent_order_id') || $order->get_meta('_folio_split_from_order_id')) {
             $this->fail(__('Open the original order to prepare shipments for all warehouses.', 'paint-nova-poshta-multishipping'));
         }
-        if ($order->has_status(['cancelled', 'refunded', 'failed', 'completed', 'pc-draft'])
+        if ($order->has_status(['cancelled', 'refunded', 'failed', 'completed', 'trash'])
             || $order->get_currency() !== 'UAH' || $order->get_refunds()) {
             $this->fail(__('Shipment preparation requires an active UAH order without refunds.', 'paint-nova-poshta-multishipping'));
         }
-        $plan = (new AllocationSnapshotBuilder())->build($order);
-        if ($plan['errors'] || !$plan['shipments']) $this->fail(__('Check the saved warehouse allocation before preparing shipments.', 'paint-nova-poshta-multishipping'));
         $rows = (new ShipmentRepository())->findByOrder($order->get_id());
         $saved = [];
+        $shippedChildren = [];
         foreach ($rows as $row) {
             $locked = $row['status'] !== self::STATUS || $row['ttn_number'] || $row['np_ref'];
             if ($row['source'] !== 'store_api' || ($locked && (!$lifecycle || !in_array($row['status'], ['np_creating','np_unknown','np_created','np_rejected','np_recipient_mismatch','np_recipient_ready'], true)))) {
@@ -48,7 +48,17 @@ final class ManagerPreparation
             $location = (int)$row['location_id'];
             if (isset($saved[$location])) $this->fail(__('Check the saved warehouse allocation before preparing shipments.', 'paint-nova-poshta-multishipping'));
             $saved[$location] = $row;
+            if ($row['status'] === 'np_created' && $row['ttn_number']) {
+                $snapshot = json_decode((string)$row['request_snapshot'], true);
+                foreach ($snapshot['child_order_ids'] ?? [] as $childId) $shippedChildren[(int)$childId] = true;
+            }
         }
+        $split = SplitShipmentPlan::forOrder($order, $shippedChildren);
+        if ($order->has_status('pc-draft') && $split === null) {
+            $this->fail(__('Shipment preparation requires an active UAH order without refunds.', 'paint-nova-poshta-multishipping'));
+        }
+        $plan = $split ?? (new AllocationSnapshotBuilder())->build($order);
+        if ($plan['errors'] || !$plan['shipments']) $this->fail(__('Check the saved warehouse allocation before preparing shipments.', 'paint-nova-poshta-multishipping'));
         $locations = array_column($plan['shipments'], 'location_id');
         if (array_diff(array_keys($saved), $locations)) $this->fail(__('Saved shipment warehouses changed. Administrator review is required.', 'paint-nova-poshta-multishipping'));
 
@@ -64,6 +74,12 @@ final class ManagerPreparation
             $location = (int)$group['location_id'];
             $old = $saved[$location] ?? [];
             $draft = json_decode((string)($old['request_snapshot'] ?? ''), true) ?: [];
+            if ($split !== null) {
+                $group['split_hash'] = hash('sha256', wp_json_encode($group));
+            }
+            if ($lifecycle && $old && ($draft['split_hash'] ?? null) !== ($group['split_hash'] ?? null)) {
+                $this->fail(__('Warehouse invoice contents changed. Review and save the preparation again.', 'paint-nova-poshta-multishipping'));
+            }
             $group['sender'] = array_intersect_key((array)($mappings[$location] ?? []), array_flip([
                 'enabled', 'sender_type', 'counterparty_ref', 'city_ref', 'sender_address_ref',
                 'sender_address_label', 'handover_warehouse_ref', 'handover_warehouse_label', 'contact_ref', 'phone', 'customer_label',
@@ -85,6 +101,13 @@ final class ManagerPreparation
             'payment'=>$order->get_payment_method(), 'total'=>(float)$order->get_total(),
             'paid'=>(bool)$order->get_date_paid(), 'profile'=>$policy['profiles'][$profile],
             'quote'=>(array)$order->get_meta('_pnpm_checkout_quote')];
+        if ($split !== null) {
+            $context['skipped_children'] = $split['skipped'];
+            if (count($groups) === 1) {
+                $context['total'] = min($context['total'], $split['unpaid']);
+                $context['paid'] = $context['paid'] || $split['unpaid'] <= 0;
+            }
+        }
         $context['cod_settings'] = $groups ? (reset($groups)['cod_settings'] ?? CashOnDelivery::defaults($context)) : CashOnDelivery::defaults($context);
         if ($saved) $context['recipient'] = json_decode((string)reset($saved)['recipient_snapshot'], true) ?: $recipient;
         $shipping = [];
@@ -213,7 +236,8 @@ final class ManagerPreparation
                     $record = ['recipient_snapshot'=>wp_json_encode($prepared['recipient']), 'sender_snapshot'=>wp_json_encode($group['sender']),
                         'pricing_snapshot'=>wp_json_encode(['payer'=>$group['payer'],'cod'=>$group['cod'],'cod_settings'=>$group['cod_settings'],'policy'=>$context['profile'], 'verified'=>false]),
                         'request_snapshot'=>wp_json_encode(['schema'=>'manager-preparation-v1','revision'=>wp_generate_uuid4(),'boxes'=>$group['boxes'],
-                            'payer'=>$group['payer'],'cod_settings'=>$group['cod_settings'],'handover'=>$group['handover'],'order_revision'=>$context['revision']]), 'updated_at'=>$now];
+                            'payer'=>$group['payer'],'cod_settings'=>$group['cod_settings'],'handover'=>$group['handover'],'order_revision'=>$context['revision']]
+                            + array_intersect_key($group, array_flip(['split_hash','child_order_ids']))), 'updated_at'=>$now];
                     if ($id) $ok = $wpdb->update($wpdb->prefix . 'pnpm_shipments', $record, ['id'=>$id, 'source'=>'store_api', 'status'=>self::STATUS]);
                     else {
                         $ok = $wpdb->insert($wpdb->prefix . 'pnpm_shipments', $record + ['shipment_uuid'=>wp_generate_uuid4(), 'order_id'=>$order_id,

@@ -66,8 +66,15 @@ final class ManagerPreparationPanel
         CheckoutIntegration::create()->renderDestination($context['recipient'], true);
         echo '<p>' . esc_html__('Payment method and order total', 'paint-nova-poshta-multishipping') . ': ' . esc_html($order->get_payment_method_title() . ' · ' . $order->get_total() . ' UAH') . '</p>';
         self::cashOnDelivery($context);
+        if (!empty($context['skipped_children'])) {
+            echo '<p>' . esc_html__('Warehouse orders excluded from this shipment (unavailable, closed or awaiting transfer):', 'paint-nova-poshta-multishipping') . ' ' . esc_html(implode(', ', $context['skipped_children'])) . '</p>';
+        }
         foreach ($context['groups'] as $location=>$group) {
-            echo '<fieldset data-location="' . esc_attr($location) . '"><legend>' . esc_html($group['location_name']) . '</legend><ul>';
+            echo '<fieldset data-location="' . esc_attr($location) . '"><legend>' . esc_html($group['location_name']) . '</legend>';
+            if (!empty($group['child_order_ids'])) {
+                echo '<p>' . esc_html__('Warehouse orders in this TTN:', 'paint-nova-poshta-multishipping') . ' #' . esc_html(implode(', #', $group['child_order_ids'])) . '</p>';
+            }
+            echo '<ul>';
             foreach ($group['items'] as $item) echo '<li>' . esc_html($item['sku'] . ' · ' . $item['name'] . ' × ' . $item['quantity']) . '</li>';
             echo '</ul><p>' . esc_html__('Warehouse sender', 'paint-nova-poshta-multishipping') . ': ' . esc_html(implode(' · ', array_filter([
                 $group['sender']['customer_label'] ?? '',

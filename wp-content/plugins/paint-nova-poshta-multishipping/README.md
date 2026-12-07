@@ -1,5 +1,17 @@
 # Paint Nova Poshta Multishipping
 
+## Shipment preparation after a Folio split (0.11.7)
+
+Open the original Woo order from either warehouse invoice. A completed Folio
+split can leave the original in `pc-draft`. Preparation uses the linked warehouse
+invoice lines and groups them by the dispatch locations configured for the Folio
+warehouses. Kyiv retail and Kyiv wholesale can share one TTN. An Odesa allocation
+gets its own TTN, boxes and declared value. Each group lists its source orders.
+
+The lifecycle fixture covers quantities split across invoices, a changed invoice
+after preparation, repeated creation and closing the Kyiv invoices before Odesa
+ships. For the manager workflow see the [shipment guide](../../../docs/MANAGER_CUSTOMER_GUIDE_UK.md#np-preparation).
+
 ## Sender contact checks in 0.11.5
 
 A failed carrier check displays the reason immediately below the check button.
