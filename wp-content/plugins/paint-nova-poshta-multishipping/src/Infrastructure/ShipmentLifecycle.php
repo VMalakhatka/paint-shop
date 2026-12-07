@@ -125,10 +125,16 @@ final class ShipmentLifecycle
         }
         $directory = (new SenderDirectory($this->api))->load(true);
         self::checkApiAvailability($directory);
-        if (is_wp_error($directory)) self::fail();
-        $matchedContact = null; $pickupAddress = null;
+        if (is_wp_error($directory)) {
+            if ($directory->get_error_code() === 'pnpm_sender_not_found') {
+                throw new SenderContactMismatch($directory->get_error_message());
+            }
+            throw new \RuntimeException(__('Sender profile could not be loaded.', 'paint-nova-poshta-multishipping'));
+        }
+        $senderFound = false; $matchedContact = null; $pickupAddress = null;
         foreach ($directory['counterparties'] as $party) {
             if ($party['ref'] !== $sender['counterparty_ref']) continue;
+            $senderFound = true;
             if ($courier) foreach ($party['addresses'] as $address) {
                 if ($address['ref'] === $sender['sender_address_ref'] && $address['cityRef'] === $sender['city_ref']) $pickupAddress = $address;
             }
@@ -139,11 +145,14 @@ final class ShipmentLifecycle
                 }
             }
         }
+        if (!$senderFound) {
+            throw new SenderContactMismatch(__('The saved business sender is missing from this Nova Poshta account. Verify the business sender and its contact in warehouse settings.', 'paint-nova-poshta-multishipping'));
+        }
         if ($matchedContact === null) {
             throw new SenderContactMismatch(__('The saved warehouse contact is missing from the Nova Poshta sender directory. Select the current contact in sender settings, verify the phone, save and check this shipment again.', 'paint-nova-poshta-multishipping'));
         }
         $phones = array_map(static fn($p) => preg_replace('/\D/', '', $p), preg_split('/[,;]/', $matchedContact['phones']));
-        if (!in_array(preg_replace('/\D/', '', $sender['phone']), $phones, true)) throw new SenderContactMismatch(__('The warehouse sender contact no longer matches the Nova Poshta directory. Ask an administrator to check the contact and phone in sender settings. No TTN creation was started.', 'paint-nova-poshta-multishipping'));
+        if (!in_array(preg_replace('/\D/', '', $sender['phone']), $phones, true)) throw new SenderContactMismatch(__('The saved contact exists, but its Nova Poshta phone list does not contain the warehouse sender phone. Verify the contact and its phone in sender settings.', 'paint-nova-poshta-multishipping'));
         if ($courier && (!$pickupAddress || !$pickupAddress['description'])) throw new \RuntimeException(__('The pickup address is not in the sender directory or its city differs. Check sender settings.', 'paint-nova-poshta-multishipping'));
         $boxes = $group['boxes'];
         if (!$boxes || count($boxes)>20 || !in_array($group['payer'], ['Sender','Recipient'], true)) self::fail();
@@ -220,12 +229,17 @@ final class ShipmentLifecycle
             if (!$this->api->writesEnabled() || !$this->api->apiKeyConfigured()) {
                 throw new \RuntimeException(__('Real Nova Poshta write operations are disabled.', 'paint-nova-poshta-multishipping'));
             }
-            if (!preg_match('/^[a-f0-9]{48}$/D', $token)) self::fail();
-            $cache = get_transient('pnpm_create_'.$token);
-            if (!is_array($cache) || $cache['expires']<time() || $cache['user']!==get_current_user_id() || $cache['order']!==$order_id || $cache['id']!==$id
-                || !hash_equals($cache['row_hash'], hash('sha256',wp_json_encode($row)))) self::fail();
+            $cache = preg_match('/^[a-f0-9]{48}$/D', $token) ? get_transient('pnpm_create_'.$token) : false;
+            if (!is_array($cache) || $cache['expires']<time() || $cache['user']!==get_current_user_id() || $cache['order']!==$order_id || $cache['id']!==$id) {
+                throw new \RuntimeException(__('The shipment check is no longer valid. Check the saved shipment again before creating a TTN.', 'paint-nova-poshta-multishipping'));
+            }
+            if (!hash_equals($cache['row_hash'], hash('sha256',wp_json_encode($row)))) {
+                throw new \RuntimeException(__('The order or preparation changed. Reload and review it again.', 'paint-nova-poshta-multishipping'));
+            }
             $plan = $this->compile((new ManagerPreparation())->order($order_id), $row, $cache['person']);
-            if (!hash_equals($cache['plan_hash'], $plan['context']['order_fingerprint']) || $cache['payload'] !== $plan['payload']) self::fail();
+            if (!hash_equals($cache['plan_hash'], $plan['context']['order_fingerprint']) || $cache['payload'] !== $plan['payload']) {
+                throw new \RuntimeException(__('The order or preparation changed. Reload and review it again.', 'paint-nova-poshta-multishipping'));
+            }
             $snapshot = json_decode($row['request_snapshot'],true) ?: [];
             if ($plan['payload']['ServiceType'] === 'DoorsWarehouse') {
                 $snapshot['courier_account'] = $this->api->accountFingerprint();
@@ -239,12 +253,9 @@ final class ShipmentLifecycle
             $row['status']='np_creating';
             delete_transient('pnpm_create_'.$token);
             try {
-                $recipient = $resume ? ($saved['recipient_refs'] ?? null)
-                    : self::recipientRefs($this->api->call('CounterpartyGeneral','save',$plan['person'],true));
-                if (!$recipient) {
-                    $this->transition($row,'np_unknown',[],['phase'=>'recipient']);
-                    return ['unknown'=>true];
-                }
+                $response = $resume ? null : $this->api->call('CounterpartyGeneral','save',$plan['person'],true);
+                $recipient = $resume ? ($saved['recipient_refs'] ?? null) : self::recipientRefs($response);
+                if (!$recipient) return $this->recordFailure($row, 'recipient', $response, $saved);
                 // Save only the minimal references BEFORE the follow-up read, even if it fails.
                 $this->transition($row,'np_creating',['response_snapshot'=>wp_json_encode(['recipient_refs'=>$recipient])],['phase'=>'recipient_saved']);
                 $issues = RecipientIdentity::verify($this->api, $recipient, $plan['person']);
@@ -260,11 +271,7 @@ final class ShipmentLifecycle
                 $this->transition($row,'np_creating',['request_snapshot'=>wp_json_encode($snapshot)],['phase'=>'document']);
                 $response = $this->api->call('InternetDocumentGeneral','save',$payload,true);
                 $data = self::createdDocument($response);
-                if (!$data) {
-                    $rejected = is_array($response) && ($response['success'] ?? null)===false && !empty($response['errors']) && empty($response['data']);
-                    $this->transition($row, $rejected ? 'np_rejected' : 'np_unknown', [], ['phase'=>'document']);
-                    return ['unknown'=>true];
-                }
+                if (!$data) return $this->recordFailure($row, 'document', $response, ['recipient_refs' => $recipient]);
                 $this->transition($row,'np_created',['np_ref'=>$data['Ref'],'ttn_number'=>$data['IntDocNumber'],
                     'response_snapshot'=>wp_json_encode($data),'capabilities'=>wp_json_encode(['prepare'=>false,'create'=>false,'print'=>true])],['phase'=>'document','warnings_present'=>!empty($response['warnings'])]);
                 return ['ttn'=>$data['IntDocNumber']];
@@ -273,6 +280,16 @@ final class ShipmentLifecycle
                 return ['unknown'=>true];
             }
         });
+    }
+
+    private function recordFailure(array $row, string $stage, $response, array $saved): array
+    {
+        $info = CarrierWriteFailure::capture($stage, $response);
+        $saved['write_failure'] = $info;
+        $rejected = $info['reason'] === 'rejected';
+        $this->transition($row, $rejected ? 'np_rejected' : 'np_unknown',
+            ['response_snapshot' => wp_json_encode($saved)], ['phase' => $stage]);
+        return $rejected ? ['rejected' => true] : ['unknown' => true];
     }
 
     /** Admin CLI only, explicit preview/apply; never calls save or resets to a draft. */

@@ -33,7 +33,7 @@ add_filter('pre_http_request',static function ($pre,$args,$url) use (&$writes,&$
         if ($mode==='read_limit_once') $mode='success';
         return ['response'=>['code'=>200],'body'=>json_encode(['success'=>false,'errors'=>['To many requests'],'errorCodes'=>['20000401501']])];
     }
-    if ($m==='getCounterparties') $data=[['Ref'=>$refs[2],'Description'=>'Fixture sender']];
+    if ($m==='getCounterparties') $data=$mode==='empty_sender_directory'?[]:[['Ref'=>$refs[2],'Description'=>'Fixture sender']];
     elseif ($m==='getCounterpartyAddresses') $data=[['Ref'=>$refs[4],'CityRef'=>$refs[1]]];
     elseif ($m==='getCounterpartyContactPersons') {
         if ($p['methodProperties']['Ref']===$refs[2]) $data=[['Ref'=>$mode==='stale_sender'?$refs[8]:$refs[3],'Phones'=>$mode==='stale_sender_phone'?'380000000001':'380000000000']];
@@ -60,14 +60,18 @@ add_filter('pre_http_request',static function ($pre,$args,$url) use (&$writes,&$
     elseif ($m==='save') {
         $writes++;
         if ($mode==='write_limited') return ['response'=>['code'=>429],'body'=>'{}'];
+        if ($mode==='recipient_rejected' && $p['modelName']==='CounterpartyGeneral') {
+            return ['response'=>['code'=>200],'body'=>json_encode(['success'=>false,'errors'=>['Phone is invalid: PRIVATE_DATA']])];
+        }
         if ($p['modelName']==='CounterpartyGeneral') {
+            if ($mode==='contact_rejected') return ['response'=>['code'=>200],'body'=>json_encode(['success'=>true,'data'=>[['Ref'=>$refs[6],'ContactPerson'=>[['success'=>false,'errors'=>['Phone is invalid: PRIVATE_DATA']]]]]])];
             $lastPerson=$p['methodProperties'];$person=$lastPerson;
             // Official save shape: no Phone/Phones. Verification must use the directory.
             unset($person['Phone']);
             $data=[['Ref'=>$refs[6],'ContactPerson'=>['success'=>true,'data'=>[['Ref'=>$refs[7]]+$person]]]];
         }
         elseif ($mode==='timeout') return new WP_Error('timeout','Synthetic timeout');
-        elseif ($mode==='rejected') return ['response'=>['code'=>200],'body'=>json_encode(['success'=>false,'data'=>[],'errors'=>['test rejection']])];
+        elseif ($mode==='rejected') return ['response'=>['code'=>200],'body'=>json_encode(['success'=>false,'data'=>[],'errors'=>['ContactSender is not selected PRIVATE_DATA'],'errorCodes'=>['12345678901','bad-PRIVATE_DATA']])];
         else $data=[['Ref'=>sprintf('00000000-0000-0000-0000-%012d',100+$writes),'IntDocNumber'=>str_pad((string)(100+$writes),14,'2',STR_PAD_LEFT),'CostOnSite'=>'80','EstimatedDeliveryDate'=>'20.10.2026']];
     } else throw new RuntimeException('Unexpected carrier method: '.$m);
     return ['response'=>['code'=>200],'body'=>json_encode(['success'=>true,'data'=>$data,'errors'=>[],'warnings'=>$m==='save'?['synthetic warning']:[]])];
@@ -127,12 +131,17 @@ try {
     $courierInput['revision']=$courierContext['revision'];
     foreach ($courierInput['groups'] as &$group) $group['handover']='warehouse'; unset($group);
     $prep->save($oid,$courierInput);
+    $mode='empty_sender_directory';
+    try { $service->preview($oid,$id,$withoutMiddle); throw new LogicException('Expected an empty sender directory'); }
+    catch (Paint\NovaPoshta\Infrastructure\SenderContactMismatch $e) {
+        $check($e->getMessage()===__('No sender was found for this Nova Poshta business account.','paint-nova-poshta-multishipping'),'No business sender distinguished from a missing contact');
+    }
     foreach (['stale_sender','stale_sender_phone'] as $mode) {
         try { $service->preview($oid,$id,$withoutMiddle); throw new LogicException('Expected stale sender rejection'); }
         catch (Paint\NovaPoshta\Infrastructure\SenderContactMismatch $e) {
             $expected = $mode === 'stale_sender'
                 ? __('The saved warehouse contact is missing from the Nova Poshta sender directory. Select the current contact in sender settings, verify the phone, save and check this shipment again.', 'paint-nova-poshta-multishipping')
-                : __('The warehouse sender contact no longer matches the Nova Poshta directory. Ask an administrator to check the contact and phone in sender settings. No TTN creation was started.', 'paint-nova-poshta-multishipping');
+                : __('The saved contact exists, but its Nova Poshta phone list does not contain the warehouse sender phone. Verify the contact and its phone in sender settings.', 'paint-nova-poshta-multishipping');
             $check($e->getMessage() === $expected, 'Actionable sender mismatch: ' . $mode);
         }
     }
@@ -204,12 +213,24 @@ try {
     $legacy=json_decode($row['request_snapshot'],true);unset($legacy['cod_settings']);
     $wpdb->update($wpdb->prefix.'pnpm_shipments',['request_snapshot'=>wp_json_encode($legacy)],['id'=>$sid]);
     $reject(fn()=>$service->preview($oid,$sid,$names),'Legacy preparation needs explicit COD review');
-    foreach (['timeout','rejected','write_limited'] as $next) {
+    foreach (['timeout','rejected','recipient_rejected','contact_rejected','write_limited'] as $next) {
     $o=$make();$row=(new ShipmentRepository())->findByOrder($o->get_id())[0];$sid=(int)$row['id'];$p=$service->preview($o->get_id(),$sid,$names);$tokens[]=$p['token'];$mode=$next;
-        $check($service->create($o->get_id(),$sid,$p['token'])===['unknown'=>true],$next.' fail closed');$n=$writes;
+        $expected = in_array($next, ['rejected','recipient_rejected'], true) ? 'rejected' : 'unknown';
+        $check($service->create($o->get_id(),$sid,$p['token'])===[$expected=>true],$next.' fail closed');$n=$writes;
         $reject(fn()=>$service->create($o->get_id(),$sid,$p['token']),$next.' replay denied');
         $check($writes===$n,$next.' no retry');$mode='success';
         $locked=$service->row($o->get_id(),$sid);
+        $stored = json_decode($locked['response_snapshot'], true);
+        $failure = $stored['write_failure'];
+        $check($locked['status']==='np_'.$expected && !str_contains($locked['response_snapshot'], 'PRIVATE_DATA'), 'Only safe diagnostics persisted');
+        $check($failure['stage']===(in_array($next,['recipient_rejected','contact_rejected','write_limited'],true)?'recipient':'document'), 'Correct failure stage');
+        $check($failure['reason']===match($next){'timeout'=>'connection','write_limited'=>'busy','contact_rejected'=>'contact_rejected',default=>'rejected'}, 'Correct cause');
+        $message = Paint\NovaPoshta\Infrastructure\CarrierWriteFailure::message($failure);
+        $check(str_contains(Paint\NovaPoshta\Admin\ShipmentLifecyclePanel::html($o),esc_html($message)), 'Reason visible after reload');
+        if ($next==='rejected') {
+            $check($failure['fields']===['ContactSender'] && $failure['codes']===['12345678901'] && $failure['validation']===['required'], 'Only reported field, reason and safe code retained');
+            $check(isset($stored['recipient_refs']), 'Document rejection preserves recipient references');
+        }
         $reject(fn()=>$service->recoverRecipient($o->get_id(),$sid,['Recipient'=>$refs[6],'ContactRecipient'=>$refs[7]],hash('sha256',wp_json_encode($locked)),true),'Unknown/rejected cannot be reconciled as recipient-only');
     }
     $rateOrder=$make();$rateId=(int)(new ShipmentRepository())->findByOrder($rateOrder->get_id())[0]['id'];

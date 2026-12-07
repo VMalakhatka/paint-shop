@@ -3299,3 +3299,62 @@ msgstr ""
 
 msgid "No shipment check result was received. Reload the order and check the saved shipment again."
 msgstr ""
+
+msgid "The saved business sender is missing from this Nova Poshta account. Verify the business sender and its contact in warehouse settings."
+msgstr ""
+
+msgid "The saved contact exists, but its Nova Poshta phone list does not contain the warehouse sender phone. Verify the contact and its phone in sender settings."
+msgstr ""
+
+msgid "The shipment check is no longer valid. Check the saved shipment again before creating a TTN."
+msgstr ""
+
+msgid "Nova Poshta rejected the recipient request. The TTN request was not sent."
+msgstr ""
+
+msgid "The recipient registration result is unconfirmed. The TTN request was not sent."
+msgstr ""
+
+msgid "Nova Poshta rejected the TTN registration request."
+msgstr ""
+
+msgid "Nova Poshta did not confirm the result of the TTN registration request."
+msgstr ""
+
+msgid "The carrier service was busy or limited requests."
+msgstr ""
+
+msgid "The carrier connection failed."
+msgstr ""
+
+msgid "The carrier response could not be read."
+msgstr ""
+
+#, php-format
+msgid "Fields reported by Nova Poshta: %s."
+msgstr ""
+
+#, php-format
+msgid "Nova Poshta error code: %s."
+msgstr ""
+
+msgid "No specific cause could be identified from the carrier response."
+msgstr ""
+
+msgid "Ask an administrator to check the result in the Nova Poshta business account before any further action."
+msgstr ""
+
+msgid "Nova Poshta rejected the TTN registration request. This older attempt has no saved reason. Ask an administrator to check the shipment."
+msgstr ""
+
+msgid "A required value was not provided."
+msgstr ""
+
+msgid "A referenced record was not found in the carrier directory."
+msgstr ""
+
+msgid "The carrier reported an invalid value."
+msgstr ""
+
+msgid "Nova Poshta rejected the recipient contact. The recipient record may already exist. The TTN request was not sent."
+msgstr ""

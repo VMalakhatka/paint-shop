@@ -73,6 +73,7 @@
         $('.pnpm-lifecycle button:not(:disabled),.pnpm-lifecycle input:not(:disabled),#pnpm-manager-form input:not(:disabled),#pnpm-manager-form select:not(:disabled),#pnpm-manager-form button:not(:disabled)').attr('data-pnpm-flight','1').prop('disabled',true);
         showStatus($card, pnpmLifecycle.busy);
         function showFailure(data) {
+            if (command === 'create') clearPreview($card);
             var fallback = command === 'preview' ? pnpmLifecycle.previewFailed : pnpmLifecycle.failed;
             showStatus($card, data && data.message || fallback, true, data && data.code);
         }
@@ -81,6 +82,16 @@
             .done(function (response) {
                 if (!response || !response.success) { showFailure(response && response.data); return; }
                 if (command === 'preview' && !(response.data && response.data.preview && response.data.preview.token)) { showFailure(); return; }
+                if (command === 'create' && response.data && !response.data.ttn && response.data.lifecycle_html) {
+                    var $panel = $($.parseHTML(response.data.lifecycle_html, document, false)).filter('#pnpm-lifecycle-panel');
+                    var $next = $panel.find('.pnpm-shipment').filter(function () { return $(this).data('id') === $card.data('id'); });
+                    if ($panel.data('order') === $card.data('order') && $next.length === 1 && $next.find('[role=alert]').length) {
+                        clearTimeout($card.data('expiryTimer'));
+                        $card.replaceWith($next);
+                        $next.find('[role=alert]').first().attr('tabindex', -1).trigger('focus');
+                        return;
+                    }
+                }
                 if (!response.data.preview) { window.location.reload(); return; }
                 var p=response.data.preview, $preview=$card.find('.pnpm-carrier-preview').empty();
                 var ttl = Math.min(300, Math.max(0, Number(p.expires_in) || 0));

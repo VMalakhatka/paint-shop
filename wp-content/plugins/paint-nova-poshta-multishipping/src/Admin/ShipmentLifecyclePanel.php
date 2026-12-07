@@ -2,6 +2,7 @@
 namespace Paint\NovaPoshta\Admin;
 
 use Paint\NovaPoshta\Infrastructure\ManagerPreparation;
+use Paint\NovaPoshta\Infrastructure\CarrierWriteFailure;
 use Paint\NovaPoshta\Infrastructure\ShipmentRepository;
 use Paint\NovaPoshta\Infrastructure\ShipmentLifecycle;
 use Paint\NovaPoshta\Infrastructure\RecipientIdentity;
@@ -93,6 +94,17 @@ final class ShipmentLifecyclePanel
                 if ($status) echo '<p>'.esc_html($status==='np_email_accepted'
                     ? __('Email accepted by the mail transport; delivery is not confirmed.','paint-nova-poshta-multishipping')
                     : __('Email failed or its result is unknown. Check mail logs before any manual resend.','paint-nova-poshta-multishipping')).'</p>';
+            } elseif (in_array($row['status'], ['np_rejected','np_unknown'], true)) {
+                $saved = json_decode((string) $row['response_snapshot'], true);
+                if (isset($saved['write_failure']) && is_array($saved['write_failure'])) {
+                    $message = CarrierWriteFailure::message($saved['write_failure']);
+                } elseif ($row['status'] === 'np_rejected') {
+                    // Older versions only classified document-stage refusals as rejected.
+                    $message = __('Nova Poshta rejected the TTN registration request. This older attempt has no saved reason. Ask an administrator to check the shipment.', 'paint-nova-poshta-multishipping');
+                } else {
+                    $message = __('Creation is locked: the result needs manual review in the Nova Poshta business account. Do not repeat the shipment.', 'paint-nova-poshta-multishipping');
+                }
+                echo '<p role="alert">' . esc_html($message) . '</p>';
             } elseif ($row['status']==='np_recipient_mismatch') {
                 echo '<p role="alert">'.esc_html__('Nova Poshta returned different or incomplete recipient details. No TTN was requested. The recipient may have been saved in Nova Poshta; ask an administrator to reconcile it. Do not repeat creation.','paint-nova-poshta-multishipping').'</p>';
                 $saved = json_decode($row['response_snapshot'],true) ?: [];
@@ -140,7 +152,11 @@ final class ShipmentLifecyclePanel
                 if (!is_array($names)) throw new \RuntimeException(__('Invalid preparation request.','paint-nova-poshta-multishipping'));
                 wp_send_json_success(['preview'=>$service->preview($order,$id,$names)]);
             }
-            if ($command==='create' && ($_POST['agreed'] ?? '')==='1') wp_send_json_success($service->create($order,$id,sanitize_text_field($_POST['token'] ?? '')));
+            if ($command==='create' && ($_POST['agreed'] ?? '')==='1') {
+                $result = $service->create($order, $id, sanitize_text_field($_POST['token'] ?? ''));
+                if (empty($result['ttn'])) $result['lifecycle_html'] = self::html(wc_get_order($order));
+                wp_send_json_success($result);
+            }
             if ($command==='email') wp_send_json_success(['email'=>$service->email($order,$id,sanitize_text_field($_POST['recipient_hash'] ?? ''))]);
             throw new \RuntimeException(__('Invalid preparation request.','paint-nova-poshta-multishipping'));
         } catch (\Throwable $e) {

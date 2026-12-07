@@ -3135,3 +3135,62 @@ msgstr "Збереженої контактної особи немає в до�
 
 msgid "No shipment check result was received. Reload the order and check the saved shipment again."
 msgstr "Не вдалося отримати результат перевірки. Оновіть сторінку замовлення та перевірте збережене відправлення ще раз."
+
+msgid "The saved business sender is missing from this Nova Poshta account. Verify the business sender and its contact in warehouse settings."
+msgstr "В обліковому записі НП немає збереженого бізнес-відправника. Перевірте відправника та його контактну особу в налаштуваннях складу."
+
+msgid "The saved contact exists, but its Nova Poshta phone list does not contain the warehouse sender phone. Verify the contact and its phone in sender settings."
+msgstr "Контактну особу знайдено, але серед її телефонів у НП немає номера, збереженого для складу. Перевірте контактну особу й телефон у налаштуваннях відправника."
+
+msgid "The shipment check is no longer valid. Check the saved shipment again before creating a TTN."
+msgstr "Попередня перевірка відправлення втратила чинність. Перед створенням ТТН перевірте збережене відправлення ще раз."
+
+msgid "Nova Poshta rejected the recipient request. The TTN request was not sent."
+msgstr "Нова пошта відхилила запит на реєстрацію одержувача. Запит на створення ТТН ще не надсилався."
+
+msgid "The recipient registration result is unconfirmed. The TTN request was not sent."
+msgstr "Результат реєстрації одержувача невідомий. Запит на створення ТТН ще не надсилався."
+
+msgid "Nova Poshta rejected the TTN registration request."
+msgstr "Нова пошта відхилила запит на створення ТТН."
+
+msgid "Nova Poshta did not confirm the result of the TTN registration request."
+msgstr "Нова пошта не підтвердила результат запиту на створення ТТН."
+
+msgid "The carrier service was busy or limited requests."
+msgstr "Сервіс був зайнятий або спрацювало обмеження частоти запитів."
+
+msgid "The carrier connection failed."
+msgstr "Не вдалося отримати відповідь від перевізника через збій зв’язку."
+
+msgid "The carrier response could not be read."
+msgstr "Не вдалося прочитати відповідь перевізника."
+
+#, php-format
+msgid "Fields reported by Nova Poshta: %s."
+msgstr "Поля, зазначені у відповіді НП: %s."
+
+#, php-format
+msgid "Nova Poshta error code: %s."
+msgstr "Код помилки НП: %s."
+
+msgid "No specific cause could be identified from the carrier response."
+msgstr "Точну причину за відповіддю перевізника встановити не вдалося."
+
+msgid "Ask an administrator to check the result in the Nova Poshta business account before any further action."
+msgstr "Перед подальшими діями попросіть адміністратора звірити результат у бізнес-кабінеті НП."
+
+msgid "Nova Poshta rejected the TTN registration request. This older attempt has no saved reason. Ask an administrator to check the shipment."
+msgstr "Нова пошта відхилила запит на створення ТТН. Причину цієї попередньої спроби не збережено. Попросіть адміністратора перевірити відправлення."
+
+msgid "A required value was not provided."
+msgstr "Не вказано обов’язкове значення."
+
+msgid "A referenced record was not found in the carrier directory."
+msgstr "У довіднику перевізника не знайдено запис, зазначений у запиті."
+
+msgid "The carrier reported an invalid value."
+msgstr "Перевізник повідомив про некоректне значення."
+
+msgid "Nova Poshta rejected the recipient contact. The recipient record may already exist. The TTN request was not sent."
+msgstr "Нова пошта відхилила контактну особу одержувача. Картка одержувача могла зберегтися. Запит на створення ТТН ще не надсилався."

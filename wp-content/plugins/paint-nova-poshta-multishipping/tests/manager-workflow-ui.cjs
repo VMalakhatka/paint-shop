@@ -33,7 +33,11 @@ if(!dir) throw new Error('Fixture directory required');
      if(failPreview){failPreview=false;return send({success:false,data:{code:'sender_contact',message:'Missing warehouse contact'}},409);}
      return send({success:true,data:{preview:{token:'a'.repeat(48),expires_in:ttl,enabled:true,recipient:'Тест Приклад',phone:'380000000000',origin:'Відділення відправника',destination:'Відділення одержувача',estimate:120,payload:{Cost:215,PayerType:'Recipient',OptionsSeat:[{weight:0.1,volumetricLength:9,volumetricWidth:6,volumetricHeight:6}]},cod_summary:['Сума до отримання: 215.00 грн.']}}});
     }
-    if(action==='pnpm_shipment_command' && command==='create')return route.abort();
+    if(action==='pnpm_shipment_command' && command==='create') {
+     if(calls.filter(c=>c.command==='create').length===1) return route.abort();
+     const failedPanel='<div id="pnpm-lifecycle-panel" data-order="'+p.get('order_id')+'"><article class="pnpm-shipment" data-id="'+p.get('id')+'"><p role="alert">Carrier rejected ContactSender</p></article></div>';
+     return send({success:true,data:{rejected:true,lifecycle_html:failedPanel}});
+    }
     return send({success:false,data:{message:'Synthetic directory unavailable'}},409);
    });
    await page.goto(pathToFileURL(path.join(dir,'manager-workflow.html')).href);
@@ -104,6 +108,15 @@ if(!dir) throw new Error('Fixture directory required');
    await page.waitForFunction(()=>!document.querySelector('[data-pnpm-command=save]').disabled);
    check(await create.isDisabled() && await agreed.isDisabled());
    check(calls.filter(c=>c.command==='create').length===1);
+   const second=cards.nth(1);
+   await second.locator('[data-shipment-command=preview]').click();
+   await second.locator('.pnpm-create-agreed').check();
+   await second.locator('[data-shipment-command=create]').click();
+   const alert=second.getByRole('alert');
+   await alert.waitFor({state:'visible'});
+   check(await alert.textContent()==='Carrier rejected ContactSender' && await alert.evaluate(el=>el===document.activeElement));
+   check(await second.locator('[data-shipment-command=create]').count()===0);
+   check(calls.filter(c=>c.command==='create').length===2);
    check(await page.locator('#other-unsaved').inputValue()==='Unrelated unsaved edit');
    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errors,[]);checks++;
