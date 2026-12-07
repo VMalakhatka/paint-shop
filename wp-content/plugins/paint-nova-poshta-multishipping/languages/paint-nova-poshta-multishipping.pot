@@ -3290,3 +3290,12 @@ msgstr ""
 
 msgid "The site returned an unreadable response. Reload the order and check its status."
 msgstr ""
+
+msgid "The saved warehouse contact is missing from the Nova Poshta sender directory. Select the current contact in sender settings, verify the phone, save and check this shipment again."
+msgstr ""
+
+msgid "Saved contact missing. Select a current contact and verify the phone."
+msgstr ""
+
+msgid "No shipment check result was received. Reload the order and check the saved shipment again."
+msgstr ""

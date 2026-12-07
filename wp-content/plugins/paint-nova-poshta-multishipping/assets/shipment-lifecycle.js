@@ -1,12 +1,18 @@
 (function ($) {
     'use strict';
     var busy = false, dirty = false, timers = [];
+    function showStatus($card, message, isError, code) {
+        var $status = $card.find('.pnpm-lifecycle-status');
+        $status.toggleClass('pnpm-request-error', !!isError).text(message);
+        $card.find('.pnpm-sender-settings').prop('hidden', code !== 'sender_contact');
+        if (isError) $status.trigger('focus');
+    }
     function clearPreview($card, message) {
         clearTimeout($card.data('expiryTimer'));
         $card.removeData('token').removeData('deadline').removeData('expiryTimer');
         $card.find('[data-shipment-command="create"],.pnpm-create-agreed').removeAttr('data-pnpm-flight data-pnpm-busy').prop('disabled',true).prop('checked',false);
         $card.find('.pnpm-carrier-preview').empty();
-        if (message) $card.find('.pnpm-lifecycle-status').text(message);
+        showStatus($card, message || '');
     }
     function expired($card) {
         if ($card.data('token') && Date.now() >= $card.data('deadline')) {
@@ -65,11 +71,16 @@
         var person={}; $card.find('[data-person]').each(function () { person[$(this).data('person')]=$(this).val(); });
         busy=true;
         $('.pnpm-lifecycle button:not(:disabled),.pnpm-lifecycle input:not(:disabled),#pnpm-manager-form input:not(:disabled),#pnpm-manager-form select:not(:disabled),#pnpm-manager-form button:not(:disabled)').attr('data-pnpm-flight','1').prop('disabled',true);
-        $card.find('.pnpm-lifecycle-status').text(pnpmLifecycle.busy);
+        showStatus($card, pnpmLifecycle.busy);
+        function showFailure(data) {
+            var fallback = command === 'preview' ? pnpmLifecycle.previewFailed : pnpmLifecycle.failed;
+            showStatus($card, data && data.message || fallback, true, data && data.code);
+        }
         $.post(pnpmLifecycle.url,{action:'pnpm_shipment_command',nonce:pnpmLifecycle.nonce,order_id:$card.data('order'),id:$card.data('id'),
             command:command,person:person,token:$card.data('token') || '',agreed:$card.find('.pnpm-create-agreed').is(':checked')?'1':'',recipient_hash:$button.data('email') || ''})
             .done(function (response) {
-                if (!response || !response.success) { $card.find('.pnpm-lifecycle-status').text(response && response.data && response.data.message || pnpmLifecycle.failed); return; }
+                if (!response || !response.success) { showFailure(response && response.data); return; }
+                if (command === 'preview' && !(response.data && response.data.preview && response.data.preview.token)) { showFailure(); return; }
                 if (!response.data.preview) { window.location.reload(); return; }
                 var p=response.data.preview, $preview=$card.find('.pnpm-carrier-preview').empty();
                 var ttl = Math.min(300, Math.max(0, Number(p.expires_in) || 0));
@@ -84,9 +95,9 @@
                 p.payload.OptionsSeat.forEach(function (box,i) { $('<p>').text('#'+(i+1)+' · '+pnpmLifecycle.box+': '+box.weight+' / '+[box.volumetricLength,box.volumetricWidth,box.volumetricHeight].join(' × ')).appendTo($preview); });
                 $card.find('.pnpm-create-agreed').removeAttr('data-pnpm-flight').prop('disabled',!p.enabled).prop('checked',false);
                 $card.find('[data-shipment-command="create"]').removeAttr('data-pnpm-flight').prop('disabled',true);
-                $card.find('.pnpm-lifecycle-status').text(p.enabled?'':pnpmLifecycle.disabled);
+                showStatus($card, p.enabled ? '' : pnpmLifecycle.disabled, !p.enabled);
                 expired($card);
-            }).fail(function (xhr) { $card.find('.pnpm-lifecycle-status').text(xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message || pnpmLifecycle.failed); })
+            }).fail(function (xhr) { showFailure(xhr.responseJSON && xhr.responseJSON.data); })
             .always(function () {
                 busy=false;
                 $('[data-pnpm-flight]').prop('disabled',false).removeAttr('data-pnpm-flight');

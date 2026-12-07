@@ -63,6 +63,7 @@ final class SettingsPage
             'handoverPointsFailed' => __('Nova Poshta handover points could not be loaded.', 'paint-nova-poshta-multishipping'),
             'handoverPointsEmpty' => __('No available handover points were found.', 'paint-nova-poshta-multishipping'),
             'handoverNotRequired' => __('Not required: Nova Poshta courier collects parcels from the registered address.', 'paint-nova-poshta-multishipping'),
+            'contactMissing' => __('Saved contact missing. Select a current contact and verify the phone.', 'paint-nova-poshta-multishipping'),
             'mappingReady' => __('Ready', 'paint-nova-poshta-multishipping'),
             'mappingIncomplete' => __('Incomplete', 'paint-nova-poshta-multishipping'),
             'mappingDisabled' => __('Disabled', 'paint-nova-poshta-multishipping'),

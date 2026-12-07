@@ -326,6 +326,12 @@
             var ready = enabled && required.every(function (selector) {
                 return $.trim(String($row.find(selector).val() || '')) !== '';
             });
+            var contactRef = $row.find('.pnpm-contact-ref').val();
+            var party = currentCounterparty($row);
+            if (enabled && senderDirectory && contactRef && !findByRef(party && party.contacts || [], contactRef)) {
+                $row.find('.pnpm-mapping-status').removeClass('pnpm-good').addClass('pnpm-bad').text(pnpmAdmin.contactMissing);
+                return;
+            }
             var $status = $row.find('.pnpm-mapping-status');
 
             $status.toggleClass('pnpm-good', !enabled || ready).toggleClass('pnpm-bad', enabled && !ready);

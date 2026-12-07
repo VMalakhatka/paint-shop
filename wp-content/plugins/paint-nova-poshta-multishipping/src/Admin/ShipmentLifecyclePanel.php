@@ -26,6 +26,7 @@ final class ShipmentLifecyclePanel
         wp_localize_script('pnpm-lifecycle','pnpmLifecycle',['url'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('pnpm_shipment_command'),
             'busy'=>__('Checking shipment…','paint-nova-poshta-multishipping'),
             'failed'=>__('Result not confirmed. Reload the page; do not repeat creation or email.','paint-nova-poshta-multishipping'),
+            'previewFailed'=>__('No shipment check result was received. Reload the order and check the saved shipment again.', 'paint-nova-poshta-multishipping'),
             'dirty'=>__('Save the changed preparation, then check the saved shipment with Nova Poshta.','paint-nova-poshta-multishipping'),
             'expired'=>__('The shipment check expired. Check the saved shipment again; no page reload is needed.','paint-nova-poshta-multishipping'),
             'cost'=>__('Declared value / estimated delivery, UAH','paint-nova-poshta-multishipping'),
@@ -51,7 +52,9 @@ final class ShipmentLifecyclePanel
             $recipient = json_decode($row['recipient_snapshot'], true) ?: [];
             $identity = hash('sha256', wp_json_encode([$recipient['name'] ?? '', $recipient['phone'] ?? '']));
             echo '<article class="pnpm-shipment" data-order="'.esc_attr($order->get_id()).'" data-id="'.esc_attr($row['id']).'" data-recipient="'.esc_attr($identity).'"><h3>'.esc_html($location && !is_wp_error($location) ? $location->name : '#'.$row['location_id']).'</h3>';
-            if (in_array($row['status'], ['manager_draft','np_recipient_ready'],true)) {
+            $canCheck = in_array($row['status'], ['manager_draft','np_recipient_ready'], true);
+            $statusHtml = '<div class="pnpm-lifecycle-status" role="status" aria-live="polite" tabindex="-1"></div>';
+            if ($canCheck) {
                 $recipient = json_decode($row['recipient_snapshot'], true) ?: [];
                 $defaults = RecipientIdentity::defaults($order, $recipient);
                 $recovered = $row['status']==='np_recipient_ready';
@@ -66,7 +69,11 @@ final class ShipmentLifecyclePanel
                 foreach (['FirstName'=>__('First name','paint-nova-poshta-multishipping'),'LastName'=>__('Last name','paint-nova-poshta-multishipping'),'MiddleName'=>__('Patronymic (optional)','paint-nova-poshta-multishipping')] as $key=>$label) {
                     echo '<label>'.esc_html($label).' <input data-person="'.esc_attr($key).'" value="'.esc_attr($defaults[$key]).'" maxlength="36" autocomplete="off"'.($recovered ? ' readonly' : '').'></label> ';
                 }
-                echo '</div><p><button type="button" class="button" data-shipment-command="preview">'.esc_html__('Check saved shipment with Nova Poshta','paint-nova-poshta-multishipping').'</button></p><div class="pnpm-carrier-preview"></div>';
+                echo '</div><p><button type="button" class="button" data-shipment-command="preview">'.esc_html__('Check saved shipment with Nova Poshta','paint-nova-poshta-multishipping').'</button></p>' . $statusHtml;
+                if (current_user_can('manage_pnpm_shipments')) {
+                    echo '<a class="pnpm-sender-settings" hidden target="_blank" rel="noopener" href="' . esc_url(admin_url('admin.php?page=pnpm-settings')) . '">' . esc_html__('Check sender settings', 'paint-nova-poshta-multishipping') . '</a>';
+                }
+                echo '<div class="pnpm-carrier-preview"></div>';
                 echo '<p>'.esc_html__('This preview does not identify a person by phone. On creation, returned Nova Poshta contact details must match before a TTN is requested. Missing or different details stop creation for manual review.','paint-nova-poshta-multishipping').'</p>';
                 echo '<p><label><input type="checkbox" class="pnpm-create-agreed" disabled> '.esc_html__('I checked the recipient, boxes, declared value, delivery payer, cash on delivery amount and return service, cash payment and store subsidy. Create this real TTN.','paint-nova-poshta-multishipping').'</label></p><button type="button" class="button button-primary" data-shipment-command="create" disabled>'.esc_html__('Create TTN','paint-nova-poshta-multishipping').'</button>';
             } elseif ($row['status']==='np_created') {
@@ -106,7 +113,8 @@ final class ShipmentLifecyclePanel
             } else {
                 echo '<p role="alert">'.esc_html__('Creation is locked: the result needs manual review in the Nova Poshta business account. Do not repeat the shipment.','paint-nova-poshta-multishipping').'</p>';
             }
-            echo '<div class="pnpm-lifecycle-status" role="status" aria-live="polite"></div></article>';
+            if (!$canCheck) echo $statusHtml;
+            echo '</article>';
         }
         echo '</section></div>';
     }
@@ -135,7 +143,11 @@ final class ShipmentLifecyclePanel
             if ($command==='create' && ($_POST['agreed'] ?? '')==='1') wp_send_json_success($service->create($order,$id,sanitize_text_field($_POST['token'] ?? '')));
             if ($command==='email') wp_send_json_success(['email'=>$service->email($order,$id,sanitize_text_field($_POST['recipient_hash'] ?? ''))]);
             throw new \RuntimeException(__('Invalid preparation request.','paint-nova-poshta-multishipping'));
-        } catch (\Throwable $e) { wp_send_json_error(['message'=>$e->getMessage()],409); }
+        } catch (\Throwable $e) {
+            $error = ['message' => $e->getMessage()];
+            if ($e instanceof \Paint\NovaPoshta\Infrastructure\SenderContactMismatch) $error['code'] = 'sender_contact';
+            wp_send_json_error($error, 409);
+        }
     }
 
     public function pdf(): void

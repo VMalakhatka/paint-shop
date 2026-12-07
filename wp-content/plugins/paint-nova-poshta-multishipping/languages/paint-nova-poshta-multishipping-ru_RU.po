@@ -2396,3 +2396,12 @@ msgstr "Сайт вернул ошибку HTTP %d. Обновите стран�
 
 msgid "The site returned an unreadable response. Reload the order and check its status."
 msgstr "Не удалось прочитать ответ сайта. Обновите страницу заказа и проверьте его состояние."
+
+msgid "The saved warehouse contact is missing from the Nova Poshta sender directory. Select the current contact in sender settings, verify the phone, save and check this shipment again."
+msgstr "В справочнике Новой почты отсутствует сохранённое контактное лицо склада. В настройках отправителя выберите актуальное контактное лицо, проверьте телефон, сохраните изменения и повторите проверку отправления."
+
+msgid "Saved contact missing. Select a current contact and verify the phone."
+msgstr "Сохранённое контактное лицо отсутствует в справочнике. Выберите актуальное и проверьте телефон."
+
+msgid "No shipment check result was received. Reload the order and check the saved shipment again."
+msgstr "Не удалось получить результат проверки. Обновите страницу заказа и проверьте сохранённое отправление ещё раз."

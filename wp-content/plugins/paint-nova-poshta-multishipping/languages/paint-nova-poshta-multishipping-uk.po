@@ -3126,3 +3126,12 @@ msgstr "Сайт повернув помилку HTTP %d. Оновіть сто�
 
 msgid "The site returned an unreadable response. Reload the order and check its status."
 msgstr "Не вдалося прочитати відповідь сайту. Оновіть сторінку замовлення та перевірте його стан."
+
+msgid "The saved warehouse contact is missing from the Nova Poshta sender directory. Select the current contact in sender settings, verify the phone, save and check this shipment again."
+msgstr "У довіднику Нової пошти немає збереженої контактної особи складу. У налаштуваннях відправника виберіть актуальну контактну особу, перевірте телефон, збережіть зміни й знову перевірте це відправлення."
+
+msgid "Saved contact missing. Select a current contact and verify the phone."
+msgstr "Збереженої контактної особи немає в довіднику. Виберіть актуальну та перевірте телефон."
+
+msgid "No shipment check result was received. Reload the order and check the saved shipment again."
+msgstr "Не вдалося отримати результат перевірки. Оновіть сторінку замовлення та перевірте збережене відправлення ще раз."

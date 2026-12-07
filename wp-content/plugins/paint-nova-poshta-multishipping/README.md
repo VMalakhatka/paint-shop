@@ -1,5 +1,14 @@
 # Paint Nova Poshta Multishipping
 
+## Sender contact checks in 0.11.5
+
+A failed carrier check displays the reason immediately below the check button.
+When the sender contact has disappeared, open sender settings from the message,
+refresh the Nova Poshta directory, select the current contact for that warehouse,
+verify the phone and save. Return to the order and run the check again. Settings
+flag a saved contact missing from the loaded directory. No contact is automatically
+replaced, and a failed check leaves consent and creation disabled.
+
 ## Shared courier pickup 0.11.3 — 2026-11-13
 
 Per-shipment handover supports branch drop-off or a registered sender address.

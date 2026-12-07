@@ -126,18 +126,24 @@ final class ShipmentLifecycle
         $directory = (new SenderDirectory($this->api))->load(true);
         self::checkApiAvailability($directory);
         if (is_wp_error($directory)) self::fail();
-        $owned = false; $pickupAddress = null;
+        $matchedContact = null; $pickupAddress = null;
         foreach ($directory['counterparties'] as $party) {
             if ($party['ref'] !== $sender['counterparty_ref']) continue;
             if ($courier) foreach ($party['addresses'] as $address) {
                 if ($address['ref'] === $sender['sender_address_ref'] && $address['cityRef'] === $sender['city_ref']) $pickupAddress = $address;
             }
             foreach ($party['contacts'] as $contact) {
-                $phones = array_map(static fn($p)=>preg_replace('/\D/','',$p), preg_split('/[,;]/', $contact['phones']));
-                if ($contact['ref'] === $sender['contact_ref'] && in_array(preg_replace('/\D/', '', $sender['phone']), $phones, true)) $owned = true;
+                if ($contact['ref'] === $sender['contact_ref']) {
+                    $matchedContact = $contact;
+                    break;
+                }
             }
         }
-        if (!$owned) throw new \RuntimeException(__('The warehouse sender contact no longer matches the Nova Poshta directory. Ask an administrator to check the contact and phone in sender settings. No TTN creation was started.', 'paint-nova-poshta-multishipping'));
+        if ($matchedContact === null) {
+            throw new SenderContactMismatch(__('The saved warehouse contact is missing from the Nova Poshta sender directory. Select the current contact in sender settings, verify the phone, save and check this shipment again.', 'paint-nova-poshta-multishipping'));
+        }
+        $phones = array_map(static fn($p) => preg_replace('/\D/', '', $p), preg_split('/[,;]/', $matchedContact['phones']));
+        if (!in_array(preg_replace('/\D/', '', $sender['phone']), $phones, true)) throw new SenderContactMismatch(__('The warehouse sender contact no longer matches the Nova Poshta directory. Ask an administrator to check the contact and phone in sender settings. No TTN creation was started.', 'paint-nova-poshta-multishipping'));
         if ($courier && (!$pickupAddress || !$pickupAddress['description'])) throw new \RuntimeException(__('The pickup address is not in the sender directory or its city differs. Check sender settings.', 'paint-nova-poshta-multishipping'));
         $boxes = $group['boxes'];
         if (!$boxes || count($boxes)>20 || !in_array($group['payer'], ['Sender','Recipient'], true)) self::fail();

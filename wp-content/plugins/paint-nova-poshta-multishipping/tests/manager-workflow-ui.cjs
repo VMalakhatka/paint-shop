@@ -12,7 +12,7 @@ if(!dir) throw new Error('Fixture directory required');
  try {
   for(const width of [1280,390]) {
    const page=await browser.newPage({viewport:{width,height:1000}}), errors=[], calls=[];
-   let revision=0, failSave=false, changedRecipient=false, ttl=300;
+   let revision=0, failSave=false, changedRecipient=false, failPreview=true, ttl=300;
    const panel=fs.readFileSync(path.join(dir,'lifecycle-panel.html'),'utf8');
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',async route=>{
@@ -30,6 +30,7 @@ if(!dir) throw new Error('Fixture directory required');
     }
     if(action==='pnpm_shipment_command' && command==='preview') {
      await new Promise(r=>setTimeout(r,100));
+     if(failPreview){failPreview=false;return send({success:false,data:{code:'sender_contact',message:'Missing warehouse contact'}},409);}
      return send({success:true,data:{preview:{token:'a'.repeat(48),expires_in:ttl,enabled:true,recipient:'Тест Приклад',phone:'380000000000',origin:'Відділення відправника',destination:'Відділення одержувача',estimate:120,payload:{Cost:215,PayerType:'Recipient',OptionsSeat:[{weight:0.1,volumetricLength:9,volumetricWidth:6,volumetricHeight:6}]},cod_summary:['Сума до отримання: 215.00 грн.']}}});
     }
     if(action==='pnpm_shipment_command' && command==='create')return route.abort();
@@ -58,9 +59,18 @@ if(!dir) throw new Error('Fixture directory required');
    const card=cards.first(), preview=card.locator('[data-shipment-command=preview]'), create=card.locator('[data-shipment-command=create]'), agreed=card.locator('.pnpm-create-agreed');
    await card.locator('[data-person=FirstName]').fill('Тест');
    await card.locator('[data-person=LastName]').fill('Приклад');
+   await preview.click();
+   const issue=card.locator('.pnpm-lifecycle-status.pnpm-request-error');
+   await issue.waitFor({state:'visible'});
+   check(await issue.textContent()==='Missing warehouse contact');
+   check(await issue.evaluate(el=>el===document.activeElement && el.previousElementSibling.contains(el.closest('article').querySelector('[data-shipment-command=preview]'))));
+   check(await card.locator('.pnpm-sender-settings').isVisible());
+   check(await agreed.isDisabled() && await create.isDisabled());
+   check(!calls.some(c=>c.command==='create'));
    await preview.click();check(await save.isDisabled());
    await agreed.waitFor({state:'visible'});
    await page.waitForFunction(()=>!document.querySelector('.pnpm-create-agreed').disabled);
+   check(await card.locator('.pnpm-sender-settings').isHidden() && await issue.count()===0);
    await agreed.check();check(await create.isEnabled());
    await form.locator('[data-box=weight]').first().fill('0.2');
    check(await preview.isDisabled() && await create.isDisabled() && !(await agreed.isChecked()));

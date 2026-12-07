@@ -36,7 +36,7 @@ add_filter('pre_http_request',static function ($pre,$args,$url) use (&$writes,&$
     if ($m==='getCounterparties') $data=[['Ref'=>$refs[2],'Description'=>'Fixture sender']];
     elseif ($m==='getCounterpartyAddresses') $data=[['Ref'=>$refs[4],'CityRef'=>$refs[1]]];
     elseif ($m==='getCounterpartyContactPersons') {
-        if ($p['methodProperties']['Ref']===$refs[2]) $data=[['Ref'=>$mode==='stale_sender'?$refs[8]:$refs[3],'Phones'=>'380000000000']];
+        if ($p['methodProperties']['Ref']===$refs[2]) $data=[['Ref'=>$mode==='stale_sender'?$refs[8]:$refs[3],'Phones'=>$mode==='stale_sender_phone'?'380000000001':'380000000000']];
         else {
             if ($mode==='contact_unavailable') return new WP_Error('timeout','Synthetic contact timeout');
             $person=$lastPerson;$person['Phones']=$person['Phone'];unset($person['Phone']);
@@ -127,10 +127,14 @@ try {
     $courierInput['revision']=$courierContext['revision'];
     foreach ($courierInput['groups'] as &$group) $group['handover']='warehouse'; unset($group);
     $prep->save($oid,$courierInput);
-    $mode='stale_sender';
-    try { $service->preview($oid,$id,$withoutMiddle); throw new LogicException('Expected stale sender rejection'); }
-    catch (RuntimeException $e) {
-        $check($e->getMessage()===__('The warehouse sender contact no longer matches the Nova Poshta directory. Ask an administrator to check the contact and phone in sender settings. No TTN creation was started.','paint-nova-poshta-multishipping'),'Actionable sender mismatch, no silent phone remapping');
+    foreach (['stale_sender','stale_sender_phone'] as $mode) {
+        try { $service->preview($oid,$id,$withoutMiddle); throw new LogicException('Expected stale sender rejection'); }
+        catch (Paint\NovaPoshta\Infrastructure\SenderContactMismatch $e) {
+            $expected = $mode === 'stale_sender'
+                ? __('The saved warehouse contact is missing from the Nova Poshta sender directory. Select the current contact in sender settings, verify the phone, save and check this shipment again.', 'paint-nova-poshta-multishipping')
+                : __('The warehouse sender contact no longer matches the Nova Poshta directory. Ask an administrator to check the contact and phone in sender settings. No TTN creation was started.', 'paint-nova-poshta-multishipping');
+            $check($e->getMessage() === $expected, 'Actionable sender mismatch: ' . $mode);
+        }
     }
     $check($writes===0 && $service->row($oid,$id)['status']==='manager_draft','Sender mismatch does not claim or write');
     $mode='success';
