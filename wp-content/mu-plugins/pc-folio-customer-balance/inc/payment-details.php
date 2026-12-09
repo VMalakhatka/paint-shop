@@ -64,15 +64,6 @@ function pc_folio_bacs_checkout_description(): string {
         : pc_folio_bacs_unavailable_message();
 }
 
-function pc_folio_bacs_qr_title($title) {
-    $recipient = pc_folio_payment_details();
-    return $recipient && strlen($recipient['tax_id']) === 10
-        ? __('Payment to sole proprietor account — QR', 'pc-folio-customer-balance') : $title;
-}
-add_filter('woocommerce_gateway_title', static function ($title, $gateway_id) {
-    return $gateway_id === 'bacs' ? pc_folio_bacs_qr_title($title) : $title;
-}, PHP_INT_MAX, 2);
-
 function pc_folio_bacs_settings($settings) {
     if (!is_array($settings)) return $settings;
     $accounts = pc_folio_bacs_accounts();
@@ -82,7 +73,6 @@ function pc_folio_bacs_settings($settings) {
         $settings[$key] = $accounts[0][$key] ?? '';
     }
     $settings['description'] = pc_folio_bacs_checkout_description();
-    $settings['title'] = pc_folio_bacs_qr_title($settings['title'] ?? '');
     $settings['instructions'] = $accounts ? pc_folio_bacs_instruction() : pc_folio_bacs_unavailable_message();
     return $settings;
 }

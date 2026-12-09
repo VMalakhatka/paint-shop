@@ -96,9 +96,10 @@ foreach (['completed', 'cancelled', 'refunded', 'failed'] as $status) {
 }
 $html = $capture(static fn() => pc_folio_bacs_render_qr($order));
 $assert(str_contains($html, 'data-payment-qr=') && str_contains($html, '84.00 UAH') && str_contains($html, 'does not confirm payment'), 'Customer receives amount, QR, link and explicit pending notice');
-$assert(pc_folio_bacs_qr_title('old') === 'Payment to sole proprietor account — QR', 'FOP checkout title');
+$gateway_settings = ['title' => 'Оплата на рахунок'];
+$assert(pc_folio_bacs_settings($gateway_settings)['title'] === $gateway_settings['title'], 'Verified FOP keeps the configured bank-transfer title');
 $options['woocommerce_bacs_accounts'][0]['iban'] = 'UA00' . $body;
-$assert(pc_folio_bacs_qr_order($order) === [] && pc_folio_bacs_qr_title('old') === 'old', 'Fresh recipient validation invalidates QR');
+$assert(pc_folio_bacs_qr_order($order) === [] && pc_folio_bacs_settings($gateway_settings)['title'] === $gateway_settings['title'], 'Fresh recipient validation invalidates QR');
 $options['woocommerce_bacs_accounts'] = [$account];
 foreach ([0, 8] as $viewer) {
     $assert($capture(static fn() => $hooks['woocommerce_view_order'][0](1)) === '', 'Guest or different customer receives no QR');
