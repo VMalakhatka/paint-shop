@@ -387,7 +387,7 @@ function lps_render_product_analytics_v4_page(): void {
                 <h1><?php echo esc_html__('Folio product analytics', 'lavka-price-sync'); ?></h1>
                 <p class="description"><?php echo esc_html__('Read-only multi-warehouse stock, movement and profitability analytics from active Folio snapshots.', 'lavka-price-sync'); ?></p>
             </div>
-            <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=' . LPS_PRODUCT_ANALYTICS_PAGE . '&view=monthly-investment')); ?>"><?php esc_html_e('Monthly inventory investment', 'lavka-price-sync'); ?></a>
+            <a id="lps-pa-monthly-report" class="button" href="<?php echo esc_url(admin_url('admin.php?page=' . LPS_PRODUCT_ANALYTICS_PAGE . '&view=monthly-investment')); ?>"><?php echo esc_html__('Monthly inventory investment', 'lavka-price-sync'); ?></a>
             <div class="lps-pa-snapshot" id="lps-pa-snapshot"></div>
         </div>
 
@@ -395,6 +395,19 @@ function lps_render_product_analytics_v4_page(): void {
             <p><strong><?php echo esc_html__('Reporting rules', 'lavka-price-sync'); ?></strong></p>
             <p><?php echo esc_html__('Current stock is not changed by movement filters. Totals and financial ratios are calculated by the backend for the whole filtered selection.', 'lavka-price-sync'); ?></p>
         </div>
+
+        <section class="lps-pa-scenarios" aria-label="<?php echo esc_attr__('Folio analytics scenario', 'lavka-price-sync'); ?>">
+            <div class="lps-pa-scenario-picker">
+                <label for="lps-pa-scenario-select"><strong><?php echo esc_html__('Analytics scenario', 'lavka-price-sync'); ?></strong></label>
+                <select id="lps-pa-scenario-select">
+                    <option value=""><?php echo esc_html__('Use temporary filters without a scenario', 'lavka-price-sync'); ?></option>
+                </select>
+                <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=' . LPS_ANALYTICS_SCENARIOS_PAGE)); ?>"><?php echo esc_html__('Manage scenarios', 'lavka-price-sync'); ?></a>
+                <a href="#lps-pa-selected-conditions"><?php echo esc_html__('Selected conditions', 'lavka-price-sync'); ?></a>
+                <span id="lps-pa-scenario-status" class="description" aria-live="polite"></span>
+            </div>
+            <div id="lps-pa-scenario-summary" class="lps-pa-scenario-summary" hidden></div>
+        </section>
 
         <section class="lps-pa-scope-panel">
             <input type="hidden" id="lps-pa-source" value="Paint_Ua">
@@ -411,17 +424,6 @@ function lps_render_product_analytics_v4_page(): void {
         <div id="lps-pa-message" class="lps-pa-message" hidden aria-live="polite"></div>
         <div id="lps-pa-capability-warnings" class="lps-pa-warning-list" hidden></div>
 
-        <section class="lps-pa-scenarios" aria-label="<?php echo esc_attr__('Folio analytics scenario', 'lavka-price-sync'); ?>">
-            <div class="lps-pa-scenario-picker">
-                <label for="lps-pa-scenario-select"><strong><?php echo esc_html__('Analytics scenario', 'lavka-price-sync'); ?></strong></label>
-                <select id="lps-pa-scenario-select">
-                    <option value=""><?php echo esc_html__('Use temporary filters without a scenario', 'lavka-price-sync'); ?></option>
-                </select>
-                <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=' . LPS_ANALYTICS_SCENARIOS_PAGE)); ?>"><?php echo esc_html__('Manage scenarios', 'lavka-price-sync'); ?></a>
-                <span id="lps-pa-scenario-status" class="description" aria-live="polite"></span>
-            </div>
-            <div id="lps-pa-scenario-summary" class="lps-pa-scenario-summary" hidden></div>
-        </section>
 
         <form id="lps-pa-v4-filters" class="lps-pa-v4-form">
             <section class="lps-pa-v4-primary">

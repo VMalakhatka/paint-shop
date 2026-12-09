@@ -907,6 +907,7 @@
         el('lps-pa-page-size').value = '50';
         if (!preserveScenario) {
             scenarioSelect.value = '';
+            updateMonthlyReportLink();
             state.pendingScenario = null;
             state.activeScenarioProfile = null;
             state.scenarioModified = false;
@@ -1013,7 +1014,17 @@
         node.classList.add('is-modified');
     }
 
+    function updateMonthlyReportLink() {
+        const link = el('lps-pa-monthly-report');
+        if (!link) return;
+        const url = new URL(link.href);
+        if (scenarioSelect.value) url.searchParams.set('scenarioId', scenarioSelect.value);
+        else url.searchParams.delete('scenarioId');
+        link.href = url.href;
+    }
+
     async function applyScenario() {
+        updateMonthlyReportLink();
         const scenario = state.scenarios.find((item) => String(item.id) === scenarioSelect.value);
         if (!scenario) { resetSelections(); return; }
         const profile = normalizeScenarioProfile(scenario);

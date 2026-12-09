@@ -8,7 +8,7 @@
         const as = prefix === 'lps-as', selectionAttr = as ? 'data-lps-as-selection' : 'data-lps-selection';
         const sectionAttr = as ? 'data-lps-as-section' : 'data-lps-section';
         const grid = root.querySelector('#' + prefix + '-product-filter-grid');
-        const box = document.createElement('section'); box.className = 'lps-conditions';
+        const box = document.createElement('section'); box.className = 'lps-conditions'; box.id = prefix + '-selected-conditions';
         box.innerHTML = '<h2>' + esc(t('title')) + '</h2><p>' + esc(t('rule')) + '</p><div class="lps-condition-set" aria-live="polite"></div>' +
             '<h3>' + esc(t('tree')) + '</h3><p class="lps-tree-warning"></p><label>' + esc(t('search')) +
             '<input type="search" class="lps-tree-search"></label><div class="lps-group-tree"></div>';

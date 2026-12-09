@@ -21,6 +21,23 @@ foreach ([[$filters, ['2','3']], [[$filters[0]], ['2','3','4']], [[], ['1','2','
     if ($query->fetchAll(PDO::FETCH_COLUMN) !== $expected) throw new RuntimeException('Unexpected catalogue selection');
 }
 
+// Legacy scenarios match group codes at their own levels. Tree branches further restrict that result.
+$fields = [];
+for ($i = 1; $i <= 6; $i++) $fields[] = "group_level_{$i}_code TEXT";
+$db->exec('CREATE TABLE scenario_cards (sku TEXT, current_supplier TEXT, ' . implode(',', $fields) . ')');
+$db->exec("INSERT INTO scenario_cards (sku,current_supplier,group_level_1_code,group_level_2_code) VALUES
+    ('1','Kreul','Я_НЕИСП','Basic'),('2','Kreul','Paint','Basic'),('3','Pebeo','Paint','Basic'),
+    ('4','Pebeo','Я_НЕИСП','Basic'),('5','Pebeo','Paper','Basic'),('6','Pebeo','Paint','Sets')");
+$filters = ['groupLevel1' => ['mode'=>'EXCLUDE','values'=>['Я_НЕИСП']],
+    'groupLevel2' => ['mode'=>'INCLUDE','values'=>['Basic']],
+    'groupBranches'=>[['mode'=>'EXCLUDE','path'=>['Paper']]]];
+foreach (['Kreul'=>'2','Pebeo'=>'3'] as $supplier => $expected) {
+    $args = [];
+    $sql = lps_investment_scenario_groups($filters, $args);
+    $query = $db->prepare('SELECT sku FROM scenario_cards c WHERE 1=1' . str_replace('%s','?',$sql) . ' AND current_supplier=?');
+    $query->execute([...$args, $supplier]);
+    if ($query->fetchAll(PDO::FETCH_COLUMN) !== [$expected]) throw new RuntimeException('Lost a saved exclusion after changing supplier');
+}
 $row = ['closing' => 80.0,'invested' => 50.0,'turnover' => 15.0,'profit' => 5.0];
 $data = ['coverage' => [9 => ['2026-10-01','2026-12-01'], 10 => ['2026-11-01','2026-12-01']],
     'amounts' => ['2026-11-01' => [9 => $row, 7 => $row]]];

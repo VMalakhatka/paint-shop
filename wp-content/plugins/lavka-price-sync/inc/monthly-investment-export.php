@@ -61,11 +61,15 @@ function lps_investment_workbook(array $report) {
     foreach ($report['warehouses'] as $id => $warehouse) {
         if ($id !== 'network') $parameters[] = [__('Folio warehouses', 'lavka-price-sync'), $warehouse . ' (#' . $id . ')'];
     }
+    if (!empty($report['scenario_name'])) $parameters[] = [__('Analytics scenario', 'lavka-price-sync'), $report['scenario_name']];
+    foreach ($report['group_labels'] ?? [] as [$mode, $caption]) {
+        $parameters[] = [$mode === 'EXCLUDE' ? __('Excluded condition', 'lavka-price-sync') : __('Included condition', 'lavka-price-sync'), $caption];
+    }
     foreach ($report['rules'] as $rule) {
         $label = $rule['mode'] === 'EXCLUDE' ? __('Excluded condition', 'lavka-price-sync') : __('Included condition', 'lavka-price-sync');
         $parameters[] = [$label, implode(' › ', $rule['path'])];
     }
-    if (!$report['rules']) $parameters[] = [__('Group or subgroup', 'lavka-price-sync'), __('All groups', 'lavka-price-sync')];
+    if (!$report['rules'] && empty($report['group_labels'])) $parameters[] = [__('Group or subgroup', 'lavka-price-sync'), __('All groups', 'lavka-price-sync')];
     $settings = $book->createSheet();
     $settings->setTitle(__('Report parameters', 'lavka-price-sync'));
     foreach ($parameters as $index => [$key, $value]) {

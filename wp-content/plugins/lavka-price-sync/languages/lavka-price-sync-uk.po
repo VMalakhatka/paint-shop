@@ -7331,3 +7331,24 @@ msgstr "За вибраний період"
 #: inc/monthly-investment.php
 msgid "Selected warehouses total"
 msgstr "Разом за вибраними складами"
+
+#: inc/monthly-investment.php
+msgid "Apply scenario"
+msgstr "Застосувати сценарій"
+
+#: inc/monthly-investment.php
+#, php-format
+msgid "Group level %d"
+msgstr "Група, рівень %d"
+
+#: inc/monthly-investment.php
+msgid "Additional report conditions"
+msgstr "Додаткові умови звіту"
+
+#: inc/monthly-investment.php
+msgid "This analytics scenario is unavailable."
+msgstr "Цей сценарій аналітики недоступний."
+
+#: inc/monthly-investment.php
+msgid "This report uses the scenario warehouses, supplier and product groups. The period and regular-sales calculation follow this report. Changes here apply to this run."
+msgstr "Зі сценарію взято склади, постачальника та групи товарів. Період і розрахунок за регулярними продажами визначає цей звіт. Зміни у формі діють лише для поточного розрахунку."
