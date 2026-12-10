@@ -28,23 +28,40 @@ final class Broadcasts {
             && !user_can($user,'manage_woocommerce') && !get_user_meta($user,self::OPT_OUT,true);
     }
     private static function email(string $email): bool { return !preg_match('/[\r\n]/',$email) && is_email($email); }
-    public static function recipients(array $input): array {
+    /** Both the first 100 matches and the final audience must use the same filters. */
+    public static function directory(array $input, int $limit): array {
         $role=sanitize_key($input['role']??'');
         if($role && !in_array($role,ManagerWorkspace::customer_roles(),true))throw new \RuntimeException('Invalid customer role');
-        $directory=ManagerWorkspace::directory(sanitize_text_field($input['search']??''),sanitize_key($input['role']??''),sanitize_text_field($input['city']??''),1,2001);
+        $group=array_key_exists('customer_group',$input) ? $input['customer_group'] : '';
+        $labels=CustomerGroups::labels();
+        // An invalid or deleted group must never broaden a mailing to all customers.
+        if(!is_string($group) || ($group!=='' && !isset($labels[$group]))) {
+            throw new \RuntimeException(__('Unknown customer group.','pc-order-import-export'));
+        }
+        $filters=['search'=>sanitize_text_field($input['search']??''),'role'=>$role,
+            'city'=>sanitize_text_field($input['city']??''),'customer_group'=>$group];
+        return ManagerWorkspace::directory($filters['search'],$role,$filters['city'],1,$limit,'',$group)
+            + ['filters'=>$filters,'customer_group_labels'=>$labels];
+    }
+    public static function recipients(array $input): array {
+        $directory=self::directory($input,2001);
+        $groupFilter=$directory['filters']['customer_group'];
         if($directory['total']>2000)throw new \RuntimeException(__('Narrow the filters to no more than 2000 customers.','pc-order-import-export'));
         $selected=array_map('absint',(array)($input['users']??[]));$all=($input['all_filtered']??'')==='1';
         $rows=[];$seen=[];$skipped=0;
         foreach($directory['users'] as $u){
             if(!$all && !in_array($u->ID,$selected,true))continue;
+            $customerGroup=(string)get_user_meta($u->ID,CustomerGroups::META,true);
+            if($groupFilter!=='' && $groupFilter!==$customerGroup){$skipped++;continue;}
             if(!self::allowed($u->ID) || !self::email($u->user_email)){$skipped++;continue;}
             $address=strtolower($u->user_email);
             if(isset($seen[$address])){if(isset($rows[$seen[$address]])){unset($rows[$seen[$address]]);$skipped++;}$skipped++;continue;}
             $seen[$address]=$u->ID;
-            $rows[$u->ID]=['email'=>$u->user_email,'name'=>$u->display_name,'status'=>'pending'];
+            $rows[$u->ID]=['email'=>$u->user_email,'name'=>$u->display_name,'status'=>'pending','customer_group'=>$customerGroup];
         }
         if(!$rows)throw new \RuntimeException(__('Select customers with valid email addresses who receive mailings.','pc-order-import-export'));
-        return ['rows'=>$rows,'skipped'=>$skipped];
+        return ['rows'=>$rows,'skipped'=>$skipped,'customer_group_filter'=>$groupFilter,
+            'customer_group_labels'=>array_intersect_key($directory['customer_group_labels'],array_flip(array_column($rows,'customer_group')))];
     }
     public static function create(array $input): int {
         if(!current_user_can('manage_woocommerce'))throw new \RuntimeException('Forbidden');
@@ -77,6 +94,7 @@ final class Broadcasts {
             }
             if(!$recipients['rows'])throw new \RuntimeException(__('No selected customer subscribes to this topic and product selection.','pc-order-import-export'));
             $data=array_merge($catalogue,$options,['status'=>$groups?'preparing':'ready','subject'=>$subject,'message'=>$text,'kind'=>$kind,
+                'customer_group_filter'=>$recipients['customer_group_filter'],'customer_group_labels'=>$recipients['customer_group_labels'],
                 'subscription_audience'=>$audience,'actor'=>get_current_user_id(),'created_at'=>time(),'ready_at'=>$groups?0:time(),'recipients'=>$recipients['rows'],'skipped'=>$recipients['skipped'],'groups'=>$groups,'error'=>'']);
             if ($selections) $data['selections']=$selections;
             $id=wp_insert_post(['post_type'=>BroadcastStore::TYPE,'post_status'=>'private','post_author'=>get_current_user_id(),'post_title'=>wp_slash($subject)],true);
@@ -183,6 +201,8 @@ final class Broadcasts {
         }
     }
     private static function deliver(int $id,array $d): void {
+        $groupFilter=$d['customer_group_filter']??'';
+        $groupExists=$groupFilter==='' || isset(CustomerGroups::labels()[$groupFilter]);
         $paths=[];$quota=get_option('_pcoe_broadcast_quota',[]);$window=(int)floor(time()/60);
         if(($quota['window']??0)!==$window)$quota=['window'=>$window,'used'=>0];
         try {
@@ -212,7 +232,13 @@ final class Broadcasts {
                     $body=$d['message'];
                     if($attachments)$body.="\n\n".__('Prices and stock in the attachment were captured when the mailing was prepared. Check current availability before ordering.','pc-order-import-export');
                     $body.="\n\n".__('Mailing preferences: sign in to your account to stop receiving news and price lists.','pc-order-import-export')."\n".wc_get_account_endpoint_url('edit-account').'#pcoe-mail-preferences';
-                    $allowed = CustomerSubscriptions::while_mailing_allowed($user, static function () use ($user, &$recipient, &$d, $id, &$quota, $body, $headers, $attachments) {
+                    $allowed = CustomerSubscriptions::while_mailing_allowed($user, static function () use ($user, &$recipient, &$d, $id, &$quota, $body, $headers, $attachments, $groupFilter, $groupExists) {
+                        // The per-customer lock has just refreshed user metadata.
+                        if(!$groupExists || ($groupFilter!=='' && get_user_meta($user,CustomerGroups::META,true)!==$groupFilter)){
+                            $recipient['status']='skipped';
+                            $recipient['skip_reason']='group_changed';
+                            return;
+                        }
                         if (!self::subscribed_customer($user) || !self::subscription_current($user,$recipient)) {
                             $recipient['status']='skipped';
                             return;

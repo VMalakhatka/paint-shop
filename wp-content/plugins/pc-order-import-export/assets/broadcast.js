@@ -1,5 +1,24 @@
 (() => {
     const kind=document.querySelector('#pcoe-broadcast-kind');if(!kind)return;
+    const filters=document.querySelector('#pcoe-broadcast-filters'),compose=document.querySelector('#pcoe-broadcast-compose');
+    if(filters && compose){
+        const notice=document.querySelector('#pcoe-broadcast-filters-changed');
+        const applyState=()=>{
+            const changed=['search','role','customer_group','city'].some(name=>
+                filters.elements.namedItem(name).value!==compose.elements.namedItem(name).value);
+            notice.hidden=!changed;
+            compose.elements.namedItem('all_filtered').disabled=changed;
+            compose.querySelector('button[type="submit"]').disabled=changed;
+            return !changed;
+        };
+        filters.addEventListener('input',applyState);
+        filters.addEventListener('change',applyState);
+        window.addEventListener('pageshow',applyState);
+        compose.addEventListener('submit',event=>{
+            if(!applyState()){event.preventDefault();notice.scrollIntoView({block:'center'});}
+        });
+        applyState();
+    }
     const fileOptions=document.querySelector('#pcoe-broadcast-file-options'),format=document.querySelector('#pcoe-broadcast-format'),offerOptions=document.querySelector('#pcoe-broadcast-offer-options');
     const changeFormat=()=>{fileOptions.hidden=kind.value==='text';offerOptions.hidden=fileOptions.hidden||format.value!=='offer';};
     format.addEventListener('change',changeFormat);

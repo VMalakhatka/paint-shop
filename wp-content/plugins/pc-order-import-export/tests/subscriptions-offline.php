@@ -51,8 +51,9 @@ namespace {
     function term($id,$name,$taxonomy){return (object)['term_id'=>$id,'name'=>$name,'taxonomy'=>$taxonomy];}
     function psu_catalog_supplier_terms($visible){return [term(10,'Cernit','product_brand'),term(20,'Darwi','product_brand')];}
     class PSU_Category_Menu {static function index(){return ['visible'=>[100=>true,101=>true,200=>true],'blocked'=>[]];}}
-    function get_terms($args){return [term(100,'Clay','product_cat'),term(101,'Polymer clay','product_cat'),term(200,'Paint','product_cat')];}
+    function get_terms($args){return ($args['taxonomy']??'')==='pcoe_customer_group'?[]:[term(100,'Clay','product_cat'),term(101,'Polymer clay','product_cat'),term(200,'Paint','product_cat')];}
     function get_term($id,$taxonomy){return term($id,'Parent '.$id,$taxonomy);}
+    require __DIR__.'/../inc/CustomerGroups.php';
     require __DIR__.'/../inc/CustomerSubscriptions.php';
     require __DIR__.'/../inc/BroadcastSelection.php';
     require __DIR__.'/../inc/Broadcasts.php';

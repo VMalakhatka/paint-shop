@@ -4933,6 +4933,12 @@ msgstr "Усі групи"
 msgid "No group"
 msgstr "Без групи"
 
+msgid "Apply the changed filters and check the recipient list before preparing the mailing."
+msgstr "Натисніть «Застосувати фільтри» та перевірте список одержувачів перед підготовкою розсилки."
+
+msgid "Skipped: the customer no longer belongs to the selected group."
+msgstr "Пропущено. Клієнт більше не належить до вибраної групи."
+
 msgid "Unknown customer group."
 msgstr "Невідома група клієнтів."
 

@@ -4739,6 +4739,12 @@ msgstr ""
 msgid "No group"
 msgstr ""
 
+msgid "Apply the changed filters and check the recipient list before preparing the mailing."
+msgstr ""
+
+msgid "Skipped: the customer no longer belongs to the selected group."
+msgstr ""
+
 msgid "Unknown customer group."
 msgstr ""
 

@@ -285,8 +285,8 @@ msgstr "Розсилки email: повідомлення, прайс або пр
 
 #: inc/Broadcasts.php inc/BroadcastUi.php inc/BroadcastPricing.php
 #: inc/BroadcastSources.php inc/BroadcastStore.php inc/broadcast-view.php
-msgid "Open Customer workspace → Mailings. Filter customers by name, company, email, role or billing city. Tick individual recipients or Select all matching customers (up to 2000); the table shows the first 100 matches. Invalid or duplicate email addresses and customers who declined mailings are excluded. Check the final recipient list before starting."
-msgstr "Відкрийте «Робота з клієнтами» → «Розсилки». Знайдіть клієнтів за ім’ям, компанією, email, роллю або містом із платіжної адреси. Позначте окремих одержувачів або виберіть усіх за фільтрами (до 2000); таблиця показує перші 100 збігів. Некоректні й повторні email та клієнти, які відмовилися від розсилок, виключаються. Перед запуском перевірте підсумковий список одержувачів."
+msgid "Open Customer workspace → Mailings. Choose a customer group and apply the filters. You can combine it with a name, company, email, role or billing city. Tick individual recipients or select all matches (up to 2000). The table shows the first 100. Check the final list and groups in the preview. Invalid or duplicate addresses and customers who declined mailings are excluded. A customer who leaves the selected group before sending is skipped."
+msgstr "Відкрийте «Робота з клієнтами» → «Розсилки». Виберіть «Група клієнтів» і натисніть «Застосувати фільтри». Групу можна поєднати з пошуком за ім’ям, компанією чи email, роллю та містом із платіжної адреси. Позначте окремих одержувачів або виберіть усіх за фільтрами (до 2000). У таблиці видно перші 100 збігів. У попередньому перегляді перевірте підсумковий список і групи одержувачів. Система виключає некоректні й повторні адреси та клієнтів, які відмовилися від розсилок. Якщо до відправлення клієнт вийде з вибраної групи, система пропустить його."
 
 #: inc/Broadcasts.php inc/BroadcastUi.php inc/BroadcastPricing.php
 #: inc/BroadcastSources.php inc/BroadcastStore.php inc/broadcast-view.php

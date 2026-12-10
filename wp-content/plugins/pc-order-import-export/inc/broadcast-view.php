@@ -4,12 +4,16 @@ defined('ABSPATH') || exit;
 $id=absint($_GET['mailing']??0);
 if($id):
 $d=BroadcastStore::get($id);$counts=array_count_values(array_column($d['recipients'],'status'));
+$hasGroupSnapshot=isset($d['customer_group_labels']);
 ?>
 <section class="pcoe-card">
 <h3><?php echo esc_html($d['subject']); ?></h3>
 <?php if($d['status']==='preparing' && !empty($_GET['preparation_requested'])): ?><p role="status"><?php esc_html_e('File preparation has been queued. Refresh the status to see completed files.','pc-order-import-export'); ?></p><?php endif; ?>
 <?php if(isset($d['subscription_audience'])): ?><p><?php echo esc_html(CustomerSubscriptions::topics()[$d['subscription_audience']['topic']]); ?></p><?php endif; ?>
 <p><strong><?php echo esc_html(BroadcastUi::label($d['status'])); ?></strong> · <?php echo esc_html(sprintf(__('Recipients: %s','pc-order-import-export'),count($d['recipients']))); ?></p>
+<?php if(!empty($d['customer_group_filter'])): ?>
+<p><?php esc_html_e('Customer group','pc-order-import-export'); ?> · <strong><?php echo esc_html($d['customer_group_labels'][$d['customer_group_filter']]??'—'); ?></strong></p>
+<?php endif; ?>
 <?php if($d['error']): ?><p role="alert"><?php echo esc_html(BroadcastRecovery::available($d) && $d['error'] === __('File preparation was interrupted. Create a new mailing.','pc-order-import-export') ? __('Excel preparation stopped before the file was saved. Narrow the offer by SKU and prepare it again.', 'pc-order-import-export') : $d['error']); ?></p><?php endif; ?>
 <div style="white-space:pre-wrap;overflow-wrap:anywhere"><?php echo esc_html($d['message']); ?></div>
 <?php if($d['kind']!=='text'): ?><p><?php echo esc_html(CommercialOffer::format_label($d['format']??'price')); ?></p><?php endif; ?>
@@ -53,27 +57,49 @@ if($d['status']==='finished' && !empty($counts['failed']))BroadcastUi::action($i
 if(!in_array($d['status'],['finished','cancelled'],true))BroadcastUi::action($id,'cancel',__('Cancel remaining emails','pc-order-import-export'));
 ?>
 <p><a class="button" href="<?php echo esc_url(BroadcastUi::url($id)); ?>"><?php esc_html_e('Refresh status','pc-order-import-export'); ?></a> <a class="button" href="<?php echo esc_url(BroadcastUi::url()); ?>"><?php esc_html_e('New mailing','pc-order-import-export'); ?></a></p>
-<div class="pcoe-scroll" style="max-height:420px"><table class="widefat striped"><thead><tr><th><?php esc_html_e('Customer','pc-order-import-export'); ?></th><th>Email</th><th><?php esc_html_e('Status','pc-order-import-export'); ?></th></tr></thead><tbody>
-<?php foreach($d['recipients'] as $r): ?><tr><td><?php echo esc_html($r['name']); ?></td><td><?php echo esc_html($r['email']); ?></td><td><?php echo esc_html(BroadcastUi::label($r['status'])); ?></td></tr><?php endforeach; ?>
+<div class="pcoe-scroll" style="max-height:420px"><table class="widefat striped"><thead><tr>
+<th scope="col"><?php esc_html_e('Customer','pc-order-import-export'); ?></th><th scope="col"><?php esc_html_e('Email','pc-order-import-export'); ?></th>
+<?php if($hasGroupSnapshot): ?><th scope="col"><?php esc_html_e('Customer group','pc-order-import-export'); ?></th><?php endif; ?>
+<th scope="col"><?php esc_html_e('Status','pc-order-import-export'); ?></th></tr></thead><tbody>
+<?php foreach($d['recipients'] as $r): ?><tr><td><?php echo esc_html($r['name']); ?></td><td><?php echo esc_html($r['email']); ?></td>
+<?php if($hasGroupSnapshot): ?><td class="pcoe-directory-group"><?php echo esc_html($d['customer_group_labels'][$r['customer_group']??'']??__('No group','pc-order-import-export')); ?></td><?php endif; ?>
+<td><?php echo esc_html(BroadcastUi::label($r['skip_reason']??$r['status'])); ?></td></tr><?php endforeach; ?>
 </tbody></table></div></section>
 <?php return; endif;
-$search=sanitize_text_field(wp_unslash($_GET['search']??''));$role=sanitize_key($_GET['role']??'');$city=sanitize_text_field(wp_unslash($_GET['city']??''));
-$directory=ManagerWorkspace::directory($search,$role,$city,1,100);$roles=wp_roles()->get_names();
+try {
+    $directory=Broadcasts::directory(wp_unslash($_GET),100);
+} catch(\RuntimeException $error) {
+    echo '<p role="alert">'.esc_html($error->getMessage()).'</p><a class="button" href="'.esc_url(BroadcastUi::url()).'">'.esc_html__('Reset filters','pc-order-import-export').'</a>';
+    return;
+}
+['search'=>$search,'role'=>$role,'city'=>$city,'customer_group'=>$customerGroup]=$directory['filters'];
+$roles=wp_roles()->get_names();
 ?>
 <section class="pcoe-card">
-<form method="get" class="pcoe-directory-filters">
+<form method="get" class="pcoe-directory-filters" id="pcoe-broadcast-filters">
 <?php BroadcastUi::hidden('page',ManagerWorkspace::PAGE);BroadcastUi::hidden('view','mailings'); ?>
 <label><?php esc_html_e('Find customer by name, company or email','pc-order-import-export'); ?><br><input type="text" class="regular-text" name="search" value="<?php echo esc_attr($search); ?>"></label>
 <label><?php esc_html_e('Customer role','pc-order-import-export'); ?><select name="role"><option value=""><?php esc_html_e('All roles','pc-order-import-export'); ?></option><?php foreach(ManagerWorkspace::customer_roles() as $r): ?><option value="<?php echo esc_attr($r); ?>" <?php selected($role,$r); ?>><?php echo esc_html(translate_user_role($roles[$r]??$r)); ?></option><?php endforeach; ?></select></label>
+<?php CustomerGroups::select('customer_group',$customerGroup,true); ?>
 <label><?php esc_html_e('City','pc-order-import-export'); ?><select name="city"><option value=""><?php esc_html_e('All cities','pc-order-import-export'); ?></option><?php foreach($directory['cities'] as $c): ?><option value="<?php echo esc_attr($c); ?>" <?php selected($city,$c); ?>><?php echo esc_html($c); ?></option><?php endforeach; ?></select></label>
-<button class="button"><?php esc_html_e('Filter customers','pc-order-import-export'); ?></button>
+<div class="pcoe-actions"><button class="button"><?php esc_html_e('Filter customers','pc-order-import-export'); ?></button>
+<a href="<?php echo esc_url(BroadcastUi::url()); ?>"><?php esc_html_e('Reset filters','pc-order-import-export'); ?></a></div>
 </form>
+<p id="pcoe-broadcast-filters-changed" class="pcoe-warning" role="alert" hidden><?php esc_html_e('Apply the changed filters and check the recipient list before preparing the mailing.','pc-order-import-export'); ?></p>
 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" id="pcoe-broadcast-compose">
-<?php wp_nonce_field('pcoe_broadcast');foreach(['action'=>'pcoe_broadcast','operation'=>'create','request_key'=>wp_generate_uuid4(),'search'=>$search,'role'=>$role,'city'=>$city] as $k=>$v)BroadcastUi::hidden($k,$v); ?>
+<?php wp_nonce_field('pcoe_broadcast');foreach(['action'=>'pcoe_broadcast','operation'=>'create','request_key'=>wp_generate_uuid4()]+$directory['filters'] as $k=>$v)BroadcastUi::hidden($k,$v); ?>
 <p><?php echo esc_html(sprintf(__('Customers found: %s','pc-order-import-export'),$directory['total'])); ?></p>
+<?php if($customerGroup!==''): ?><p><?php esc_html_e('Customer group','pc-order-import-export'); ?> · <strong><?php echo esc_html($directory['customer_group_labels'][$customerGroup]); ?></strong></p><?php endif; ?>
 <label><input type="checkbox" name="all_filtered" value="1"> <?php esc_html_e('Select all matching customers (up to 2000), or tick individual recipients below.','pc-order-import-export'); ?></label>
-<div class="pcoe-scroll" style="max-height:280px"><table class="widefat striped"><tbody>
-<?php foreach($directory['users'] as $u): $allowed=Broadcasts::allowed($u->ID); ?><tr><td><label><input type="checkbox" name="users[]" value="<?php echo esc_attr($u->ID); ?>" <?php disabled(!$allowed); ?>> <?php echo esc_html($u->display_name); ?></label></td><td><?php echo esc_html($u->user_email); ?></td><td><?php if(!$allowed)esc_html_e('Excluded from mailings','pc-order-import-export'); ?></td></tr><?php endforeach; ?>
+<div class="pcoe-scroll" style="max-height:280px"><table class="widefat striped"><thead><tr>
+<th scope="col"><?php esc_html_e('Customer','pc-order-import-export'); ?></th><th scope="col"><?php esc_html_e('Email','pc-order-import-export'); ?></th>
+<th scope="col"><?php esc_html_e('Customer group','pc-order-import-export'); ?></th><th scope="col"><?php esc_html_e('Status','pc-order-import-export'); ?></th>
+</tr></thead><tbody>
+<?php foreach($directory['users'] as $u): $allowed=Broadcasts::allowed($u->ID);
+$groupKey=(string)get_user_meta($u->ID,CustomerGroups::META,true); ?>
+<tr><td><label><input type="checkbox" name="users[]" value="<?php echo esc_attr($u->ID); ?>" <?php disabled(!$allowed); ?>> <?php echo esc_html($u->display_name); ?></label></td><td><?php echo esc_html($u->user_email); ?></td>
+<td class="pcoe-directory-group"><?php echo esc_html($directory['customer_group_labels'][$groupKey]??__('No group','pc-order-import-export')); ?></td>
+<td><?php if(!$allowed)esc_html_e('Excluded from mailings','pc-order-import-export'); ?></td></tr><?php endforeach; ?>
 </tbody></table></div>
 <p><?php esc_html_e('The first 100 matches are shown. Use filters to select individual customers outside this list.','pc-order-import-export'); ?></p>
 <p><label><?php esc_html_e('Mailing type','pc-order-import-export'); ?><br><select name="kind" id="pcoe-broadcast-kind">
@@ -101,7 +127,7 @@ $directory=ManagerWorkspace::directory($search,$role,$city,1,100);$roles=wp_role
 <p><label><?php esc_html_e('Email subject','pc-order-import-export'); ?><br><input type="text" name="subject" maxlength="180" class="large-text" required></label></p>
 <p><label><?php esc_html_e('Message to customers','pc-order-import-export'); ?><br><textarea name="message" rows="8" maxlength="10000" class="large-text" required></textarea></label></p>
 <p><?php esc_html_e('Prepare a preview first. No email is sent until you review the recipients and files and explicitly start the mailing.','pc-order-import-export'); ?></p>
-<button class="button button-primary"><?php esc_html_e('Prepare mailing preview','pc-order-import-export'); ?></button>
+<button type="submit" class="button button-primary"><?php esc_html_e('Prepare mailing preview','pc-order-import-export'); ?></button>
 </form></section>
 <h3><?php esc_html_e('Recent mailings','pc-order-import-export'); ?></h3><ul>
 <?php foreach(get_posts(['post_type'=>BroadcastStore::TYPE,'post_status'=>'private','numberposts'=>30]) as $p):$d=BroadcastStore::get($p->ID); ?>

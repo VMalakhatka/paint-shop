@@ -10,6 +10,7 @@ final class BroadcastUi {
             'error'=>__('Preparation failed','pc-order-import-export'),'pending'=>__('Waiting','pc-order-import-export'),
             'sending'=>__('Sending; result not yet recorded','pc-order-import-export'),'accepted'=>__('Accepted by the mail service','pc-order-import-export'),
             'failed'=>__('Email sending failed','pc-order-import-export'),'unknown'=>__('Uncertain result; check the mail log','pc-order-import-export'),
+            'group_changed'=>__('Skipped: the customer no longer belongs to the selected group.','pc-order-import-export'),
             'skipped'=>__('Skipped: address, subscription or pricing conditions changed','pc-order-import-export')][$key]??$key;
     }
     public static function hidden(string $key,$value): void { echo '<input type="hidden" name="'.esc_attr($key).'" value="'.esc_attr((string)$value).'">'; }
