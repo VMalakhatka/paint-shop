@@ -65,15 +65,25 @@ $directory_url = add_query_arg(['page' => ManagerWorkspace::PAGE, 'customer_sear
 <p class="description"><?php esc_html_e('Folio organization type comes from the saved customer link. This list includes site customers; a Folio organization needs a linked WordPress account to appear here.', 'pc-order-import-export'); ?></p>
 <?php if (!$directory['users']): ?><p><?php esc_html_e('No customers found.', 'pc-order-import-export'); ?></p><?php else: ?>
 <div class="pcoe-scroll"><table class="widefat striped"><thead><tr>
-<th scope="col"><?php esc_html_e('WooCommerce customer', 'pc-order-import-export'); ?></th><th scope="col"><?php esc_html_e('Folio customer:', 'pc-order-import-export'); ?></th><th scope="col"><?php esc_html_e('Customer role', 'pc-order-import-export'); ?></th><th scope="col"><?php esc_html_e('City', 'pc-order-import-export'); ?></th>
+<th scope="col"><?php esc_html_e('WooCommerce customer', 'pc-order-import-export'); ?></th>
+<th scope="col"><?php esc_html_e('Folio customer:', 'pc-order-import-export'); ?></th>
+<th scope="col"><?php esc_html_e('Customer role', 'pc-order-import-export'); ?></th>
+<th scope="col"><?php esc_html_e('Customer group', 'pc-order-import-export'); ?></th>
+<th scope="col"><?php esc_html_e('City', 'pc-order-import-export'); ?></th>
 </tr></thead><tbody>
-<?php foreach ($directory['users'] as $match):
+<?php
+$group_labels = CustomerGroups::labels();
+$no_group = __('No group', 'pc-order-import-export');
+foreach ($directory['users'] as $match):
+$customer_group = (string) get_user_meta($match->ID, CustomerGroups::META, true);
 $folio_name = trim((string) get_user_meta($match->ID, '_folio_partner_name', true));
 $folio_short = trim((string) get_user_meta($match->ID, '_folio_partner_short_name', true));
 $match_folio_type = trim((string) get_user_meta($match->ID, '_folio_partner_type', true));
 ?><tr><td><a href="<?php echo esc_url(ManagerWorkspace::url($match->ID)); ?>"><strong><?php echo esc_html($match->display_name); ?></strong></a><br><?php echo esc_html(get_user_meta($match->ID, 'billing_company', true)); ?><br><?php echo esc_html($match->user_email); ?></td>
 <td><?php echo esc_html($folio_name ?: ($folio_short ?: __('Not linked to Folio', 'pc-order-import-export'))); ?><?php if ($folio_short && $folio_short !== $folio_name): ?><br><span class="description"><?php echo esc_html($folio_short); ?></span><?php endif; ?><?php if ($folio_short && $match_folio_type !== ''): ?><br><span class="description"><?php echo esc_html($folio_types[$match_folio_type] ?? $match_folio_type); ?></span><?php endif; ?></td>
-<td><?php echo esc_html(implode(', ', array_map(static fn($r) => translate_user_role($role_names[$r] ?? $r), array_intersect($match->roles, ManagerWorkspace::customer_roles())))); ?></td><td><?php echo esc_html(get_user_meta($match->ID, 'billing_city', true) ?: '—'); ?></td></tr>
+<td><?php echo esc_html(implode(', ', array_map(static fn($r) => translate_user_role($role_names[$r] ?? $r), array_intersect($match->roles, ManagerWorkspace::customer_roles())))); ?></td>
+<td class="pcoe-directory-group"><?php echo esc_html($group_labels[$customer_group] ?? $no_group); ?></td>
+<td><?php echo esc_html(get_user_meta($match->ID, 'billing_city', true) ?: '—'); ?></td></tr>
 <?php endforeach; ?></tbody></table></div>
 <nav class="pcoe-actions">
 <?php if ($directory_page > 1): ?><a class="button" href="<?php echo esc_url(add_query_arg('customers_page', $directory_page - 1, $directory_url)); ?>"><?php esc_html_e('Previous page', 'pc-order-import-export'); ?></a><?php endif; ?>

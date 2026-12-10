@@ -1,6 +1,7 @@
 <?php
 /** Local WordPress integration: temporary users, no mail or external HTTP. */
 use PaintCore\PCOE\ManagerWorkspace as Workspace;
+use PaintCore\PCOE\CustomerGroups;
 if (!defined('WP_CLI') || !WP_CLI || wp_parse_url(home_url(), PHP_URL_HOST) !== 'paint.local') throw new RuntimeException('Local paint test only.');
 require_once ABSPATH . 'wp-admin/includes/user.php';
 add_filter('pre_wp_mail', '__return_true', PHP_INT_MAX);
@@ -8,6 +9,7 @@ add_filter('pre_http_request', static fn() => new WP_Error('test_block', 'Extern
 $original = get_current_user_id(); $users = []; $checks = 0;
 $check = static function ($ok, string $message) use (&$checks): void { if (!$ok) throw new RuntimeException($message); $checks++; };
 $tag = 'pcoe-directory-' . strtolower(wp_generate_password(10, false));
+$groupTermId = 0;
 $create = static function (string $role, string $type, string $city, bool $linked = true) use (&$users, $tag): int {
     $number = count($users);
     $id = wp_insert_user(['user_login' => $tag . '-' . $number, 'user_pass' => wp_generate_password(30),
@@ -37,6 +39,12 @@ try {
     $unlinked = $create('customer', 'H', 'Test Kyiv', false);
     $cyrillic = $create('customer', 'Н', 'Test Kyiv');
     wp_set_current_user($manager);
+    $groupName = 'Дилеры & '.$tag;
+    $groupKey = CustomerGroups::create($groupName);
+    $groupTermId = (int) substr($groupKey, strlen('group-'));
+    update_user_meta($salons[0], CustomerGroups::META, CustomerGroups::SCHOOLS);
+    update_user_meta($salons[1], CustomerGroups::META, $groupKey);
+    update_user_meta($salons[26], CustomerGroups::META, $groupKey);
     $all = Workspace::directory($tag, '', '', 1, 100);
     $check($all['total'] === 32 && !in_array($manager, $ids($all), true), 'Directory retains site customers and excludes staff');
     $filtered = Workspace::directory($tag, '', '', 1, 100, 'H');
@@ -60,6 +68,17 @@ try {
     $check(str_contains($html, 'customer_folio_type=H') && str_contains($html, 'customers_page=2'), 'Pagination keeps the selected organization type');
     $check(str_contains($html, 'name="customer_role"') && str_contains($html, 'name="customer_city"'), 'Existing filters remain available');
     $dom = new DOMDocument(); @$dom->loadHTML('<?xml encoding="UTF-8">' . $html); $xpath = new DOMXPath($dom);
+    $check($xpath->evaluate('string(//table/thead/tr/th[4])') === __('Customer group', 'pc-order-import-export'), 'Customer group follows the role column');
+    $cell = static fn(DOMXPath $page, int $id): string => $page->evaluate('string(//tr[td[1]/a[contains(@href,"customer_id='.$id.'&")]]/td[4])');
+    $check($cell($xpath, $salons[0]) === CustomerGroups::labels()[CustomerGroups::SCHOOLS], 'Built-in group is translated');
+    $check($cell($xpath, $salons[1]) === $groupName && str_contains($html, esc_html($groupName)), 'Custom name is escaped and displayed instead of its key');
+    $check($cell($xpath, $salons[2]) === __('No group', 'pc-order-import-export'), 'Ungrouped customers have an explicit label');
+    $next = new DOMDocument(); @$next->loadHTML('<?xml encoding="UTF-8">' . $render(['customer_folio_type'=>'H', 'customers_page'=>2]));
+    $check($cell(new DOMXPath($next), $salons[26]) === $groupName, 'Group remains visible on subsequent pages');
+    $byGroup = new DOMDocument(); @$byGroup->loadHTML('<?xml encoding="UTF-8">' . $render(['customer_group'=>$groupKey]));
+    $matches = new DOMXPath($byGroup);
+    $check($matches->query('//table/tbody/tr')->length === 2 && $cell($matches, $salons[1]) === $groupName
+        && $cell($matches, $salons[26]) === $groupName, 'Filtered rows show the assigned group across roles');
     $reset = $xpath->query('//form[contains(@class,"pcoe-directory-filters")]//a')->item(0);
     $check($reset && !str_contains($reset->getAttribute('href'), 'customer_folio_type'), 'Reset clears the new filter');
     if ($qa_dir = getenv('PCOE_DIRECTORY_QA_DIR')) {
@@ -78,4 +97,5 @@ try {
 } finally {
     wp_set_current_user($original);
     foreach ($users as $id) wp_delete_user($id);
+    if ($groupTermId) wp_delete_term($groupTermId, CustomerGroups::TAXONOMY);
 }

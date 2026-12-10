@@ -313,6 +313,9 @@ msgid "Email mailings: message, price list or document products"
 msgstr ""
 
 #: inc/ManagerHelp.php
+msgid "The Customer group column beside Customer role shows the assigned group or No group. The filter above the table only narrows the list. To change the group, click the customer’s name, then Edit User. Select a group and click Update User."
+msgstr ""
+
 msgid "Folio organization type is a separate filter from the site price role. Choose Art salons to find linked salons with any customer price role; combine it with role and city if needed. The type comes from the saved Folio link and is shown beside the Folio customer name. This list contains site customers only: a Folio organization must have a linked WordPress account to appear. Reset filters clears all selections."
 msgstr ""
 
