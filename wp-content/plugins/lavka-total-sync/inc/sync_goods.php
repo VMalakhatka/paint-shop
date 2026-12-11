@@ -456,16 +456,13 @@ function lts_upsert_product_from_item(array $it, array $opts): array {
         // post_status не трогаем — задача с «устаревшими» ниже
     ]);
 
-    // Габариты/вес (Woo ожидает строки, но мы приведём к числу и обратно)
-    $weight = isset($it['weight']) ? (float)$it['weight'] : null;
-    $length = isset($it['length']) ? (float)$it['length'] : null;
-    $width  = isset($it['width'])  ? (float)$it['width']  : null;
-    $height = isset($it['height']) ? (float)$it['height'] : null;
-
-    if ($weight !== null) update_post_meta($pid, '_weight', (string)$weight);
-    if ($length !== null) update_post_meta($pid, '_length', (string)$length);
-    if ($width  !== null) update_post_meta($pid, '_width',  (string)$width);
-    if ($height !== null) update_post_meta($pid, '_height', (string)$height);
+    if (isset($it['weight']) || isset($it['length']) || isset($it['width']) || isset($it['height'])) {
+        $product = wc_get_product($pid);
+        if (!$product) return ['ok' => false, 'post_id' => $pid, 'error' => 'missing_product'];
+        $result = lts_apply_folio_measurements($product, $it);
+        if (is_wp_error($result)) return ['ok' => false, 'post_id' => $pid, 'error' => $result->get_error_code()];
+        $product->save();
+    }
 
     // Стандартные поля и согласованные мета:
     if (array_key_exists('globalUniqueId', $it)) {

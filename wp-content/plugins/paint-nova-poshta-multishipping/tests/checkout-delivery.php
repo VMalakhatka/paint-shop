@@ -7,6 +7,7 @@ class WC_Product {
     public function __construct(public float $weight = 0) {}
     public function needs_shipping() { return true; }
     public function get_weight() { return $this->weight; }
+    public function get_meta($key, $single = true) { return ''; }
     public function get_sku() { return 'TEST'; }
     public function get_name() { return 'Test product'; }
     public function get_id() { return 1; }

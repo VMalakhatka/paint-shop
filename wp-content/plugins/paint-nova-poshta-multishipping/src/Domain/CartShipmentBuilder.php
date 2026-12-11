@@ -137,6 +137,15 @@ final class CartShipmentBuilder
     {
         $raw = (float) $product->get_weight();
         if ($raw > 0) {
+            // An inherited variation weight has the same unit as its parent's weight.
+            $owner = $product;
+            if ($product instanceof \WC_Product_Variation && empty($product->get_weight('edit'))) {
+                $owner = wc_get_product($product->get_parent_id());
+            }
+            $unit = $owner ? $owner->get_meta('_lts_weight_unit', true) : '';
+            if (in_array($unit, ['g', 'kg', 'lbs', 'oz'], true)) {
+                return max(0.001, (float) wc_get_weight($raw, 'kg', $unit));
+            }
             if (($settings['weight_mode'] ?? 'grams') === 'grams') {
                 return max(0.001, $raw / 1000);
             }
