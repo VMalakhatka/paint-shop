@@ -137,6 +137,8 @@
 
 ## Корзина и checkout
 
+- 12 декабря 2026, версия 0.3.2. В WooCommerce пункт «Покупки за пристроями» сохраняет адрес lca-checkout-funnel. Отдельно проверяй число исходных заказов и охват с согласием, разбивку на компьютеры, телефоны и планшеты. Сводка HTTP запускается отдельно от WordPress по docs/CUSTOMER_ANALYTICS.md.
+
 - 2026-12-12, classic checkout 0.3.1. При пропуске правил обработчик в pc-folio-order-link.php снимает сообщение ожидания по psu_terms_blocked. В аналитике считай попытку через checkout_place_order и сигнал остановки. Дополнительный обработчик native submit даёт дубль. Проверка реальным кликом в tests/checkout-diagnostics.cjs плагина lavka-customer-analytics.
 
 - Диагностика checkout 0.3: источники — lavka-customer-analytics/checkout-report.php, storefront.js и сигнал из checkout-comfort.js. Подробные причины доступны после согласия, успех определяется ответом Woo, подтверждение оплаты — серверной отметкой WayForPay. Вид отчёта, охват и трактовка — docs/CUSTOMER_ANALYTICS.md.

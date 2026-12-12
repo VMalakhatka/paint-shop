@@ -3,7 +3,8 @@
 defined('ABSPATH') || exit;
 
 final class Lavka_Checkout_Report {
-    const DEVICES = ['mobile', 'desktop'];
+    const DEVICES = ['desktop', 'mobile', 'tablet'];
+    const ACTIVITY = ['view_item_list', 'select_item', 'view_item', 'view_search_results', 'catalog_filter', 'add_to_cart', 'remove_from_cart', 'view_cart', 'begin_checkout'];
     const STEPS = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'];
     const ISSUES = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
 
@@ -43,7 +44,7 @@ final class Lavka_Checkout_Report {
         $stream = (string) ($config['stream_id'] ?? $config['view_id'] ?? '');
         $out = ['funnel'=>null, 'events'=>null, 'limited'=>false];
         if (!ctype_digit($property) || !ctype_digit($stream) || !class_exists('RankMath\\Google\\Api')) return $out;
-        $key = 'lca_funnel_v1_' . md5($property . ':' . $stream . ':' . $range['endDate']);
+        $key = 'lca_funnel_v2_' . md5($property . ':' . $stream . ':' . $range['endDate']);
         $cached = get_transient($key);
         if (is_array($cached)) return $cached;
         $api = \RankMath\Google\Api::get();
@@ -67,6 +68,8 @@ final class Lavka_Checkout_Report {
             }
         }
         $names = ['checkout_error','checkout_diag_ready','checkout_submit','checkout_accepted','checkout_card_continue','checkout_terms_checked'];
+        // Reuse the same stream and eventCount request. No new storefront events.
+        $names = array_merge($names, self::ACTIVITY);
         foreach (self::ISSUES as $issue) {
             $names[] = 'checkout_issue_' . $issue;
             $names[] = 'checkout_resumed_' . $issue;
@@ -97,15 +100,18 @@ final class Lavka_Checkout_Report {
         $zone = wp_timezone();
         $start = new DateTimeImmutable($range['startDate'], $zone);
         $end = (new DateTimeImmutable($range['endDate'], $zone))->modify('+1 day');
-        $totals = [];
+        $totals = ['total_created'=>0];
         $page = 1;
         do {
             $orders = wc_get_orders(['type'=>'shop_order', 'status'=>array_keys(wc_get_order_statuses()),
                 'date_created'=>$start->getTimestamp() . '...' . ($end->getTimestamp() - 1),
                 'limit'=>100, 'paged'=>$page++, 'orderby'=>'ID', 'order'=>'ASC']);
             foreach ($orders as $order) {
-                if ($order->get_created_via() !== 'checkout' || $order->get_meta('_lca_consent') !== 'granted'
+                if ($order->get_created_via() !== 'checkout'
                     || $order->get_meta('_folio_parent_order_id') || $order->get_meta('_folio_split_from_order_id')) continue;
+                // One operational total. Never infer a device or read attribution for an opt-out.
+                ++$totals['total_created'];
+                if ($order->get_meta('_lca_consent') !== 'granted') continue;
                 $device = $order->get_meta('_lca_device');
                 if (!in_array($device, self::DEVICES, true)) continue;
                 $totals[$device] ??= ['created'=>0, 'card'=>0, 'verified'=>0];
@@ -125,7 +131,7 @@ final class Lavka_Checkout_Report {
     }
 
     public static function menu(): void {
-        $title = __('Where mobile shoppers drop off', 'lavka-customer-analytics');
+        $title = __('Shopping by device', 'lavka-customer-analytics');
         add_submenu_page('woocommerce', $title, $title, 'manage_options', 'lca-checkout-funnel', [self::class, 'screen']);
     }
 

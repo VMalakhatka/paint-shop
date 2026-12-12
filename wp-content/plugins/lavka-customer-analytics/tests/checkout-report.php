@@ -33,13 +33,41 @@ Lavka_Customer_Analytics::$collect = true;
 Lavka_Checkout_Report::tag_errors([], $errors);
 check($errors->codes['terms'] === ['id'=>'terms', 'lca-issue'=>'terms'], 'Keep Woo field reference');
 check(array_column(array_values($errors->codes),'lca-issue') === ['terms','city','contact','other','address'], 'Only bounded categories');
+// All orders contribute to the operational denominator. Only consented, known
+// devices can contribute to device/payment attribution. No Google API in tests.
+function get_option($key, $fallback) { return $fallback; }
+function wc_get_order_statuses() { return ['wc-pending'=>'Pending']; }
+class DeviceFixture {
+    public function __construct(private string $device, private string $consent = 'granted',
+        private string $source = 'checkout', private bool $child = false) {}
+    function get_created_via() { return $this->source; }
+    function get_payment_method() { return 'wayforpay'; }
+    function get_meta($key) {
+        if ($this->consent !== 'granted' && in_array($key, ['_lca_device','_pc_wfp_verified'], true))
+            throw new RuntimeException('Unexpected attribution lookup');
+        return ['_lca_device'=>$this->device, '_lca_consent'=>$this->consent,
+            '_folio_parent_order_id'=>$this->child ? 4 : 0, '_pc_wfp_verified'=>1][$key] ?? '';
+    }
+}
+function wc_get_orders($args) {
+    return [new DeviceFixture('desktop'), new DeviceFixture('tablet'), new DeviceFixture('mobile'),
+        new DeviceFixture('desktop', 'denied'), new DeviceFixture('unknown'),
+        new DeviceFixture('mobile','granted','admin'), new DeviceFixture('desktop','granted','checkout',true)];
+}
+$totals = Lavka_Checkout_Report::collect([$ranges[0]])[0]['orders'];
+check($totals['total_created'] === 5 && count($totals) === 4, 'Root checkout denominator');
+foreach (Lavka_Checkout_Report::DEVICES as $device) check($totals[$device]['verified']===1, 'Consented devices');
 $snapshot = true;
-$common = ['orders'=>['mobile'=>['created'=>8,'card'=>4,'verified'=>3]], 'limited'=>false];
+$common = ['orders'=>['total_created'=>10,'mobile'=>['created'=>8,'card'=>4,'verified'=>3]], 'limited'=>false];
 $report = [
-    ['range'=>$ranges[0], 'events'=>['mobile'=>['checkout_diag_ready'=>6,'checkout_issue_point'=>3,'checkout_resumed_point'=>2]], 'funnel'=>['mobile'=>['view_item'=>20,'add_to_cart'=>5]]]+$common,
+    ['range'=>$ranges[0], 'events'=>['desktop'=>['view_search_results'=>42], 'tablet'=>['catalog_filter'=>17], 'mobile'=>['checkout_diag_ready'=>6,'checkout_issue_point'=>3,'checkout_resumed_point'=>2]], 'funnel'=>['mobile'=>['view_item'=>20,'add_to_cart'=>5]]]+$common,
     ['range'=>$ranges[1], 'events'=>null, 'funnel'=>null]+$common,
 ];
 ob_start(); include dirname(__DIR__) . '/checkout-report-view.php'; $html = ob_get_clean();
 check(str_contains($html,'3 / 2') && str_contains($html,'5 (25.0%)') && str_contains($html,'3 (75.0%)'), 'Distinct denominators');
 check(str_contains($html,'could not be loaded') && str_contains($html,'—') && !str_contains($html,'<form'), 'Missing data and static snapshot');
+check(array_keys($activityLabels) === Lavka_Checkout_Report::ACTIVITY, 'Every requested event has a label');
+check(array_keys($devices) === Lavka_Checkout_Report::DEVICES, 'Header order');
+check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===6, 'Coverage and tables');
+check($activity['Search result views'] === [42,0,0,'—','—','—'] && $activity['Filtered or sorted catalog views'][2] === 17, 'Devices, zero and unavailable GA4');
 echo "Checkout report assertions passed\n";

@@ -30,8 +30,8 @@ msgstr "Коли аналітику ввімкнено, оберіть «Доз�
 msgid "Use Analytics preferences on the storefront to change your choice. The customer account, balances, documents and payment forms are excluded from this analytics module."
 msgstr "Щоб змінити рішення, відкрийте «Налаштування аналітики» на вітрині. Цей модуль не відстежує особистий кабінет, баланси, документи та платіжні форми."
 
-msgid "Where mobile shoppers drop off"
-msgstr "Де втрачаємо покупців із телефона"
+msgid "Shopping by device"
+msgstr "Покупки за пристроями"
 
 msgid "Access denied."
 msgstr "Доступ заборонено."
@@ -152,3 +152,54 @@ msgstr "Замовлення WooCommerce зі згодою на аналітик
 
 msgid "With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories."
 msgstr "За вашою згодою на аналітику магазин фіксує тип труднощів під час оформлення й чи вдалося завершити замовлення на тій самій сторінці. Ці події містять лише заздалегідь визначені категорії."
+
+msgid "Tablet"
+msgstr "Планшет"
+
+msgid "Web orders and device coverage"
+msgstr "Замовлення на сайті та частка з відомим пристроєм"
+
+msgid "All original checkout orders, including unpaid and cancelled orders. Device counts require analytics consent and a known device. Totals exclude split orders."
+msgstr "Враховано первинні замовлення на сайті, зокрема неоплачені та скасовані. Пристрій враховано за наявності даних і згоди на аналітику. Дочірні замовлення виключено."
+
+msgid "Period"
+msgstr "Період"
+
+msgid "Web orders"
+msgstr "Замовлення на сайті"
+
+msgid "With device data"
+msgstr "З відомим пристроєм"
+
+msgid "Catalog and cart activity"
+msgstr "Дії в каталозі та кошику"
+
+msgid "GA4 events include repeated actions. Lists are sent in batches of up to 200 items. Device categories in GA4 and WooCommerce can differ."
+msgstr "GA4 враховує повторні дії. Списки надсилаються групами до 200 товарів. GA4 і WooCommerce можуть по-різному визначати пристрій."
+
+msgid "Product list impressions (batches)"
+msgstr "Покази списків товарів (пакети)"
+
+msgid "Product clicks"
+msgstr "Переходи до товарів"
+
+msgid "Product page views"
+msgstr "Перегляди карток товарів"
+
+msgid "Search result views"
+msgstr "Перегляди результатів пошуку"
+
+msgid "Filtered or sorted catalog views"
+msgstr "Перегляди з фільтрами або сортуванням"
+
+msgid "Additions to cart"
+msgstr "Додавання до кошика"
+
+msgid "Removals from cart"
+msgstr "Видалення з кошика"
+
+msgid "Cart views"
+msgstr "Перегляди кошика"
+
+msgid "Checkout starts"
+msgstr "Початок оформлення"

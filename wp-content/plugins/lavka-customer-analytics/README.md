@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.2.0. Scoped production launch 2026-10-11: plugin active, collection enabled,
+Version 0.3.2. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -79,7 +79,16 @@ Storefront AJAX/next public page flushes this queue through same-session, nonce-
 At-most-once server hand-off can lose events on connection failure or parallel requests;
 not an accounting ledger. GA4 events may also be lost to blockers or rejected consent.
 
-## Checkout diagnostics and comparison report (0.3)
+## Shopping by device (0.3.2)
+
+The existing WooCommerce page `lca-checkout-funnel` compares computers, phones and
+tablets. The catalog and cart table uses nine existing event names in the same GA4
+eventCount request. Event counts include repeated actions and batched lists.
+The operational total counts original checkout orders across all statuses in the
+same loop as before. Attribution and card breakdowns require a consent snapshot
+and a known device. No extra collection, advertising tag or storefront request.
+Use the separate low-priority HTTPS summary in the operator guide for response
+codes. It runs outside WordPress and has no access to the order database.
 
 The admin submenu under WooCommerce requires `manage_options`. The two seven-day
 periods end on the selected completed day. The report reads the configured GA4
@@ -127,6 +136,8 @@ Test the full sequence with a button click in tests/checkout-diagnostics.cjs.
 ## Verification
 
 ```bash
+python3 -B scripts/tests/test_storefront_http_summary.py
+php wp-content/plugins/lavka-customer-analytics/tests/checkout-report.php
 php wp-content/plugins/lavka-customer-analytics/tests/model.php
 php wp-content/plugins/lavka-customer-analytics/tests/sales-report.php
 node wp-content/plugins/lavka-customer-analytics/tests/browser.cjs

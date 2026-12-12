@@ -28,7 +28,7 @@ msgstr ""
 msgid "Use Analytics preferences on the storefront to change your choice. The customer account, balances, documents and payment forms are excluded from this analytics module."
 msgstr ""
 
-msgid "Where mobile shoppers drop off"
+msgid "Shopping by device"
 msgstr ""
 
 msgid "Access denied."
@@ -149,4 +149,55 @@ msgid "WooCommerce checkout orders with analytics consent and a known device, by
 msgstr ""
 
 msgid "With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories."
+msgstr ""
+
+msgid "Tablet"
+msgstr ""
+
+msgid "Web orders and device coverage"
+msgstr ""
+
+msgid "All original checkout orders, including unpaid and cancelled orders. Device counts require analytics consent and a known device. Totals exclude split orders."
+msgstr ""
+
+msgid "Period"
+msgstr ""
+
+msgid "Web orders"
+msgstr ""
+
+msgid "With device data"
+msgstr ""
+
+msgid "Catalog and cart activity"
+msgstr ""
+
+msgid "GA4 events include repeated actions. Lists are sent in batches of up to 200 items. Device categories in GA4 and WooCommerce can differ."
+msgstr ""
+
+msgid "Product list impressions (batches)"
+msgstr ""
+
+msgid "Product clicks"
+msgstr ""
+
+msgid "Product page views"
+msgstr ""
+
+msgid "Search result views"
+msgstr ""
+
+msgid "Filtered or sorted catalog views"
+msgstr ""
+
+msgid "Additions to cart"
+msgstr ""
+
+msgid "Removals from cart"
+msgstr ""
+
+msgid "Cart views"
+msgstr ""
+
+msgid "Checkout starts"
 msgstr ""
