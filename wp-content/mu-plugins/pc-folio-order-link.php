@@ -859,7 +859,7 @@ if (!function_exists('pc_folio_render_checkout_processing_message')) {
             document.addEventListener('click', function(e){
                 if (e.target.closest('.wc-block-components-checkout-place-order-button')) start();
             });
-            if (window.jQuery) window.jQuery(document.body).on('checkout_error', clear);
+            if (window.jQuery) window.jQuery(document.body).on('checkout_error psu_terms_blocked', clear);
             // Block checkout validation also has to release the waiting notice.
             new MutationObserver(function(records){
                 if (!box) return;

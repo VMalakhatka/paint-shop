@@ -137,6 +137,8 @@
 
 ## Корзина и checkout
 
+- 2026-12-12, classic checkout 0.3.1. При пропуске правил обработчик в pc-folio-order-link.php снимает сообщение ожидания по psu_terms_blocked. В аналитике считай попытку через checkout_place_order и сигнал остановки. Дополнительный обработчик native submit даёт дубль. Проверка реальным кликом в tests/checkout-diagnostics.cjs плагина lavka-customer-analytics.
+
 - Диагностика checkout 0.3: источники — lavka-customer-analytics/checkout-report.php, storefront.js и сигнал из checkout-comfort.js. Подробные причины доступны после согласия, успех определяется ответом Woo, подтверждение оплаты — серверной отметкой WayForPay. Вид отчёта, охват и трактовка — docs/CUSTOMER_ANALYTICS.md.
 
 - Classic checkout, 2026-12-12, исходники: paint-shop-ux/inc/checkout-comfort.php проверяет тип НП и реальные ставки всех посылок перед снятием требований к домашнему адресу. Проверку получателя, точки и курьерского адреса выполняет paint-nova-poshta-multishipping. Путь покупателя описан в docs/WHOLESALE_CUSTOMER_GUIDE_UK.md.

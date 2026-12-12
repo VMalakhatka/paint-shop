@@ -204,7 +204,9 @@
                 if (payment) send('add_payment_info', Object.assign({}, c.cart, {payment_type:/^[a-zA-Z0-9_-]{1,60}$/.test(payment.value) ? payment.value : 'other'}));
                 send('add_shipping_info', Object.assign({}, c.cart, {shipping_tier:'checkout_selection'}));
             }
-            checkoutForm.addEventListener('submit', attempt, true);
+            // Woo handles native clicks and Enter. A second capture listener counts the
+            // same click twice when the browser runs microtasks between listeners.
+            // The terms guard can stop Woo's hook early, so keep its explicit signal.
             $form.on('checkout_place_order', attempt);
             $(document.body).on('psu_terms_blocked', function () { attempt(); problem('terms'); });
             $(document.body).on('pnpm_directory_failed', function () { problem('directory'); });

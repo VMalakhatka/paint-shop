@@ -98,6 +98,11 @@ form is sent by these signals. Existing `checkout_error` and `checkout_submit` r
 available for comparison. Case categories use event names and need no GA custom
 dimension registration. See the operator guide linked above for eligibility and gaps.
 
+In 0.3.1 classic checkout counts attempts on Woo's checkout_place_order hook or
+the synchronous psu_terms_blocked signal. A native submit can precede both in
+the same click. Listening on that event too caused duplicate counts in Chrome.
+Test the full sequence with a button click in tests/checkout-diagnostics.cjs.
+
 ## Storage and limits
 
 - `_lca_segment`, `_lca_consent`, `_lca_source`, `_lca_medium`, `_lca_campaign`,
