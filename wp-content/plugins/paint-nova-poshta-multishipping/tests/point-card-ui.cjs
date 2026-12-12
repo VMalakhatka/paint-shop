@@ -71,6 +71,10 @@ const point = {
    await page.locator('#pnpm-point-results .pnpm-directory-option').click();
    assert(calls.some(c => c.number === 2)); checks++;
    const card = page.locator('#pnpm-point-card');
+   assert(!(await card.locator('details').evaluate(el => el.open))); checks++;
+   assert(!(await card.locator('table').isVisible())); checks++;
+   await card.locator('summary').click();
+   assert(await card.locator('table').isVisible()); checks++;
    assert((await card.textContent()).includes('30 кг')); checks++;
    assert((await card.textContent()).includes('120 × 70 × 70 см')); checks++;
    assert((await card.textContent()).includes('НП не вказала')); checks++;
@@ -119,7 +123,7 @@ const point = {
    assert(!(await card.isVisible())); assert.equal(await page.locator('#pnpm_point_ref').inputValue(), ''); checks++;
    // Restored selection is fetched by Ref, not inferred from the input label.
    await page.evaluate(ref => { jQuery('#pnpm_city_ref').val('city'); jQuery('#pnpm_point_ref').val(ref); jQuery('#pnpm_delivery_type').val('branch'); jQuery(document.body).trigger('updated_checkout'); }, point.ref);
-   await card.locator('dl').waitFor();
+   await card.locator('summary').waitFor();
    assert(calls.some(c => c.action === 'pnpm_recipient_point')); checks++;
    assert.deepEqual(errors, []); checks++;
    await page.close();

@@ -143,11 +143,18 @@
             box.appendChild(button);
         });
         if (c.privacy) { var link = document.createElement('a'); link.href = c.privacy; link.textContent = c.labels.privacy; box.appendChild(link); }
-        document.body.appendChild(box);
+        if (checkoutForm) preferences.after(box);
+        else document.body.appendChild(box);
     }
     window.lavkaAnalyticsConsent = choose;
+    var checkoutForm = document.querySelector('form.checkout');
     var preferences = document.createElement('button'); preferences.type = 'button'; preferences.className = 'lca-preferences';
-    preferences.textContent = c.labels.settings; preferences.addEventListener('click', banner); document.body.appendChild(preferences);
+    preferences.textContent = c.labels.settings; preferences.addEventListener('click', function () {
+        banner();
+        if (checkoutForm) document.querySelector('.lca-consent button').focus();
+    });
+    if (checkoutForm) checkoutForm.after(preferences);
+    else document.body.appendChild(preferences);
     if (cookie() === 'granted') { granted = true; start(); } else if (!cookie()) { banner(); }
     document.addEventListener('click', function (e) {
         var link = e.target.closest('li.product a.woocommerce-LoopProduct-link,.pc-qo-title a');

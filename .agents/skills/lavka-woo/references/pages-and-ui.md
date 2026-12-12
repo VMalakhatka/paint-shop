@@ -137,6 +137,8 @@
 
 ## Корзина и checkout
 
+- Classic checkout, 2026-12-12, исходники: paint-shop-ux/inc/checkout-comfort.php проверяет тип НП и реальные ставки всех посылок перед снятием требований к домашнему адресу. Проверку получателя, точки и курьерского адреса выполняет paint-nova-poshta-multishipping. Путь покупателя описан в docs/WHOLESALE_CUSTOMER_GUIDE_UK.md.
+
 - С 2026-10-21 `pc-order-import-export/Ui::inline_css()` скрывает только на
   `body.woocommerce-cart` блоки export/import/cart-to-draft при ширине <=767px;
   от 768px они доступны. Это CSS presentation rule, не role/API gate: кабинет,

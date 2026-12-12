@@ -32,6 +32,9 @@ const base = path.resolve(__dirname, '..');
                     cart:{currency:'UAH',value:20,items:[]}, currency:'UAH', labels:{settings:'Preferences',message:'Allow analytics?',allow:'Allow',deny:'Refuse',privacy:'Privacy'}};
             });
             await page.addScriptTag({content:fs.readFileSync(path.join(base,'assets/storefront.js'),'utf8')});
+            for (const selector of ['.lca-consent', '.lca-preferences']) {
+                assert.equal(await page.locator(selector).evaluate(el => getComputedStyle(el).position), 'static', 'Checkout consent controls stay in document flow'); tests++;
+            }
             assert.equal(google,0,'No Google before consent'); tests++;
             assert.equal(flushes,0,'No behavioural fetch before consent'); tests++;
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true,'No mobile overflow'); tests++;

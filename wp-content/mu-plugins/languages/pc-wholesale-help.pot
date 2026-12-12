@@ -1402,3 +1402,9 @@ msgstr ""
 
 msgid "You can select the same brands as on the storefront. Prom and SalesDrive export those brand names. Variations use the parent product’s brands. If no brand is shown, the XML omits the vendor field."
 msgstr ""
+
+msgid "For a Nova Poshta branch or locker, select the city and point. For a courier, enter the street and building. Agree to the store terms, then select Continue to card payment to pay by card."
+msgstr ""
+
+msgid "Open Point restrictions and hours below the selected address to see weight, dimensions, declared value and the weekly schedule. Check any missing or zero limit with the manager. Only available points can be selected."
+msgstr ""

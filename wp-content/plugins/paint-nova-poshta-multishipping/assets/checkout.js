@@ -29,10 +29,12 @@
 
     function renderCard(item) {
         var $card = $('#pnpm-point-card').empty().prop('hidden', false);
-        $('<h4></h4>').text(labels.title).appendTo($card);
         $('<p><strong></strong></p>').find('strong').text(item.label).end().appendTo($card);
         if (item.shortAddress) { $('<p></p>').text(item.shortAddress).appendTo($card); }
-        var $dl = $('<dl></dl>').appendTo($card);
+        if (!item.selectable) message($card, labels.unavailable, true);
+        var $details = $('<details></details>').appendTo($card);
+        $('<summary></summary>').text(labels.title).appendTo($details);
+        var $dl = $('<dl></dl>').appendTo($details);
         function row(label, value) { $('<dt></dt>').text(label).appendTo($dl); $('<dd></dd>').text(value).appendTo($dl); }
         function weight(value, unit) { return value > 0 ? value + ' ' + unit : labels.unknown; }
         function dimensions(values) {
@@ -44,7 +46,7 @@
         row(labels.declaredValue, weight(item.declaredValue, labels.currency));
         row(labels.receivingDimensions, dimensions(item.receivingDimensions));
         row(labels.sendingDimensions, dimensions(item.sendingDimensions));
-        var $table = $('<table></table>').appendTo($card);
+        var $table = $('<table></table>').appendTo($details);
         $('<caption></caption>').text(labels.hoursTitle).appendTo($table);
         var $head = $('<tr></tr>').appendTo($('<thead></thead>').appendTo($table));
         [labels.day, labels.Schedule, labels.Reception, labels.Delivery].forEach(function (text) { $('<th scope="col"></th>').text(text).appendTo($head); });
@@ -56,10 +58,10 @@
                 $('<td></td>').text((item.hours && item.hours[field] && item.hours[field][day]) || labels.shortUnknown).appendTo($row);
             });
         });
-        $('<p class="pnpm-point-note"></p>').text(labels.note).appendTo($card);
-        $('<p class="pnpm-point-warning"></p>').text(labels.warning).appendTo($card);
-        $('<a target="_blank" rel="noopener noreferrer" href="https://novaposhta.ua/help/"></a>').text(labels.official).appendTo($('<p></p>').appendTo($card));
-        if (labels.helpUrl) { $('<a target="_blank" rel="noopener noreferrer"></a>').attr('href', labels.helpUrl).text(labels.help).appendTo($('<p></p>').appendTo($card)); }
+        $('<p class="pnpm-point-note"></p>').text(labels.note).appendTo($details);
+        $('<p class="pnpm-point-warning"></p>').text(labels.warning).appendTo($details);
+        $('<a target="_blank" rel="noopener noreferrer" href="https://novaposhta.ua/help/"></a>').text(labels.official).appendTo($('<p></p>').appendTo($details));
+        if (labels.helpUrl) { $('<a target="_blank" rel="noopener noreferrer"></a>').attr('href', labels.helpUrl).text(labels.help).appendTo($('<p></p>').appendTo($details)); }
     }
 
     function loadPoints(page) {

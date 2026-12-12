@@ -348,3 +348,9 @@ msgstr "Оплатіть товари під час отримання поси�
 
 msgid "Payment on receipt is available only for an eligible single Nova Poshta parcel. Check delivery or choose another payment method."
 msgstr "Оплата при отриманні доступна лише для однієї посилки Нової пошти, якщо це дозволено умовами доставки. Перевірте доставку або виберіть інший спосіб оплати."
+
+msgid "Continue to card payment"
+msgstr "Перейти до оплати карткою"
+
+msgid "To continue, agree to the store terms."
+msgstr "Щоб продовжити, погодьтеся з правилами магазину."

@@ -13,14 +13,14 @@ add_action('woocommerce_before_checkout_form', static function (): void {
     echo '<a href="#billing_email">' . esc_html__('Continue and create an account', 'paint-shop-ux') . '</a></section>';
 }, 11);
 
-/** Street/location fields are optional only when every actual package is pickup. */
-function psu_checkout_pickup_only(array $methods, array $packages): bool {
+/** Match selected rates against the available rates for every actual package. */
+function psu_checkout_all_rates_match(array $methods, array $packages, string $method_id): bool {
     if (!$packages || count($methods) !== count($packages)) return false;
     foreach ($packages as $index => $package) {
         $id = $methods[$index] ?? '';
         if (!is_string($id)) return false;
         $rate = $package['rates'][$id] ?? null;
-        if (!$rate instanceof WC_Shipping_Rate || $rate->get_method_id() !== 'local_pickup') return false;
+        if (!$rate instanceof WC_Shipping_Rate || $rate->get_method_id() !== $method_id) return false;
     }
     return true;
 }
@@ -44,10 +44,14 @@ function psu_checkout_validate_contact_and_pickup(array $data, WP_Error $errors)
         $errors->add('billing_email_validation', __('Enter a valid email address.', 'paint-shop-ux'), ['id' => 'billing_email']);
     }
     $packages = WC()->shipping()->get_packages();
-    if (!psu_checkout_pickup_only((array) ($data['shipping_method'] ?? []), $packages)) return;
+    $methods = (array) ($data['shipping_method'] ?? []);
+    $type = $data['pnpm_delivery_type'] ?? $_POST['pnpm_delivery_type'] ?? '';
+    $point = in_array($type, ['branch', 'parcel_locker'], true)
+        && psu_checkout_all_rates_match($methods, $packages, 'pnpm_nova_poshta');
+    if (!$point && !psu_checkout_all_rates_match($methods, $packages, 'local_pickup')) return;
     foreach (['billing', 'shipping'] as $section) {
         foreach (['address_1', 'address_2', 'city', 'state', 'postcode'] as $field) {
-            // These fields are hidden and unused for pickup; a stale postcode or
+            // These fields are hidden and unused for pickup or a carrier collection point; a stale postcode or
             // region must not leave an error that the buyer cannot correct.
             $errors->remove($section . '_' . $field . '_required');
             $errors->remove($section . '_' . $field . '_validation');
@@ -67,11 +71,25 @@ add_action('wp_enqueue_scripts', static function (): void {
 // Publish the actual rate IDs after each recalculation, rather than guessing by label.
 add_action('woocommerce_review_order_after_shipping', static function (): void {
     $ids = [];
+    $point_rates = [];
     foreach (WC()->shipping()->get_packages() as $package) {
         foreach ($package['rates'] ?? [] as $id => $rate) {
             if ($rate->get_method_id() === 'local_pickup') $ids[] = (string) $id;
+            if ($rate->get_method_id() === 'pnpm_nova_poshta') $point_rates[] = (string) $id;
         }
     }
-    echo '<tr class="psu-pickup-hint" data-pickup-rates="' . esc_attr(wp_json_encode($ids)) . '" hidden><td colspan="2">';
+    echo '<tr class="psu-pickup-hint" data-pickup-rates="' . esc_attr(wp_json_encode($ids)) . '" data-point-rates="' . esc_attr(wp_json_encode($point_rates)) . '" hidden><td colspan="2">';
     echo esc_html__('Store pickup: no street address is needed. Email is required.', 'paint-shop-ux') . '</td></tr>';
+});
+
+add_filter('woocommerce_available_payment_gateways', static function (array $gateways): array {
+    if (isset($gateways['wayforpay'])) {
+        $gateways['wayforpay']->order_button_text = __('Continue to card payment', 'paint-shop-ux');
+    }
+    return $gateways;
+});
+
+add_action('woocommerce_checkout_after_terms_and_conditions', static function (): void {
+    if (!wc_terms_and_conditions_checkbox_enabled()) return;
+    echo '<p id="psu-terms-error" hidden>' . esc_html__('To continue, agree to the store terms.', 'paint-shop-ux') . '</p>';
 });

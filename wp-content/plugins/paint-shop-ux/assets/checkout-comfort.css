@@ -9,3 +9,6 @@ form.checkout .psu-pickup-address { display:none !important; }
 .psu-pickup-hint[hidden] { display:none !important; }
 .psu-pickup-hint td { color:#28634c; font-size:14px; }
 @media (max-width:767px) { .psu-checkout-account { padding:16px; } }
+
+#psu-terms-error { margin: .4em 0; color: #962921; font-weight: 600; }
+#psu-terms-error[hidden] { display: none; }

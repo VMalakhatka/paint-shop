@@ -58,12 +58,12 @@ try {
     $pickup = new WC_Shipping_Rate('pnpm_pickup:123', 'Pickup', 0, [], 'local_pickup');
     $delivery = new WC_Shipping_Rate('pnpm_nova_poshta:1', 'Delivery', 0, [], 'pnpm_nova_poshta');
     $packages = [['rates'=>[$pickup->get_id()=>$pickup, $delivery->get_id()=>$delivery]]];
-    $check(psu_checkout_pickup_only([$pickup->get_id()],$packages), 'Actual pickup rate recognized');
-    $check(!psu_checkout_pickup_only([$delivery->get_id()],$packages), 'Delivery retains address requirements');
-    $check(!psu_checkout_pickup_only(['pnpm_pickup:forged'],$packages), 'Unknown pickup ID rejected');
-    $check(!psu_checkout_pickup_only([],[]), 'No shipping is not pickup');
-    $check(!psu_checkout_pickup_only([$pickup->get_id()],[$packages[0],$packages[0]]), 'Every package must be selected');
-    $check(!psu_checkout_pickup_only([$pickup->get_id(),$delivery->get_id()],[$packages[0],$packages[0]]), 'Mixed delivery retains address requirements');
+    $check(psu_checkout_all_rates_match([$pickup->get_id()],$packages, 'local_pickup'), 'Actual pickup rate recognized');
+    $check(!psu_checkout_all_rates_match([$delivery->get_id()],$packages, 'local_pickup'), 'Delivery retains address requirements');
+    $check(!psu_checkout_all_rates_match(['pnpm_pickup:forged'],$packages, 'local_pickup'), 'Unknown pickup ID rejected');
+    $check(!psu_checkout_all_rates_match([],[], 'local_pickup'), 'No shipping is not pickup');
+    $check(!psu_checkout_all_rates_match([$pickup->get_id()],[$packages[0],$packages[0]], 'local_pickup'), 'Every package must be selected');
+    $check(!psu_checkout_all_rates_match([$pickup->get_id(),$delivery->get_id()],[$packages[0],$packages[0]], 'local_pickup'), 'Mixed delivery retains address requirements');
     $property = new ReflectionProperty(WC_Shipping::class, 'packages'); $old_packages = $property->getValue(WC()->shipping());
     $property->setValue(WC()->shipping(),$packages);
     try {
@@ -77,7 +77,14 @@ try {
         foreach (['billing_first_name_required','billing_phone_required','billing_country_required','billing_email_required','billing_phone_validation'] as $code) $check((bool)$errors->get_error_message($code), 'Preserve '.$code);
         $errors = new WP_Error('billing_address_1_required','Required');
         psu_checkout_validate_contact_and_pickup(['shipping_method'=>[$delivery->get_id()],'billing_email'=>'fixture@example.invalid'],$errors);
-        $check((bool)$errors->get_error_message('billing_address_1_required'),'Delivery keeps address error');
+        $check((bool)$errors->get_error_message('billing_address_1_required'),'Unknown delivery type keeps address error');
+        foreach (['branch', 'parcel_locker', 'address'] as $type) {
+            $errors = new WP_Error('billing_address_1_required', 'Required');
+            $errors->add('pnpm_point_required', 'Choose a destination');
+            psu_checkout_validate_contact_and_pickup(['shipping_method'=>[$delivery->get_id()], 'billing_email'=>'fixture@example.invalid', 'pnpm_delivery_type'=>$type], $errors);
+            $check((bool)$errors->get_error_message('billing_address_1_required') === ($type === 'address'), 'Address policy for '.$type);
+            $check((bool)$errors->get_error_message('pnpm_point_required'), 'Keep directory validation');
+        }
         psu_checkout_validate_contact_and_pickup(['shipping_method'=>[$pickup->get_id()],'billing_email'=>'invalid'],$errors);
         $check((bool)$errors->get_error_message('billing_email_validation'), 'Pickup still rejects malformed email');
         $fields = apply_filters('woocommerce_checkout_fields',['billing'=>['billing_email'=>['required'=>false,'validate'=>[]]]]);

@@ -22,12 +22,15 @@
         }
         function sync() {
             const hint = document.querySelector('.woocommerce-checkout-review-order-table .psu-pickup-hint');
-            let ids = [];
-            try { ids = JSON.parse(hint?.dataset.pickupRates || '[]'); } catch (_) {}
+            const pickupRates = JSON.parse(hint?.dataset.pickupRates || '[]');
+            const pointRates = JSON.parse(hint?.dataset.pointRates || '[]');
             const choices = Array.from(document.querySelectorAll('form.checkout input[name^="shipping_method"]:checked, form.checkout input[type="hidden"][name^="shipping_method"], form.checkout select[name^="shipping_method"]'));
-            const pickup = choices.length > 0 && choices.every(input => ids.includes(input.value));
+            const pickup = choices.length > 0 && choices.every(input => pickupRates.includes(input.value));
+            const type = document.getElementById('pnpm_delivery_type')?.value;
+            const point = ['branch', 'parcel_locker'].includes(type) && choices.length > 0
+                && choices.every(input => pointRates.includes(input.value));
             if (hint) hint.hidden = !pickup;
-            if (!pickup) { restore(); active = false; return; }
+            if (!pickup && !point) { restore(); active = false; return; }
             document.querySelectorAll(selector).forEach(row => {
                 if (!saved.has(row)) saved.set(row, {
                     required: row.classList.contains('validate-required'),
@@ -42,8 +45,9 @@
         $(document.body).on('updated_checkout.psuComfort change.psuComfort', sync);
         // Woo updates locale requirements synchronously. Drop snapshots so a new
         // country/region input is restored with that country's rules, not old ones.
-        $(document.body).on('country_to_state_changing.psuComfort', function () {
-            if (active) document.querySelectorAll(selector).forEach(row => {
+        $(document.body).on('country_to_state_changing.psuComfort', function (event, country, wrapper) {
+            if (active && wrapper) wrapper.find(selector).each(function () {
+                const row = this;
                 saved.delete(row);
                 const required = row.classList.contains('validate-required');
                 row.querySelectorAll('input, select').forEach(input => {
@@ -52,6 +56,30 @@
                 });
             });
             setTimeout(sync, 0);
+        });
+        // Use the classic checkout hook so keyboard and button submissions follow the same path.
+        $('form.checkout').on('checkout_place_order.psuComfort', function (event) {
+            const terms = this.querySelector('#terms');
+            const error = this.querySelector('#psu-terms-error');
+            if (!terms || !error || terms.checked || terms.disabled || !terms.getClientRects().length) return;
+            error.hidden = false;
+            terms.setAttribute('aria-invalid', 'true');
+            const ids = new Set((terms.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+            ids.add(error.id);
+            terms.setAttribute('aria-describedby', Array.from(ids).join(' '));
+            terms.focus({preventScroll: true});
+            terms.scrollIntoView({block: 'center', behavior: 'instant'});
+            event.stopImmediatePropagation();
+            return false;
+        });
+        $(document.body).on('change.psuComfort', 'form.checkout #terms', function () {
+            const error = document.getElementById('psu-terms-error');
+            if (!this.checked || !error || error.hidden) return;
+            error.hidden = true;
+            this.removeAttribute('aria-invalid');
+            const ids = (this.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== error.id);
+            if (ids.length) this.setAttribute('aria-describedby', ids.join(' '));
+            else this.removeAttribute('aria-describedby');
         });
         sync();
     });
