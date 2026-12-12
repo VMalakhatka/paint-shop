@@ -9,9 +9,6 @@ msgstr ""
 "Language-Team: Lavka\n"
 "Language: uk\n"
 
-msgid "Allow usage analytics to help improve product selection and checkout? You can refuse without affecting your order."
-msgstr "Дозволити аналітику використання для покращення вибору товарів та оформлення? Відмова не впливає на замовлення."
-
 msgid "Allow analytics"
 msgstr "Дозволити аналітику"
 
@@ -156,20 +153,11 @@ msgstr "За вашою згодою на аналітику магазин фі
 msgid "Tablet"
 msgstr "Планшет"
 
-msgid "Web orders and device coverage"
-msgstr "Замовлення на сайті та частка з відомим пристроєм"
-
-msgid "All original checkout orders, including unpaid and cancelled orders. Device counts require analytics consent and a known device. Totals exclude split orders."
-msgstr "Враховано первинні замовлення на сайті, зокрема неоплачені та скасовані. Пристрій враховано за наявності даних і згоди на аналітику. Дочірні замовлення виключено."
-
 msgid "Period"
 msgstr "Період"
 
 msgid "Web orders"
 msgstr "Замовлення на сайті"
-
-msgid "With device data"
-msgstr "З відомим пристроєм"
 
 msgid "Catalog and cart activity"
 msgstr "Дії в каталозі та кошику"
@@ -203,3 +191,162 @@ msgstr "Перегляди кошика"
 
 msgid "Checkout starts"
 msgstr "Початок оформлення"
+
+msgid "Customer category"
+msgstr "Категорія покупця"
+
+msgid "All shoppers"
+msgstr "Усі покупці"
+
+msgid "Retail and guests"
+msgstr "Роздріб і гості"
+
+msgid "Wholesale, partners and schools"
+msgstr "Опт, партнери та школи"
+
+msgid "GA4 groups actions by the role at that moment. WooCommerce uses the category saved at checkout. The same visitor can change groups after signing in."
+msgstr "GA4 групує дії за роллю на момент події. WooCommerce враховує категорію під час оформлення. Після входу відвідувач може змінити групу."
+
+msgid "All web orders and category coverage"
+msgstr "Усі замовлення на сайті та охоплення за категоріями"
+
+msgid "This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified. The other tables follow the selected filter."
+msgstr "Це зведення завжди містить усі первинні замовлення, навіть неоплачені та скасовані. Без збереженої категорії замовлення залишаються нерозподіленими. Інші таблиці враховують обраний фільтр."
+
+msgid "No category recorded"
+msgstr "Без збереженої категорії"
+
+msgid "Category coverage"
+msgstr "Частка з категорією"
+
+msgid "Orders by role at checkout"
+msgstr "Замовлення за роллю під час оформлення"
+
+msgid "Orders by manager group"
+msgstr "Замовлення за групою менеджера"
+
+msgid "These are two views of the same orders. Details are available only for new orders with updated consent. A dash means no detailed observations."
+msgstr "Це два зрізи тих самих замовлень. Подробиці доступні лише для нових замовлень з оновленою згодою. Прочерк означає відсутність детальних даних."
+
+msgid "Guest"
+msgstr "Гість"
+
+msgid "Registered retail shopper"
+msgstr "Зареєстрований роздрібний покупець"
+
+msgid "Partner"
+msgstr "Партнер"
+
+msgid "Wholesale"
+msgstr "Опт"
+
+msgid "Main wholesale"
+msgstr "Основний опт"
+
+msgid "School"
+msgstr "Школа"
+
+msgid "Other or multiple roles"
+msgstr "Інші або кілька ролей"
+
+msgid "No manager group"
+msgstr "Без групи менеджера"
+
+msgid "Former group"
+msgstr "Колишня група"
+
+msgid "Empty searches / searches with a known outcome"
+msgstr "Порожні пошуки / пошуки з відомим результатом"
+
+msgid "Storefront diagnostics"
+msgstr "Діагностика вітрини"
+
+msgid "New signals require updated consent. Counts refer to pages, once per type on each page. A rapid repeat is within one second. No observed response within three seconds is a signal to investigate, not proof of failure."
+msgstr "Нові події потребують оновленої згоди. Враховуємо кожен тип один раз на сторінку. Швидкий повтор відбувається протягом секунди. Якщо за три секунди не видно реакції, перевірте дію вручну."
+
+msgid "JS errors on product pages"
+msgstr "Помилки JS у картках товарів"
+
+msgid "JS errors in catalog or search"
+msgstr "Помилки JS у каталозі або пошуку"
+
+msgid "JS errors in cart"
+msgstr "Помилки JS у кошику"
+
+msgid "JS errors at checkout"
+msgstr "Помилки JS під час оформлення"
+
+msgid "JS errors on other pages"
+msgstr "Помилки JS на інших сторінках"
+
+msgid "Cart recalculation failed"
+msgstr "Збій перерахунку кошика"
+
+msgid "Checkout recalculation failed"
+msgstr "Збій перерахунку замовлення"
+
+msgid "Empty search with filters"
+msgstr "Порожній пошук із фільтрами"
+
+msgid "Empty search without filters"
+msgstr "Порожній пошук без фільтрів"
+
+msgid "Search found products after an empty result"
+msgstr "Товари знайдено після порожнього результату"
+
+msgid "Repeated add click"
+msgstr "Повторне додавання (клік)"
+
+msgid "Repeated submit click"
+msgstr "Повторне натискання підтвердження"
+
+msgid "Repeated search click"
+msgstr "Повторне натискання пошуку"
+
+msgid "No response observed after add click"
+msgstr "Не видно реакції на додавання"
+
+msgid "No response observed after submit click"
+msgstr "Не видно реакції на підтвердження"
+
+msgid "No response observed after search click"
+msgstr "Не видно реакції на пошук"
+
+msgid "Speed and time between steps"
+msgstr "Швидкість і час між кроками"
+
+msgid "Three counts per cell, from shortest to longest. Page load ends at the load event. Up to three successful recalculations per type per page. Steps must occur in the same tab and segment within 30 minutes. Times include shopper pauses."
+msgstr "Три числа в клітинці від найкоротшого часу до найдовшого. Завантаження завершується подією load. До трьох успішних перерахунків кожного типу на сторінці. Кроки в одній вкладці й категорії в межах 30 хвилин. Час включає паузи покупця."
+
+msgid "Page load · <2 / 2–<4 / ≥4 s"
+msgstr "Завантаження · <2 / 2–<4 / ≥4 с"
+
+msgid "Cart update · <1 / 1–<3 / ≥3 s"
+msgstr "Кошик · <1 / 1–<3 / ≥3 с"
+
+msgid "Checkout update · <1 / 1–<3 / ≥3 s"
+msgstr "Перерахунок замовлення · <1 / 1–<3 / ≥3 с"
+
+msgid "Product → add · <1 / 1–<5 / ≥5 min"
+msgstr "Товар → додавання · <1 / 1–<5 / ≥5 хв"
+
+msgid "Add → checkout · <1 / 1–<5 / ≥5 min"
+msgstr "Додавання → оформлення · <1 / 1–<5 / ≥5 хв"
+
+msgid "Checkout → accepted · <1 / 1–<5 / ≥5 min"
+msgstr "Оформлення → прийняття · <1 / 1–<5 / ≥5 хв"
+
+msgid "Allow analytics for shopping, speed, errors and repeated clicks? The store can also group orders by customer category. Refusal does not affect your order."
+msgstr "Дозволити аналітику покупок, швидкості, помилок і повторних натискань? Магазин також зможе групувати замовлення за категорією покупця. Відмова не впливає на замовлення."
+
+msgid "With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store."
+msgstr "Після оновлення згоди магазин може вимірювати швидкість сторінок, перерахунок кошика, помилки JavaScript, порожні пошуки, повторні натискання та час між кроками. Ми не передаємо тексти запитів, значення полів чи повідомлення про помилки. Ролі та групи менеджера залишаються в магазині."
+
+msgid "For these measurements the browser stores step times in this tab for up to 30 minutes of use. GA4 receives only time ranges and predefined event types. Some clicks may be counted as having no visible response. The store saves a category with new orders. Use Analytics preferences to withdraw consent."
+msgstr "Для вимірювання браузер використовує час кроків у цій вкладці протягом 30 хвилин. У GA4 надходять лише діапазони часу та визначені типи подій. Деякі натискання можуть враховуватися як дії без видимої відповіді. Магазин зберігає категорію разом з новими замовленнями. Відкликати згоду можна в налаштуваннях аналітики."
+
+msgid "Store diagnostics"
+msgstr "Діагностика магазину"
+
+msgid "With device data"
+msgstr "З відомим пристроєм"

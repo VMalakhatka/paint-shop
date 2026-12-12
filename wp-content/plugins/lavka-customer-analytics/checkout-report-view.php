@@ -1,6 +1,47 @@
 <?php
 /** Included by the restricted admin screen, or the offline aggregate report renderer. */
 defined('ABSPATH') || exit;
+$segments = [
+    'all'=>__('All shoppers', 'lavka-customer-analytics'),
+    'retail'=>__('Retail and guests', 'lavka-customer-analytics'),
+    'wholesale'=>__('Wholesale, partners and schools', 'lavka-customer-analytics'),
+];
+$segment = $report[0]['segment'] ?? 'all';
+$kinds = [
+    'guest'=>__('Guest', 'lavka-customer-analytics'),
+    'member'=>__('Registered retail shopper', 'lavka-customer-analytics'),
+    'partner'=>__('Partner', 'lavka-customer-analytics'),
+    'opt'=>__('Wholesale', 'lavka-customer-analytics'),
+    'opt_osn'=>__('Main wholesale', 'lavka-customer-analytics'),
+    'schule'=>__('School', 'lavka-customer-analytics'),
+    'other'=>__('Other or multiple roles', 'lavka-customer-analytics'),
+];
+$signalLabels = [
+    'js_item'=>__('JS errors on product pages', 'lavka-customer-analytics'),
+    'js_catalog'=>__('JS errors in catalog or search', 'lavka-customer-analytics'),
+    'js_cart'=>__('JS errors in cart', 'lavka-customer-analytics'),
+    'js_checkout'=>__('JS errors at checkout', 'lavka-customer-analytics'),
+    'js_other'=>__('JS errors on other pages', 'lavka-customer-analytics'),
+    'cart_failed'=>__('Cart recalculation failed', 'lavka-customer-analytics'),
+    'review_failed'=>__('Checkout recalculation failed', 'lavka-customer-analytics'),
+    'empty_filtered'=>__('Empty search with filters', 'lavka-customer-analytics'),
+    'empty_plain'=>__('Empty search without filters', 'lavka-customer-analytics'),
+    'search_recovered'=>__('Search found products after an empty result', 'lavka-customer-analytics'),
+    'repeat_add'=>__('Repeated add click', 'lavka-customer-analytics'),
+    'repeat_checkout'=>__('Repeated submit click', 'lavka-customer-analytics'),
+    'repeat_search'=>__('Repeated search click', 'lavka-customer-analytics'),
+    'quiet_add'=>__('No response observed after add click', 'lavka-customer-analytics'),
+    'quiet_checkout'=>__('No response observed after submit click', 'lavka-customer-analytics'),
+    'quiet_search'=>__('No response observed after search click', 'lavka-customer-analytics'),
+];
+$timerLabels = [
+    'load'=>__('Page load · <2 / 2–<4 / ≥4 s', 'lavka-customer-analytics'),
+    'cart'=>__('Cart update · <1 / 1–<3 / ≥3 s', 'lavka-customer-analytics'),
+    'review'=>__('Checkout update · <1 / 1–<3 / ≥3 s', 'lavka-customer-analytics'),
+    'item_add'=>__('Product → add · <1 / 1–<5 / ≥5 min', 'lavka-customer-analytics'),
+    'add_checkout'=>__('Add → checkout · <1 / 1–<5 / ≥5 min', 'lavka-customer-analytics'),
+    'checkout_done'=>__('Checkout → accepted · <1 / 1–<5 / ≥5 min', 'lavka-customer-analytics'),
+];
 $devices = [
     'desktop'=>__('Computer', 'lavka-customer-analytics'),
     'mobile'=>__('Phone', 'lavka-customer-analytics'),
@@ -53,7 +94,7 @@ $table = static function (string $title, string $note, array $rows) use ($header
 $ratio = static function (int $a, int $b): string {
     return $b > 0 ? $a . ' (' . number_format_i18n(100 * $a / $b, 1) . '%)' : (string) $a;
 };
-$activity = $funnel = $diagnostics = $recovery = $orders = [];
+$signals = $timings = $activity = $funnel = $diagnostics = $recovery = $orders = [];
 foreach ($report as $period) {
     foreach ($devices as $device=>$unused) {
         $previous = 0;
@@ -65,6 +106,18 @@ foreach ($report as $period) {
         $events = $period['events'][$device] ?? [];
         foreach ($activityLabels as $key=>$label) {
             $activity[$label][] = $period['events'] === null ? '—' : ($events[$key] ?? 0);
+        }
+        $searches = ($events['empty'] ?? 0) + ($events['found'] ?? 0);
+        $empty = $events['empty'] ?? 0;
+        $activity[__('Empty searches / searches with a known outcome', 'lavka-customer-analytics')][] = $searches ? $empty . ' / ' . $searches . ' (' . number_format_i18n(100 * $empty / $searches, 1) . '%)' : '—';
+        $hasUX = (bool) preg_grep('/^ux_/', array_keys($events));
+        foreach ($signalLabels as $key=>$label) {
+            $signals[$label][] = $hasUX ? ($events['ux_' . $key] ?? 0) : '—';
+        }
+        foreach ($timerLabels as $key=>$label) {
+            $values = [];
+            foreach (['fast','mid','slow'] as $band) $values[] = $events['ux_' . $key . '_' . $band] ?? 0;
+            $timings[$label][] = array_sum($values) ? implode(' / ', $values) : '—';
         }
         $measured = !empty($events['checkout_diag_ready']);
         foreach ([
@@ -92,9 +145,16 @@ foreach ($report as $period) {
 ?>
 <div class="wrap">
 <h1><?php esc_html_e('Shopping by device', 'lavka-customer-analytics'); ?></h1>
+<p><strong><?php echo esc_html(__('Customer category', 'lavka-customer-analytics')); ?> · <?php echo esc_html($segments[$segment]); ?></strong></p>
 <?php if (empty($snapshot)): ?>
 <form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>">
 <input type="hidden" name="page" value="lca-checkout-funnel">
+<label><?php echo esc_html(__('Customer category', 'lavka-customer-analytics')); ?>
+<select name="segment">
+<?php foreach ($segments as $key=>$name): ?>
+<option value="<?php echo esc_attr($key); ?>" <?php selected($key, $segment); ?>><?php echo esc_html($name); ?></option>
+<?php endforeach; ?>
+</select></label>
 <label><?php esc_html_e('Compare two weeks ending on', 'lavka-customer-analytics'); ?>
 <input type="date" name="end" required max="<?php echo esc_attr((new DateTimeImmutable('yesterday', wp_timezone()))->format('Y-m-d')); ?>" value="<?php echo esc_attr($report[0]['range']['endDate']); ?>"></label>
 <button class="button"><?php esc_html_e('Show report', 'lavka-customer-analytics'); ?></button>
@@ -106,31 +166,76 @@ foreach ($report as $period) {
 <?php if (array_filter($report, static fn($period) => $period['limited'])): ?>
 <p><?php esc_html_e('GA4 indicates sampling, thresholds or grouped rows. Treat the affected counts as approximate.', 'lavka-customer-analytics'); ?></p>
 <?php endif; ?>
-<h2><?php esc_html_e('Web orders and device coverage', 'lavka-customer-analytics'); ?></h2>
-<p><?php esc_html_e('All original checkout orders, including unpaid and cancelled orders. Device counts require analytics consent and a known device. Totals exclude split orders.', 'lavka-customer-analytics'); ?></p>
-<table class="widefat striped">
+<h2><?php echo esc_html(__('All web orders and category coverage', 'lavka-customer-analytics')); ?></h2>
+<p><?php echo esc_html(__('This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified. The other tables follow the selected filter.', 'lavka-customer-analytics')); ?></p>
+<div style="overflow-x:auto"><table class="widefat striped" style="min-width:785px">
 <thead><tr>
 <th scope="col"><?php esc_html_e('Period', 'lavka-customer-analytics'); ?></th>
 <th scope="col"><?php esc_html_e('Web orders', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php echo esc_html(__('Retail and guests', 'lavka-customer-analytics')); ?></th>
+<th scope="col"><?php echo esc_html(__('Wholesale, partners and schools', 'lavka-customer-analytics')); ?></th>
+<th scope="col"><?php echo esc_html(__('No category recorded', 'lavka-customer-analytics')); ?></th>
+<th scope="col"><?php echo esc_html(__('Category coverage', 'lavka-customer-analytics')); ?></th>
 <th scope="col"><?php esc_html_e('With device data', 'lavka-customer-analytics'); ?></th>
 </tr></thead><tbody>
 <?php foreach ($report as $period):
     $all = $period['orders']['total_created'] ?? null;
-    $known = 0;
-    foreach ($devices as $key=>$name) $known += $period['orders'][$key]['created'] ?? 0;
+    $retail = $period['orders']['segments']['retail'] ?? 0;
+    $wholesale = $period['orders']['segments']['wholesale'] ?? 0;
+    $known = $retail + $wholesale;
     ?>
     <tr>
     <th scope="row"><?php echo esc_html($period['range']['startDate'] . ' – ' . $period['range']['endDate']); ?></th>
     <td><?php echo esc_html((string) ($all ?? '—')); ?></td>
+    <td><?php echo esc_html((string) $retail); ?></td>
+    <td><?php echo esc_html((string) $wholesale); ?></td>
+    <td><?php echo esc_html($all === null ? '—' : (string) ($all - $known)); ?></td>
     <td><?php echo esc_html($all === null ? '—' : $ratio($known, $all)); ?></td>
+    <td><?php echo esc_html($all !== null && isset($period['orders']['with_device']) ? $ratio($period['orders']['with_device'], $all) : '—'); ?></td>
     </tr>
 <?php endforeach; ?>
+</tbody></table></div>
+<p><?php echo esc_html(__('GA4 groups actions by the role at that moment. WooCommerce uses the category saved at checkout. The same visitor can change groups after signing in.', 'lavka-customer-analytics')); ?></p>
+<?php
+$groups = ['unassigned'=>__('No manager group', 'lavka-customer-analytics')];
+$assigned = [];
+foreach ($report as $period) $assigned += $period['orders']['groups'] ?? [];
+if ($assigned) {
+    // Resolve only the saved keys. Never classify historical orders by a current user profile.
+    $labels = class_exists(\PaintCore\PCOE\CustomerGroups::class) ? \PaintCore\PCOE\CustomerGroups::labels() : [];
+    foreach (array_keys($assigned) as $key) {
+        if ($key !== 'unassigned') $groups[$key] = $labels[$key] ?? __('Former group', 'lavka-customer-analytics');
+    }
+}
+foreach (['kinds'=>[__('Orders by role at checkout', 'lavka-customer-analytics'),$kinds], 'groups'=>[__('Orders by manager group', 'lavka-customer-analytics'),$groups]] as $source=>[$title,$choices]):
+?>
+<details style="margin:10px 0">
+<summary style="cursor:pointer"><strong><?php echo esc_html($title); ?></strong></summary>
+<p><?php echo esc_html(__('These are two views of the same orders. Details are available only for new orders with updated consent. A dash means no detailed observations.', 'lavka-customer-analytics')); ?></p>
+<table class="widefat striped">
+<thead><tr><th scope="col"><?php echo esc_html(__('Customer category', 'lavka-customer-analytics')); ?></th>
+<?php foreach ($report as $period): ?>
+<th scope="col"><?php echo esc_html($period['range']['startDate'] . ' – ' . $period['range']['endDate']); ?></th>
+<?php endforeach; ?>
+</tr></thead>
+<tbody>
+<?php foreach ($choices as $key=>$name): ?>
+<tr><th scope="row"><?php echo esc_html($name); ?></th>
+<?php foreach ($report as $period): $counts = $period['orders'][$source] ?? []; ?>
+<td><?php echo esc_html($counts ? (string) ($counts[$key] ?? 0) : '—'); ?></td>
+<?php endforeach; ?>
+</tr>
+<?php endforeach; ?>
 </tbody></table>
+</details>
+<?php endforeach; ?>
 <?php
 $table(__('Product to purchase', 'lavka-customer-analytics'),
     __('GA4 users who took these steps in order. Percentages use the previous step. Customers who started elsewhere or did not return to the receipt page may be absent.', 'lavka-customer-analytics'), $funnel);
 $table(__('Catalog and cart activity', 'lavka-customer-analytics'),
     __('GA4 events include repeated actions. Lists are sent in batches of up to 200 items. Device categories in GA4 and WooCommerce can differ.', 'lavka-customer-analytics'), $activity);
+$table(__('Storefront diagnostics', 'lavka-customer-analytics'), __('New signals require updated consent. Counts refer to pages, once per type on each page. A rapid repeat is within one second. No observed response within three seconds is a signal to investigate, not proof of failure.', 'lavka-customer-analytics'), $signals);
+$table(__('Speed and time between steps', 'lavka-customer-analytics'), __('Three counts per cell, from shortest to longest. Page load ends at the load event. Up to three successful recalculations per type per page. Steps must occur in the same tab and segment within 30 minutes. Times include shopper pauses.', 'lavka-customer-analytics'), $timings);
 $table(__('Checkout activity', 'lavka-customer-analytics'),
     __('Event counts include repeat attempts. A dash means unavailable data or no detailed coverage observed. A card redirect is the next step offered by the shop.', 'lavka-customer-analytics'), $diagnostics);
 $table(__('What interrupted checkout', 'lavka-customer-analytics'),

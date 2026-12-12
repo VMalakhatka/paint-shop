@@ -154,19 +154,10 @@ msgstr ""
 msgid "Tablet"
 msgstr ""
 
-msgid "Web orders and device coverage"
-msgstr ""
-
-msgid "All original checkout orders, including unpaid and cancelled orders. Device counts require analytics consent and a known device. Totals exclude split orders."
-msgstr ""
-
 msgid "Period"
 msgstr ""
 
 msgid "Web orders"
-msgstr ""
-
-msgid "With device data"
 msgstr ""
 
 msgid "Catalog and cart activity"
@@ -200,4 +191,163 @@ msgid "Cart views"
 msgstr ""
 
 msgid "Checkout starts"
+msgstr ""
+
+msgid "Customer category"
+msgstr ""
+
+msgid "All shoppers"
+msgstr ""
+
+msgid "Retail and guests"
+msgstr ""
+
+msgid "Wholesale, partners and schools"
+msgstr ""
+
+msgid "GA4 groups actions by the role at that moment. WooCommerce uses the category saved at checkout. The same visitor can change groups after signing in."
+msgstr ""
+
+msgid "All web orders and category coverage"
+msgstr ""
+
+msgid "This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified. The other tables follow the selected filter."
+msgstr ""
+
+msgid "No category recorded"
+msgstr ""
+
+msgid "Category coverage"
+msgstr ""
+
+msgid "Orders by role at checkout"
+msgstr ""
+
+msgid "Orders by manager group"
+msgstr ""
+
+msgid "These are two views of the same orders. Details are available only for new orders with updated consent. A dash means no detailed observations."
+msgstr ""
+
+msgid "Guest"
+msgstr ""
+
+msgid "Registered retail shopper"
+msgstr ""
+
+msgid "Partner"
+msgstr ""
+
+msgid "Wholesale"
+msgstr ""
+
+msgid "Main wholesale"
+msgstr ""
+
+msgid "School"
+msgstr ""
+
+msgid "Other or multiple roles"
+msgstr ""
+
+msgid "No manager group"
+msgstr ""
+
+msgid "Former group"
+msgstr ""
+
+msgid "Empty searches / searches with a known outcome"
+msgstr ""
+
+msgid "Storefront diagnostics"
+msgstr ""
+
+msgid "New signals require updated consent. Counts refer to pages, once per type on each page. A rapid repeat is within one second. No observed response within three seconds is a signal to investigate, not proof of failure."
+msgstr ""
+
+msgid "JS errors on product pages"
+msgstr ""
+
+msgid "JS errors in catalog or search"
+msgstr ""
+
+msgid "JS errors in cart"
+msgstr ""
+
+msgid "JS errors at checkout"
+msgstr ""
+
+msgid "JS errors on other pages"
+msgstr ""
+
+msgid "Cart recalculation failed"
+msgstr ""
+
+msgid "Checkout recalculation failed"
+msgstr ""
+
+msgid "Empty search with filters"
+msgstr ""
+
+msgid "Empty search without filters"
+msgstr ""
+
+msgid "Search found products after an empty result"
+msgstr ""
+
+msgid "Repeated add click"
+msgstr ""
+
+msgid "Repeated submit click"
+msgstr ""
+
+msgid "Repeated search click"
+msgstr ""
+
+msgid "No response observed after add click"
+msgstr ""
+
+msgid "No response observed after submit click"
+msgstr ""
+
+msgid "No response observed after search click"
+msgstr ""
+
+msgid "Speed and time between steps"
+msgstr ""
+
+msgid "Three counts per cell, from shortest to longest. Page load ends at the load event. Up to three successful recalculations per type per page. Steps must occur in the same tab and segment within 30 minutes. Times include shopper pauses."
+msgstr ""
+
+msgid "Page load · <2 / 2–<4 / ≥4 s"
+msgstr ""
+
+msgid "Cart update · <1 / 1–<3 / ≥3 s"
+msgstr ""
+
+msgid "Checkout update · <1 / 1–<3 / ≥3 s"
+msgstr ""
+
+msgid "Product → add · <1 / 1–<5 / ≥5 min"
+msgstr ""
+
+msgid "Add → checkout · <1 / 1–<5 / ≥5 min"
+msgstr ""
+
+msgid "Checkout → accepted · <1 / 1–<5 / ≥5 min"
+msgstr ""
+
+msgid "Allow analytics for shopping, speed, errors and repeated clicks? The store can also group orders by customer category. Refusal does not affect your order."
+msgstr ""
+
+msgid "With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store."
+msgstr ""
+
+msgid "For these measurements the browser stores step times in this tab for up to 30 minutes of use. GA4 receives only time ranges and predefined event types. Some clicks may be counted as having no visible response. The store saves a category with new orders. Use Analytics preferences to withdraw consent."
+msgstr ""
+
+msgid "Store diagnostics"
+msgstr ""
+
+msgid "With device data"
 msgstr ""

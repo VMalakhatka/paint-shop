@@ -43,9 +43,11 @@ class DeviceFixture {
     function get_created_via() { return $this->source; }
     function get_payment_method() { return 'wayforpay'; }
     function get_meta($key) {
-        if ($this->consent !== 'granted' && in_array($key, ['_lca_device','_pc_wfp_verified'], true))
+        if ($this->consent !== 'granted' && in_array($key, ['_lca_device','_pc_wfp_verified','_lca_kind','_lca_group','_lca_segment'], true))
             throw new RuntimeException('Unexpected attribution lookup');
-        return ['_lca_device'=>$this->device, '_lca_consent'=>$this->consent,
+        return ['_lca_segment'=>$this->device === 'desktop' ? 'wholesale' : 'retail',
+            '_lca_kind'=>$this->device === 'desktop' ? 'partner' : '',
+            '_lca_group'=>'<private>', '_lca_device'=>$this->device, '_lca_consent'=>$this->consent,
             '_folio_parent_order_id'=>$this->child ? 4 : 0, '_pc_wfp_verified'=>1][$key] ?? '';
     }
 }
@@ -55,12 +57,16 @@ function wc_get_orders($args) {
         new DeviceFixture('mobile','granted','admin'), new DeviceFixture('desktop','granted','checkout',true)];
 }
 $totals = Lavka_Checkout_Report::collect([$ranges[0]])[0]['orders'];
-check($totals['total_created'] === 5 && count($totals) === 4, 'Root checkout denominator');
+check($totals['total_created'] === 5 && $totals['segments'] === ['wholesale'=>1,'retail'=>3], 'Root checkout denominator');
 foreach (Lavka_Checkout_Report::DEVICES as $device) check($totals[$device]['verified']===1, 'Consented devices');
+check($totals['kinds'] === ['partner'=>1] && $totals['groups'] === ['unassigned'=>1], 'Local groups only from bounded snapshots');
+$only = Lavka_Checkout_Report::collect([$ranges[0]],'wholesale')[0]['orders'];
+check($only['total_created']===5 && $only['with_device']===3 && isset($only['desktop']) && !isset($only['mobile']) && !isset($only['tablet']), 'Filtered devices, unfiltered operational totals');
+try { Lavka_Checkout_Report::collect([], 'private'); check(false,'Reject arbitrary segments'); } catch (InvalidArgumentException $expected) {}
 $snapshot = true;
-$common = ['orders'=>['total_created'=>10,'mobile'=>['created'=>8,'card'=>4,'verified'=>3]], 'limited'=>false];
+$common = ['orders'=>['total_created'=>10,'segments'=>['wholesale'=>1,'retail'=>7],'mobile'=>['created'=>8,'card'=>4,'verified'=>3]], 'limited'=>false];
 $report = [
-    ['range'=>$ranges[0], 'events'=>['desktop'=>['view_search_results'=>42], 'tablet'=>['catalog_filter'=>17], 'mobile'=>['checkout_diag_ready'=>6,'checkout_issue_point'=>3,'checkout_resumed_point'=>2]], 'funnel'=>['mobile'=>['view_item'=>20,'add_to_cart'=>5]]]+$common,
+    ['range'=>$ranges[0], 'events'=>['desktop'=>['view_search_results'=>42,'empty'=>7,'found'=>35,'ux_load_fast'=>8,'ux_load_slow'=>2,'ux_js_catalog'=>1], 'tablet'=>['catalog_filter'=>17], 'mobile'=>['checkout_diag_ready'=>6,'checkout_issue_point'=>3,'checkout_resumed_point'=>2]], 'funnel'=>['mobile'=>['view_item'=>20,'add_to_cart'=>5]]]+$common,
     ['range'=>$ranges[1], 'events'=>null, 'funnel'=>null]+$common,
 ];
 ob_start(); include dirname(__DIR__) . '/checkout-report-view.php'; $html = ob_get_clean();
@@ -68,6 +74,9 @@ check(str_contains($html,'3 / 2') && str_contains($html,'5 (25.0%)') && str_cont
 check(str_contains($html,'could not be loaded') && str_contains($html,'—') && !str_contains($html,'<form'), 'Missing data and static snapshot');
 check(array_keys($activityLabels) === Lavka_Checkout_Report::ACTIVITY, 'Every requested event has a label');
 check(array_keys($devices) === Lavka_Checkout_Report::DEVICES, 'Header order');
-check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===6, 'Coverage and tables');
+check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===10, 'Coverage and tables');
 check($activity['Search result views'] === [42,0,0,'—','—','—'] && $activity['Filtered or sorted catalog views'][2] === 17, 'Devices, zero and unavailable GA4');
+check(array_keys($signalLabels)===Lavka_Checkout_Report::SIGNALS && array_keys($timerLabels)===Lavka_Checkout_Report::TIMERS,'All metrics rendered');
+check(str_contains($html,'7 / 42 (16.7%)') && str_contains($html,'8 / 0 / 2'), 'Search coverage and timing histogram');
+check($signals['JS errors in catalog or search'] === [1,'—','—','—','—','—'], 'No inferred zero before rollout');
 echo "Checkout report assertions passed\n";

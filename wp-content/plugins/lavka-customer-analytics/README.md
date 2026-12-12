@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.3.2. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.4.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -26,7 +26,7 @@ Deploy manifest policy `manual`: uploading files does not activate or enable col
 With explicit enablement, a runtime option filter disables **only Rank Math's GA
 snippet**. The production launch also persists its install flag OFF for safe rollback.
 This plugin loads the Google tag
-only after `lca_consent=granted`. No consent means no Google request from this module.
+only with `lca_consent=granted` or `granted_v2`. No consent means no Google request from this module.
 Other advertising plugins/tags are outside this control and must be audited before release.
 
 Consent UI: English msgids, UK/RU catalogs. Refusal does not block shopping.
@@ -78,6 +78,24 @@ Storefront AJAX/next public page flushes this queue through same-session, nonce-
 `lca_events`; no public order-data endpoint. Queue TTL 30 minutes, cap 100 events.
 At-most-once server hand-off can lose events on connection failure or parallel requests;
 not an accounting ledger. GA4 events may also be lost to blockers or rejected consent.
+
+## Category filters and consented diagnostics (0.4.0)
+
+The WooCommerce report filters both GA4 API calls by the registered event segment
+and splits only the order snapshots that have consent. The cache key includes
+the segment. Partial responses are not treated as complete counts. The first
+table keeps the full denominator. New original orders under granted_v2 can
+carry local _lca_kind and _lca_group codes. Group labels resolve in the admin
+report. These fields are never exported to GA4 or inferred from current profiles.
+
+Legacy grants retain the previous scope. Choosing Allow on the revised prompt
+enables bounded ux_ events via the existing tag. Updated help and the notice
+page describe these measurements. Clocks use same-tab sessionStorage for steps
+within 30 minutes. Errors, quiet clicks and rapid repeats are coarse signals,
+not precise failure counts. Only successful cart and review recalculations are
+timed, capped at three each per document. No remote replay or raw inputs.
+For event definitions and acceptance see the operator guide linked above.
+The cart payload is reused from view_cart or begin_checkout.
 
 ## Shopping by device (0.3.2)
 
@@ -141,6 +159,8 @@ php wp-content/plugins/lavka-customer-analytics/tests/checkout-report.php
 php wp-content/plugins/lavka-customer-analytics/tests/model.php
 php wp-content/plugins/lavka-customer-analytics/tests/sales-report.php
 node wp-content/plugins/lavka-customer-analytics/tests/browser.cjs
+node wp-content/plugins/lavka-customer-analytics/tests/checkout-diagnostics.cjs
+node wp-content/plugins/lavka-customer-analytics/tests/shop-diagnostics.cjs
 wp eval-file wp-content/plugins/lavka-customer-analytics/tests/runtime.php
 ```
 

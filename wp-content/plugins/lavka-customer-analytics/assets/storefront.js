@@ -3,7 +3,10 @@
     'use strict';
     var c = window.lavkaAnalyticsConfig;
     if (!c || !/^G-[A-Z0-9]{6,20}$/.test(c.id)) return;
-    var granted = false, started = false, flushing = false;
+    var basket = c.cart || c.events.find(function (e) {
+        return e.name === 'view_cart' || e.name === 'begin_checkout';
+    })?.params || {};
+    var granted = false, started = false, flushing = false, ux = null;
     // A repair is linked only to a recorded problem in this checkout document.
     var problems = new Set(), diagnosticReady = false, attemptInTurn = false;
     var categories = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
@@ -14,9 +17,10 @@
         remove: function (key) { try { sessionStorage.removeItem(key); } catch (_) {} }
     };
     function cookie() {
-        var match = document.cookie.match(/(?:^|;\s*)lca_consent=(granted|denied)(?:;|$)/);
+        var match = document.cookie.match(/(?:^|;\s*)lca_consent=(granted_v2|granted|denied)(?:;|$)/);
         return match ? match[1] : '';
     }
+    function permitted() { return ['granted', 'granted_v2'].includes(cookie()); }
     function referrer() {
         try { var url = new URL(document.referrer); return url.origin + '/'; } catch (_) { return ''; }
     }
@@ -47,12 +51,152 @@
         return data;
     }
     function send(name, params, key) {
-        if (!granted || !started || cookie() !== 'granted') return;
+        if (!granted || !started || !permitted()) return;
         if (key && (emitted.has(key) || storage.get('lca_seen_' + key))) return;
         var p = Object.assign({}, params, {send_to:c.id, customer_segment:c.segment, page_location:c.page, page_referrer:referrer(), page_title:'Storefront'});
         if (c.debug) p.debug_mode = true;
         window.gtag('event', name, p);
+        if (ux && ['view_item','add_to_cart','begin_checkout','checkout_accepted','view_search_results'].includes(name)) ux.event(name, params);
         if (key) { emitted.add(key); storage.set('lca_seen_' + key, '1'); }
+    }
+    // Extra diagnostics only after the updated notice. No text, URLs, element
+    // identifiers, exact durations, coordinates, exception details or payloads.
+    function observeShop() {
+        var seen = new Set(), pending = new Map(), last = null, requests = new WeakMap();
+        var counts = {cart:0, review:0}, $ = window.jQuery, active = true;
+        var page = ['item','catalog','cart','checkout'].includes(c.surface) ? c.surface : 'other';
+        function allowed() {
+            return active && granted && started && cookie() === 'granted_v2';
+        }
+        function once(key) {
+            if (!allowed() || seen.has(key)) return;
+            seen.add(key);
+            send('ux_' + key, {});
+        }
+        function bucket(name, ms, a, b) {
+            if (allowed() && Number.isFinite(ms) && ms >= 0)
+                send('ux_' + name + (ms < a ? '_fast' : ms < b ? '_mid' : '_slow'), {});
+        }
+        function loaded() {
+            if (!allowed() || !window.performance || !performance.getEntriesByType) return;
+            var nav = performance.getEntriesByType('navigation')[0];
+            if (nav && nav.loadEventEnd > 0) bucket('load', nav.loadEventEnd, 2000, 4000);
+        }
+        function loadTick() { setTimeout(loaded, 0); }
+        if (document.readyState === 'complete') loadTick();
+        else window.addEventListener('load', loadTick, {once:true});
+        function fault() { once('js_' + page); }
+        window.addEventListener('error', fault);
+        window.addEventListener('unhandledrejection', fault);
+
+        // A tab-local clock starts at the first observed step, with a 30-minute
+        // expiry and no link between retail and wholesale or different tabs.
+        var clockKey = 'lca_ux_clock', clock = {};
+        try {
+            var stored = JSON.parse(storage.get(clockKey) || '{}');
+            if (stored.segment === c.segment) {
+                ['item','add','checkout','empty'].forEach(function (k) {
+                    var age = Date.now() - stored[k];
+                    if (Number.isFinite(stored[k]) && age >= 0 && age < 1800000) clock[k] = stored[k];
+                });
+                storage.set(clockKey, JSON.stringify(Object.assign({segment:c.segment}, clock)));
+            } else storage.remove(clockKey);
+        } catch (_) {}
+        var ttl = 1800000;
+        function event(name, params) {
+            if (!allowed()) return;
+            var now = Date.now(), changed = false;
+            function valid(k) { return Number.isFinite(clock[k]) && now >= clock[k] && now - clock[k] < ttl; }
+            function mark(k) { if (!valid(k)) { clock[k] = now; changed = true; } }
+            function finish(k, metric) {
+                if (valid(k)) bucket(metric, now - clock[k], 60000, 300000);
+                delete clock[k]; changed = true;
+            }
+            if (name === 'view_item') mark('item');
+            if (name === 'add_to_cart') {
+                if (valid('item')) finish('item', 'item_add');
+                if (!valid('checkout')) mark('add');
+                responded('add');
+            }
+            if (name === 'begin_checkout') { finish('add', 'add_checkout'); mark('checkout'); }
+            if (name === 'checkout_accepted') {
+                finish('checkout', 'checkout_done');
+                clock = {};
+                responded('checkout');
+            }
+            if (name === 'view_search_results') {
+                if (params.search_empty === true) {
+                    mark('empty');
+                    once(c.filtered ? 'empty_filtered' : 'empty_plain');
+                } else if (params.search_empty === false && valid('empty')) {
+                    once('search_recovered'); delete clock.empty; changed = true;
+                }
+            }
+            if (changed) {
+                clock.segment = c.segment;
+                storage.set(clockKey, JSON.stringify(clock));
+            }
+        }
+
+        function responded(key) { clearTimeout(pending.get(key)); pending.delete(key); }
+        function reset() { pending.forEach(function (timer) { clearTimeout(timer); }); pending.clear(); last = null; }
+        function click(e) {
+            if (!e.isTrusted || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !(e.target instanceof Element)) return;
+            var el = e.target.closest('#place_order,.add_to_cart_button,.single_add_to_cart_button,.pc-qo-addall,button[type="submit"],input[type="submit"]');
+            if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+            var key = el.id === 'place_order' ? 'checkout' :
+                el.matches('.add_to_cart_button,.single_add_to_cart_button,.pc-qo-addall') ? 'add' :
+                el.form && el.form.querySelector('#psu-catalog-search') ? 'search' : '';
+            if (!key || !allowed()) return;
+            var now = Date.now();
+            if (last && last.el === el && now >= last.time && now - last.time < 1000) once('repeat_' + key);
+            last = {el:el, time:now};
+            if (pending.has(key)) return;
+            pending.set(key, setTimeout(function () {
+                pending.delete(key);
+                if (document.hidden || !el.isConnected || el.disabled || el.matches('.loading,.added,[aria-busy="true"]') ||
+                    el.closest('.processing,[aria-busy="true"]') || (el.form && el.form.querySelector(':invalid'))) return;
+                once('quiet_' + key);
+            }, 3000));
+        }
+        document.addEventListener('click', click, true);
+        window.addEventListener('pagehide', reset);
+        function ajaxStart(_, xhr, settings) {
+            if (!active) return;
+            var url = String(settings.url || ''), action = typeof settings.data === 'string' ? settings.data : '';
+            var key = /[?&]wc-ajax=update_order_review(?:&|$)/.test(url) ? 'review' :
+                /(?:^|&)action=(?:pc_cart_update_item|pc_cart_adjust)(?:&|$)/.test(action) ||
+                (page === 'cart' && /(?:^|&)update_cart=/.test(action)) ? 'cart' : '';
+            if (key && counts[key] < 3 && allowed()) requests.set(xhr, {key:key, start:performance.now()});
+            if (/[?&]wc-ajax=checkout(?:&|$)/.test(url)) responded('checkout');
+            if (/[?&]wc-ajax=add_to_cart(?:&|$)/.test(url) || /(?:^|&)action=pc_bulk_add_to_cart(?:&|$)/.test(action)) responded('add');
+        }
+        function ajaxEnd(_, xhr) {
+            var req = requests.get(xhr);
+            if (!req) return;
+            requests.delete(xhr);
+            if (!allowed() || xhr.statusText === 'abort' || counts[req.key] >= 3) return;
+            if (xhr.status < 200 || xhr.status >= 300 || xhr.responseJSON?.success === false || xhr.responseJSON?.result === 'failure') {
+                once(req.key + '_failed'); return;
+            }
+            counts[req.key]++;
+            bucket(req.key, performance.now() - req.start, 1000, 3000);
+        }
+        if ($) {
+            $(document).on('ajaxSend.lcaUX', ajaxStart).on('ajaxComplete.lcaUX', ajaxEnd);
+            $(document.body).on('psu_terms_blocked.lcaUX checkout_error.lcaUX', function () { responded('checkout'); })
+                .on('added_to_cart.lcaUX', function () { responded('add'); });
+        }
+        return {event:event, stop:function () {
+            active = false;
+            reset();
+            window.removeEventListener('load', loadTick);
+            window.removeEventListener('error', fault);
+            window.removeEventListener('unhandledrejection', fault);
+            window.removeEventListener('pagehide', reset);
+            document.removeEventListener('click', click, true);
+            if ($) { $(document).off('.lcaUX'); $(document.body).off('.lcaUX'); }
+        }};
     }
     function lists() {
         var items = [];
@@ -71,7 +215,7 @@
         }
     }
     function flush() {
-        if (!granted || flushing) return;
+        if (!granted || !permitted() || flushing) return;
         flushing = true;
         var data = new URLSearchParams({action:'lca_events', nonce:c.nonce});
         fetch(c.url, {method:'POST', credentials:'same-origin', body:data}).then(function (response) {
@@ -102,6 +246,7 @@
             started = true;
         }
         window.gtag('consent', 'update', {analytics_storage:'granted'});
+        if (!ux && !c.receipt && cookie() === 'granted_v2') ux = observeShop();
         if (!pageEventsSent) {
             pageEventsSent = true;
             send('page_view', {});
@@ -119,11 +264,13 @@
     }
     function choose(state) {
         granted = state === 'granted';
-        document.cookie = 'lca_consent=' + (granted ? 'granted' : 'denied') + ';Path=/;Max-Age=15552000;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
+        document.cookie = 'lca_consent=' + (granted ? 'granted_v2' : 'denied') + ';Path=/;Max-Age=15552000;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
         var banner = document.querySelector('.lca-consent'); if (banner) banner.remove();
         if (granted) start();
         else {
             fetch(c.url, {method:'POST', credentials:'same-origin', body:new URLSearchParams({action:'lca_events', nonce:c.nonce})}).catch(function () {});
+            if (ux) { ux.stop(); ux = null; }
+            storage.remove('lca_ux_clock');
             problems.clear();
             diagnosticReady = false;
             storage.remove('lca_source');
@@ -164,7 +311,7 @@
     });
     if (checkoutForm) checkoutForm.after(preferences);
     else document.body.appendChild(preferences);
-    if (cookie() === 'granted') { granted = true; start(); } else if (!cookie()) { banner(); }
+    if (permitted()) { granted = true; start(); } else if (!cookie()) { banner(); }
     document.addEventListener('click', function (e) {
         var link = e.target.closest('li.product a.woocommerce-LoopProduct-link,.pc-qo-title a');
         if (!link || !granted) return;
@@ -185,11 +332,11 @@
                 || /wc-ajax=(?:add_to_cart|remove_from_cart)/.test(settings.url || '');
             if (relevant && xhr.status >= 200 && xhr.status < 300) flush();
         });
-        window.jQuery(document.body).on('updated_checkout', function () { if (granted) campaign(); });
+        window.jQuery(document.body).on('updated_checkout', function () { if (granted && permitted()) campaign(); });
         if (checkoutForm) {
             var $ = window.jQuery;
             var $form = $(checkoutForm);
-            function collecting() { return granted && started && cookie() === 'granted'; }
+            function collecting() { return granted && started && permitted(); }
             function problem(code) {
                 if (!collecting() || !categories.includes(code) || problems.has(code)) return;
                 problems.add(code);
@@ -201,8 +348,8 @@
                 Promise.resolve().then(function () { attemptInTurn = false; });
                 send('checkout_submit', {});
                 var payment = checkoutForm.querySelector('input[name="payment_method"]:checked');
-                if (payment) send('add_payment_info', Object.assign({}, c.cart, {payment_type:/^[a-zA-Z0-9_-]{1,60}$/.test(payment.value) ? payment.value : 'other'}));
-                send('add_shipping_info', Object.assign({}, c.cart, {shipping_tier:'checkout_selection'}));
+                if (payment) send('add_payment_info', Object.assign({}, basket, {payment_type:/^[a-zA-Z0-9_-]{1,60}$/.test(payment.value) ? payment.value : 'other'}));
+                send('add_shipping_info', Object.assign({}, basket, {shipping_tier:'checkout_selection'}));
             }
             // Woo handles native clicks and Enter. A second capture listener counts the
             // same click twice when the browser runs microtasks between listeners.
@@ -247,7 +394,7 @@
         if (!granted || !e.target.matches('input[name="payment_method"],select.shipping_method,input.shipping_method')) return;
         if (e.target.name === 'payment_method') {
             // Standard stage event, no card/address/phone fields.
-            send('add_payment_info', Object.assign({}, c.cart, {payment_type:/^[a-zA-Z0-9_-]{1,60}$/.test(e.target.value) ? e.target.value : 'other'}));
-        } else send('add_shipping_info', Object.assign({}, c.cart, {shipping_tier:'selected'}));
+            send('add_payment_info', Object.assign({}, basket, {payment_type:/^[a-zA-Z0-9_-]{1,60}$/.test(e.target.value) ? e.target.value : 'other'}));
+        } else send('add_shipping_info', Object.assign({}, basket, {shipping_tier:'selected'}));
     });
 })();

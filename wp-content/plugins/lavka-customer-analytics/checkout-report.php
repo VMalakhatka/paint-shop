@@ -5,6 +5,12 @@ defined('ABSPATH') || exit;
 final class Lavka_Checkout_Report {
     const DEVICES = ['desktop', 'mobile', 'tablet'];
     const ACTIVITY = ['view_item_list', 'select_item', 'view_item', 'view_search_results', 'catalog_filter', 'add_to_cart', 'remove_from_cart', 'view_cart', 'begin_checkout'];
+    const SEGMENTS = ['all', 'retail', 'wholesale'];
+    const KINDS = ['guest','member','partner','opt','opt_osn','schule','other'];
+    const TIMERS = ['load','cart','review','item_add','add_checkout','checkout_done'];
+    const SIGNALS = ['js_item','js_catalog','js_cart','js_checkout','js_other','cart_failed','review_failed',
+        'empty_filtered','empty_plain','search_recovered','repeat_add','repeat_checkout','repeat_search',
+        'quiet_add','quiet_checkout','quiet_search'];
     const STEPS = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'];
     const ISSUES = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
 
@@ -38,22 +44,27 @@ final class Lavka_Checkout_Report {
         return $periods;
     }
 
-    private static function ga(array $range): array {
+    private static function ga(array $range, string $segment): array {
         $config = (array) get_option('rank_math_google_analytic_options', []);
         $property = (string) ($config['property_id'] ?? '');
         $stream = (string) ($config['stream_id'] ?? $config['view_id'] ?? '');
         $out = ['funnel'=>null, 'events'=>null, 'limited'=>false];
         if (!ctype_digit($property) || !ctype_digit($stream) || !class_exists('RankMath\\Google\\Api')) return $out;
-        $key = 'lca_funnel_v2_' . md5($property . ':' . $stream . ':' . $range['endDate']);
+        $key = 'lca_funnel_v3_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
         $cached = get_transient($key);
         if (is_array($cached)) return $cached;
         $api = \RankMath\Google\Api::get();
         $stream_filter = ['filter'=>['fieldName'=>'streamId', 'stringFilter'=>['matchType'=>'EXACT', 'value'=>$stream]]];
+        $conditions = [$stream_filter];
+        if ($segment !== 'all') {
+            $conditions[] = ['filter'=>['fieldName'=>'customEvent:customer_segment',
+                'stringFilter'=>['matchType'=>'EXACT','value'=>$segment]]];
+        }
         $steps = [];
         foreach (self::STEPS as $name) $steps[] = ['name'=>$name, 'filterExpression'=>['funnelEventFilter'=>['eventName'=>$name]]];
         $base = 'https://analyticsdata.googleapis.com/';
         $funnel = $api->http_post($base . 'v1alpha/properties/' . $property . ':runFunnelReport', [
-            'dateRanges'=>[$range], 'dimensionFilter'=>$stream_filter, 'funnel'=>['isOpenFunnel'=>false, 'steps'=>$steps],
+            'dateRanges'=>[$range], 'dimensionFilter'=>['andGroup'=>['expressions'=>$conditions]], 'funnel'=>['isOpenFunnel'=>false, 'steps'=>$steps],
             'funnelBreakdown'=>['breakdownDimension'=>['name'=>'deviceCategory']],
         ]);
         if ($api->is_success() && isset($funnel['funnelTable']['dimensionHeaders'])) {
@@ -74,21 +85,31 @@ final class Lavka_Checkout_Report {
             $names[] = 'checkout_issue_' . $issue;
             $names[] = 'checkout_resumed_' . $issue;
         }
+        foreach (self::SIGNALS as $signal) $names[] = 'ux_' . $signal;
+        foreach (self::TIMERS as $timer) {
+            foreach (['fast','mid','slow'] as $band) $names[] = 'ux_' . $timer . '_' . $band;
+        }
+        $conditions[] = ['filter'=>['fieldName'=>'eventName', 'inListFilter'=>['values'=>$names]]];
         $report = $api->http_post($base . 'v1beta/properties/' . $property . ':runReport', [
-            'dateRanges'=>[$range], 'dimensions'=>[['name'=>'eventName'], ['name'=>'deviceCategory']],
+            'dateRanges'=>[$range], 'dimensions'=>[['name'=>'eventName'], ['name'=>'deviceCategory'], ['name'=>'customEvent:search_empty']],
             'metrics'=>[['name'=>'eventCount']],
-            'dimensionFilter'=>['andGroup'=>['expressions'=>[$stream_filter,
-                ['filter'=>['fieldName'=>'eventName', 'inListFilter'=>['values'=>$names]]]]]],
-            'limit'=>500,
+            'dimensionFilter'=>['andGroup'=>['expressions'=>$conditions]],
+            'limit'=>2000,
         ]);
         if ($api->is_success() && isset($report['dimensionHeaders'])) {
+            if (($report['rowCount'] ?? 0) > count($report['rows'] ?? [])) return $out;
             $out['events'] = [];
             $out['limited'] = $out['limited'] || !empty($report['metadata']['subjectToThresholding'])
                 || !empty($report['metadata']['dataLossFromOtherRow']) || !empty($report['metadata']['samplingMetadatas']);
             foreach ($report['rows'] ?? [] as $row) {
-                [$name, $device] = array_column($row['dimensionValues'], 'value');
-                if (in_array($device, self::DEVICES, true) && in_array($name, $names, true))
-                    $out['events'][$device][$name] = (int) $row['metricValues'][0]['value'];
+                [$name, $device, $empty] = array_pad(array_column($row['dimensionValues'], 'value'), 3, '');
+                if (!in_array($device, self::DEVICES, true) || !in_array($name, $names, true)) continue;
+                $count = (int) $row['metricValues'][0]['value'];
+                $out['events'][$device][$name] = ($out['events'][$device][$name] ?? 0) + $count;
+                if ($name === 'view_search_results' && in_array($empty, ['true','false','1','0'], true)) {
+                    $key = in_array($empty, ['true','1'], true) ? 'empty' : 'found';
+                    $out['events'][$device][$key] = ($out['events'][$device][$key] ?? 0) + $count;
+                }
             }
         }
         if (is_admin() && $out['funnel'] !== null && $out['events'] !== null) set_transient($key, $out, 15 * MINUTE_IN_SECONDS);
@@ -96,11 +117,11 @@ final class Lavka_Checkout_Report {
     }
 
     /** Classic checkout roots by creation date, including late signed approvals. */
-    private static function orders(array $range): array {
+    private static function orders(array $range, string $segment): array {
         $zone = wp_timezone();
         $start = new DateTimeImmutable($range['startDate'], $zone);
         $end = (new DateTimeImmutable($range['endDate'], $zone))->modify('+1 day');
-        $totals = ['total_created'=>0];
+        $totals = ['total_created'=>0, 'with_device'=>0, 'segments'=>[], 'kinds'=>[], 'groups'=>[]];
         $page = 1;
         do {
             $orders = wc_get_orders(['type'=>'shop_order', 'status'=>array_keys(wc_get_order_statuses()),
@@ -113,6 +134,19 @@ final class Lavka_Checkout_Report {
                 ++$totals['total_created'];
                 if ($order->get_meta('_lca_consent') !== 'granted') continue;
                 $device = $order->get_meta('_lca_device');
+                if (in_array($device, self::DEVICES, true)) ++$totals['with_device'];
+                $saved = $order->get_meta('_lca_segment');
+                if (!in_array($saved, ['retail','wholesale'], true)) $saved = 'unknown';
+                $totals['segments'][$saved] = ($totals['segments'][$saved] ?? 0) + 1;
+                if ($segment !== 'all' && $saved !== $segment) continue;
+                $kind = $order->get_meta('_lca_kind');
+                if (in_array($kind, self::KINDS, true)) {
+                    $totals['kinds'][$kind] = ($totals['kinds'][$kind] ?? 0) + 1;
+                    $group = $order->get_meta('_lca_group');
+                    if (!is_string($group) || !preg_match('/^(schools-studios|retail-store|online-store|group-[1-9][0-9]{0,18})$/D', $group))
+                        $group = 'unassigned';
+                    $totals['groups'][$group] = ($totals['groups'][$group] ?? 0) + 1;
+                }
                 if (!in_array($device, self::DEVICES, true)) continue;
                 $totals[$device] ??= ['created'=>0, 'card'=>0, 'verified'=>0];
                 ++$totals[$device]['created'];
@@ -124,9 +158,10 @@ final class Lavka_Checkout_Report {
         return $totals;
     }
 
-    public static function collect(array $ranges): array {
+    public static function collect(array $ranges, string $segment = 'all'): array {
+        if (!in_array($segment, self::SEGMENTS, true)) throw new InvalidArgumentException('Invalid shopper segment');
         $report = [];
-        foreach ($ranges as $range) $report[] = ['range'=>$range, 'orders'=>self::orders($range)] + self::ga($range);
+        foreach ($ranges as $range) $report[] = ['range'=>$range, 'segment'=>$segment, 'orders'=>self::orders($range, $segment)] + self::ga($range, $segment);
         return $report;
     }
 
@@ -139,7 +174,8 @@ final class Lavka_Checkout_Report {
         if (!current_user_can('manage_options')) wp_die(esc_html__('Access denied.', 'lavka-customer-analytics'));
         $end = isset($_GET['end']) && is_string($_GET['end']) ? sanitize_text_field(wp_unslash($_GET['end'])) : '';
         $ranges = self::periods($end);
-        $report = self::collect($ranges);
+        $segment = in_array($_GET['segment'] ?? '', self::SEGMENTS, true) ? $_GET['segment'] : 'all';
+        $report = self::collect($ranges, $segment);
         include __DIR__ . '/checkout-report-view.php';
     }
 }

@@ -18,7 +18,7 @@ function add_action(...$args) {}
 function add_filter(...$args) {}
 function get_option($key, $default = false) { global $options; return $options[$key] ?? $default; }
 function current_user_can($cap) { global $caps; return !empty($caps[$cap]); }
-function wp_get_current_user() { return (object) ['roles' => ['customer']]; }
+function wp_get_current_user() { return (object) ['roles' => $GLOBALS['fixture_roles'] ?? ['customer']]; }
 function wp_parse_url(...$args) { return parse_url(...$args); }
 function wc_get_price_excluding_tax($p) { return $p->price; }
 function get_woocommerce_currency() { return 'UAH'; }
@@ -27,7 +27,13 @@ function get_query_var($key) { return $key === 'order-received' ? 10 : 0; }
 function absint($id) { return abs((int) $id); }
 function wc_clean($s) { return $s; }
 function wp_unslash($s) { return stripslashes($s); }
-function get_current_user_id() { return 0; }
+class GroupFixture { const META = '_pcoe_customer_group'; }
+class_alias(GroupFixture::class, 'PaintCore\\PCOE\\CustomerGroups');
+function get_user_meta($user, $key, $single) {
+    if ($key!==GroupFixture::META || !$single) throw new RuntimeException('Unexpected profile lookup');
+    return $GLOBALS['fixture_group'] ?? '';
+}
+function get_current_user_id() { return $GLOBALS['fixture_user'] ?? 0; }
 class WC_Product {
     public $price = 25;
     function get_sku() { return 'TEST-SKU'; } function get_id() { return 1; } function get_name() { return 'Public product'; }
@@ -113,4 +119,62 @@ check(!Lavka_Customer_Analytics::collection_request(), 'Checkout emptying is not
 unset($_REQUEST['wc-ajax']);
 Lavka_Customer_Analytics::emptied();
 check(count($wc->session->data['lca_event_queue'])===4, 'Customer import/draft cart replacement emits old cart removal');
+$sample = new WC_Order(19);
+Lavka_Customer_Analytics::snapshot($sample);
+check(!$sample->meta_exists('_lca_kind'), 'Legacy consent only');
+$_COOKIE['lca_consent']='granted_v2';
+Lavka_Customer_Analytics::snapshot($sample);
+check($sample->get_meta('_lca_kind')==='guest', 'Guest');
+$fixture_user=1; $fixture_roles=['schule']; $fixture_group='schools-studios';
+Lavka_Customer_Analytics::snapshot($sample);
+check($sample->get_meta('_lca_kind')==='schule' && $sample->get_meta('_lca_segment')==='wholesale','School and wholesale');
+check($sample->get_meta('_lca_group')==='schools-studios','Manager group snapshot');
+$sample = new WC_Order(20); $fixture_group='private@example.invalid';
+$fixture_roles=['partner','opt'];
+Lavka_Customer_Analytics::snapshot($sample);
+check($sample->get_meta('_lca_kind')==='other', 'Mixed price roles not guessed');
+check(!$sample->meta_exists('_lca_group'),'Do not save arbitrary manager text');
+$_COOKIE['lca_consent']='denied'; $no = new WC_Order(21);
+Lavka_Customer_Analytics::snapshot($no);
+check(!$no->meta, 'No order attribution without consent');
+$_COOKIE['lca_consent']='granted_v2';
+// Inline configuration is produced once per page. Heavy cart contents must
+// stay off unrelated pages and appear only once at checkout.
+function is_account_page() { return false; }
+function is_shop() { return !$GLOBALS['checkout_fixture']; }
+function is_product_taxonomy() { return false; }
+function is_product() { return false; }
+function is_cart() { return false; }
+function is_checkout() { return $GLOBALS['checkout_fixture']; }
+function get_search_query($escaped) { return ''; }
+function admin_url($p) { return $p; }
+function wp_create_nonce($n) { return 'test'; }
+function home_url($p) { return $p; }
+function get_post_status($id) { return 'publish'; }
+function get_permalink($id) { return '/notice/'; }
+function __($s, $domain) { return $s; }
+function plugins_url($p,$f) { return $p; }
+function wp_enqueue_script(...$a) {}
+function wp_enqueue_style(...$a) {}
+function wp_json_encode($v,$flags) { return json_encode($v,$flags); }
+function wp_add_inline_script($id,$s,$pos) { $GLOBALS['inline']=$s; }
+function is_page() { return true; }
+function in_the_loop() { return true; }
+function is_main_query() { return true; }
+function get_the_ID() { return $GLOBALS['notice_id']; }
+function esc_html__($s,$domain) { return $s; }
+function esc_html_e($s,$domain) { echo $s; }
+ob_start(); Lavka_Customer_Analytics::help(); $help = ob_get_clean();
+check(str_contains($help, 'Customer roles and manager groups stay in the store.'), 'Customer help matches expanded notice');
+$admin=false; $notice_id=76;
+check(Lavka_Customer_Analytics::notice('Original')==='Original','Other pages unchanged');
+$notice_id=77;
+check(str_contains(Lavka_Customer_Analytics::notice('Original'),'Store diagnostics'),'Notice extended');
+$checkout_fixture=false;
+$_GET=['catalog_search'=>'private@example.invalid','product_cat'=>'test'];
+Lavka_Customer_Analytics::assets();
+check(!str_contains($inline,'TEST-SKU') && !str_contains($inline,'private@example.invalid') && str_contains($inline,'"filtered":true'),'No cart payload or search term on shop');
+$_GET=[]; $checkout_fixture=true;
+Lavka_Customer_Analytics::assets();
+check(substr_count($inline,'TEST-SKU')===1 && str_contains($inline,'begin_checkout'), 'Cart encoded only once at checkout');
 echo "PASS: $n model assertions\n";

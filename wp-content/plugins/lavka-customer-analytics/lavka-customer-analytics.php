@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.3.2
+ * Version: 0.4.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.3.2';
+    const VERSION = '0.4.0';
     const QUEUE = 'lca_event_queue';
 
     public static function settings(): array {
@@ -35,7 +35,7 @@ final class Lavka_Customer_Analytics {
     }
 
     public static function consent(): bool {
-        return ($_COOKIE['lca_consent'] ?? '') === 'granted';
+        return in_array($_COOKIE['lca_consent'] ?? '', ['granted', 'granted_v2'], true);
     }
 
     public static function segment(): string {
@@ -137,6 +137,19 @@ final class Lavka_Customer_Analytics {
         if (!self::enabled() || !self::consent() || self::staff()) { return; }
         $order->update_meta_data('_lca_segment', self::segment());
         $order->update_meta_data('_lca_consent', 'granted');
+        // Local snapshot only. Do not send price roles, CRM group keys or labels to analytics.
+        if (($_COOKIE['lca_consent'] ?? '') === 'granted_v2') {
+            $roles = array_intersect(['opt_osn','opt','partner','schule'], (array) wp_get_current_user()->roles);
+            $user = get_current_user_id();
+            $kind = !$user ? 'guest' : (!$roles ? (self::segment() === 'retail' ? 'member' : 'other') :
+                (count($roles) === 1 ? reset($roles) : 'other'));
+            $order->update_meta_data('_lca_kind', $kind);
+            if ($user && class_exists(\PaintCore\PCOE\CustomerGroups::class)) {
+                $group = get_user_meta($user, \PaintCore\PCOE\CustomerGroups::META, true);
+                if (is_string($group) && preg_match('/^(schools-studios|retail-store|online-store|group-[1-9][0-9]{0,18})$/D', $group))
+                    $order->update_meta_data('_lca_group', $group);
+            }
+        }
         // Source labels are untrusted. Only short public campaign tokens are stored; never full URLs/search.
         $raw = $_POST['lca_attribution'] ?? '';
         $data = is_string($raw) && strlen($raw) <= 1024 ? json_decode(wp_unslash($raw), true) : null;
@@ -234,25 +247,29 @@ final class Lavka_Customer_Analytics {
             if ($items) { $events[] = ['name' => is_cart() ? 'view_cart' : 'begin_checkout', 'params' => self::ecommerce($items)]; }
         }
         if ($receipt) { $events = self::receipt_events(); }
-        $query = isset($_GET['catalog_search']) ? (string) wp_unslash($_GET['catalog_search']) : get_search_query(false);
+        $query = is_string($_GET['catalog_search'] ?? null) ? wp_unslash($_GET['catalog_search']) : get_search_query(false);
         global $wp_query;
         $count = (int) ($wp_query->found_posts ?? 0);
-        if ($query !== '') {
+        if (!$receipt && is_string($query) && trim($query) !== '') {
             $events[] = ['name' => 'view_search_results', 'params' => ['search_term' => 'catalog_query_redacted', 'result_count' => $count, 'search_empty' => $count === 0]];
         }
         $filters = [];
         foreach (['brand', 'unit', 'location', 'in_stock', 'min_price', 'max_price', 'orderby'] as $field) {
             if (!empty($_GET[$field])) { $filters[] = $field; }
         }
-        if ($filters) { $events[] = ['name' => 'catalog_filter', 'params' => ['filter_set' => implode(',', $filters), 'result_count' => $count]]; }
+        if (!$receipt && $filters) { $events[] = ['name' => 'catalog_filter', 'params' => ['filter_set' => implode(',', $filters), 'result_count' => $count]]; }
         $settings = self::settings();
-        $config = ['id' => $settings['measurement_id'], 'debug' => $settings['debug'], 'segment' => self::segment(),
+        // Do not embed the entire basket again on every page. Cart and checkout
+        // already contain one event with the ecommerce payload.
+        $surface = is_product() ? 'item' : (is_cart() ? 'cart' : (is_checkout() ? 'checkout' :
+            (is_shop() || is_product_taxonomy() || is_search() || $query !== '' ? 'catalog' : 'other')));
+        $config = ['surface'=>$surface, 'filtered'=>!empty($_GET['product_cat']) || (bool) array_diff($filters, ['orderby']), 'id' => $settings['measurement_id'], 'debug' => $settings['debug'], 'segment' => self::segment(),
             'url' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('lca_events'), 'receipt' => $receipt,
             'page' => $receipt ? home_url('/analytics/order-receipt/') : home_url(self::public_path((string) ($_SERVER['REQUEST_URI'] ?? '/'))),
-            'events' => $events, 'cart' => self::ecommerce(self::cart_items()), 'currency' => get_woocommerce_currency(),
+            'events' => $events, 'currency' => get_woocommerce_currency(),
             'privacy' => $settings['notice_page_id'] && get_post_status($settings['notice_page_id']) === 'publish'
                 ? get_permalink($settings['notice_page_id']) : get_privacy_policy_url(), 'labels' => [
-                'message' => __('Allow usage analytics to help improve product selection and checkout? You can refuse without affecting your order.', 'lavka-customer-analytics'),
+                'message' => __('Allow analytics for shopping, speed, errors and repeated clicks? The store can also group orders by customer category. Refusal does not affect your order.', 'lavka-customer-analytics'),
                 'allow' => __('Allow analytics', 'lavka-customer-analytics'), 'deny' => __('Refuse analytics', 'lavka-customer-analytics'),
                 'settings' => __('Analytics preferences', 'lavka-customer-analytics'), 'privacy' => __('Privacy policy', 'lavka-customer-analytics')]];
         wp_enqueue_script('lca-storefront', plugins_url('assets/storefront.js', __FILE__), ['jquery'], self::VERSION, true);
@@ -267,6 +284,7 @@ final class Lavka_Customer_Analytics {
             return $value;
         });
         add_action('init', static function () { load_plugin_textdomain('lavka-customer-analytics', false, dirname(plugin_basename(__FILE__)) . '/languages'); });
+        add_filter('the_content', [self::class, 'notice']);
         add_action('wp_enqueue_scripts', [self::class, 'assets'], 90);
         add_action('woocommerce_after_shop_loop_item', [self::class, 'loop_item'], 99);
         add_action('woocommerce_add_to_cart', [self::class, 'add_to_cart'], 999, 4);
@@ -281,11 +299,20 @@ final class Lavka_Customer_Analytics {
         add_action('pc_wholesale_help_after_sections', [self::class, 'help']);
     }
 
+    public static function notice(string $html): string {
+        if (is_admin() || !is_page() || !in_the_loop() || !is_main_query() || !self::enabled()
+            || get_the_ID() !== self::settings()['notice_page_id']) return $html;
+        return $html . '<h2>' . esc_html__('Store diagnostics', 'lavka-customer-analytics') . '</h2><p>'
+            . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics') . '</p><p>'
+            . esc_html__('For these measurements the browser stores step times in this tab for up to 30 minutes of use. GA4 receives only time ranges and predefined event types. Some clicks may be counted as having no visible response. The store saves a category with new orders. Use Analytics preferences to withdraw consent.', 'lavka-customer-analytics') . '</p>';
+    }
+
     public static function help(): void {
         if (!self::enabled()) { return; }
         echo '<section class="pc-help-section" id="analytics-preferences"><h2>' . esc_html__('Analytics preferences', 'lavka-customer-analytics') . '</h2><p>';
         echo esc_html__('When analytics is enabled, choose Allow analytics or Refuse analytics on the storefront. Refusal does not change prices, the cart or ordering access.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories.', 'lavka-customer-analytics');
+        echo '</p><p>' . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('Use Analytics preferences on the storefront to change your choice. The customer account, balances, documents and payment forms are excluded from this analytics module.', 'lavka-customer-analytics') . '</p></section>';
     }
 }
