@@ -53,7 +53,8 @@ $make=static function() use (&$orders,&$shipments,$location,$refs,$prep,$lifecyc
     $o=new WC_Order();$o->set_currency('UAH');$o->set_shipping_first_name($names['FirstName']);$o->set_shipping_last_name($names['LastName']);$o->set_shipping_phone('380000000000');
     $o->update_meta_data('_pnpm_recipient',['city_ref'=>$refs[1],'city_label'=>'Fixture city','point_ref'=>$refs[5],'point_label'=>'Fixture destination','delivery_type'=>'branch']);
     $item=new WC_Order_Item_Product();$item->set_name('Courier fixture goods');$item->set_quantity(1);$item->set_subtotal(100);$item->set_total(100);$item->add_meta_data('_slw_data',[$location=>['quantity_subtracted'=>1]]);$o->add_item($item);$o->set_total(100);$o->save();$orders[]=$o;
-    $ctx=$prep->context($o);$prep->save($o->get_id(),['revision'=>$ctx['revision'],'agreed'=>'1','recipient'=>$ctx['recipient'],'cod_settings'=>['enabled'=>false],'groups'=>[$location=>['handover'=>'doors','payer'=>'Recipient','boxes'=>[['weight'=>1.5,'length'=>20,'width'=>15,'height'=>10]]]]]);
+    // Classic Woo assigns the modification timestamp only on reload.
+    $ctx=$prep->context(wc_get_order($o->get_id()));$prep->save($o->get_id(),['revision'=>$ctx['revision'],'agreed'=>'1','recipient'=>$ctx['recipient'],'cod_settings'=>['enabled'=>false],'groups'=>[$location=>['handover'=>'doors','payer'=>'Recipient','boxes'=>[['weight'=>1.5,'length'=>20,'width'=>15,'height'=>10]]]]]);
     $row=(new ShipmentRepository())->findByOrder($o->get_id())[0];$shipments[]=(int)$row['id'];
     return [$o,(int)$row['id']];
 };

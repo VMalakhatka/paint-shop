@@ -88,6 +88,7 @@ $make=static function ($two=false, $cod=null, $payment='bacs') use (&$orders,$lo
     $order->update_meta_data('_pnpm_recipient',['city_ref'=>$refs[1],'city_label'=>'Fixture city','point_ref'=>$refs[5],'point_label'=>'Fixture locker','delivery_type'=>'parcel_locker']);
     $item=new WC_Order_Item_Product();$item->set_name('Fixture goods');$item->set_quantity($two?2:1);$item->set_subtotal($two?200:100);$item->set_total($two?200:100);
     $alloc=[$locations[0]=>['quantity_subtracted'=>1]];if($two)$alloc[$locations[1]]=['quantity_subtracted'=>1];$item->add_meta_data('_slw_data',$alloc);$order->add_item($item);$order->set_total($two?200:100);$order->save();$orders[]=$order;
+    $order=wc_get_order($order->get_id());
     $context=$prep->context($order);$input=['revision'=>$context['revision'],'agreed'=>'1','recipient'=>$context['recipient'],'cod_settings'=>$cod ?? ['enabled'=>false],'groups'=>[]];
     foreach ($context['groups'] as $id=>$group)$input['groups'][$id]=['payer'=>'Recipient','boxes'=>[['weight'=>0.1,'length'=>18,'width'=>2,'height'=>3]]];
     $prep->save($order->get_id(),$input);

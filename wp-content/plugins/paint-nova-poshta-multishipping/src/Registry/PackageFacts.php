@@ -35,7 +35,7 @@ final class PackageFacts
         global $wpdb;
         $table=$wpdb->prefix.'pnpm_shipments';
         if (!$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))) return [];
-        $rows=$wpdb->get_results($wpdb->prepare("SELECT id,order_id,request_snapshot FROM $table WHERE ttn_number=%s AND source=%s ORDER BY id LIMIT 5",$ttn,'store_api'),ARRAY_A)?:[];
+        $rows=$wpdb->get_results($wpdb->prepare("SELECT id,order_id,request_snapshot FROM $table WHERE ttn_number=%s AND source IN ('store_api','store_transfer') ORDER BY id LIMIT 5",$ttn),ARRAY_A)?:[];
         return array_map([self::class,'local'],$rows);
     }
 

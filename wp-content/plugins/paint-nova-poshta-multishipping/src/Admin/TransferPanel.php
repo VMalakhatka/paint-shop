@@ -1,0 +1,158 @@
+<?php
+namespace Paint\NovaPoshta\Admin;
+use Paint\NovaPoshta\Infrastructure\{BusinessDirectory,CarrierWriteFailure,CourierStorage,StoreTransfer,TransferInvoices};
+use Paint\NovaPoshta\Registry\{Catalog,Schema,Service};
+defined('ABSPATH') || exit;
+
+final class TransferPanel
+{
+    private static function e(string $text): string { return esc_html(RegistryPage::t($text)); }
+
+    public static function labels(): array
+    {
+        return array_map([RegistryPage::class,'t'],[
+            'added'=>'Added','updated'=>'Updated','skipped'=>'Skipped','invoice'=>'Invoice','weight'=>'Weight, kg','places'=>'Places',
+            'none'=>'No transfer invoices found. Check the partner and dates.','selected'=>'Selected invoices','amount'=>'Invoice total, UAH',
+            'declared'=>'Declared value, UAH','estimate'=>'Estimated delivery, UAH','branch'=>'Hand over at a branch',
+            'doors'=>'Courier pickup','cash'=>'Cash','noncash'=>'Cashless payment','sender'=>'Sender','recipient'=>'Recipient',
+            'pending'=>'Check transfer history before trying again.','imported'=>'Nova Poshta drafts refreshed',
+            'empty'=>'Select an address, contact and invoices.',
+        ]);
+    }
+
+    /** AJAX nonce and role checked by CourierPage. No carrier payload accepted from the browser. */
+    public static function request(string $command,array $post): array
+    {
+        Service::authorize();
+        $transfer=new StoreTransfer();
+        $input=array_intersect_key($post,array_flip(['origin','destination','address','contact','payment','handover',
+            'partner','date_from','date_to','documents','boxes']));
+        foreach ($input as $key=>$value) {
+            if ($key==='boxes' || $key==='documents') continue;
+            if (!is_string($value) || strlen($value)>256) throw new \InvalidArgumentException('Invalid preparation request.');
+            $input[$key]=sanitize_text_field($value);
+        }
+        if ($command==='transfer_create' && ($post['agreed'] ?? '')==='1') return $transfer->create((string)($post['token'] ?? ''));
+        if ($command==='transfer_register') return ['registry'=>$transfer->register(absint($post['id'] ?? 0))];
+        if ($command==='transfer_partners') return (new Catalog())->partners(['q'=>$input['partner'] ?? '']);
+        if ($command==='transfer_invoices') return ['items'=>(new TransferInvoices())->listing($input)];
+        if ($command==='transfer_route' && isset($input['origin'],$input['destination'])) return $transfer->choices($input);
+        if ($command==='transfer_preview') return $transfer->preview($input);
+        throw new \InvalidArgumentException('Invalid preparation request.');
+    }
+
+    public static function render(): void
+    {
+        echo '<section id="pnpm-office" class="card">';
+        echo '<h2>'.self::e('Nova Poshta account').'</h2><p>'.self::e('Import address TTNs available for pickup for your business. Refresh the list after changes in Nova Poshta. This does not call a courier.').'</p>';
+        echo '<button type="button" class="button" data-office="import_drafts">'.self::e('Import TTNs from Nova Poshta').'</button> <span role="status" id="pnpm-import-result"></span>';
+        if (!CourierStorage::transfersReady() || !Schema::ready()) {
+            echo '<p>'.self::e('Initialize courier storage and the shipment registry to create transfers.').'</p>';
+        } else {
+            self::form();
+            self::history();
+        }
+        echo '</section>';
+    }
+
+    private static function form(): void
+    {
+        $locations=BusinessDirectory::locations();
+        $today=current_time('Y-m-d');
+        ?>
+        <details id="pnpm-store-transfer">
+            <summary><strong><?=self::e('Create a store transfer')?></strong></summary>
+            <p><?=self::e('Delivery to your own store address. The sender pays. No WooCommerce order, COD or automatic pickup.')?></p>
+            <p><?=self::e('Select the receiving address and contact together. The declared value is the invoice total rounded up to whole hryvnias.')?></p>
+            <fieldset id="pnpm-transfer-fields">
+                <div class="pnpm-fields">
+                <?php foreach (['origin'=>'Dispatch location','destination'=>'Receiving store'] as $name=>$title): ?>
+                    <label><?=self::e($title)?><select name="<?=esc_attr($name)?>" required>
+                    <option value="">—</option>
+                    <?php foreach ($locations as $id=>$row): ?><option value="<?=esc_attr($id)?>"><?=esc_html($row['name'])?></option><?php endforeach; ?>
+                    </select></label>
+                <?php endforeach; ?>
+                    <label><?=self::e('Handover')?><select name="handover">
+                        <option value="branch"><?=self::e('Hand over at a branch')?></option>
+                        <option value="doors"><?=self::e('Courier pickup')?></option>
+                    </select></label>
+                    <label><?=self::e('Delivery payment')?><select name="payment">
+                        <option value="NonCash"><?=self::e('Cashless payment')?></option><option value="Cash"><?=self::e('Cash')?></option>
+                    </select></label>
+                    <button class="button" type="button" data-office="transfer_route"><?=self::e('Load store addresses and contacts')?></button>
+                </div>
+                <p id="pnpm-company"></p>
+                <div class="pnpm-fields">
+                    <label><?=self::e('Receiving address')?><select name="address" required></select></label>
+                    <label><?=self::e('Receiving contact')?><select name="contact" required></select></label>
+                </div>
+                <h3><?=self::e('Folio transfer invoices')?></h3>
+                <div class="pnpm-fields">
+                    <label><?=self::e('Folio partner code')?><input name="partner" list="pnpm-transfer-partners" maxlength="32" autocomplete="off" required></label>
+                    <datalist id="pnpm-transfer-partners"></datalist>
+                    <?php foreach (['date_from'=>'From date','date_to'=>'To date'] as $key=>$title): ?>
+                    <label><?=self::e($title)?><input type="date" name="<?=esc_attr($key)?>" max="<?=esc_attr($today)?>" value="<?=esc_attr($today)?>" required></label>
+                    <?php endforeach; ?>
+                    <button class="button" type="button" data-office="transfer_invoices"><?=self::e('Load transfer invoices')?></button>
+                </div>
+                <div class="pnpm-scroll">
+                    <table class="widefat striped" hidden><thead><tr>
+                    <?php foreach (['Invoice','Document date','Folio warehouse code','Amount, UAH','Operation type','Source information','Additional information'] as $heading) echo '<th>'.self::e($heading).'</th>'; ?>
+                    </tr></thead><tbody id="pnpm-transfer-items"></tbody></table>
+                </div>
+                <p id="pnpm-transfer-total" aria-live="polite"></p>
+                <template id="pnpm-box-template">
+                    <div class="pnpm-fields pnpm-transfer-box">
+                        <?php foreach (['weight'=>'Weight, kg','length'=>'Length, cm','width'=>'Width, cm','height'=>'Height, cm'] as $key=>$title): ?>
+                        <label><?=self::e($title)?><input type="number" name="<?=esc_attr($key)?>" min="0.1" max="10000" step="0.001" required></label>
+                        <?php endforeach; ?>
+                        <button class="button" type="button" data-box="remove"><?=self::e('Remove box')?></button>
+                    </div>
+                </template>
+                <div id="pnpm-transfer-boxes"></div>
+                <p><button class="button" type="button" data-box="add"><?=self::e('Add packed box')?></button>
+                <button class="button button-primary" type="button" data-office="transfer_preview"><?=self::e('Review transfer')?></button></p>
+            </fieldset>
+            <div id="pnpm-transfer-review" hidden>
+                <div></div>
+                <p><label><input id="pnpm-transfer-agree" type="checkbox"> <?=self::e('I checked the addresses, contact, invoices, value and boxes. Create one real TTN.')?></label></p>
+                <button class="button button-primary" type="button" data-office="transfer_create" disabled><?=self::e('Create transfer TTN')?></button>
+            </div>
+            <p id="pnpm-transfer-result" role="status"></p>
+        </details>
+        <?php
+    }
+
+    private static function history(): void
+    {
+        global $wpdb;
+        $rows=$wpdb->get_results("SELECT id,status,ttn_number,created_at,request_snapshot,response_snapshot FROM {$wpdb->prefix}pnpm_shipments
+            WHERE source='store_transfer' AND order_id=0 ORDER BY id DESC LIMIT 30",ARRAY_A);
+        if (!$rows) return;
+        echo '<details id="pnpm-transfer-history"><summary>'.self::e('Store transfers and labels (latest 30)').'</summary>';
+        foreach ($rows as $row) {
+            $id=(int)$row['id'];
+            $plan=json_decode($row['request_snapshot'],true);
+            $result=json_decode((string)$row['response_snapshot'],true);
+            echo '<section id="pnpm-transfer-'.$id.'"><h3>'.esc_html(($row['ttn_number'] ?: '#'.$id).' · '.$plan['from'].' → '.$plan['to']).'</h3>';
+            echo '<p>'.esc_html(get_date_from_gmt($row['created_at']).' · '.$plan['recipient']['address'].' · '.implode(', ',array_column($plan['documents'],'number')).' · '.$plan['total'].' UAH').'</p>';
+            if ($row['status']==='np_created') {
+                if (isset($result['registry_id'])) {
+                    echo '<a class="button" href="'.esc_url(admin_url('admin.php?page=pnpm-registry&id='.(int)$result['registry_id'])).'">'.self::e('Shipment registry').'</a> ';
+                } else {
+                    echo '<button type="button" class="button" data-office="transfer_register" data-id="'.$id.'">'.self::e('Save links to the registry only').'</button> <span role="status"></span> ';
+                }
+                foreach (['document'=>'Download TTN PDF','a4'=>'Download A4 label PDF','zebra'=>'Download Zebra label PDF'] as $format=>$label) {
+                    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="pnpm_shipment_pdf"><input type="hidden" name="order_id" value="0"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="format" value="'.esc_attr($format).'">';
+                    echo '<input type="hidden" name="_wpnonce" value="'.esc_attr(wp_create_nonce('pnpm_pdf_0_'.$id)).'">';
+                    echo '<button class="button" type="submit">'.self::e($label).'</button></form> ';
+                }
+            } else {
+                if (!empty($result['reason'])) echo '<p>'.esc_html(CarrierWriteFailure::message($result)).'</p>';
+                echo '<strong>'.self::e('Creation is locked. Check Nova Poshta before taking further action.').'</strong>';
+            }
+            echo '</section>';
+        }
+        echo '</details>';
+    }
+}

@@ -32,4 +32,18 @@ $bad=array_replace($row,['request_snapshot'=>json_encode(['boxes'=>[['weight'=>'
 $groups=CourierQueue::project([$bad]);
 $check(!$groups[0]['totals_known'] && $groups[0]['rows'][0]['queue_weight']===null,'Unknown weight is not presented as zero');
 $check(CourierQueue::project([array_replace($row,['sender_snapshot'=>'"malformed"'])])===[],'Malformed snapshots excluded');
+$created=[];
+foreach (['store_api','store_transfer','np_cabinet'] as $i=>$source) {
+    $carrier=['Sender'=>$ref(1),'CitySender'=>$ref(2),'SenderAddress'=>$ref(3),'ContactSender'=>$ref(4),
+        'SendersPhone'=>'380000000000','ServiceType'=>$i===1?'DoorsDoors':'DoorsWarehouse','Weight'=>5,'SeatsAmount'=>3];
+    $request=['courier_origin_label'=>'Origin','carrier'=>$carrier];
+    if ($i!==2) $request['boxes']=[['weight'=>1],['weight'=>2]];
+    $created[]=array_replace($row,['id'=>$i+1,'order_id'=>$i?0:1,'source'=>$source,'status'=>'np_created',
+        'np_ref'=>$ref(10+$i),'ttn_number'=>'2045000000000'.$i,'request_snapshot'=>json_encode($request)]);
+}
+$groups=CourierQueue::project($created,true);
+$check(count($groups)===1 && count($groups[0]['rows'])===3,'Woo order, internal transfer and cabinet share one physical origin');
+$check($groups[0]['weight']===11.0 && $groups[0]['places']===7,'Local boxes and imported totals counted exactly once');
+$created[2]['request_snapshot']=json_encode(array_replace_recursive($request,['carrier'=>['SenderAddress'=>$ref(9)]]));
+$check(count(CourierQueue::project($created,true)[0]['rows'])===2,'Cabinet draft with mismatched address excluded');
 echo "Courier queue: $checks checks passed\n";

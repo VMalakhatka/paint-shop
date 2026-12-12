@@ -28,7 +28,7 @@ final class CourierQueue
         if (!ManagerPreparation::allowed()) throw new \RuntimeException(__('Shipment access denied.', 'paint-nova-poshta-multishipping'));
         global $wpdb;
         if (!CourierStorage::ready()) return ['groups'=>[], 'total'=>0, 'page'=>1, 'pages'=>1];
-        $where="s.source='store_api' AND s.status='np_created' AND s.sender_snapshot LIKE %s AND m.shipment_id IS NULL";
+        $where="s.source IN ('store_api','np_cabinet','store_transfer') AND s.status='np_created' AND s.sender_snapshot LIKE %s AND m.shipment_id IS NULL";
         $from="{$wpdb->prefix}pnpm_shipments s LEFT JOIN {$wpdb->prefix}pnpm_courier_members m ON m.shipment_id=s.id";
         $pattern='%"sender_type":"doors"%';
         $count=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $from WHERE $where",$pattern));
@@ -42,7 +42,8 @@ final class CourierQueue
     {
         $groups = [];
         foreach ($rows as $row) {
-            if (($row['source'] ?? '') !== 'store_api') continue;
+            $source = $row['source'] ?? '';
+            if ($source !== 'store_api' && (!$created || !in_array($source,['np_cabinet','store_transfer'],true))) continue;
             if ($created) {
                 if (($row['status'] ?? '') !== 'np_created' || !preg_match('/^\d{14}$/D', (string)($row['ttn_number'] ?? '')) || !ShipmentLifecycle::ref($row['np_ref'] ?? null)) continue;
             } elseif (($row['status'] ?? '') !== 'manager_draft' || !empty($row['ttn_number']) || !empty($row['np_ref'])) continue;
@@ -54,7 +55,7 @@ final class CourierQueue
                 $carrier=$request['carrier'] ?? [];
                 if (empty($request['courier_origin_label'])) continue;
                 $sender['sender_address_label']=$request['courier_origin_label'];
-                if (($carrier['ServiceType'] ?? '') !== 'DoorsWarehouse') continue;
+                if (!in_array($carrier['ServiceType'] ?? '', ['DoorsWarehouse','DoorsDoors'],true)) continue;
                 $matches=true;
                 foreach (['Sender'=>'counterparty_ref','CitySender'=>'city_ref','SenderAddress'=>'sender_address_ref','ContactSender'=>'contact_ref'] as $key=>$field) {
                     if (empty($sender[$field]) || ($carrier[$key] ?? '') !== $sender[$field]) $matches=false;
@@ -80,9 +81,15 @@ final class CourierQueue
                 if (!is_numeric($value) || !is_finite((float)$value) || (float)$value <= 0) { $known = false; continue; }
                 $weight += (float)$value;
             }
-            $groups[$key]['rows'][] = $row + ['queue_weight'=>$known ? $weight : null,'queue_places'=>$known ? count($boxes) : null];
+            $places = $known ? count($boxes) : 0;
+            if ($source === 'np_cabinet') {
+                $places = (int)($carrier['SeatsAmount'] ?? 0);
+                $weight = (float)($carrier['Weight'] ?? 0);
+                $known = $places > 0 && $weight > 0 && is_finite($weight);
+            }
+            $groups[$key]['rows'][] = $row + ['queue_weight'=>$known ? $weight : null,'queue_places'=>$known ? $places : null];
             $groups[$key]['totals_known'] = $groups[$key]['totals_known'] && $known;
-            if ($known) { $groups[$key]['weight'] += $weight; $groups[$key]['places'] += count($boxes); }
+            if ($known) { $groups[$key]['weight'] += $weight; $groups[$key]['places'] += $places; }
         }
         return array_values($groups);
     }

@@ -1,0 +1,205 @@
+<?php
+namespace Paint\NovaPoshta\Infrastructure;
+use Paint\NovaPoshta\Registry\{Service,Schema,Store};
+defined('ABSPATH') || exit;
+
+/** One own-business address delivery, with no sale, customer creation, COD or automatic pickup. */
+final class StoreTransfer
+{
+    public function __construct(private readonly ApiClient $api = new ApiClient()) {}
+
+    private static function fail(): never
+    {
+        throw new \RuntimeException(__('Check the route, invoices, payment and packed boxes. Request a fresh transfer preview.','paint-nova-poshta-multishipping'));
+    }
+
+    private static function access(): void
+    {
+        Service::authorize();
+        if (!CourierStorage::transfersReady() || !Schema::ready()) {
+            throw new \RuntimeException(__('Initialize courier storage and the shipment registry to create transfers.','paint-nova-poshta-multishipping'));
+        }
+    }
+
+    public function choices(array $input): array
+    {
+        self::access();
+        $route=(new BusinessDirectory($this->api))->route((int)$input['origin'],(int)$input['destination']);
+        $choices=['addresses'=>[],'contacts'=>[],'company'=>$route['company']];
+        foreach ($route['addresses'] as $key=>$a) $choices['addresses'][$key]=$a['description'];
+        foreach ($route['contacts'] as $key=>$c) $choices['contacts'][$key]=$c['name'].' · '.$c['phone'];
+        return $choices;
+    }
+
+    private static function boxes($input): array
+    {
+        if (!is_array($input) || !$input || count($input)>20) self::fail();
+        $boxes=$seats=[];
+        foreach ($input as $row) {
+            $box=[];
+            foreach (['weight','length','width','height'] as $key) {
+                $value=str_replace(',','.',(string)($row[$key] ?? ''));
+                if (!preg_match('/^\d{1,5}(?:\.\d{1,3})?$/D',$value) || (float)$value<0.1 || (float)$value>10000) self::fail();
+                $box[$key]=(float)$value;
+            }
+            $boxes[]=$box;
+            $seats[]=['weight'=>$box['weight'],'volumetricLength'=>$box['length'],'volumetricWidth'=>$box['width'],
+                'volumetricHeight'=>$box['height'],'volumetricVolume'=>$box['length']*$box['width']*$box['height']/1000000];
+        }
+        return [$boxes,$seats];
+    }
+
+    private function compile(array $input): array
+    {
+        self::access();
+        CourierStorage::engine(true);
+        CourierStorage::checkShipments();
+        [$boxes,$seats]=self::boxes($input['boxes'] ?? []);
+        $origin=(int)($input['origin'] ?? 0);
+        $destination=(int)($input['destination'] ?? 0);
+        $handover=$input['handover'] ?? '';
+        $payment=$input['payment'] ?? '';
+        if (!in_array($handover,['doors','branch'],true) || !in_array($payment,['Cash','NonCash'],true)) self::fail();
+        $invoices=(new TransferInvoices())->verified($input);
+        $route=(new BusinessDirectory($this->api))->route($origin,$destination);
+        $sender=$route['origin'];
+        $sender['sender_type']=$handover;
+        $sender['phone']=$route['sender_contact']['phone'];
+        $address=$route['addresses'][$input['address'] ?? ''] ?? null;
+        $contact=$route['contacts'][$input['contact'] ?? ''] ?? null;
+        if (!$address || !$contact) BusinessDirectory::fail();
+        $recipient=['name'=>$contact['name'],'phone'=>$contact['phone'],'city_label'=>$address['cityDescription'] ?: $route['destination']['name'],
+            'address'=>$address['description'],'company'=>$route['company']];
+        if ($handover==='doors') {
+            (new CourierPickup($this->api))->requireEnrollment($sender['counterparty_ref']);
+            $pickup=$route['pickup'];
+            if (!$pickup || $pickup['cityRef']!==$sender['city_ref'] || $pickup['ref']===$address['ref']) BusinessDirectory::fail();
+            $label=$pickup['description'];
+            $ref=$pickup['ref'];
+        } else {
+            $ref=$sender['handover_warehouse_ref'] ?? '';
+            if (!ShipmentLifecycle::ref($ref)) BusinessDirectory::fail();
+            $point=(new WarehouseDirectory($this->api))->find($sender['city_ref'],$ref);
+            if (is_wp_error($point) || $point['kind']!=='branch') BusinessDirectory::fail();
+            ShipmentLifecycle::checkPoint($point,$boxes,$invoices['declared'],'sending');
+            $label=$point['label'];
+        }
+        $payload=['PayerType'=>'Sender','PaymentMethod'=>$payment,'DateTime'=>wp_date('d.m.Y',null,new \DateTimeZone('Europe/Kyiv')),
+            'CargoType'=>'Cargo','Weight'=>round(array_sum(array_column($boxes,'weight')),3),'SeatsAmount'=>count($boxes),
+            'ServiceType'=>$handover==='doors'?'DoorsDoors':'WarehouseDoors','Description'=>'Художні матеріали','Cost'=>$invoices['declared'],
+            'Sender'=>$sender['counterparty_ref'],'ContactSender'=>$sender['contact_ref'],'CitySender'=>$sender['city_ref'],
+            'SenderAddress'=>$ref,'SendersPhone'=>$sender['phone'],'CityRecipient'=>$address['cityRef'],'Recipient'=>$route['recipient_ref'],
+            'ContactRecipient'=>$contact['ref'],'RecipientAddress'=>$address['ref'],'RecipientsPhone'=>$contact['phone'],'OptionsSeat'=>$seats];
+        $quote=$this->api->call('InternetDocument','getDocumentPrice',array_intersect_key($payload,array_flip([
+            'CitySender','CityRecipient','Weight','ServiceType','Cost','CargoType','SeatsAmount','OptionsSeat'])));
+        if (is_wp_error($quote) || ($quote['success'] ?? false)!==true || !is_numeric($quote['data'][0]['Cost'] ?? null)
+            || (float)$quote['data'][0]['Cost']<0) self::fail();
+        return ['origin'=>$origin,'destination'=>$destination,'from'=>$sender['name'],'to'=>$route['destination']['name'],
+            'sender'=>$sender,'sender_name'=>$route['sender_contact']['name'],'recipient'=>$recipient,'estimate'=>(string)$quote['data'][0]['Cost'],
+            'boxes'=>$boxes,'carrier'=>$payload,'courier_account'=>$this->api->accountFingerprint(),'courier_origin_label'=>$label]+$invoices;
+    }
+
+    private static function fingerprint(array $plan): string
+    {
+        foreach ($plan['documents'] as &$doc) unset($doc['values']['captured_at_utc']);
+        return hash('sha256',wp_json_encode($plan,JSON_THROW_ON_ERROR));
+    }
+
+    public function preview(array $input): array
+    {
+        $plan=$this->compile($input);
+        $token=bin2hex(random_bytes(24));
+        $cache=['user'=>get_current_user_id(),'expires'=>time()+300,'input'=>$input,'hash'=>self::fingerprint($plan)];
+        if (!set_transient('pnpm_transfer_'.$token,$cache,300)) self::fail();
+        return ['token'=>$token,'enabled'=>$this->api->writesEnabled(),'pickup'=>$plan['courier_origin_label'],'sender'=>$plan['sender_name'],
+            'phone'=>$plan['sender']['phone'],'weight'=>$plan['carrier']['Weight'],'service'=>$plan['carrier']['ServiceType'],
+            'payment'=>$plan['carrier']['PaymentMethod'],'numbers'=>array_column($plan['documents'],'number')]
+            +array_intersect_key($plan,array_flip(['recipient','from','to','estimate','boxes','total','declared']));
+    }
+
+    private function claim(array $plan,string $token): int
+    {
+        global $wpdb;
+        return CourierStorage::transaction(function () use ($wpdb,$plan,$token) {
+            $ids=array_column($plan['documents'],'id');
+            TransferInvoices::checkAvailable($ids);
+            $now=gmdate('Y-m-d H:i:s');
+            if ($wpdb->insert($wpdb->prefix.'pnpm_shipments',[
+                'shipment_uuid'=>wp_generate_uuid4(),'order_id'=>0,'location_id'=>$plan['origin'],'source'=>'store_transfer',
+                'status'=>'np_creating','idempotency_key'=>hash('sha256','transfer|'.$token),
+                'sender_snapshot'=>wp_json_encode($plan['sender']),'recipient_snapshot'=>wp_json_encode($plan['recipient']),
+                'request_snapshot'=>wp_json_encode($plan,JSON_THROW_ON_ERROR),'submitted_by'=>get_current_user_id(),
+                'submitted_at'=>$now,'created_at'=>$now,'updated_at'=>$now])!==1) CourierStorage::fail();
+            $id=(int)$wpdb->insert_id;
+            foreach ($ids as $doc) {
+                if ($wpdb->insert($wpdb->prefix.'pnpm_courier_transfer_documents',['shipment_id'=>$id,'document_id'=>$doc])!==1) CourierStorage::fail();
+            }
+            CourierStorage::event(0,'transfer_claimed',['shipment_id'=>$id,'documents'=>$ids]);
+            return $id;
+        });
+    }
+
+    public function create(string $token): array
+    {
+        self::access();
+        return (new CourierPickup($this->api))->locked(function () use ($token) {
+            global $wpdb;
+            if (!preg_match('/^[a-f0-9]{48}$/D',$token) || !$this->api->writesEnabled()) self::fail();
+            $cache=get_transient('pnpm_transfer_'.$token);
+            if (!$cache || $cache['user']!==get_current_user_id() || $cache['expires']<time()) self::fail();
+            $plan=$this->compile($cache['input']);
+            if ($cache['expires']<time() || !hash_equals($cache['hash'],self::fingerprint($plan))) self::fail();
+            $id=$this->claim($plan,$token);
+            delete_transient('pnpm_transfer_'.$token);
+            // The durable claim survives process failure and ambiguous carrier replies.
+            $response=$this->api->call('InternetDocumentGeneral','save',$plan['carrier'],true);
+            $created=ShipmentLifecycle::createdDocument($response);
+            if (!$created) {
+                $failure=CarrierWriteFailure::capture('document',$response);
+                if ($wpdb->update($wpdb->prefix.'pnpm_shipments',['status'=>'np_unknown','response_snapshot'=>wp_json_encode($failure),
+                    'updated_at'=>gmdate('Y-m-d H:i:s')],['id'=>$id,'status'=>'np_creating'])!==1) CourierStorage::fail();
+                throw new \RuntimeException(CarrierWriteFailure::message($failure));
+            }
+            // Keep printing available even if registry persistence fails later.
+            if ($wpdb->update($wpdb->prefix.'pnpm_shipments',['status'=>'np_created','np_ref'=>$created['Ref'],
+                'ttn_number'=>$created['IntDocNumber'],'response_snapshot'=>wp_json_encode($created),'updated_at'=>gmdate('Y-m-d H:i:s')],
+                ['id'=>$id,'status'=>'np_creating'])!==1) CourierStorage::fail();
+            $registry=0;
+            try { $registry=$this->register($id); } catch (\Throwable $e) { /* Local-only repair is available in history. */ }
+            return ['id'=>$id,'ttn'=>$created['IntDocNumber'],'registry'=>$registry];
+        });
+    }
+
+    public function row(int $id,bool $lock=false): array
+    {
+        global $wpdb;
+        Service::authorize();
+        $row=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}pnpm_shipments WHERE source='store_transfer' AND order_id=0 AND id=%d".($lock?' FOR UPDATE':''),$id),ARRAY_A);
+        if (!$row || $row['status']!=='np_created') self::fail();
+        $snapshot=json_decode($row['request_snapshot'],true);
+        if (($snapshot['courier_account'] ?? '')!==$this->api->accountFingerprint()) self::fail();
+        return $row;
+    }
+
+    /** Retry only the local classification and links, never the carrier operation. */
+    public function register(int $id): int
+    {
+        self::access();
+        global $wpdb;
+        $store=new Store();
+        return $store->transaction(function () use ($id,$store,$wpdb) {
+            $row=$this->row($id,true);
+            $response=json_decode($row['response_snapshot'],true);
+            if (!empty($response['registry_id'])) return (int)$response['registry_id'];
+            $plan=json_decode($row['request_snapshot'],true);
+            $snapshot=array_intersect_key($plan['carrier'],array_flip(['Cost','DateTime','Weight','SeatsAmount','PayerType','ServiceType']));
+            $snapshot+=['RecipientDescription'=>$plan['recipient']['company'],'RecipientContactPerson'=>$plan['recipient']['name'],
+                'CityRecipientDescription'=>$plan['recipient']['city_label'],'RecipientAddressDescription'=>$plan['recipient']['address']];
+            if (isset($response['CostOnSite'])) $snapshot['CostOnSite']=$response['CostOnSite'];
+            $result=$store->registerTransfer($row['ttn_number'],$snapshot,$plan['documents']);
+            $response['registry_id']=$result;
+            if ($wpdb->update($wpdb->prefix.'pnpm_shipments',['response_snapshot'=>wp_json_encode($response)],['id'=>$id])!==1) CourierStorage::fail();
+            return $result;
+        });
+    }
+}

@@ -16,6 +16,9 @@ final class CourierPage
         add_action('admin_enqueue_scripts',function () {
             if (!ManagerPreparation::allowed() || ($_GET['page'] ?? '')!=='pnpm-courier') return;
             wp_enqueue_script('pnpm-courier',PNPM_URL.'assets/courier.js',['jquery'],PNPM_VERSION,true);
+            wp_enqueue_script('pnpm-transfers',PNPM_URL.'assets/transfers.js',['pnpm-courier'],PNPM_VERSION,true);
+            wp_enqueue_style('pnpm-transfers',PNPM_URL.'assets/transfers.css',[],PNPM_VERSION);
+            wp_localize_script('pnpm-transfers','pnpmTransfer',TransferPanel::labels());
             wp_localize_script('pnpm-courier','pnpmCourier',['url'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('pnpm_courier'),
                 'busy'=>__('Checking courier data…','paint-nova-poshta-multishipping'),
                 'failed'=>__('Result not confirmed. Reload the page and check the call history. Do not repeat creation.','paint-nova-poshta-multishipping'),
@@ -50,6 +53,10 @@ final class CourierPage
         check_ajax_referer('pnpm_courier','nonce');
         try {
             $s=new CourierPickup(); $command=sanitize_key($_POST['command'] ?? '');
+            if ($command==='import_drafts') wp_send_json_success($s->importDrafts());
+            if (str_starts_with($command,'transfer_')) {
+                wp_send_json_success(TransferPanel::request($command,wp_unslash($_POST)));
+            }
             $ids=$_POST['ids'] ?? []; if (!is_array($ids)) $ids=[];
             $date=sanitize_text_field(wp_unslash($_POST['date'] ?? ''));
             if ($command==='intervals') wp_send_json_success(['slots'=>$s->intervals($ids,$date)]);
@@ -57,7 +64,11 @@ final class CourierPage
             if ($command==='create' && ($_POST['agreed'] ?? '')==='1') { $row=$s->create(sanitize_text_field($_POST['token'] ?? '')); wp_send_json_success(['id'=>(int)$row['id']]); }
             if ($command==='refresh') { $s->refresh(absint($_POST['id'] ?? 0)); wp_send_json_success(['read'=>true]); }
             throw new \RuntimeException(__('Invalid preparation request.','paint-nova-poshta-multishipping'));
-        } catch (\Throwable $e) { wp_send_json_error(['message'=>$e->getMessage()],409); }
+        } catch (\Throwable $e) {
+            $message=$e instanceof \RuntimeException || $e instanceof \InvalidArgumentException
+                ? RegistryPage::t($e->getMessage()) : self::e('Invalid preparation request.');
+            wp_send_json_error(['message'=>$message],409);
+        }
     }
 
     private function setupForm(string $command): void
@@ -76,6 +87,11 @@ final class CourierPage
             if (current_user_can('manage_options')) { $this->setupForm('install'); echo '<button class="button button-primary">'.self::e('Initialize courier storage').'</button></form>'; }
         } else {
             $this->settings();
+            if (!CourierStorage::transfersReady() && current_user_can('manage_options')) {
+                $this->setupForm('install');
+                echo '<button class="button button-primary">'.self::e('Update courier storage for store transfers').'</button></form>';
+            }
+            TransferPanel::render();
             echo '<h2>'.self::e('TTNs ready for a shared courier call').'</h2>';
             $ready=(new CourierQueue())->createdPage(absint($_GET['ready_page'] ?? 1));
             $this->groups($ready,true);
@@ -112,16 +128,22 @@ final class CourierPage
             echo '<section class="card pnpm-courier-group" style="max-width:none"><h3>'.esc_html($group['sender']['customer_label'] ?? '').'</h3><p>'.self::e('Pickup address:').' '.esc_html(($group['sender']['sender_address_label'] ?? '') ?: __('Check the registered address in sender settings.','paint-nova-poshta-multishipping')).'</p><p>'.self::e('Contact phone:').' '.esc_html($group['sender']['phone'] ?? '').'</p>';
             if (!$group['complete']) echo '<p>'.self::e('Sender settings are incomplete. This preparation cannot be grouped with others.').'</p>';
             echo '<div style="overflow:auto"><table class="widefat striped"><thead><tr>';
-            foreach (['TTN','Order','Stock Location','Recipient','Places','Weight, kg'] as $label) echo '<th>'.self::e($label).'</th>';
+            foreach (['TTN','Order or source','Stock Location','Recipient','Places','Weight, kg'] as $label) echo '<th>'.self::e($label).'</th>';
             echo '</tr></thead><tbody>';
             foreach ($group['rows'] as $row) {
                 $r=json_decode((string)$row['recipient_snapshot'],true) ?: [];
-                $order=wc_get_order((int)$row['order_id']); $location=get_term((int)$row['location_id'],'location');
+                $order=$row['source']==='store_api' ? wc_get_order((int)$row['order_id']) : false;
+                $source=match ($row['source']) {
+                    'store_transfer'=>self::e('Store transfer'),
+                    'np_cabinet'=>self::e('Nova Poshta account'),
+                    default=>self::e('Order unavailable.')
+                };
+                $location=get_term((int)$row['location_id'],'location');
                 $url=$order && class_exists('PaintCore\\PCOE\\ManagerWorkspace') ? \PaintCore\PCOE\ManagerWorkspace::url((int)$order->get_customer_id(),(int)$row['order_id']) : ($order ? $order->get_edit_order_url() : '');
                 echo '<tr><td>';
                 if ($ready) echo '<label><input type="checkbox" class="pnpm-courier-select" value="'.esc_attr($row['id']).'" data-weight="'.esc_attr($row['queue_weight'] ?? '').'"> '.esc_html($row['ttn_number']).'</label>';
                 else echo self::e('Preparation');
-                echo '</td><td>'.($url?'<a href="'.esc_url($url).'">#'.esc_html($order->get_order_number()).'</a>':self::e('Order unavailable.')).'</td><td>'.esc_html($location && !is_wp_error($location)?$location->name:'#'.$row['location_id']).'</td><td>'.esc_html(($r['name'] ?? '').' · '.($r['city_label'] ?? '')).'</td><td>'.esc_html($row['queue_places'] ?? '—').'</td><td>'.esc_html($row['queue_weight']===null?'—':number_format_i18n($row['queue_weight'],3)).'</td></tr>';
+                echo '</td><td>'.($url?'<a href="'.esc_url($url).'">#'.esc_html($order->get_order_number()).'</a>':$source).'</td><td>'.esc_html($location && !is_wp_error($location)?$location->name:'#'.$row['location_id']).'</td><td>'.esc_html(($r['name'] ?? '').' · '.($r['city_label'] ?? '')).'</td><td>'.esc_html($row['queue_places'] ?? '—').'</td><td>'.esc_html($row['queue_weight']===null?'—':number_format_i18n($row['queue_weight'],3)).'</td></tr>';
             }
             echo '</tbody></table></div>';
             if ($ready) {

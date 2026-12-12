@@ -5,13 +5,18 @@ defined('ABSPATH') || exit;
 /** Durable pickup claims; never keep a database transaction open during carrier HTTP. */
 final class CourierStorage
 {
-    public static function ready(): bool { return get_option('pnpm_courier_schema') === '1'; }
+    public static function ready(): bool { return in_array(get_option('pnpm_courier_schema'), ['1','2'], true); }
+    public static function transfersReady(): bool { return get_option('pnpm_courier_schema') === '2'; }
 
     public static function install(): void
     {
         global $wpdb;
         require_once ABSPATH.'wp-admin/includes/upgrade.php';
         $tables = [
+            'transfer_documents'=>"document_id BIGINT UNSIGNED NOT NULL,
+                shipment_id BIGINT UNSIGNED NOT NULL,
+                PRIMARY KEY (document_id),
+                KEY shipment_id (shipment_id)",
             'calls'=>"id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
                 token_hash CHAR(64) NOT NULL,
                 pickup_key CHAR(64) NOT NULL,
@@ -43,18 +48,26 @@ final class CourierStorage
                 KEY call_id (call_id)",
         ];
         foreach ($tables as $suffix=>$definition) dbDelta('CREATE TABLE '.$wpdb->prefix.'pnpm_courier_'.$suffix." (\n$definition\n) ENGINE=InnoDB ".$wpdb->get_charset_collate().';');
-        self::engine();
-        update_option('pnpm_courier_schema','1',false);
+        self::engine(true);
+        update_option('pnpm_courier_schema','2',false);
     }
 
-    public static function engine(): void
+    public static function engine(bool $transfers = false): void
     {
         global $wpdb;
-        foreach (['calls','members','events'] as $suffix) {
+        $tables = ['calls','members','events'];
+        if ($transfers) $tables[] = 'transfer_documents';
+        foreach ($tables as $suffix) {
             if (strtolower((string)$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$wpdb->prefix.'pnpm_courier_'.$suffix))) !== 'innodb') {
                 throw new \RuntimeException(__('Initialize courier storage before continuing.','paint-nova-poshta-multishipping'));
             }
         }
+    }
+
+    public static function checkShipments(): void
+    {
+        global $wpdb;
+        if (strtolower((string)$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$wpdb->prefix.'pnpm_shipments'))) !== 'innodb') self::fail();
     }
 
     public static function transaction(callable $work)

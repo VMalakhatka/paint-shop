@@ -1,5 +1,11 @@
 msgid ""
 msgstr ""
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.12.0\n"
+"PO-Revision-Date: 2026-12-12 18:30+0000\n"
+"Last-Translator: Paint / Lavka\n"
+"Language-Team: Russian\n"
+"MIME-Version: 1.0\n"
+"Content-Transfer-Encoding: 8bit\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: ru_RU\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
@@ -2484,3 +2490,199 @@ msgstr "Складские заказы в этой ТТН:"
 #: src/Admin/ManagerPreparationPanel.php
 msgid "Warehouse orders excluded from this shipment (unavailable, closed or awaiting transfer):"
 msgstr "Складские заказы вне этой отправки (нехватка, закрыты или ожидают перемещения):"
+
+#: src/Admin/TransferPanel.php
+msgid "Added"
+msgstr "Добавлено"
+
+#: src/Admin/TransferPanel.php
+msgid "Updated"
+msgstr "Обновлено"
+
+#: src/Admin/TransferPanel.php
+msgid "Skipped"
+msgstr "Пропущено"
+
+#: src/Admin/TransferPanel.php
+msgid "Invoice"
+msgstr "Накладная"
+
+#: src/Admin/TransferPanel.php
+msgid "No transfer invoices found. Check the partner and dates."
+msgstr "Накладных перемещения нет. Проверьте контрагента и даты."
+
+#: src/Admin/TransferPanel.php
+msgid "Selected invoices"
+msgstr "Выбрано накладных"
+
+#: src/Admin/TransferPanel.php
+msgid "Invoice total, UAH"
+msgstr "Сумма накладных, грн"
+
+#: src/Admin/TransferPanel.php
+msgid "Estimated delivery, UAH"
+msgstr "Ориентировочная стоимость доставки, грн"
+
+#: src/Admin/TransferPanel.php
+msgid "Hand over at a branch"
+msgstr "Самостоятельно сдать в отделении"
+
+#: src/Admin/TransferPanel.php
+msgid "Courier pickup"
+msgstr "Забор курьером"
+
+#: src/Infrastructure/StoreTransfer.php src/Admin/TransferPanel.php
+msgid "Cash"
+msgstr "Наличные"
+
+#: src/Admin/TransferPanel.php
+msgid "Cashless payment"
+msgstr "Безналичная оплата"
+
+#: src/Admin/TransferPanel.php
+msgid "Check transfer history before trying again."
+msgstr "Перед следующей попыткой проверьте историю перемещений."
+
+#: src/Admin/TransferPanel.php
+msgid "Shipment registry"
+msgstr "Реестр посылок"
+
+#: src/Admin/TransferPanel.php
+msgid "Nova Poshta drafts refreshed"
+msgstr "Черновики Новой почты обновлены"
+
+#: src/Admin/TransferPanel.php
+msgid "Select an address, contact and invoices."
+msgstr "Выберите адрес, контакт и накладные."
+
+#: src/Admin/CourierPage.php src/Admin/TransferPanel.php
+msgid "Nova Poshta account"
+msgstr "Кабинет Новой почты"
+
+#: src/Admin/TransferPanel.php
+msgid "Import address TTNs available for pickup for your business. Refresh the list after changes in Nova Poshta. This does not call a courier."
+msgstr "Загрузите доступные для забора ТТН вашей компании с отправкой с адреса. После изменений в кабинете повторите импорт. Курьера нужно вызвать отдельно."
+
+#: src/Admin/TransferPanel.php
+msgid "Import TTNs from Nova Poshta"
+msgstr "Импортировать ТТН из НП"
+
+#: src/Infrastructure/StoreTransfer.php src/Admin/TransferPanel.php
+msgid "Initialize courier storage and the shipment registry to create transfers."
+msgstr "Для перемещений подготовьте хранилище вызовов и реестр посылок."
+
+#: src/Admin/TransferPanel.php
+msgid "Create a store transfer"
+msgstr "Создать перемещение между магазинами"
+
+#: src/Admin/TransferPanel.php
+msgid "Delivery to your own store address. The sender pays. No WooCommerce order, COD or automatic pickup."
+msgstr "Доставка на адрес своего магазина за счёт отправителя. Без заказа WooCommerce, наложенного платежа и автоматического вызова курьера."
+
+#: src/Admin/TransferPanel.php
+msgid "Select the receiving address and contact together. The declared value is the invoice total rounded up to whole hryvnias."
+msgstr "Проверьте, что контакт работает по выбранному адресу. Объявленная стоимость равна сумме накладных с округлением вверх до целой гривны."
+
+#: src/Admin/TransferPanel.php
+msgid "Dispatch location"
+msgstr "Склад отправления"
+
+#: src/Admin/TransferPanel.php
+msgid "Receiving store"
+msgstr "Магазин-получатель"
+
+#: src/Admin/TransferPanel.php
+msgid "Handover"
+msgstr "Передача отправления"
+
+#: src/Admin/TransferPanel.php
+msgid "Delivery payment"
+msgstr "Оплата доставки"
+
+#: src/Admin/TransferPanel.php
+msgid "Load store addresses and contacts"
+msgstr "Загрузить адреса и контакты"
+
+#: src/Admin/TransferPanel.php
+msgid "Receiving address"
+msgstr "Адрес получателя"
+
+#: src/Admin/TransferPanel.php
+msgid "Receiving contact"
+msgstr "Контакт получателя"
+
+#: src/Admin/TransferPanel.php
+msgid "Folio transfer invoices"
+msgstr "Накладные перемещения ФОЛИО"
+
+#: src/Admin/TransferPanel.php
+msgid "Load transfer invoices"
+msgstr "Загрузить накладные перемещения"
+
+#: src/Admin/TransferPanel.php
+msgid "Amount, UAH"
+msgstr "Сумма, грн"
+
+#: src/Admin/TransferPanel.php
+msgid "Review transfer"
+msgstr "Проверить перемещение"
+
+#: src/Admin/TransferPanel.php
+msgid "I checked the addresses, contact, invoices, value and boxes. Create one real TTN."
+msgstr "Я сверил(а) адреса, контакт, накладные, стоимость и коробки. Подтверждаю создание одной реальной ТТН."
+
+#: src/Admin/TransferPanel.php
+msgid "Create transfer TTN"
+msgstr "Создать ТТН перемещения"
+
+#: src/Admin/TransferPanel.php
+msgid "Store transfers and labels (latest 30)"
+msgstr "Перемещения и наклейки (последние 30)"
+
+#: src/Admin/TransferPanel.php
+msgid "Save links to the registry only"
+msgstr "Сохранить только связи в реестре"
+
+#: src/Admin/TransferPanel.php
+msgid "Creation is locked. Check Nova Poshta before taking further action."
+msgstr "Создание заблокировано. Сверьте результат в кабинете НП перед дальнейшими действиями."
+
+#: src/Admin/CourierPage.php
+msgid "Update courier storage for store transfers"
+msgstr "Обновить хранилище вызовов для перемещений"
+
+#: src/Admin/CourierPage.php
+msgid "Store transfer"
+msgstr "Перемещение между магазинами"
+
+#: src/Admin/CourierPage.php
+msgid "Order or source"
+msgstr "Заказ или источник"
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "Check Folio warehouse assignments for the dispatch location."
+msgstr "Проверьте привязки складов ФОЛИО к месту отправления."
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "Too many documents. Shorten the date range."
+msgstr "Слишком много документов. Сократите период поиска."
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "Select 1–20 current transfer invoices with positive amounts from the dispatch location."
+msgstr "Выберите от 1 до 20 действующих накладных перемещения с положительной суммой со склада отправления."
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "An invoice already belongs to a shipment. Check the registry and transfer history."
+msgstr "Накладная уже относится к отправлению. Проверьте реестр и историю перемещений."
+
+#: src/Infrastructure/BusinessDirectory.php
+msgid "Check the business, city, address and contact in the Nova Poshta directory."
+msgstr "Проверьте компанию, город, адрес и контакт в справочнике НП."
+
+#: src/Infrastructure/StoreTransfer.php
+msgid "Check the route, invoices, payment and packed boxes. Request a fresh transfer preview."
+msgstr "Сверьте маршрут, накладные, оплату и коробки. Проверьте перемещение ещё раз."
+
+#: src/Infrastructure/CabinetDrafts.php
+msgid "Refresh Nova Poshta drafts. The list is incomplete or a selected TTN has changed or is no longer available for pickup."
+msgstr "Обновите черновики НП. Список неполный или выбранная ТТН изменилась либо уже недоступна для забора."

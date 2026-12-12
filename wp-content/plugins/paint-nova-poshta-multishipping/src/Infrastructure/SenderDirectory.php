@@ -88,7 +88,7 @@ final class SenderDirectory
     }
 
     /** @param array<int,mixed> $rows */
-    private function normalizeAddresses(array $rows): array
+    public function normalizeAddresses(array $rows): array
     {
         $addresses = [];
         foreach ($rows as $row) {
@@ -110,7 +110,7 @@ final class SenderDirectory
     }
 
     /** @param array<int,mixed> $rows */
-    private function normalizeContacts(array $rows): array
+    public function normalizeContacts(array $rows): array
     {
         $contacts = [];
         foreach ($rows as $row) {

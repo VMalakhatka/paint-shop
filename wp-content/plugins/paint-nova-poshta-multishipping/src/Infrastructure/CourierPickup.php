@@ -37,7 +37,7 @@ final class CourierPickup
         });
     }
 
-    private function locked(callable $work)
+    public function locked(callable $work)
     {
         self::access(); global $wpdb;
         $lock='pnpm_courier:'.substr(hash('sha256',$wpdb->prefix),0,40);
@@ -60,7 +60,12 @@ final class CourierPickup
         return $parsed->format('d.m.Y');
     }
 
-    /** Exact created snapshots only. Never infer an address or include external TTNs. */
+    public function importDrafts(): array
+    {
+        return $this->locked(fn() => (new CabinetDrafts($this->api))->sync());
+    }
+
+    /** Order shipments, verified business drafts and store transfers share the same origin checks. */
     public function selection(array $ids): array
     {
         self::access(); global $wpdb;
@@ -79,7 +84,8 @@ final class CourierPickup
             }
             $request=json_decode($row['request_snapshot'],true);
             if (!hash_equals($this->api->accountFingerprint(),(string)($request['courier_account'] ?? ''))) self::fail();
-            (new ManagerPreparation())->order((int)$row['order_id']);
+            if ($row['source'] === 'store_api') (new ManagerPreparation())->order((int)$row['order_id']);
+            elseif ((int)$row['order_id'] !== 0) self::fail();
         }
         return ['ids'=>$ids,'sender'=>$group['sender'],'weight'=>round($group['weight'],3),'places'=>$group['places'],
             'ttns'=>array_column($rows,'ttn_number'),'hash'=>hash('sha256',wp_json_encode($rows))];
@@ -109,6 +115,7 @@ final class CourierPickup
         return $this->locked(function () use ($ids,$date,$interval,$weight) {
             CourierStorage::engine();
             $s=$this->selection($ids);
+            (new CabinetDrafts($this->api))->verifySelection($s['ids']);
             $weight=str_replace(',','.',$weight);
             if (!is_numeric($weight) || !is_finite((float)$weight) || (float)$weight<=0 || (float)$weight<$s['weight'] || (float)$weight>100000) self::fail();
             $slots=$this->readIntervals($s['sender']['city_ref'],$date);
@@ -145,6 +152,7 @@ final class CourierPickup
             if (!hash_equals($cache['selection']['hash'],$s['hash'])) self::fail();
             $slots=$this->readIntervals($s['sender']['city_ref'],$cache['date']);
             if (!in_array($cache['slot'],$slots,true)) self::fail();
+            (new CabinetDrafts($this->api))->verifySelection($s['ids']);
             $id=CourierStorage::transaction(function () use ($wpdb,$token,$cache,$s) {
                 $now=current_time('mysql',true);
                 if ($wpdb->insert($wpdb->prefix.'pnpm_courier_calls',['token_hash'=>hash('sha256',$token),'account_hash'=>$cache['account'],

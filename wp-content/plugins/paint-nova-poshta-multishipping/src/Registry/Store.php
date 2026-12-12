@@ -131,22 +131,36 @@ final class Store
 
     public function classify(int $id, int $revision, array $input): array
     {
+        return $this->transaction(fn()=>$this->classifyLocked($id,$revision,$input));
+    }
+
+    /** Caller owns the transaction. Never overwrite an existing manager classification. */
+    public function registerTransfer(string $ttn,array $snapshot,array $documents): int
+    {
+        $id=$this->observe($ttn,'manual',$snapshot,gmdate('Y-m-d H:i:s'));
+        $row=$this->find($id,true);
+        if ((int)$row['revision']!==1) throw new \RuntimeException('The record changed. Reload before saving.');
+        $this->classifyLocked($id,1,['partner_code'=>$documents[0]['partner'],'direction'=>'internal','purpose'=>'transfer']);
+        $this->linkMany(['id'=>$id,'revision'=>2,'documents'=>$documents]);
+        return $id;
+    }
+
+    private function classifyLocked(int $id,int $revision,array $input): array
+    {
         global $wpdb;
-        return $this->transaction(function () use ($id,$revision,$input,$wpdb) {
-            $row = $this->find($id, true);
-            if ((int)$row['revision'] !== $revision) throw new \RuntimeException('The record changed. Reload before saving.');
-            $metadata = Record::metadata($input);
-            if ($metadata['related_ttn'] === $row['ttn']) throw new \InvalidArgumentException('A TTN cannot refer to itself.');
-            if (($metadata['partner_code']!==$row['partner_code'] || $metadata['direction']!==$row['direction'])
-                && $wpdb->get_var($wpdb->prepare('SELECT id FROM '.$this->table('_links')." WHERE registry_id=%d AND active=1 AND document_type<>'WOO_ORDER' LIMIT 1",$id))) {
-                throw new \InvalidArgumentException('Revoke existing document links before changing the partner or direction.');
-            }
-            $metadata['revision'] = $revision+1;
-            $metadata['updated_at'] = gmdate('Y-m-d H:i:s');
-            $this->must($wpdb->update($this->table(),$metadata,['id'=>$id]));
-            $this->audit($id,'classified',['before'=>array_intersect_key($row,$metadata),'after'=>$metadata]);
-            return ['id'=>$id,'classification'=>array_intersect_key($metadata,array_flip(['revision','partner_code','direction','purpose','related_ttn','note']))];
-        });
+        $row = $this->find($id, true);
+        if ((int)$row['revision'] !== $revision) throw new \RuntimeException('The record changed. Reload before saving.');
+        $metadata = Record::metadata($input);
+        if ($metadata['related_ttn'] === $row['ttn']) throw new \InvalidArgumentException('A TTN cannot refer to itself.');
+        if (($metadata['partner_code']!==$row['partner_code'] || $metadata['direction']!==$row['direction'])
+            && $wpdb->get_var($wpdb->prepare('SELECT id FROM '.$this->table('_links')." WHERE registry_id=%d AND active=1 AND document_type<>'WOO_ORDER' LIMIT 1",$id))) {
+            throw new \InvalidArgumentException('Revoke existing document links before changing the partner or direction.');
+        }
+        $metadata['revision'] = $revision+1;
+        $metadata['updated_at'] = gmdate('Y-m-d H:i:s');
+        $this->must($wpdb->update($this->table(),$metadata,['id'=>$id]));
+        $this->audit($id,'classified',['before'=>array_intersect_key($row,$metadata),'after'=>$metadata]);
+        return ['id'=>$id,'classification'=>array_intersect_key($metadata,array_flip(['revision','partner_code','direction','purpose','related_ttn','note']))];
     }
 
     public function link(array $payload): array

@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Nova Poshta Multishipping plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.7.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.12.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3377,4 +3377,200 @@ msgstr ""
 
 #: src/Admin/ManagerPreparationPanel.php
 msgid "Warehouse orders excluded from this shipment (unavailable, closed or awaiting transfer):"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Added"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Updated"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Skipped"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Invoice"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "No transfer invoices found. Check the partner and dates."
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Selected invoices"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Invoice total, UAH"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Estimated delivery, UAH"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Hand over at a branch"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Courier pickup"
+msgstr ""
+
+#: src/Infrastructure/StoreTransfer.php src/Admin/TransferPanel.php
+msgid "Cash"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Cashless payment"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Check transfer history before trying again."
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Shipment registry"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Nova Poshta drafts refreshed"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Select an address, contact and invoices."
+msgstr ""
+
+#: src/Admin/CourierPage.php src/Admin/TransferPanel.php
+msgid "Nova Poshta account"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Import address TTNs available for pickup for your business. Refresh the list after changes in Nova Poshta. This does not call a courier."
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Import TTNs from Nova Poshta"
+msgstr ""
+
+#: src/Infrastructure/StoreTransfer.php src/Admin/TransferPanel.php
+msgid "Initialize courier storage and the shipment registry to create transfers."
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Create a store transfer"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Delivery to your own store address. The sender pays. No WooCommerce order, COD or automatic pickup."
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Select the receiving address and contact together. The declared value is the invoice total rounded up to whole hryvnias."
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Dispatch location"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Receiving store"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Handover"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Delivery payment"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Load store addresses and contacts"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Receiving address"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Receiving contact"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Folio transfer invoices"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Load transfer invoices"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Amount, UAH"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Review transfer"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "I checked the addresses, contact, invoices, value and boxes. Create one real TTN."
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Create transfer TTN"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Store transfers and labels (latest 30)"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Save links to the registry only"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Creation is locked. Check Nova Poshta before taking further action."
+msgstr ""
+
+#: src/Admin/CourierPage.php
+msgid "Update courier storage for store transfers"
+msgstr ""
+
+#: src/Admin/CourierPage.php
+msgid "Store transfer"
+msgstr ""
+
+#: src/Admin/CourierPage.php
+msgid "Order or source"
+msgstr ""
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "Check Folio warehouse assignments for the dispatch location."
+msgstr ""
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "Too many documents. Shorten the date range."
+msgstr ""
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "Select 1–20 current transfer invoices with positive amounts from the dispatch location."
+msgstr ""
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "An invoice already belongs to a shipment. Check the registry and transfer history."
+msgstr ""
+
+#: src/Infrastructure/BusinessDirectory.php
+msgid "Check the business, city, address and contact in the Nova Poshta directory."
+msgstr ""
+
+#: src/Infrastructure/StoreTransfer.php
+msgid "Check the route, invoices, payment and packed boxes. Request a fresh transfer preview."
+msgstr ""
+
+#: src/Infrastructure/CabinetDrafts.php
+msgid "Refresh Nova Poshta drafts. The list is incomplete or a selected TTN has changed or is no longer available for pickup."
 msgstr ""

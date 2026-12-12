@@ -72,6 +72,7 @@ try {
     $reject(fn()=>$prep->context($root),'One invoice cannot be counted twice');
     $root->update_meta_data('_folio_child_order_ids',$children);
     $root->save();
+    $root = wc_get_order($root->get_id());
     $ctx = $prep->context($root);
     $check(count($ctx['groups'])===2 && $ctx['groups'][$locations[1]]['quantity']===1.0 && $ctx['skipped_children']===array_slice($children,3),'Odesa separate; shortage and pending transfer excluded');
     $reject(fn()=>$prep->context(wc_get_order($children[0])),'Split child has no separate preparation');

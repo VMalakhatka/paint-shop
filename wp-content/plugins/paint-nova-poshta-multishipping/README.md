@@ -1,5 +1,36 @@
 # Paint Nova Poshta Multishipping
 
+## Cabinet TTNs and internal store transfers (0.12.0)
+
+In WooCommerce → Nova Poshta courier queue, an administrator installs or upgrades
+courier storage to v2. This adds the InnoDB invoice reservation table
+`pnpm_courier_transfer_documents`. The existing shipment registry must be
+initialized for transfers. Existing courier activation and write gates still
+apply. The upgrade keeps earlier pickups and enrollment.
+
+- Refresh eligible, numbered, address-origin business drafts with **Import TTNs
+  from Nova Poshta**. A complete read of `getEWTemplateList` reconciles unclaimed
+  `np_cabinet` rows. Duplicates, third-party TTNs, branch drop-offs and booked or
+  posted documents cannot enter through this import. Registry observations retain
+  manager metadata. Preview and confirmation recheck the selected imports.
+- **Create a store transfer** uses registered contacts and addresses for the
+  business in the recipient role. Select 1–20 Folio transfer expense invoices
+  from the origin, review all boxes and confirm a single TTN. The declared value
+  rounds the invoice total up to the next whole UAH. Sender pays. A branch
+  handover uses `WarehouseDoors`. A courier handover uses `DoorsDoors` and joins
+  the queue. No Woo order, COD, payment, stock or Folio mutation is created.
+- Transfer history contains TTN and label PDFs. An uncertain result keeps its
+  invoice reservations. If only registry persistence failed, use the local link
+  repair action. It cannot issue another TTN.
+
+See the [manager instructions](../../../docs/MANAGER_CUSTOMER_GUIDE_UK.md#np-courier)
+and [carrier contract](../../../docs/api/NOVA_POSHTA_SHIPMENT_CONTRACT.md#courier-contract).
+Run `tests/office-transfers-local.php` through `tests/shipment-lifecycle-bootstrap.php`
+on a disposable local WP with Woo, PNPM and two location terms. The fixture
+supplies its own Folio functions and intercepts all HTTP. Set
+`PNPM_COURIER_FIXTURE_DIR` to export `transfer.html` for
+`node tests/office-transfers-ui.cjs /path/to/transfer.html`.
+
 ## Shipment preparation after a Folio split (0.11.7)
 
 Open the original Woo order from either warehouse invoice. A completed Folio
@@ -58,7 +89,7 @@ membership and require reconciliation in the NP account. Editing/cancelling,
 adding to an existing call and releasing/recovering unknown claims are not in
 this interface. Unknown creation is never matched by similar address text.
 
-Draft preparations remain a separate paged view; external TTNs are excluded.
+Draft preparations remain a separate paged view. Customer-supplied TTNs are excluded.
 Address labels are display-only for order-plan fingerprints, while the exact
 verified address label and account are frozen into the created TTN snapshot.
 Final accepted weight/price is determined by NP. No payment, Folio, notification

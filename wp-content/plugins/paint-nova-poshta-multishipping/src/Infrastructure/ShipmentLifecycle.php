@@ -353,7 +353,11 @@ final class ShipmentLifecycle
 
     public function pdf(int $order_id, int $id, string $format): string
     {
-        $row=$this->row($order_id,$id);
+        if ($order_id===0) {
+            $row=(new StoreTransfer($this->api))->row($id);
+        } else {
+            $row=$this->row($order_id,$id);
+        }
         if ($row['status']!=='np_created' || !self::ref($row['np_ref'])) self::fail();
         $pdf=$this->api->marking($row['np_ref'],$format);
         if (is_wp_error($pdf)) throw new \RuntimeException($pdf->get_error_message());
