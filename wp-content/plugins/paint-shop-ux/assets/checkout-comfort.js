@@ -62,6 +62,7 @@
             const terms = this.querySelector('#terms');
             const error = this.querySelector('#psu-terms-error');
             if (!terms || !error || terms.checked || terms.disabled || !terms.getClientRects().length) return;
+            $(document.body).trigger('psu_terms_blocked');
             error.hidden = false;
             terms.setAttribute('aria-invalid', 'true');
             const ids = new Set((terms.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));

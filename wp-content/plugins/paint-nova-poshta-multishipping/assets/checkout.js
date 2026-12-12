@@ -15,6 +15,8 @@
     var cardKey = '';
     var labels = pnpmCheckout.point;
 
+    function directoryFailed() { $(document.body).trigger('pnpm_directory_failed'); }
+
     function message($target, text, error) {
         $('<div class="pnpm-directory-message"></div>').toggleClass('pnpm-directory-error', !!error).text(text).appendTo($target);
     }
@@ -92,6 +94,7 @@
                 if (nextPage) { $('<button type="button" class="pnpm-directory-more"></button>').text(labels.more).on('click', function (event) { event.stopPropagation(); loadPoints(nextPage); }).appendTo($results); }
             }).fail(function (_, status) { if (status !== 'abort' && generation === pointGeneration) { failed(); } });
         function failed() {
+            directoryFailed();
             $results.find('.pnpm-directory-message, .pnpm-directory-more').remove();
             message($results, pnpmCheckout.requestFailed, true);
             $('<button type="button" class="pnpm-directory-more"></button>').text(labels.retry).on('click', function (event) { event.stopPropagation(); loadPoints(page); }).appendTo($results);
@@ -114,6 +117,7 @@
                 if (!response.data.item.selectable) { $('#pnpm_point_ref').val(''); deliveryChanged(); }
             }).fail(function (_, status) { if (status !== 'abort' && key === pointKey()) { failed(); } });
         function failed() {
+            directoryFailed();
             $card.empty(); message($card, pnpmCheckout.requestFailed, true);
             $('<button type="button"></button>').text(labels.retry).on('click', function () { cardKey = ''; restoreCard(); }).appendTo($card);
         }
@@ -128,7 +132,7 @@
             nonce: pnpmCheckout.nonce
         }, data)).done(function (response) {
             if (generation !== cityGeneration) { return; }
-            if (!response || !response.success) { $results.empty(); message($results, pnpmCheckout.requestFailed, true); return; }
+            if (!response || !response.success) { directoryFailed(); $results.empty(); message($results, pnpmCheckout.requestFailed, true); return; }
             var items = response && response.success && response.data ? response.data.items : [];
             if (!items || !items.length) {
                 $results.html('<div class="pnpm-directory-message">' + pnpmCheckout.nothingFound + '</div>');
@@ -144,6 +148,7 @@
             });
         }).fail(function (_, status) {
             if (status === 'abort' || generation !== cityGeneration) { return; }
+            directoryFailed();
             $results.html('<div class="pnpm-directory-message pnpm-directory-error">' + pnpmCheckout.requestFailed + '</div>');
         });
     }

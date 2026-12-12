@@ -29,3 +29,126 @@ msgstr "Когда аналитика включена, выберите «Ра�
 
 msgid "Use Analytics preferences on the storefront to change your choice. The customer account, balances, documents and payment forms are excluded from this analytics module."
 msgstr "Чтобы изменить решение, откройте «Настройки аналитики» на витрине. Этот модуль не отслеживает личный кабинет, балансы, документы и платёжные формы."
+
+msgid "Where mobile shoppers drop off"
+msgstr "Где теряем покупателей с телефона"
+
+msgid "Access denied."
+msgstr "Доступ запрещён."
+
+msgid "Phone"
+msgstr "Телефон"
+
+msgid "Computer"
+msgstr "Компьютер"
+
+msgid "Viewed a product"
+msgstr "Посмотрели товар"
+
+msgid "Added to cart"
+msgstr "Добавили в корзину"
+
+msgid "Began checkout"
+msgstr "Начали оформление"
+
+msgid "Purchase observed by GA4"
+msgstr "GA4 зарегистрировал покупку"
+
+msgid "Store terms"
+msgstr "Согласие с правилами магазина"
+
+msgid "Contact details"
+msgstr "Контактные данные"
+
+msgid "Address fields"
+msgstr "Поля адреса"
+
+msgid "Nova Poshta city"
+msgstr "Город Новой почты"
+
+msgid "Nova Poshta branch or locker"
+msgstr "Отделение или почтомат"
+
+msgid "Nova Poshta directory failed to load"
+msgstr "Не загрузился справочник Новой почты"
+
+msgid "Shipping method or quote"
+msgstr "Способ или расчёт доставки"
+
+msgid "Payment method unavailable"
+msgstr "Способ оплаты недоступен"
+
+msgid "Checkout request failed"
+msgstr "Сбой запроса при оформлении"
+
+msgid "Unclassified checkout error"
+msgstr "Другая ошибка оформления"
+
+msgid "Metric"
+msgstr "Показатель"
+
+msgid "Checkout page with detailed diagnostics"
+msgstr "Открытия формы с подробной диагностикой"
+
+msgid "Submit attempts"
+msgstr "Попытки оформить заказ"
+
+msgid "WooCommerce error responses"
+msgstr "Сообщения об ошибке оформления"
+
+msgid "Terms checked after a prompt"
+msgstr "Приняли правила после подсказки"
+
+msgid "Order accepted in browser"
+msgstr "Браузер получил подтверждение создания заказа"
+
+msgid "Card payment redirect offered"
+msgstr "Магазин предоставил переход к оплате картой"
+
+msgid "Orders created"
+msgstr "Созданные заказы"
+
+msgid "WayForPay orders"
+msgstr "Заказы с WayForPay"
+
+msgid "Signed WayForPay confirmations"
+msgstr "Оплаты с подтверждением WayForPay"
+
+msgid "Compare two weeks ending on"
+msgstr "Сравнить две недели по дату включительно"
+
+msgid "Show report"
+msgstr "Показать отчёт"
+
+msgid "Some GA4 data could not be loaded. Check the Analytics connection in Rank Math. WooCommerce totals are available separately."
+msgstr "Часть данных GA4 загрузить не удалось. Проверьте подключение Analytics в Rank Math. Итоги WooCommerce доступны отдельно."
+
+msgid "GA4 indicates sampling, thresholds or grouped rows. Treat the affected counts as approximate."
+msgstr "GA4 сообщает о выборке, порогах или группировке строк. Соответствующие значения приблизительны."
+
+msgid "Product to purchase"
+msgstr "От товара до покупки"
+
+msgid "GA4 users who took these steps in order. Percentages use the previous step. Customers who started elsewhere or did not return to the receipt page may be absent."
+msgstr "Пользователи GA4, которые прошли эти шаги по порядку. Процент рассчитан от предыдущего шага. Покупатели, которые начали с другой страницы или не вернулись на страницу результата, могут отсутствовать."
+
+msgid "Checkout activity"
+msgstr "Действия при оформлении"
+
+msgid "Event counts include repeat attempts. A dash means unavailable data or no detailed coverage observed. A card redirect is the next step offered by the shop."
+msgstr "Число событий включает повторные попытки. Прочерк означает, что данные недоступны или подробная диагностика ещё не наблюдалась. Переход к оплате означает, что магазин предоставил следующий шаг."
+
+msgid "What interrupted checkout"
+msgstr "Что помешало оформлению"
+
+msgid "Each cell shows checkouts with this problem / checkouts subsequently accepted on the same page. Each cause counts once until success or reload. A checkout can have several causes. Events are dated when observed."
+msgstr "В ячейке указано число оформлений с этой проблемой и через косую черту — число оформлений, успешно завершённых на той же странице после ошибки. До успеха или перезагрузки страницы каждая причина учитывается один раз. В одном оформлении может быть несколько причин. События относятся к дате их регистрации."
+
+msgid "Orders and card payments"
+msgstr "Заказы и оплаты картой"
+
+msgid "WooCommerce checkout orders with analytics consent and a known device, by creation date. Warehouse children are excluded. The percentage uses card orders. A signed confirmation is counted even when the buyer closes the bank page."
+msgstr "Заказы WooCommerce с согласием на аналитику и известным устройством, по дате создания. Дочерние складские заказы исключены. Процент рассчитан от заказов с оплатой картой. Подтверждение WayForPay учитывается, даже если покупатель закрыл страницу банка."
+
+msgid "With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories."
+msgstr "С вашего согласия на аналитику магазин фиксирует тип проблемы при оформлении и удалось ли завершить заказ на той же странице. В этих событиях используются только заранее заданные категории."

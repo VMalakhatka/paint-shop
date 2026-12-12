@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.2.1
+ * Version: 0.3.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.2.1';
+    const VERSION = '0.3.0';
     const QUEUE = 'lca_event_queue';
 
     public static function settings(): array {
@@ -285,7 +285,11 @@ final class Lavka_Customer_Analytics {
         if (!self::enabled()) { return; }
         echo '<section class="pc-help-section" id="analytics-preferences"><h2>' . esc_html__('Analytics preferences', 'lavka-customer-analytics') . '</h2><p>';
         echo esc_html__('When analytics is enabled, choose Allow analytics or Refuse analytics on the storefront. Refusal does not change prices, the cart or ordering access.', 'lavka-customer-analytics');
+        echo '</p><p>' . esc_html__('With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('Use Analytics preferences on the storefront to change your choice. The customer account, balances, documents and payment forms are excluded from this analytics module.', 'lavka-customer-analytics') . '</p></section>';
     }
 }
+require_once __DIR__ . '/checkout-report.php';
 Lavka_Customer_Analytics::boot();
+add_action('woocommerce_after_checkout_validation', [Lavka_Checkout_Report::class, 'tag_errors'], PHP_INT_MAX, 2);
+add_action('admin_menu', [Lavka_Checkout_Report::class, 'menu']);

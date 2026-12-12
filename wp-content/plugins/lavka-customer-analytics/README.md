@@ -79,6 +79,25 @@ Storefront AJAX/next public page flushes this queue through same-session, nonce-
 At-most-once server hand-off can lose events on connection failure or parallel requests;
 not an accounting ledger. GA4 events may also be lost to blockers or rejected consent.
 
+## Checkout diagnostics and comparison report (0.3)
+
+The admin submenu under WooCommerce requires `manage_options`. The two seven-day
+periods end on the selected completed day. The report reads the configured GA4
+property and stream through Rank Math. Successful GA aggregates are cached in an
+admin transient for 15 minutes. WooCommerce order counts use paginated CRUD reads.
+The funnel is closed and sequential; independent checkout events count occurrences.
+The Woo card percentage uses eligible WayForPay orders as its denominator.
+
+`checkout_diag_ready` measures coverage. A finite `checkout_issue_*` event is sent
+once per cause per checkout document until success, reload or withdrawal.
+`checkout_resumed_*` requires a subsequent successful Woo response in that same
+document. `checkout_terms_checked` is a correction, `checkout_accepted` an accepted
+submission, and `checkout_card_continue` a successful WayForPay checkout response
+with a redirect. No URL, field value, server error message, customer identifier or bank
+form is sent by these signals. Existing `checkout_error` and `checkout_submit` remain
+available for comparison. Case categories use event names and need no GA custom
+dimension registration. See the operator guide linked above for eligibility and gaps.
+
 ## Storage and limits
 
 - `_lca_segment`, `_lca_consent`, `_lca_source`, `_lca_medium`, `_lca_campaign`,

@@ -4,6 +4,9 @@
     var c = window.lavkaAnalyticsConfig;
     if (!c || !/^G-[A-Z0-9]{6,20}$/.test(c.id)) return;
     var granted = false, started = false, flushing = false;
+    // A repair is linked only to a recorded problem in this checkout document.
+    var problems = new Set(), diagnosticReady = false, attemptInTurn = false;
+    var categories = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
     var emitted = new Set(), pageEventsSent = false;
     var storage = {
         get: function (key) { try { return sessionStorage.getItem(key); } catch (_) { return null; } },
@@ -108,6 +111,10 @@
             });
             lists();
         }
+        if (checkoutForm && !diagnosticReady) {
+            send('checkout_diag_ready', {});
+            diagnosticReady = true;
+        }
         flush();
     }
     function choose(state) {
@@ -117,6 +124,8 @@
         if (granted) start();
         else {
             fetch(c.url, {method:'POST', credentials:'same-origin', body:new URLSearchParams({action:'lca_events', nonce:c.nonce})}).catch(function () {});
+            problems.clear();
+            diagnosticReady = false;
             storage.remove('lca_source');
             try { Object.keys(sessionStorage).forEach(function (key) { if (key.indexOf('lca_seen_') === 0) storage.remove(key); }); } catch (_) {}
             var input = document.querySelector('input[name="lca_attribution"]'); if (input) input.remove();
@@ -177,14 +186,60 @@
             if (relevant && xhr.status >= 200 && xhr.status < 300) flush();
         });
         window.jQuery(document.body).on('updated_checkout', function () { if (granted) campaign(); });
-        window.jQuery(document.body).on('checkout_error', function () { send('checkout_error', {error_type:'validation_or_processing'}); });
-        window.jQuery('form.checkout').on('checkout_place_order', function () {
-            if (!granted) return;
-            send('checkout_submit', {});
-            var payment = document.querySelector('input[name="payment_method"]:checked');
-            if (payment) send('add_payment_info', Object.assign({}, c.cart, {payment_type:/^[a-zA-Z0-9_-]{1,60}$/.test(payment.value) ? payment.value : 'other'}));
-            send('add_shipping_info', Object.assign({}, c.cart, {shipping_tier:'checkout_selection'}));
-        });
+        if (checkoutForm) {
+            var $ = window.jQuery;
+            var $form = $(checkoutForm);
+            function collecting() { return granted && started && cookie() === 'granted'; }
+            function problem(code) {
+                if (!collecting() || !categories.includes(code) || problems.has(code)) return;
+                problems.add(code);
+                send('checkout_issue_' + code, {});
+            }
+            function attempt() {
+                if (!collecting() || attemptInTurn) return;
+                attemptInTurn = true;
+                Promise.resolve().then(function () { attemptInTurn = false; });
+                send('checkout_submit', {});
+                var payment = checkoutForm.querySelector('input[name="payment_method"]:checked');
+                if (payment) send('add_payment_info', Object.assign({}, c.cart, {payment_type:/^[a-zA-Z0-9_-]{1,60}$/.test(payment.value) ? payment.value : 'other'}));
+                send('add_shipping_info', Object.assign({}, c.cart, {shipping_tier:'checkout_selection'}));
+            }
+            checkoutForm.addEventListener('submit', attempt, true);
+            $form.on('checkout_place_order', attempt);
+            $(document.body).on('psu_terms_blocked', function () { attempt(); problem('terms'); });
+            $(document.body).on('pnpm_directory_failed', function () { problem('directory'); });
+            var transportFailed = false;
+            $(document).ajaxError(function (_, xhr, settings, reason) {
+                if (reason === 'abort' || xhr.statusText === 'abort' || !collecting()) return;
+                var endpoint = new URL(settings.url, location.href).searchParams.get('wc-ajax');
+                if (endpoint !== 'checkout' && endpoint !== 'update_order_review') return;
+                transportFailed = true;
+                problem('connection');
+                setTimeout(function () { transportFailed = false; }, 0);
+            });
+            $(document.body).on('checkout_error', function () {
+                if (!collecting()) return;
+                var codes = new Set();
+                checkoutForm.querySelectorAll('.woocommerce-NoticeGroup-checkout [data-lca-issue]').forEach(function (item) {
+                    if (categories.includes(item.dataset.lcaIssue)) codes.add(item.dataset.lcaIssue);
+                });
+                codes.forEach(problem);
+                // Woo fires checkout_error before jQuery's global ajaxError on failed requests.
+                if (!codes.size) setTimeout(function () { if (!transportFailed) problem('other'); }, 0);
+                send('checkout_error', {error_type:codes.size === 1 ? Array.from(codes)[0] : codes.size ? 'multiple' : 'validation_or_processing'});
+            });
+            $form.on('change', '#terms', function () {
+                if (this.checked && collecting() && problems.has('terms')) send('checkout_terms_checked', {});
+            });
+            $form.on('checkout_place_order_success', function (_, result) {
+                if (!collecting() || !result || result.result !== 'success') return;
+                problems.forEach(function (code) { send('checkout_resumed_' + code, {}); });
+                problems.clear();
+                send('checkout_accepted', {});
+                if (result.redirect && checkoutForm.querySelector('input[name="payment_method"]:checked')?.value === 'wayforpay')
+                    send('checkout_card_continue', {});
+            });
+        }
     }
     document.addEventListener('change', function (e) {
         if (!granted || !e.target.matches('input[name="payment_method"],select.shipping_method,input.shipping_method')) return;

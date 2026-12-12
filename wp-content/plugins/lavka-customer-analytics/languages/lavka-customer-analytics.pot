@@ -27,3 +27,126 @@ msgstr ""
 
 msgid "Use Analytics preferences on the storefront to change your choice. The customer account, balances, documents and payment forms are excluded from this analytics module."
 msgstr ""
+
+msgid "Where mobile shoppers drop off"
+msgstr ""
+
+msgid "Access denied."
+msgstr ""
+
+msgid "Phone"
+msgstr ""
+
+msgid "Computer"
+msgstr ""
+
+msgid "Viewed a product"
+msgstr ""
+
+msgid "Added to cart"
+msgstr ""
+
+msgid "Began checkout"
+msgstr ""
+
+msgid "Purchase observed by GA4"
+msgstr ""
+
+msgid "Store terms"
+msgstr ""
+
+msgid "Contact details"
+msgstr ""
+
+msgid "Address fields"
+msgstr ""
+
+msgid "Nova Poshta city"
+msgstr ""
+
+msgid "Nova Poshta branch or locker"
+msgstr ""
+
+msgid "Nova Poshta directory failed to load"
+msgstr ""
+
+msgid "Shipping method or quote"
+msgstr ""
+
+msgid "Payment method unavailable"
+msgstr ""
+
+msgid "Checkout request failed"
+msgstr ""
+
+msgid "Unclassified checkout error"
+msgstr ""
+
+msgid "Metric"
+msgstr ""
+
+msgid "Checkout page with detailed diagnostics"
+msgstr ""
+
+msgid "Submit attempts"
+msgstr ""
+
+msgid "WooCommerce error responses"
+msgstr ""
+
+msgid "Terms checked after a prompt"
+msgstr ""
+
+msgid "Order accepted in browser"
+msgstr ""
+
+msgid "Card payment redirect offered"
+msgstr ""
+
+msgid "Orders created"
+msgstr ""
+
+msgid "WayForPay orders"
+msgstr ""
+
+msgid "Signed WayForPay confirmations"
+msgstr ""
+
+msgid "Compare two weeks ending on"
+msgstr ""
+
+msgid "Show report"
+msgstr ""
+
+msgid "Some GA4 data could not be loaded. Check the Analytics connection in Rank Math. WooCommerce totals are available separately."
+msgstr ""
+
+msgid "GA4 indicates sampling, thresholds or grouped rows. Treat the affected counts as approximate."
+msgstr ""
+
+msgid "Product to purchase"
+msgstr ""
+
+msgid "GA4 users who took these steps in order. Percentages use the previous step. Customers who started elsewhere or did not return to the receipt page may be absent."
+msgstr ""
+
+msgid "Checkout activity"
+msgstr ""
+
+msgid "Event counts include repeat attempts. A dash means unavailable data or no detailed coverage observed. A card redirect is the next step offered by the shop."
+msgstr ""
+
+msgid "What interrupted checkout"
+msgstr ""
+
+msgid "Each cell shows checkouts with this problem / checkouts subsequently accepted on the same page. Each cause counts once until success or reload. A checkout can have several causes. Events are dated when observed."
+msgstr ""
+
+msgid "Orders and card payments"
+msgstr ""
+
+msgid "WooCommerce checkout orders with analytics consent and a known device, by creation date. Warehouse children are excluded. The percentage uses card orders. A signed confirmation is counted even when the buyer closes the bank page."
+msgstr ""
+
+msgid "With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories."
+msgstr ""

@@ -108,9 +108,11 @@ const point = {
    await page.locator('#pnpm_point_label').fill('unknown');
    await page.locator('#pnpm-point-results .pnpm-directory-option').click();
    assert((await card.textContent()).includes('Не вказано')); assert(!(await card.textContent()).includes('0 кг')); checks++;
+   await page.evaluate(() => { window.directoryFailures = 0; jQuery(document.body).on('pnpm_directory_failed', () => window.directoryFailures++); });
    await page.locator('#pnpm_point_label').fill('error');
    await page.locator('.pnpm-directory-more').click();
    await page.locator('#pnpm-point-results .pnpm-directory-option').waitFor(); checks++;
+   assert.equal(await page.evaluate(() => window.directoryFailures), 1); checks++;
    await page.locator('#pnpm_point_label').fill('slow');
    await page.waitForTimeout(400);
    await page.locator('#pnpm_point_label').fill('new');
