@@ -7352,3 +7352,67 @@ msgstr "Цей сценарій аналітики недоступний."
 #: inc/monthly-investment.php
 msgid "This report uses the scenario warehouses, supplier and product groups. The period and regular-sales calculation follow this report. Changes here apply to this run."
 msgstr "Зі сценарію взято склади, постачальника та групи товарів. Період і розрахунок за регулярними продажами визначає цей звіт. Зміни у формі діють лише для поточного розрахунку."
+
+#: inc/analytics-one-off.php
+msgid "Include one-off sales"
+msgstr "Враховувати разові продажі"
+
+#: inc/analytics-one-off.php
+msgid "Exclude one-off sales"
+msgstr "Не враховувати разові продажі"
+
+#: inc/analytics-one-off.php
+msgid "Follow operation and demand filters"
+msgstr "За фільтрами операцій і попиту"
+
+#: inc/analytics-one-off.php
+msgid "One-off sales (*РАЗОВАЯ)"
+msgstr "Разові продажі (*РАЗОВАЯ)"
+
+#: inc/analytics-scenarios.php
+msgid "For analytics, profit and monthly investment. An explicit choice overrides the operation and demand filters for one-off sales only. Set the order forecast separately below."
+msgstr "Цей вибір діє для товарної аналітики, прибутку та щомісячних вкладень. Для разових продажів він має пріоритет над фільтрами операцій і попиту. Прогноз замовлення налаштуйте окремо нижче."
+
+#: inc/monthly-investment.php
+msgid "The scenario sets warehouses, supplier, groups and one-off sales. Other movement filters are unavailable in monthly totals. Changes here apply to this run."
+msgstr "Сценарій задає склади, постачальника, групи та облік разових продажів. Інші фільтри руху недоступні в місячних підсумках. Зміни тут діють лише для поточного звіту."
+
+#: inc/monthly-investment.php
+msgid "UAH. Turnover and gross profit before returns. Supplier and group follow the published catalogue. A dash indicates missing coverage."
+msgstr "Грн. Оборот і валовий прибуток до повернень. Постачальник і група визначаються за опублікованим каталогом. Прочерк означає відсутність даних."
+
+#: inc/product-analytics.php
+msgid "Use the one-off sales setting above, then rebuild the report. An explicit choice overrides the operation and demand filters for one-off sales only."
+msgstr "Виберіть вище, чи враховувати разові продажі, і сформуйте звіт знову. Для разових продажів явний вибір має пріоритет над фільтрами операцій і попиту."
+
+#: inc/product-analytics.php
+msgid "Update Java to apply the selected one-off sales mode."
+msgstr "Оновіть Java, щоб застосувати вибраний режим обліку разових продажів."
+
+#: inc/product-analytics.php
+msgid "The analytics service did not apply the selected one-off sales mode."
+msgstr "Сервіс аналітики не застосував вибраний режим обліку разових продажів."
+
+#: inc/purchase-planning.php
+msgid "Stock-only warehouses contribute stock but no sales. Stock coverage uses the selected sales and a 30-day month. 9999 means stock with no sales. A dash means missing data. Child needs are shown separately."
+msgstr "Склади в режимі «Лише залишки» дають тільки залишок. Запас у місяцях обчислюється за вибраними продажами з розрахунку 30 днів на місяць. 9999 означає залишок без продажів. Прочерк означає відсутність даних. Потреби дочірніх товарів показано окремо."
+
+#: inc/purchase-planning.php
+msgid "Sales for the forecast, units"
+msgstr "Продажі для прогнозу, шт."
+
+#: inc/purchase-planning.php
+msgid "Include one-off sales (*РАЗОВАЯ) in the order forecast"
+msgstr "Враховувати разові продажі (*РАЗОВАЯ) у прогнозі замовлення"
+
+#: inc/purchase-planning.php
+msgid "This setting is independent of reports and takes priority over operation and demand filters for one-off sales. You can change it before calculating an order."
+msgstr "Цей вибір не залежить від звітів і має пріоритет над фільтрами операцій та попиту для разових продажів. Його можна змінити перед розрахунком замовлення."
+
+#: inc/purchase-planning.php
+msgid "Choose whether to include one-off sales."
+msgstr "Виберіть, чи враховувати разові продажі."
+
+#: inc/purchase-planning.php
+msgid "Choose whether to count one-off sales in this forecast. The scenario limits the adjustment for days out of stock. Returns are shown separately. This preview creates no documents, orders or reservations."
+msgstr "Виберіть, чи враховувати разові продажі у прогнозі. Сценарій обмежує поправку за дні відсутності товару. Повернення показано окремо. Попередній розрахунок не створює документів, замовлень чи резервів."

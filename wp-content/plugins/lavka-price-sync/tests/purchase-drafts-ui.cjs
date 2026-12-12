@@ -9,7 +9,7 @@ const token='a'.repeat(32);
  for(const width of [1440,390]) {
   const page=await browser.newPage({viewport:{width,height:1000}}); const errors=[];page.on('pageerror',e=>errors.push(e.message));
   let items=[JSON.parse(execFileSync(php,[fixture,'calculate'],{encoding:'utf8'}))],revision=1, starts=0;
-  const meta={token,scenario:{name:'Saved Kreul',version:2},groups:[{name:'Kyiv',warehouseIds:[1]}],query:{period:{from:'2026-08-01',to:'2026-08-30'}}};
+  const meta={token,scenario:{name:'Saved Kreul',version:2},groups:[{name:'Kyiv',warehouseIds:[1]}],query:{calculation:{oneOffSales:'INCLUDE'},period:{from:'2026-08-01',to:'2026-08-30'}}};
   await page.route('https://fixture.local/order*',r=>r.fulfill({contentType:'text/html',body:execFileSync(php,[fixture],{encoding:'utf8'})}));
   await page.route('https://fixture.local/api', async r=>{
    const body=new URLSearchParams(r.request().postData()),op=body.get('operation'),payload=JSON.parse(body.get('payload'));
@@ -27,6 +27,7 @@ const token='a'.repeat(32);
   });
   await page.goto('https://fixture.local/order');
   await page.locator('#lps-purchase-scenario').selectOption('1');
+  await page.locator('#lps-purchase-one-off').selectOption('INCLUDE');
   await page.locator('#lps-purchase-transit').selectOption('INCLUDE');
   await page.locator('#lps-purchase-other').selectOption('NONE');await page.locator('#lps-purchase-start').click();
   await page.waitForURL('**purchase_draft=*');
@@ -39,6 +40,7 @@ const token='a'.repeat(32);
   await page.reload();
   await page.waitForFunction(()=>document.querySelector('#lps-purchase-message').textContent.includes('Saved draft opened'));
   assert.equal(starts,1,'Reload opens saved draft without recalculation');
+  assert((await page.locator('#lps-purchase-context').innerText()).includes('Include one-off sales'), 'Saved basis is visible after reopening');
   assert.equal(await page.locator('[data-field="quantity"]').inputValue(),'2');
   assert.equal(await page.locator('[data-field="reason"]').inputValue(),'Saved manual quantity');
   assert.equal(await page.locator('[data-export="xlsx"]').isDisabled(),false);

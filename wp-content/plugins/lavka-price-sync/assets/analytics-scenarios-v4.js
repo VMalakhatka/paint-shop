@@ -287,7 +287,7 @@
                 : { mode: 'FIXED', from: el('lps-as-period-from').value, to: el('lps-as-period-to').value },
             productFilters: productFilters,
             movementFilters: collectFilters('movement'),
-            calculation: { abcBasis: el('lps-as-abc-basis').value, includeReturns: el('lps-as-include-returns').checked, availability: availabilityEditor.read(), stockOnlyWarehouseIds: state.stockOnlyWarehouseIds.filter((id) => selectedWarehouseIds().includes(id)) },
+            calculation: { oneOffSales: el('lps-as-one-off').value, abcBasis: el('lps-as-abc-basis').value, includeReturns: el('lps-as-include-returns').checked, availability: availabilityEditor.read(), stockOnlyWarehouseIds: state.stockOnlyWarehouseIds.filter((id) => selectedWarehouseIds().includes(id)) },
             page: { size: Number(el('lps-as-page-size').value || 50) },
             sort: [{ field: el('lps-as-sort-field').value, direction: el('lps-as-sort-direction').value }],
             presentation: { activeTab: el('lps-as-active-tab').value },
@@ -308,7 +308,7 @@
             group.respectMaximumStock = row.querySelector('[data-field="respectMaximumStock"]').checked;
             groups.push(group);
         });
-        return { version: 2, excludeFreezing: el('lps-as-purchase-exclude-freezing').checked, allowActualSalesWithoutAvailability: el('lps-as-purchase-history-fallback').checked, noOtherIncomingOrders: el('lps-as-purchase-no-incoming').checked, noSupplierMinimumOrder: el('lps-as-purchase-no-moq').checked, currentReceiptsWithinLeadTime: el('lps-as-purchase-receipts-on-time').checked, coldCoverageEnabled: el('lps-as-purchase-cold').checked, freezingTargetDays: Number(el('lps-as-purchase-freezing-days').value), nonFreezingTargetDays: Number(el('lps-as-purchase-nonfreezing-days').value), packRounding: el('lps-as-purchase-pack').value, stockoutCorrectionEnabled: el('lps-as-purchase-stockout').checked, maxDemandMultiplier: Number(el('lps-as-purchase-demand-cap').value), enabled: el('lps-as-purchase-enabled').checked, allowTransfers: el('lps-as-purchase-transfers').checked, groups: groups };
+        return { version: 2, includeOneOffSales: el('lps-as-purchase-one-off').checked, excludeFreezing: el('lps-as-purchase-exclude-freezing').checked, allowActualSalesWithoutAvailability: el('lps-as-purchase-history-fallback').checked, noOtherIncomingOrders: el('lps-as-purchase-no-incoming').checked, noSupplierMinimumOrder: el('lps-as-purchase-no-moq').checked, currentReceiptsWithinLeadTime: el('lps-as-purchase-receipts-on-time').checked, coldCoverageEnabled: el('lps-as-purchase-cold').checked, freezingTargetDays: Number(el('lps-as-purchase-freezing-days').value), nonFreezingTargetDays: Number(el('lps-as-purchase-nonfreezing-days').value), packRounding: el('lps-as-purchase-pack').value, stockoutCorrectionEnabled: el('lps-as-purchase-stockout').checked, maxDemandMultiplier: Number(el('lps-as-purchase-demand-cap').value), enabled: el('lps-as-purchase-enabled').checked, allowTransfers: el('lps-as-purchase-transfers').checked, groups: groups };
     }
 
     function syncColdPeriods() {
@@ -319,6 +319,7 @@
 
     function applyPurchasePlanning(plan) {
         plan = plan || {};
+        el('lps-as-purchase-one-off').checked = plan.includeOneOffSales === true;
         el('lps-as-purchase-history-fallback').checked = plan.allowActualSalesWithoutAvailability === true;
         el('lps-as-purchase-no-incoming').checked = plan.noOtherIncomingOrders === true;
         el('lps-as-purchase-no-moq').checked = plan.noSupplierMinimumOrder === true;
@@ -420,6 +421,7 @@
         renderWarehouseUsage();
         availabilityEditor.apply(calculation.availability);
         el('lps-as-abc-basis').value = calculation.abcBasis || 'GROSS_PROFIT';
+        el('lps-as-one-off').value = calculation.oneOffSales || 'AUTO';
         el('lps-as-include-returns').checked = calculation.includeReturns !== false;
         el('lps-as-page-size').value = String((normalized.page || {}).size || 50);
         const sort = Array.isArray(normalized.sort) && normalized.sort[0] ? normalized.sort[0] : {};

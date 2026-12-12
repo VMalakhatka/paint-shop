@@ -1,5 +1,6 @@
 <?php
 if (!defined('ABSPATH')) exit;
+require_once __DIR__ . '/analytics-one-off.php';
 
 // The current and monthly tables are replaced together when a generation is published.
 function lps_investment_read(string $sql, array $args = []): array {
@@ -83,7 +84,7 @@ function lps_investment_scenario_labels(array $groups): array {
     return $rows;
 }
 
-function lps_investment_data(string $from, string $to, string $supplier, array $warehouse_ids, array $rules, array $scenario_groups = [], array $scenario_suppliers = []): array {
+function lps_investment_data(string $from, string $to, string $supplier, array $warehouse_ids, array $rules, array $scenario_groups = [], array $scenario_suppliers = [], string $one_off = 'INCLUDE'): array {
     global $wpdb;
     $t = lps_product_analytics_tables();
     // Pin both the catalogue dimensions and the economic facts for all warehouses.
@@ -141,9 +142,11 @@ function lps_investment_data(string $from, string $to, string $supplier, array $
             }
             $scope .= lps_investment_scenario_groups($scenario_groups, $args);
             $scope .= lps_investment_branch_filter($rules, $levels, $args);
+            $revenue = $one_off === 'INCLUDE' ? 'sales_revenue' : 'regular_sales_revenue';
+            $profit = $one_off === 'INCLUDE' ? 'gross_profit' : 'regular_gross_profit';
             $rows = lps_investment_read("SELECT m.month_start, m.warehouse_id,
                 SUM(m.closing_inventory_value) AS closing, SUM(m.average_inventory_value) AS invested,
-                SUM(m.regular_sales_revenue) AS turnover, SUM(m.regular_gross_profit) AS profit
+                SUM(m.$revenue) AS turnover, SUM(m.$profit) AS profit
                 FROM {$t['current']} c JOIN {$t['monthly']} m
                 ON m.source_database=c.source_database AND m.warehouse_id=c.warehouse_id
                 AND m.sku=c.sku AND m.generation_id=c.generation_id
@@ -237,6 +240,7 @@ function lps_render_monthly_investment(): void {
         <a href="<?php echo esc_url(admin_url('admin.php?page=' . LPS_ANALYTICS_SCENARIOS_PAGE)); ?>"><?php esc_html_e('Manage scenarios', 'lavka-price-sync'); ?></a></form>
         <?php
         if ($scenario_id !== '' && !$scenario) throw new InvalidArgumentException(__('This analytics scenario is unavailable.', 'lavka-price-sync'));
+        $one_off = lps_investment_one_off_mode($scenario['profile'] ?? [], $get('oneOffSales', ''));
         $filters = $scenario['profile']['productFilters'] ?? [];
         $scenario_groups = array_intersect_key($filters, array_flip(['groups','groupLevel1','groupLevel2','groupLevel3','groupLevel4','groupLevel5','groupLevel6','groupBranches']));
         $group_labels = lps_investment_scenario_labels($scenario_groups);
@@ -283,14 +287,14 @@ function lps_render_monthly_investment(): void {
             $old_path = json_decode($get('branch', '[]'), true);
             $rules = lps_analytics_group_branches($old_path === [] ? [] : [['mode' => 'INCLUDE', 'path' => $old_path]]);
         }
-        $data = lps_investment_data($from, $to, $supplier, $warehouse_ids, $rules, $scenario_groups, $use_saved_suppliers ? $saved_suppliers : []);
+        $data = lps_investment_data($from, $to, $supplier, $warehouse_ids, $rules, $scenario_groups, $use_saved_suppliers ? $saved_suppliers : [], $one_off);
         if ($supplier !== '' && !in_array($supplier, $data['suppliers'], true)) $data['suppliers'][] = $supplier;
         ?>
         <form id="lps-investment-form" method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>" style="margin:1em 0">
         <input type="hidden" name="page" value="<?php echo esc_attr(LPS_PRODUCT_ANALYTICS_PAGE); ?>"><input type="hidden" name="view" value="monthly-investment">
         <?php if ($scenario): ?>
         <input type="hidden" name="scenarioId" value="<?php echo esc_attr($scenario_id); ?>">
-        <p><?php esc_html_e('This report uses the scenario warehouses, supplier and product groups. The period and regular-sales calculation follow this report. Changes here apply to this run.', 'lavka-price-sync'); ?></p>
+        <p><?php esc_html_e('The scenario sets warehouses, supplier, groups and one-off sales. Other movement filters are unavailable in monthly totals. Changes here apply to this run.', 'lavka-price-sync'); ?></p>
         <?php if ($group_labels): ?><ul><?php foreach ($group_labels as [$mode, $caption]): ?>
         <li><strong><?php echo esc_html($mode === 'EXCLUDE' ? __('Excluded condition', 'lavka-price-sync') : __('Included condition', 'lavka-price-sync')); ?></strong> <?php echo esc_html($caption); ?></li>
         <?php endforeach; ?></ul><?php endif; endif; ?>
@@ -301,6 +305,7 @@ function lps_render_monthly_investment(): void {
         <option value="<?php echo $scenario ? 'all' : ''; ?>" <?php selected(!$use_saved_suppliers && $supplier === ''); ?>><?php esc_html_e('All suppliers', 'lavka-price-sync'); ?></option>
         <?php foreach ($data['suppliers'] as $value): ?><option <?php selected($supplier, $value); ?> value="<?php echo esc_attr($scenario ? 'one:' . $value : $value); ?>"><?php echo esc_html($value); ?></option><?php endforeach; ?>
         </select></label>
+        <?php lps_one_off_control('lps-investment-one-off', false, $one_off); ?>
         <fieldset style="margin:1em 0"><legend><strong><?php esc_html_e('Folio warehouses', 'lavka-price-sync'); ?></strong></legend>
         <input type="hidden" name="scope" value="1">
         <?php foreach ($options as $id => $label): ?>
@@ -316,11 +321,12 @@ function lps_render_monthly_investment(): void {
         }
         $warehouses['network'] = __('Selected warehouses total', 'lavka-price-sync');
         ?>
-        <p><?php esc_html_e('UAH. Regular sales and gross profit before returns, excluding one-off sales. Supplier and group follow the published catalogue. A dash indicates missing coverage.', 'lavka-price-sync'); ?></p>
+        <p><strong><?php echo esc_html(lps_one_off_modes()[$one_off]); ?> (*РАЗОВАЯ).</strong>
+        <?php esc_html_e('UAH. Turnover and gross profit before returns. Supplier and group follow the published catalogue. A dash indicates missing coverage.', 'lavka-price-sync'); ?></p>
         <p><?php esc_html_e('Period totals use the last closing balance, the mean of monthly average investments, and the sum of turnover and gross profit. Monthly average investment is the mean of opening and closing stock at cost.', 'lavka-price-sync'); ?></p>
         <?php [$grid, $summary] = lps_investment_grid($from, $to, $data, $warehouse_ids); ?>
         <?php lps_investment_export_button(['supplier' => $use_saved_suppliers ? $supplier_label : $supplier] +
-            compact('from', 'to', 'scenario_name', 'group_labels', 'rules', 'warehouses', 'metrics', 'grid', 'summary')); ?>
+            compact('from', 'to', 'one_off', 'scenario_name', 'group_labels', 'rules', 'warehouses', 'metrics', 'grid', 'summary')); ?>
         <div style="overflow-x:auto"><table class="widefat striped" style="width:max-content;min-width:100%"><thead>
         <tr><th rowspan="2"><?php esc_html_e('Month', 'lavka-price-sync'); ?></th>
         <?php foreach ($metrics as $label): ?><th scope="colgroup" colspan="<?php echo count($warehouses); ?>" style="text-align:center"><?php echo esc_html($label); ?></th><?php endforeach; ?></tr>

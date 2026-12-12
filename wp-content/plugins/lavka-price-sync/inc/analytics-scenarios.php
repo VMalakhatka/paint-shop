@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/analytics-conditions.php';
 if (!defined('ABSPATH')) exit;
+require_once __DIR__ . '/analytics-one-off.php';
 require_once __DIR__ . '/analytics-period.php';
 
 const LPS_ANALYTICS_SCENARIOS_PAGE = 'lps-analytics-scenarios';
@@ -231,6 +232,7 @@ function lps_analytics_scenario_sanitize_profile_v4(array $profile): array {
             'abcBasis' => $abc_basis,
             'stockOnlyWarehouseIds' => lps_analytics_stock_only_ids($calculation_in, $warehouses),
             'includeReturns' => !isset($calculation_in['includeReturns']) || rest_sanitize_boolean($calculation_in['includeReturns']),
+            ...lps_one_off_calculation($calculation_in),
             ...(!empty($calculation_in['availability']) ? ['availability' => lps_availability_profile((array)$calculation_in['availability'])] : []),
         ],
         'page' => ['size' => $page_size],
@@ -997,8 +999,10 @@ function lps_render_analytics_scenarios_v4_page(): void {
                             <label><span><?php echo esc_html__('Rows per page', 'lavka-price-sync'); ?></span><select id="lps-as-page-size"><option value="20">20</option><option value="50" selected>50</option><option value="100">100</option><option value="250">250</option></select></label>
                             <label><span><?php echo esc_html__('Sort by', 'lavka-price-sync'); ?></span><select id="lps-as-sort-field"><option value="grossProfit"><?php echo esc_html__('Gross profit', 'lavka-price-sync'); ?></option><option value="salesRevenue"><?php echo esc_html__('Sales revenue', 'lavka-price-sync'); ?></option><option value="soldUnits"><?php echo esc_html__('Sold units', 'lavka-price-sync'); ?></option><option value="inventoryValue"><?php echo esc_html__('Capital in stock', 'lavka-price-sync'); ?></option><option value="averageInventoryValue"><?php echo esc_html__('Average inventory value', 'lavka-price-sync'); ?></option><option value="physicalQuantity"><?php echo esc_html__('Physical quantity', 'lavka-price-sync'); ?></option><option value="sku"><?php echo esc_html__('SKU', 'lavka-price-sync'); ?></option><option value="productName"><?php echo esc_html__('Product', 'lavka-price-sync'); ?></option></select></label>
                             <label><span><?php echo esc_html__('Sort direction', 'lavka-price-sync'); ?></span><select id="lps-as-sort-direction"><option value="DESC"><?php echo esc_html__('Descending', 'lavka-price-sync'); ?></option><option value="ASC"><?php echo esc_html__('Ascending', 'lavka-price-sync'); ?></option></select></label>
+                            <?php lps_one_off_control('lps-as-one-off'); ?>
                             <label class="lps-as-checkbox"><input type="checkbox" id="lps-as-include-returns" checked><span><?php echo esc_html__('Include returns in the period report', 'lavka-price-sync'); ?></span></label>
                         </div>
+                        <p class="description"><?php echo esc_html__('For analytics, profit and monthly investment. An explicit choice overrides the operation and demand filters for one-off sales only. Set the order forecast separately below.', 'lavka-price-sync'); ?></p>
                         <p class="description" id="lps-as-scope-meta"></p>
                     </section>
 

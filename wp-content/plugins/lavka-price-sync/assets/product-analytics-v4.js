@@ -87,7 +87,7 @@
     function setBusy(busy, message, activity) {
         state.busy = busy;
         if (el('lps-pa-compare-add')) el('lps-pa-compare-add').disabled = busy || !state.reportRequest || state.comparison.length >= 50;
-        if (el('lps-pa-exclude-one-off')) el('lps-pa-exclude-one-off').disabled = busy || !capability('demandModes')?.supported;
+        el('lps-pa-one-off').disabled = busy;
         const spinner = el('lps-pa-spinner');
         if (spinner) spinner.classList.toggle('is-active', busy);
         const buildButton = el('lps-pa-build');
@@ -396,6 +396,7 @@
         const calculation = {
             abcBasis: source.abcBasis || 'GROSS_PROFIT',
             stockOnlyWarehouseIds: (source.stockOnlyWarehouseIds || []).map(Number).filter((id) => state.warehouseIds.includes(id)),
+            oneOffSales: source.oneOffSales || 'AUTO',
             includeReturns: source.includeReturns !== false
         };
         const availability = availabilityCalculation(source.availability || availabilityEditor.read());
@@ -439,6 +440,7 @@
             calculation: calculationPayload({
                 abcBasis: el('lps-pa-abc-basis').value,
                 stockOnlyWarehouseIds: state.activeScenarioProfile?.calculation?.stockOnlyWarehouseIds || [],
+                oneOffSales: el('lps-pa-one-off').value,
                 includeReturns: el('lps-pa-include-returns').checked
             }),
             page: { size: Number(el('lps-pa-page-size').value || 50), cursor: cursor || null },
@@ -559,6 +561,8 @@
         Object.entries(request.movementFilters || {}).forEach(([key, selection]) => {
             if (selection?.values?.length) conditions.push((i18n.filterLabels?.[key] || key) + ': ' + selectionText(selection));
         });
+        const oneOff = request.calculation?.oneOffSales || 'AUTO';
+        conditions.push(el('lps-pa-one-off').querySelector('option[value="' + oneOff + '"]').textContent);
         const context = data.context || {};
         return [names.join(' / ') || label('allSelectedProducts'),
             (context.periodFrom || request.period.from) + ' — ' + (context.periodTo || request.period.to),
@@ -900,6 +904,7 @@
         root.querySelectorAll('.lps-pa-values').forEach((node) => Array.from(node.options).forEach((option) => { option.selected = false; }));
         root.querySelectorAll('.lps-pa-text-selection textarea').forEach((node) => { node.value = ''; });
         el('lps-pa-abc-basis').value = 'GROSS_PROFIT';
+        el('lps-pa-one-off').value = 'AUTO';
         el('lps-pa-include-returns').checked = true;
         availabilityEditor.apply(null);
         el('lps-pa-sort-field').value = 'grossProfit';
@@ -990,6 +995,7 @@
         if (profile.calculation) {
             availabilityEditor.apply(profile.calculation.availability);
             if (['REVENUE', 'GROSS_PROFIT', 'SOLD_UNITS'].includes(profile.calculation.abcBasis)) el('lps-pa-abc-basis').value = profile.calculation.abcBasis;
+            el('lps-pa-one-off').value = profile.calculation.oneOffSales || 'AUTO';
             el('lps-pa-include-returns').checked = profile.calculation.includeReturns !== false;
         }
         if (profile.page && profile.page.size) el('lps-pa-page-size').value = String(profile.page.size);
@@ -1047,12 +1053,7 @@
     warehouseSelect.addEventListener('change', () => { markScenarioModified(); state.pendingScenario = null; loadCapabilities(); });
     el('lps-pa-compare-add')?.addEventListener('click', addComparison);
     el('lps-pa-compare-export')?.addEventListener('click', exportComparison);
-    el('lps-pa-exclude-one-off')?.addEventListener('click', () => {
-        setSelection('movement', 'demandModes', { mode: 'EXCLUDE', values: ['ONE_OFF_ORDER'] });
-        conditions?.set('movement', 'demandModes', { mode: 'EXCLUDE', values: ['ONE_OFF_ORDER'] });
-        markScenarioModified();
-        setMessage(label('rebuildForProfit'), 'info');
-    });
+    el('lps-pa-one-off').addEventListener('change', () => setMessage(label('rebuildForProfit'), 'info'));
     el('lps-pa-comparison-table')?.addEventListener('click', event => {
         const button = event.target.closest('[data-profit-remove]');
         if (button) { state.comparison.splice(Number(button.dataset.profitRemove), 1); renderComparison(); }

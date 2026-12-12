@@ -27,7 +27,7 @@ function lps_java_post($path, $payload, $options) {
     if ($path === LPS_PRODUCT_ANALYTICS_CAPABILITIES_PATH) {
         if (empty($GLOBALS['modern'])) return ['ok' => true];
         $config = $payload['calculation']['transit'] ?? ['warehouseIds' => [9], 'configurationRevision' => hash('sha256', '[9]')];
-        return ['ok' => true, 'features' => ['configurableTransit' => ['supported' => true], 'warehouseUsage'=>['version'=>empty($GLOBALS['usageModern'])?0:1]],
+        return ['ok' => true, 'features' => ['oneOffSales'=>['version'=>empty($GLOBALS['oneOffModern'])?0:1],'configurableTransit' => ['supported' => true], 'warehouseUsage'=>['version'=>empty($GLOBALS['usageModern'])?0:1]],
             'transit' => $config + ['configurable' => true, 'calculationVersion' => 3,
                 'sources' => array_values(array_filter($GLOBALS['sources'], fn($s) => in_array($s['warehouseId'], $config['warehouseIds'], true)))]];
     }
@@ -132,3 +132,21 @@ check(is_wp_error(lps_product_analytics_v4_request_java(LPS_PRODUCT_ANALYTICS_QU
 $response['appliedFilters']['calculation']['stockOnlyWarehouseIds']=[1];$responses=[$response];
 check(!is_wp_error(lps_product_analytics_v4_request_java(LPS_PRODUCT_ANALYTICS_QUERY_PATH,$stockQuery)), 'Matching stock-only mode is accepted');
 echo "PASS: warehouse mode capability and response verification\n";
+
+$modeQuery = lps_product_analytics_v4_sanitize_query($query + ['calculation'=>['oneOffSales'=>'INCLUDE']]);
+check($modeQuery['calculation']['oneOffSales']==='INCLUDE', 'Keep the explicit sales basis in the query');
+$reordered = $modeQuery;
+$reordered['calculation'] = array_reverse($modeQuery['calculation'], true);
+check(lps_product_analytics_v4_scenario_query_fingerprint($modeQuery) === lps_product_analytics_v4_scenario_query_fingerprint($reordered), 'Order of calculation keys does not modify a scenario');
+$reordered['calculation']['oneOffSales'] = 'EXCLUDE';
+check(lps_product_analytics_v4_scenario_query_fingerprint($modeQuery) !== lps_product_analytics_v4_scenario_query_fingerprint($reordered), 'Changing sales basis modifies the report');
+
+check(is_wp_error(lps_product_analytics_v4_request_java(LPS_PRODUCT_ANALYTICS_QUERY_PATH, $modeQuery)), 'Old Java cannot ignore explicit one-off mode');
+$oneOffModern = true; $server = 'one-off-new';
+$response['appliedFilters']['calculation']['oneOffSales'] = 'EXCLUDE';
+$responses = [$response];
+check(is_wp_error(lps_product_analytics_v4_request_java(LPS_PRODUCT_ANALYTICS_QUERY_PATH, $modeQuery)), 'Reject inconsistent sales basis');
+$response['appliedFilters']['calculation']['oneOffSales'] = 'INCLUDE';
+$responses = [$response];
+check(!is_wp_error(lps_product_analytics_v4_request_java(LPS_PRODUCT_ANALYTICS_QUERY_PATH, $modeQuery)), 'Accept verified one-off mode');
+echo "PASS: one-off calculation support and applied filter verification\n";

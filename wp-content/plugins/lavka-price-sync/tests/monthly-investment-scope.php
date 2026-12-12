@@ -4,6 +4,13 @@ define('ABSPATH', __DIR__);
 require __DIR__ . '/../inc/monthly-investment.php';
 
 // Overlapping includes select a SKU once. Excluding a subgroup preserves its namesake on another branch.
+$legacy = ['movementFilters'=>['operationKinds'=>['mode'=>'EXCLUDE','values'=>['*РАЗОВАЯ','МУЛЬТИСБОРКА']]]];
+$onlyRegular = ['movementFilters'=>['demandModes'=>['mode'=>'INCLUDE','values'=>['REGULAR']]]];
+$explicit = ['calculation'=>['oneOffSales'=>'INCLUDE']] + $legacy;
+if (lps_investment_one_off_mode([], '') !== 'INCLUDE' || lps_investment_one_off_mode($legacy, '') !== 'EXCLUDE'
+    || lps_investment_one_off_mode($onlyRegular, '') !== 'EXCLUDE' || lps_investment_one_off_mode($explicit, '') !== 'INCLUDE'
+    || lps_investment_one_off_mode($explicit, 'EXCLUDE') !== 'EXCLUDE' || lps_investment_one_off_mode($legacy,'INCLUDE') !== 'INCLUDE')
+    throw new RuntimeException('Monthly one-off mode priority changed');
 $db = new PDO('sqlite::memory:');
 $db->exec("CREATE TABLE catalogue (sku TEXT, parent TEXT, child TEXT)");
 $db->exec("INSERT INTO catalogue VALUES ('1','Paint','Sets'),('2','Paint','Other'),('3','Paper','Sets'),('4','Clay','Sets')");

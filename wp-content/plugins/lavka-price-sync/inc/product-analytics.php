@@ -472,6 +472,7 @@ function lps_render_product_analytics_v4_page(): void {
                     <span><?php echo esc_html__('Rows per page', 'lavka-price-sync'); ?></span>
                     <select id="lps-pa-page-size"><option value="20">20</option><option value="50" selected>50</option><option value="100">100</option><option value="250">250</option></select>
                 </label>
+                <?php lps_one_off_control('lps-pa-one-off'); ?>
                 <label class="lps-pa-checkbox">
                     <input type="checkbox" id="lps-pa-include-returns" checked>
                     <span><?php echo esc_html__('Include returns in the period report', 'lavka-price-sync'); ?></span>
@@ -518,7 +519,7 @@ function lps_render_product_analytics_v4_page(): void {
         <section class="lps-pa-profitability">
             <h2><?php echo esc_html__('Group profitability comparison', 'lavka-price-sync'); ?></h2>
             <p><?php echo esc_html__('Choose product group levels, dates and warehouses above, then build the report. Add each completed selection to compare groups or periods.', 'lavka-price-sync'); ?></p>
-            <button type="button" class="button" id="lps-pa-exclude-one-off"><?php echo esc_html__('Exclude one-off sales (*РАЗОВАЯ)', 'lavka-price-sync'); ?></button>
+            <p class="description"><?php echo esc_html__('Use the one-off sales setting above, then rebuild the report. An explicit choice overrides the operation and demand filters for one-off sales only.', 'lavka-price-sync'); ?></p>
             <h3><?php echo esc_html__('Last completed report: whole selection', 'lavka-price-sync'); ?></h3>
             <div id="lps-pa-profit-result" class="lps-pa-table-scroll" aria-live="polite"></div>
             <p class="description"><?php echo esc_html__('Amounts are in the report currency. Average inventory is a monthly approximation. Gross profit excludes overhead expenses. Return on inventory is for the selected period, not annualized. Movement filters do not remove capital from inventory.', 'lavka-price-sync'); ?></p>
@@ -1856,6 +1857,7 @@ function lps_product_analytics_v4_sanitize_query(array $payload): array {
         'stockOnlyWarehouseIds' => lps_analytics_stock_only_ids($calculation_input, $warehouse_ids),
         'abcBasis' => $abc_basis,
         'includeReturns' => !isset($calculation_input['includeReturns']) || rest_sanitize_boolean($calculation_input['includeReturns']),
+        ...lps_one_off_calculation($calculation_input),
     ];
     $availability = lps_product_analytics_v4_sanitize_availability(
         is_array($calculation_input['availability'] ?? null) ? $calculation_input['availability'] : [],
@@ -1895,6 +1897,8 @@ function lps_product_analytics_v4_sanitize_query(array $payload): array {
 
 function lps_product_analytics_v4_scenario_query_fingerprint(array $query): string {
     unset($query['calculation']['transit']);
+    // Scenario and request sanitizers can emit identical controls in a different key order.
+    if (isset($query['calculation'])) ksort($query['calculation'], SORT_STRING);
     $query['page']['cursor'] = null;
     // Compare saved availability filters, but not runtime group membership/revision.
     if (isset($query['calculation']['availability'])) {
@@ -2008,7 +2012,7 @@ function lps_product_analytics_v4_capability_cache_key(array $payload): string {
         (string)($payload['sourceDatabase'] ?? 'Paint_Ua'),
         $warehouse_ids,
     ];
-    return 'lps_product_analytics_capabilities_' . substr(hash('sha256', wp_json_encode($identity)), 0, 32);
+    return 'lps_product_analytics_capabilities_v2_' . substr(hash('sha256', wp_json_encode($identity)), 0, 32);
 }
 
 function lps_product_analytics_v4_probe_capabilities(array $payload) {
@@ -2025,7 +2029,7 @@ function lps_product_analytics_v4_probe_capabilities(array $payload) {
     // Keep only contract flags, not the warehouse sources or generation IDs.
     $probe = [
         'ok' => $probe['ok'] ?? false,
-        'features' => array_intersect_key((array) ($probe['features'] ?? []), array_flip(['groupHierarchy', 'warehouseUsage', 'configurableTransit'])),
+        'features' => array_intersect_key((array) ($probe['features'] ?? []), array_flip(['groupHierarchy', 'warehouseUsage', 'configurableTransit', 'oneOffSales'])),
         'transit' => array_intersect_key((array) ($probe['transit'] ?? []), array_flip(['configurable', 'calculationVersion'])),
     ];
     if (!empty($probe['ok']) && function_exists('set_transient')) set_transient($cache_key, $probe, LPS_PRODUCT_ANALYTICS_CAPABILITIES_CACHE_TTL);
@@ -2045,6 +2049,10 @@ function lps_product_analytics_v4_request_java(string $path, array $payload) {
     // short-lived cache never contains stock, reservations, or snapshot generations.
     $probe = lps_product_analytics_v4_probe_capabilities($payload);
     if (is_wp_error($probe)) return $probe;
+    $one_off = $payload['calculation']['oneOffSales'] ?? null;
+    if ($one_off !== null && ($probe['features']['oneOffSales']['version'] ?? 0) !== 1) {
+        return new WP_Error('ONE_OFF_UNSUPPORTED', __('Update Java to apply the selected one-off sales mode.', 'lavka-price-sync'), ['status' => 409]);
+    }
     $usage_support = ($probe['features']['warehouseUsage']['version'] ?? 0) === 1;
     $support = ($probe['features']['configurableTransit']['supported'] ?? null) === true
         && ($probe['transit']['configurable'] ?? null) === true && ($probe['transit']['calculationVersion'] ?? 0) === 3;
@@ -2058,6 +2066,10 @@ function lps_product_analytics_v4_request_java(string $path, array $payload) {
     if ($support) $payload['calculation']['transit'] = $config;
     $body = lps_product_analytics_v4_request_java_raw($path, $payload);
     if (is_wp_error($body)) return $body;
+    if ($path === LPS_PRODUCT_ANALYTICS_QUERY_PATH && $one_off !== null
+        && ($body['appliedFilters']['calculation']['oneOffSales'] ?? null) !== $one_off) {
+        return new WP_Error('ONE_OFF_MISMATCH', __('The analytics service did not apply the selected one-off sales mode.', 'lavka-price-sync'), ['status' => 502]);
+    }
     if ($path === LPS_PRODUCT_ANALYTICS_QUERY_PATH && $branches && ($body['appliedFilters']['groupBranches'] ?? null) !== $branches) {
         return new WP_Error('GROUP_BRANCHES_MISMATCH', __('The analytics response did not apply the selected group branches.', 'lavka-price-sync'), ['status'=>502]);
     }

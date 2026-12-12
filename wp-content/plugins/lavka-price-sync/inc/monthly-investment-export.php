@@ -1,5 +1,6 @@
 <?php
 if (!defined('ABSPATH')) exit;
+require_once __DIR__ . '/analytics-one-off.php';
 
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -70,6 +71,7 @@ function lps_investment_workbook(array $report) {
         $parameters[] = [$label, implode(' › ', $rule['path'])];
     }
     if (!$report['rules'] && empty($report['group_labels'])) $parameters[] = [__('Group or subgroup', 'lavka-price-sync'), __('All groups', 'lavka-price-sync')];
+    $parameters[] = [__('One-off sales (*РАЗОВАЯ)', 'lavka-price-sync'), lps_one_off_modes()[$report['one_off'] ?? 'EXCLUDE']];
     $settings = $book->createSheet();
     $settings->setTitle(__('Report parameters', 'lavka-price-sync'));
     foreach ($parameters as $index => [$key, $value]) {

@@ -11,6 +11,9 @@
     const escape = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
     const componentNumber = new Intl.NumberFormat(config.locale || 'uk', { maximumFractionDigits: 12 });
     const display = (value) => value == null ? '—' : number.format(value);
+    function oneOffSummary(query) {
+        return ' · ' + t.oneOffModes[query?.calculation?.oneOffSales || 'EXCLUDE'];
+    }
     function receiptSummary(answers) {
         if (!answers) return '';
         const transit = el('transit').querySelector('option[value="' + answers.transit + '"]').textContent;
@@ -192,13 +195,13 @@
                     if (field.value.trim()) lines[field.dataset.group] = field.value;
                 });
             }
-            const receiptAnswers = {transit: el('transit').value, other: el('other').value, lines};
+            const receiptAnswers = {oneOffSales: el('one-off').value, transit: el('transit').value, other: el('other').value, lines};
             const started = await api('start', { scenarioId: Number(option.value), version: Number(option.dataset.version), receiptAnswers });
             if (requestId !== state.requestId) return;
             state.token = started.token;
             const parameters = { receiptAnswers: started.receiptAnswers, scenario: started.scenario, groups: started.groups, warehouseGroupsRevision: started.groupsRevision, transitWarehouseIds: started.transitWarehouseIds, query: started.query };
             el('parameters').textContent = JSON.stringify(parameters, null, 2);
-            el('context').textContent = started.scenario.name + ' · v' + started.scenario.version + ' · ' + started.query.period.from + ' — ' + started.query.period.to + ' · ' + started.groups.map((group) => group.name + ' [' + group.warehouseIds.join(', ') + ']').join('; ') + receiptSummary(started.receiptAnswers);
+            el('context').textContent = started.scenario.name + ' · v' + started.scenario.version + ' · ' + started.query.period.from + ' — ' + started.query.period.to + ' · ' + started.groups.map((group) => group.name + ' [' + group.warehouseIds.join(', ') + ']').join('; ') + oneOffSummary(started.query) + receiptSummary(started.receiptAnswers);
             let page = 0;
             do {
                 const data = await api('page', { token: state.token, page: page });
@@ -239,6 +242,7 @@
         const option = el('scenario').selectedOptions[0];
         el('deliveries').hidden = !option || !option.value;
         el('scope').textContent = option?.dataset.scope || '';
+        el('one-off').value = option?.dataset.oneOff || 'EXCLUDE';
         el('transit').value = el('other').value = '';
         el('list').hidden = true;
         el('lines').replaceChildren();
@@ -310,7 +314,7 @@
             resetFilters();
             el('parameters').textContent = JSON.stringify(data, (key,value) => key === 'items' ? undefined : value, 2);
             el('context').textContent = data.scenario.name + ' · v' + data.scenario.version + ' · ' + data.query.period.from + ' — ' + data.query.period.to
-                + ' · ' + t.currentStockCapture + ': ' + ((data.currentStockCapture || {}).capturedAt || data.createdAt) + receiptSummary(data.receiptAnswers);
+                + ' · ' + t.currentStockCapture + ': ' + ((data.currentStockCapture || {}).capturedAt || data.createdAt) + oneOffSummary(data.query) + receiptSummary(data.receiptAnswers);
             el('warnings').hidden = true;
             if (!Array.from(el('drafts').options).some(option => option.value === token)) {
                 el('drafts').add(new Option(data.scenario.name + ' · ' + data.createdAt, token));

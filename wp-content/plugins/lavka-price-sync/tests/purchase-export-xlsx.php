@@ -10,7 +10,7 @@ if (!$autoload) { echo "SKIP: set LPS_XLSX_AUTOLOAD to the application's Compose
 require $autoload;require __DIR__ . '/../inc/product-analytics-export.php';
 $columns=[['key'=>'sku','label'=>'SKU'],['key'=>'supplierArticle','label'=>'Supplier article'],['key'=>'gtin','label'=>'GTIN'],['key'=>'networkPhysical','label'=>'Physical including transit']];
 $rows=[['sku'=>'TEST-010','supplierArticle'=>'0010','gtin'=>'03167860250109','networkPhysical'=>145.0]];
-$book=lps_product_analytics_export_xlsx_workbook($columns,$rows,['currentStockCapture'=>'fixture'],
+$book=lps_product_analytics_export_xlsx_workbook($columns,$rows,['currentStockCapture'=>'fixture','oneOffSales'=>'Include one-off sales'],
     [['title'=>'Groups','columns'=>[['key'=>'sku','label'=>'SKU']],'rows'=>[['sku'=>'TEST-010'],['sku'=>'TEST-010']]]],'Supplier order');
 check(count($book->getAllSheets())===3,'Native XLSX contains summary, group detail and parameters');
 check($book->getSheet(0)->getCell('B2')->getDataType()==='s' && $book->getSheet(0)->getCell('B2')->getValue()==='0010','Supplier article remains text with leading zeros');
@@ -22,6 +22,7 @@ $path=tempnam(sys_get_temp_dir(),'purchase-export-');
 $reopened=\PhpOffice\PhpSpreadsheet\IOFactory::load($path);unlink($path);
 check((float)$reopened->getSheet(0)->getCell('D2')->getValue()===145.0,'Saved/reopened native XLSX retains complete stock');
 check($reopened->getSheet(1)->getHighestRow()===3,'Group detail remains separate');
+check($reopened->getSheet(2)->getCell('B10')->getValue()==='Include one-off sales','XLSX preserves the order sales basis');
 $book->disconnectWorksheets();$reopened->disconnectWorksheets();
 $normal=lps_product_analytics_export_xlsx_workbook($columns,$rows,[]);
 check(count($normal->getAllSheets())===2 && $normal->getSheet(1)->getHighestRow()===9,'Unrelated analytics exports retain their two-sheet structure and metadata');

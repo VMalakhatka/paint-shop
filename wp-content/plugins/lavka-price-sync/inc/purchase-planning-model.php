@@ -133,6 +133,14 @@ function lps_purchase_availability(array $group, array $row): array {
     return $unknown;
 }
 
+// Java keeps eligible regular demand (including selected consumables) and one-off financial sales disjoint.
+function lps_purchase_forecast_sales(array $metrics, array $group): ?float {
+    $regular = lps_purchase_number($metrics['regularSoldUnits'] ?? null);
+    if ($regular === null || empty($group['includeOneOffSales'])) return $regular;
+    $extra = lps_purchase_number($metrics['oneOffSoldUnits'] ?? null);
+    return $extra === null ? null : $regular + $extra;
+}
+
 function lps_purchase_demand(float $sales, array $group, array $row): array {
     $enabled = !empty($group['stockoutCorrectionEnabled']);
     $multiplier = (float)($group['maxDemandMultiplier'] ?? 1.1);
@@ -262,6 +270,7 @@ function lps_purchase_profile(array $input): array {
         'allowActualSalesWithoutAvailability' => !empty($input['allowActualSalesWithoutAvailability']),
         'coldCoverageEnabled' => $cold_enabled, 'freezingTargetDays' => $freezing_days, 'nonFreezingTargetDays' => $non_freezing_days,
         'excludeFreezing' => !empty($input['excludeFreezing']),
+        'includeOneOffSales' => ($input['includeOneOffSales'] ?? false) === true,
         'packRounding' => $mode, 'respectPack' => $mode !== 'NONE',
         'stockoutCorrectionEnabled' => !empty($input['stockoutCorrectionEnabled']), 'maxDemandMultiplier' => $multiplier,
         'allowTransfers' => !empty($input['allowTransfers']), 'groups' => $groups];
@@ -300,6 +309,7 @@ function lps_purchase_resolve_groups(array $profile, array $configured): array {
         $resolved[] = array_merge($group, ['minimumWarehouseId' => $minimum_id,
             'respectMaximumStock' => ($group['respectMaximumStock'] ?? true) !== false, 'packRounding' => lps_purchase_pack_mode($plan),
             'respectPack' => lps_purchase_pack_mode($plan) !== 'NONE',
+            'includeOneOffSales' => !empty($plan['includeOneOffSales']),
             'stockoutCorrectionEnabled' => !empty($plan['stockoutCorrectionEnabled']),
             'maxDemandMultiplier' => lps_purchase_number($plan['maxDemandMultiplier'] ?? 1.1, 1, 100) ?? 1.1,
             'allowActualSalesWithoutAvailability' => !empty($plan['allowActualSalesWithoutAvailability']), 'name' => $current['name'], 'warehouseIds' => $current['warehouseIds'],
@@ -416,13 +426,15 @@ function lps_purchase_calculate(array $row, array $groups, int $period_days, boo
             $metrics = $member['metrics'] ?? [];
             // Missing warehouse rows are unknown, not proof of zero stock.
             $stock_only = in_array($id, $group['stockOnlyWarehouseIds'] ?? [], true);
-            foreach ($stock_only ? ['physicalQuantity', 'availableQuantity'] : ['physicalQuantity', 'availableQuantity', 'regularSoldUnits', 'returnQuantity'] as $key) {
+            foreach ($stock_only ? ['physicalQuantity', 'availableQuantity'] : ['physicalQuantity', 'availableQuantity', 'returnQuantity'] as $key) {
                 if (lps_purchase_number($metrics[$key] ?? null, in_array($key, ['physicalQuantity', 'availableQuantity'], true) ? -1000000000 : 0) === null) $valid = false;
             }
             $physical += (float)($metrics['physicalQuantity'] ?? 0);
             $available += (float)($metrics['availableQuantity'] ?? 0);
             if ($stock_only) continue;
-            $sales += (float)($metrics['regularSoldUnits'] ?? 0);
+            $units = lps_purchase_forecast_sales($metrics, $group);
+            if ($units === null) $valid = false;
+            $sales += $units ?? 0.0;
             $returns += (float)($metrics['returnQuantity'] ?? 0);
             $policy = $member['orderPolicy'] ?? [];
             // A ban on buying a child is not a ban on manufacturing it.

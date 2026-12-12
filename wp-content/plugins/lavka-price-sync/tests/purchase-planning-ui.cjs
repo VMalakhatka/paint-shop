@@ -17,10 +17,13 @@ const output=process.env.UI_OUTPUT_DIR || require('os').tmpdir();
   if (op==='start') {
    assert.equal(payload.receiptAnswers.transit,'INCLUDE');
    assert(['NONE','LIST'].includes(payload.receiptAnswers.other));
-   if(payload.receiptAnswers.other==='LIST') assert.equal(payload.receiptAnswers.lines.kyiv,'KR-17817 12');
+   if(payload.receiptAnswers.other==='LIST') {
+    assert.equal(payload.receiptAnswers.lines.kyiv,'KR-17817 12');
+    assert.equal(payload.receiptAnswers.oneOffSales, 'INCLUDE');
+   }
   }
   const items=assembly?calculateAssembly(op==='adjust'?payload.groups:null):[calculate(op==='adjust'?payload.groups:null),calculateZero()];
-  const data=op==='start'?{token:'fixture',scenario:{name:'Kreul',version:2},groups:[{name:'Kyiv',warehouseIds:[1]}],query:{period:{from:'2026-08-01',to:'2026-08-30'}}}:op==='page'?{items,replaceItems:true,complete:true,page:1,loaded:2,total:2,warnings:[],context:{analyticsSchemaVersion:7},currentStockCapture:{captureId:'fixture',capturedAt:'2026-10-11T12:00:00Z'}}:{items};
+  const data=op==='start'?{token:'fixture',scenario:{name:'Kreul',version:2},groups:[{name:'Kyiv',warehouseIds:[1]}],query:{calculation:{oneOffSales:payload.receiptAnswers.oneOffSales},period:{from:'2026-08-01',to:'2026-08-30'}}}:op==='page'?{items,replaceItems:true,complete:true,page:1,loaded:2,total:2,warnings:[],context:{analyticsSchemaVersion:7},currentStockCapture:{captureId:'fixture',capturedAt:'2026-10-11T12:00:00Z'}}:{items};
   await route.fulfill({status:fail?400:200,contentType:'application/json',body:JSON.stringify(fail?{success:false,data:{message:'Fixture validation error'}}:{success:true,data})});
  });
  for(const width of [1440,390]){
@@ -29,11 +32,14 @@ const output=process.env.UI_OUTPUT_DIR || require('os').tmpdir();
   await page.locator('#lps-purchase-transit').selectOption('INCLUDE');
   assert(await page.locator('#lps-purchase-other').evaluate(field=>!field.checkValidity()));
   await page.locator('#lps-purchase-other').selectOption('LIST');
+  assert.equal(await page.locator('#lps-purchase-one-off').inputValue(), 'EXCLUDE');
+  await page.locator('#lps-purchase-one-off').selectOption('INCLUDE');
   await page.locator('#lps-purchase-lines textarea').fill('KR-17817 12');
   await page.locator('#lps-purchase-start').click();
   await page.locator('[data-edit-form]').first().waitFor({state:'attached'});
   assert.equal(await page.locator('.lps-purchase-sku').count(),2);
   assert((await page.locator('#lps-purchase-context').innerText()).includes('2026-10-11T12:00:00Z'),'Current source cut time is visible');
+  assert((await page.locator('#lps-purchase-context').innerText()).includes('Include one-off sales'));
   const historyRow = page.locator('.lps-purchase-sku').first().locator('.lps-purchase-calculation tbody tr').first();
   assert.equal(await page.locator('.lps-purchase-stock').first().locator('[data-stock-field="periodExpense"]').first().innerText(),'14');
   assert.equal(await page.locator('.lps-purchase-stock').nth(1).locator('[data-stock-field="stockMonths"]').first().innerText(),'9999');

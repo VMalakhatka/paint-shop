@@ -35,6 +35,8 @@ const html=execFileSync(process.env.PHP_BINARY||'php',[require('path').join(__di
   assert.equal(await page.locator('#lps-as-purchase-nonfreezing-days').inputValue(),'150');
   assert(await page.locator('#lps-as-purchase-freezing-days').isDisabled());
   await page.locator('#lps-as-purchase-cold').check();
+  await page.locator('#lps-as-one-off').selectOption('EXCLUDE');
+  await page.locator('#lps-as-purchase-one-off').check();
   await page.locator('#lps-as-purchase-exclude-freezing').check();
   await page.locator('#lps-as-purchase-freezing-days').fill('211');
   assert.equal(await page.locator('[data-field="minimumWarehouseId"]').inputValue(),'5');
@@ -65,6 +67,8 @@ const html=execFileSync(process.env.PHP_BINARY||'php',[require('path').join(__di
   await page.locator('[data-scenario-id="4"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-warehouse-usage="15"]')?.value==='STOCK_ONLY'&&!document.querySelector('#lps-as-save').disabled);
   assert(await page.locator('#lps-as-purchase-cold').isChecked());
+  assert.equal(await page.locator('#lps-as-one-off').inputValue(), 'EXCLUDE');
+  assert(await page.locator('#lps-as-purchase-one-off').isChecked());
   assert(await page.locator('#lps-as-purchase-exclude-freezing').isChecked());
   assert.equal(await page.locator('[data-field="respectMaximumStock"]').isChecked(),false,'Disabled MAX survives save and reopen');
   assert.equal(await page.locator('#lps-as-period-days').inputValue(),'190');

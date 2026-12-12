@@ -10,7 +10,7 @@ require __DIR__ . '/../inc/monthly-investment-export.php';
 $monthly = [9 => ['closing' => 28.45, 'profit' => 0], 'network' => ['closing' => 28.45, 'profit' => 0]];
 $report = [
     'from' => '2026-01', 'to' => '2026-02', 'generatedAt' => '2026-03-01',
-    'supplier' => '=sample', 'rules' => [['mode' => 'EXCLUDE', 'path' => ['Paint', 'Sets']]],
+    'one_off' => 'INCLUDE', 'supplier' => '=sample', 'rules' => [['mode' => 'EXCLUDE', 'path' => ['Paint', 'Sets']]],
     'warehouses' => [9 => 'Transport', 'network' => 'Selected warehouses total'],
     'metrics' => ['closing' => 'Closing', 'profit' => 'Profit'],
     'grid' => ['2026-01' => [9 => null, 'network' => null], '2026-02' => $monthly],
@@ -24,6 +24,7 @@ if ($sheet->getCell('B2')->getValue() !== null || $sheet->getCell('D3')->getData
     throw new RuntimeException('Workbook differs from the displayed months, coverage or totals');
 }
 $params = $book->getSheet(1);
+if ($params->getCell('B8')->getValue() !== 'Include one-off sales') throw new RuntimeException('Missing sales basis');
 if ($params->getCell('B5')->getDataType() !== 's' || $params->getCell('B5')->getValue() !== '=sample' ||
     $params->getCell('A7')->getValue() !== 'Excluded condition' || $params->getCell('B7')->getValue() !== 'Paint › Sets') {
     throw new RuntimeException('Workbook lost the applied conditions');

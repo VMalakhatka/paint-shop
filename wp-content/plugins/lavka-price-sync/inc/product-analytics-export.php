@@ -1,5 +1,6 @@
 <?php
 if (!defined('ABSPATH')) exit;
+require_once __DIR__ . '/analytics-one-off.php';
 
 const LPS_PRODUCT_ANALYTICS_EXPORT_NONCE = 'lps_product_analytics_export';
 const LPS_PRODUCT_ANALYTICS_EXPORT_ROW_LIMIT = 100000;
@@ -181,6 +182,7 @@ function lps_product_analytics_export_metadata(array $query, array $response): a
 
     return [
         'generatedAt' => wp_date('Y-m-d H:i:s'),
+        'oneOffSales' => lps_one_off_modes()[$query['calculation']['oneOffSales'] ?? ''] ?? __('Follow operation and demand filters', 'lavka-price-sync'),
         'sourceDatabase' => (string)($query['sourceDatabase'] ?? ''),
         'warehouseIds' => implode(', ', array_map('intval', (array)($query['warehouseIds'] ?? []))),
         'period' => trim((string)($query['period']['from'] ?? '') . ' - ' . (string)($query['period']['to'] ?? ''), ' -'),
@@ -279,7 +281,8 @@ function lps_product_analytics_export_xlsx_workbook(array $columns, array $rows,
         [__('Warehouse group revision', 'lavka-price-sync'), (string)($metadata['warehouseGroupsRevision'] ?? '')],
         [__('Combined warehouses', 'lavka-price-sync'), (string)($metadata['warehouseGroups'] ?? '')],
     ];
-    foreach (['currentStockCapture' => __('Current stock read from Folio', 'lavka-price-sync'),
+    foreach (['oneOffSales' => __('One-off sales (*РАЗОВАЯ)', 'lavka-price-sync'),
+        'currentStockCapture' => __('Current stock read from Folio', 'lavka-price-sync'),
         'assemblyRecipeRevision' => __('Assembly recipe revision', 'lavka-price-sync'),
         'supplyConfirmation' => __('Supply confirmations', 'lavka-price-sync')] as $key => $label) {
         if (isset($metadata[$key])) $metadata_rows[] = [$label, (string)$metadata[$key]];

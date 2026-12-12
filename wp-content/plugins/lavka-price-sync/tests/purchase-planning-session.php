@@ -57,6 +57,11 @@ foreach ([[], ['other'=>'NONE','transit'=>'invalid'], array_merge($answers,['lin
     array_merge($answers,['lines'=>['group'=>"ABC 1\nabc 2"]]),array_merge($answers,['lines'=>['group'=>'ABC -4']])] as $invalid) {
     rejected(fn()=>lps_purchase_start(1,2,$invalid),'Invalid or incomplete run receipts must be rejected');
 }
+$includedRun = lps_purchase_start(1, 2, $answers + ['oneOffSales'=>'INCLUDE']);
+$includedState = lps_purchase_session($includedRun['token']);
+check($includedState['groups'][0]['includeOneOffSales'] && $includedState['query']['calculation']['oneOffSales']==='INCLUDE', 'Order override pins the same mode for every page and draft edit');
+check(lps_purchase_session($token)['query']['calculation']['oneOffSales']==='EXCLUDE', 'Previous run stays unchanged');
+rejected(fn()=>lps_purchase_start(1,2,$answers+['oneOffSales'=>'bad']), 'Reject invalid run mode');
 $user = 2;
 rejected(fn() => lps_purchase_session($token), 'Preview token must be user-bound');
 $user = 1;

@@ -1,5 +1,6 @@
 <?php
 if (!defined('ABSPATH')) exit;
+require_once __DIR__ . '/analytics-one-off.php';
 require_once __DIR__ . '/analytics-period.php';
 require_once __DIR__ . '/purchase-assembly.php';
 require_once __DIR__ . '/purchase-current-stock.php';
@@ -20,7 +21,7 @@ function lps_purchase_i18n(): array {
         'excessStock' => __('Surplus stock', 'lavka-price-sync'),
         'forecastBalance' => __('Surplus / shortage at forecast end, before new order', 'lavka-price-sync'),
         'stockMonths' => __('Stock coverage, months', 'lavka-price-sync'),
-        'stockReportHelp' => __('Outgoing quantity follows the selected movement filters. Stock includes all analysed warehouses; stock-only warehouses contribute no movements. Surplus is current stock available for planning minus forecast, minimum stock and child needs; expected receipts are excluded. Months use actual regular demand and a 30-day month; 9999 means positive stock with no regular demand. Child needs are shown separately. A dash means missing data.', 'lavka-price-sync'),
+        'stockReportHelp' => __('Stock-only warehouses contribute stock but no sales. Stock coverage uses the selected sales and a 30-day month. 9999 means stock with no sales. A dash means missing data. Child needs are shown separately.', 'lavka-price-sync'),
         'assemblyHelp' => __('Select one supplier. Children and grandchildren are found automatically, including products outside the supplier filter. Their shortages consume components. The report includes their statistics and assembly links, with zero supplier order for every child. Review the quantity to manufacture.', 'lavka-price-sync'),
         'ownTarget' => __('Own sales forecast with minimum stock', 'lavka-price-sync'),
         'componentDemand' => __('Component demand from children', 'lavka-price-sync'),
@@ -72,7 +73,8 @@ function lps_purchase_i18n(): array {
         'preorderLines' => __('Customer preorder source lines (JSON)', 'lavka-price-sync'),
         'internalTransferAccounts' => __('Internal transfer accounts', 'lavka-price-sync'),
         'internalTransferHelp' => __('Internal transfer reserves are added back at the account warehouse, regardless of recipient. Customer reserves stay deducted. Do not add these accounts again as incoming stock.', 'lavka-price-sync'),
-        'sales' => __('Regular sales quantity', 'lavka-price-sync'),
+        'sales' => __('Sales for the forecast, units', 'lavka-price-sync'),
+        'oneOffModes' => lps_one_off_modes(),
         'availableDays' => __('Days with stock in group', 'lavka-price-sync'),
         'stockoutDays' => __('Days without stock in group', 'lavka-price-sync'),
         'availabilityStatus' => __('Group stock history', 'lavka-price-sync'),
@@ -191,6 +193,8 @@ function lps_purchase_scenario_fields(): void {
         <summary><h2><?php echo esc_html__('Purchase planning', 'lavka-price-sync'); ?></h2></summary>
         <div class="lps-as-purchase-body">
             <p><label><input type="checkbox" id="lps-as-purchase-enabled"> <?php echo esc_html__('Enable supplier order preview', 'lavka-price-sync'); ?></label></p>
+            <p><label><input type="checkbox" id="lps-as-purchase-one-off"> <?php echo esc_html__('Include one-off sales (*РАЗОВАЯ) in the order forecast', 'lavka-price-sync'); ?></label></p>
+            <p class="description"><?php echo esc_html__('This setting is independent of reports and takes priority over operation and demand filters for one-off sales. You can change it before calculating an order.', 'lavka-price-sync'); ?></p>
             <p><label><input type="checkbox" id="lps-as-purchase-cold"> <?php echo esc_html__('Use cold-sensitive stock coverage', 'lavka-price-sync'); ?></label></p>
             <p><label><input type="checkbox" id="lps-as-purchase-exclude-freezing"> <?php echo esc_html__('Order only non-freezing products', 'lavka-price-sync'); ?></label></p>
             <p><label><?php echo esc_html__('Stock for freezing products, days', 'lavka-price-sync'); ?> <input type="number" id="lps-as-purchase-freezing-days" min="1" max="730" value="210"></label>
@@ -275,6 +279,13 @@ function lps_purchase_start(int $id, int $version, ?array $answers = null): arra
         throw new InvalidArgumentException(__('The scenario changed or is not active. Reload the page.', 'lavka-price-sync'));
     }
     $profile = $scenario['profile'];
+    // Pin the order choice independently of the reporting choice, including for all children and draft edits.
+    $one_off = $answers['oneOffSales'] ?? (!empty($profile['purchasePlanning']['includeOneOffSales']) ? 'INCLUDE' : 'EXCLUDE');
+    if (!in_array($one_off, ['INCLUDE', 'EXCLUDE'], true)) {
+        throw new InvalidArgumentException(__('Choose whether to include one-off sales.', 'lavka-price-sync'));
+    }
+    $profile['calculation']['oneOffSales'] = $one_off;
+    $profile['purchasePlanning']['includeOneOffSales'] = $one_off === 'INCLUDE';
     $created_at = wp_date('Y-m-d H:i:s');
     $profile['period'] = lps_analytics_period_resolve($profile['period'], substr($created_at, 0, 10));
     $suppliers = $profile['productFilters']['currentSuppliers'] ?? [];
@@ -507,7 +518,7 @@ function lps_purchase_render(): void {
         <p class="notice notice-info inline"><?php echo esc_html(lps_purchase_i18n()['assemblyHelp']); ?></p>
         <p class="description"><?php echo esc_html(lps_purchase_i18n()['stockReportHelp']); ?></p>
         <p class="description"><?php echo esc_html(lps_purchase_i18n()['assemblyDemandHelp']); ?></p>
-        <p class="notice notice-info inline"><?php echo esc_html__('Preview only. Demand uses regular sales and, when enabled in the scenario, capped estimated lost sales from measured availability history. Returns are shown separately. No Folio documents, WooCommerce orders or stock reservations are created.', 'lavka-price-sync'); ?></p>
+        <p class="notice notice-info inline"><?php echo esc_html__('Choose whether to count one-off sales in this forecast. The scenario limits the adjustment for days out of stock. Returns are shown separately. This preview creates no documents, orders or reservations.', 'lavka-price-sync'); ?></p>
         <p><?php echo esc_html(lps_purchase_i18n()['draftHelp']); ?></p>
         <div class="lps-purchase-toolbar">
             <label><?php echo esc_html__('Saved order drafts', 'lavka-price-sync'); ?>
@@ -537,12 +548,13 @@ function lps_purchase_render(): void {
                     }
                     if (!empty($plan['excludeFreezing'])) $horizons[] = __('Order only non-freezing products', 'lavka-price-sync');
                     ?>
-                    <option data-groups="<?php echo esc_attr(json_encode($destinations)); ?>" data-scope="<?php echo esc_attr(implode(' — ', $period) . ' · ' . implode(' · ', $horizons)); ?>" value="<?php echo esc_attr($scenario['id']); ?>" data-version="<?php echo esc_attr($scenario['version']); ?>"><?php echo esc_html($scenario['name'] . ' · v' . $scenario['version']); ?></option>
+                    <option data-one-off="<?php echo !empty($plan['includeOneOffSales']) ? 'INCLUDE' : 'EXCLUDE'; ?>" data-groups="<?php echo esc_attr(json_encode($destinations)); ?>" data-scope="<?php echo esc_attr(implode(' — ', $period) . ' · ' . implode(' · ', $horizons)); ?>" value="<?php echo esc_attr($scenario['id']); ?>" data-version="<?php echo esc_attr($scenario['version']); ?>"><?php echo esc_html($scenario['name'] . ' · v' . $scenario['version']); ?></option>
                 <?php endforeach; ?>
             </select></label>
             <fieldset id="lps-purchase-deliveries" hidden>
                 <legend><?php echo esc_html__('Deliveries for this calculation', 'lavka-price-sync'); ?></legend>
                 <p id="lps-purchase-scope"></p>
+                <?php lps_one_off_control('lps-purchase-one-off', false, 'EXCLUDE'); ?>
                 <div class="lps-purchase-inputs">
                     <label><span><?php echo esc_html__('Will stock on Transport and Receiving arrive in time?', 'lavka-price-sync'); ?></span>
                         <select id="lps-purchase-transit" required><option value="">—</option>
@@ -694,6 +706,7 @@ add_action('admin_post_lps_purchase_export', static function (): void {
         $metadata = lps_product_analytics_export_metadata($state['query'], []);
         $metadata['scenario'] = $state['scenario']['name'] . ' v' . $state['scenario']['version'];
         if (preg_match('/^[\s]*[=+@\-]/u', $metadata['scenario'])) $metadata['scenario'] = "'" . $metadata['scenario'];
+        $metadata['oneOffSales'] = lps_one_off_modes()[$state['query']['calculation']['oneOffSales'] ?? 'EXCLUDE'];
         $metadata['warehouseGroupsRevision'] = $state['groupsRevision'];
         $metadata['currentStockCapture'] = wp_json_encode($state['currentStockCapture'] ?? null);
         $confirmation = $state['supplyConfirmation'] ?? [];

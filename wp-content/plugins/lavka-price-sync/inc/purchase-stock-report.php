@@ -44,7 +44,7 @@ function lps_purchase_stock_report(array $row, array $settings, array $calculate
             $available[] = lps_purchase_number($m['availableQuantity'] ?? null, -1000000000);
             if (in_array($id, $group['stockOnlyWarehouseIds'] ?? [], true)) continue;
             $expense[] = lps_purchase_number($m['expenseQuantity'] ?? null, -1000000000);
-            $sales[] = lps_purchase_number($m['regularSoldUnits'] ?? null);
+            $sales[] = lps_purchase_forecast_sales($m, $group);
         }
         $stock = lps_purchase_report_sum($available);
         if (array_intersect($item['issues'], ['INTERNAL_TRANSFER_DATA_REQUIRED','INTERNAL_TRANSFER_RESERVE_MISMATCH'])) $stock = null;

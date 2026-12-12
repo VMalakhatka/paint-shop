@@ -7149,3 +7149,67 @@ msgstr ""
 #: inc/monthly-investment.php
 msgid "This report uses the scenario warehouses, supplier and product groups. The period and regular-sales calculation follow this report. Changes here apply to this run."
 msgstr ""
+
+#: inc/analytics-one-off.php
+msgid "Include one-off sales"
+msgstr ""
+
+#: inc/analytics-one-off.php
+msgid "Exclude one-off sales"
+msgstr ""
+
+#: inc/analytics-one-off.php
+msgid "Follow operation and demand filters"
+msgstr ""
+
+#: inc/analytics-one-off.php
+msgid "One-off sales (*РАЗОВАЯ)"
+msgstr ""
+
+#: inc/analytics-scenarios.php
+msgid "For analytics, profit and monthly investment. An explicit choice overrides the operation and demand filters for one-off sales only. Set the order forecast separately below."
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "The scenario sets warehouses, supplier, groups and one-off sales. Other movement filters are unavailable in monthly totals. Changes here apply to this run."
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "UAH. Turnover and gross profit before returns. Supplier and group follow the published catalogue. A dash indicates missing coverage."
+msgstr ""
+
+#: inc/product-analytics.php
+msgid "Use the one-off sales setting above, then rebuild the report. An explicit choice overrides the operation and demand filters for one-off sales only."
+msgstr ""
+
+#: inc/product-analytics.php
+msgid "Update Java to apply the selected one-off sales mode."
+msgstr ""
+
+#: inc/product-analytics.php
+msgid "The analytics service did not apply the selected one-off sales mode."
+msgstr ""
+
+#: inc/purchase-planning.php
+msgid "Stock-only warehouses contribute stock but no sales. Stock coverage uses the selected sales and a 30-day month. 9999 means stock with no sales. A dash means missing data. Child needs are shown separately."
+msgstr ""
+
+#: inc/purchase-planning.php
+msgid "Sales for the forecast, units"
+msgstr ""
+
+#: inc/purchase-planning.php
+msgid "Include one-off sales (*РАЗОВАЯ) in the order forecast"
+msgstr ""
+
+#: inc/purchase-planning.php
+msgid "This setting is independent of reports and takes priority over operation and demand filters for one-off sales. You can change it before calculating an order."
+msgstr ""
+
+#: inc/purchase-planning.php
+msgid "Choose whether to include one-off sales."
+msgstr ""
+
+#: inc/purchase-planning.php
+msgid "Choose whether to count one-off sales in this forecast. The scenario limits the adjustment for days out of stock. Returns are shown separately. This preview creates no documents, orders or reservations."
+msgstr ""
