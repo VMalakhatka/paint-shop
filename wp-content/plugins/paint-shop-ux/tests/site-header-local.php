@@ -116,7 +116,7 @@ try {
         $check($xpath->query('//*[@id="pc-slu-mode"]')->length === 1, 'Allocation mode renders once');
         $check($xpath->query('//*[@id="pc-alloc-mount"]')->length === 0, 'Visible header needs no hidden warehouse mount');
         $check(apply_filters('pc_alloc_header_rendered', false) === true, 'Paint Core can skip the legacy footer mount after header output');
-        $check($xpath->query('//a[@href="tel:+380445932605"]')->length === 1, 'Kyiv phone preserved as a callable link');
+        $check($xpath->query('//a[@href="tel:+380993647784" and normalize-space(.)="+380 99 364 77 84"]')->length === 1, 'Kyiv store phone is displayed as a callable link');
         $check($xpath->query('//a[@href="tel:+380638571768"]')->length === 1, 'Odesa phone preserved as a callable link');
         $check($xpath->query('//a[@href="tel:+380503480138"]')->length === 1, 'Wholesale phone preserved as a callable link');
         $check($xpath->query('//a[@href="' . esc_url(home_url('/')) . '"]//*[local-name()="svg"]')->length === 1, 'Existing SVG logo links home');

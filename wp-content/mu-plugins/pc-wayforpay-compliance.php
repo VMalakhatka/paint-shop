@@ -55,8 +55,10 @@ function pc_wayforpay_seller(): array
         'actual_address' => 'Україна, м. Київ, вул. Велика Васильківська, буд. 72-Б, ТЦ «Олімпійський»',
         'contact_phone'  => '+38 (050) 347-25-18',
         'contact_href'   => '+380503472518',
-        'store_phone'    => '+38 (044) 593-26-05',
-        'store_href'     => '+380445932605',
+        'store_phone'    => '+380 99 364 77 84',
+        'store_href'     => '+380993647784',
+        'odesa_phone'    => '+380 63 857 17 68',
+        'odesa_href'     => '+380638571768',
         'manager_phone'  => '+38 (050) 348-01-38',
         'manager_href'   => '+380503480138',
         'email'          => 'shop@paint.dn.ua',
@@ -176,6 +178,7 @@ function pc_wayforpay_page_contents(array $urls): array
 <ul>
 <li>Контактний телефон продавця: <a href="tel:' . esc_attr($seller['contact_href']) . '">' . esc_html($seller['contact_phone']) . '</a></li>
 <li>Магазин у Києві: <a href="tel:' . esc_attr($seller['store_href']) . '">' . esc_html($seller['store_phone']) . '</a></li>
+<li>Магазин в Одесі: <a href="tel:' . esc_attr($seller['odesa_href']) . '">' . esc_html($seller['odesa_phone']) . '</a></li>
 <li>Замовлення та оптовий менеджер: <a href="tel:' . esc_attr($seller['manager_href']) . '">' . esc_html($seller['manager_phone']) . '</a></li>
 <li>Електронна пошта: <a href="mailto:' . esc_attr($seller['email']) . '">' . esc_html($seller['email']) . '</a></li>
 <li>Сайт: <a href="' . esc_url(home_url('/')) . '">' . esc_html(home_url('/')) . '</a></li>

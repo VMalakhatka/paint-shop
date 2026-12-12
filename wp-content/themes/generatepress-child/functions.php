@@ -17,7 +17,7 @@ function lavka_topbar() {
                 <?php lavka_inline_svg_logo(); ?>
             </div>
     <div class="lavka-topbar__info">
-        <div>м. Київ, ТЦ «Олімпійський», +38044&nbsp;593-26-05</div>
+        <div>м. Київ, ТЦ «Олімпійський», <a href="tel:+380993647784">+380 99 364 77 84</a></div>
         <div>м. Одеса, Ланжеронівська, 17, +38063&nbsp;857-17-68</div>
         <div>Оптові продажі, +38050&nbsp;348-01-38</div>
     </div>

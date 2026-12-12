@@ -88,7 +88,7 @@ function psu_render_site_header(): void {
                     <?php echo $logo ?: esc_html(get_bloginfo('name')); // Trusted bundled SVG, never user-provided markup. ?>
                 </a>
                 <ul class="psu-site-header__contacts">
-                    <li><span><?php esc_html_e('Kyiv, Olimpiiskyi shopping centre', 'paint-shop-ux'); ?></span><a href="tel:+380445932605">+380 44 593-26-05</a></li>
+                    <li><span><?php esc_html_e('Kyiv, Olimpiiskyi shopping centre', 'paint-shop-ux'); ?></span><a href="tel:+380993647784">+380 99 364 77 84</a></li>
                     <li><span><?php esc_html_e('Odesa, 17 Lanzheronivska St.', 'paint-shop-ux'); ?></span><a href="tel:+380638571768">+380 63 857-17-68</a></li>
                     <li><span><?php esc_html_e('Wholesale sales', 'paint-shop-ux'); ?></span><a href="tel:+380503480138">+380 50 348-01-38</a></li>
                 </ul>

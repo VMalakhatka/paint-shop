@@ -92,6 +92,7 @@ Java read API → проверенные реквизиты → подтверж
 | Внешняя PHP-оболочка и резервные шаблоны | `lavka-storefront` активна локально и на production; GeneratePress + `generatepress-child` сохранены для возврата | `wp-content/themes/lavka-storefront/`; штатная production-активация и 10 серверных postchecks 2026-10-22 |
 | Обычные информационные страницы и 404 | `paint-shop-ux/inc/public-pages.php` | ограниченный выбор default templates, `templates/public-page.php` и `assets/public-pages.css`; содержимое — WordPress и прежние провайдеры |
 | Футер | `paint-shop-ux/inc/site-footer.php` | собственная разметка/CSS, adapter GP + однократный fallback `wp_footer`; юридические данные — `pc-wayforpay-compliance` |
+| Контакты магазина | страница `kontakty-ta-rekvizyty` и шаблон `pc_wayforpay_seller()` | при замене телефона обновить текст и ссылку `tel:` в сохранённой странице и шаблоне; не пересоздавать остальные юридические страницы |
 | Каталог, товар и стили покупательских страниц | `paint-shop-ux` | собственные modules/templates/assets, scoped storefront.css; Woo hooks сохраняют цены, склады и покупку |
 | Общие остатки и allocation | `paint-core` | код, Woo product/order state |
 | Полная синхронизация карточек и категорий | `lavka-total-sync` + Java `/admin/sync/jobs`, V19 checkpoints | job ID, подтверждённые порции, terminal status и общий lease |
