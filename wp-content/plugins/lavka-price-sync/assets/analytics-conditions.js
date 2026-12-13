@@ -4,13 +4,14 @@
     const t = key => text[key] || key;
     const copy = value => JSON.parse(JSON.stringify(value));
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
-    window.LPS_CONDITIONS = function (root, prefix, labels, treeMount) {
+    window.LPS_CONDITIONS = function (root, prefix, labels, treeMount, onReplaceGroups) {
         const as = prefix === 'lps-as', selectionAttr = as ? 'data-lps-as-selection' : 'data-lps-selection';
         const sectionAttr = as ? 'data-lps-as-section' : 'data-lps-section';
         const grid = root.querySelector('#' + prefix + '-product-filter-grid');
         const box = document.createElement('section'); box.className = 'lps-conditions'; box.id = prefix + '-selected-conditions';
-        box.innerHTML = '<h2>' + esc(t('title')) + '</h2><p>' + esc(t('rule')) + '</p><div class="lps-condition-set" aria-live="polite"></div>' +
-            '<h3>' + esc(t('tree')) + '</h3><p class="lps-tree-warning"></p><label>' + esc(t('search')) +
+        box.innerHTML = '<div class="lps-condition-tools"><h2>' + esc(t('title')) + '</h2>' +
+            '<button type="button" class="button" data-clear-groups>' + esc(t('resetGroups')) + '</button></div><p>' + esc(t('rule')) + '</p><div class="lps-condition-set" aria-live="polite"></div>' +
+            '<h3>' + esc(t('tree')) + '</h3><p>' + esc(t('groupHelp')) + '</p><p class="lps-tree-warning"></p><label>' + esc(t('search')) +
             '<input type="search" class="lps-tree-search"></label><div class="lps-group-tree"></div>';
         if (treeMount) treeMount.append(box);
         else grid.closest('details').before(box);
@@ -63,10 +64,34 @@
             (filters.product.groupBranches || []).forEach((branch,index)=>row(branch.path.map(x=>x || t('blank')).join(' → '),branch.mode,
                 ()=>{filters.product.groupBranches.splice(index,1);summary();changed();},null,
                 ()=>{branch.mode=branch.mode==='INCLUDE'?'EXCLUDE':'INCLUDE';summary();changed();}));
-            if (!set.children.length) set.textContent=t('empty');
+            if (!set.children.length) set.textContent=t(treeMount ? 'noExtraBranches' : 'empty');
         }
+        const isGroup = key => /^(groups|groupLevel[1-6]|groupBranches)$/.test(key);
+        function replaceGroups(path, restoreScenario = false) {
+            // Legacy group codes and the newer path rules both restrict the result.
+            Object.keys(filters.product).filter(isGroup).forEach(key => {
+                delete filters.product[key];
+                editing.delete('product:' + key);
+            });
+            cards().filter(card => sectionOf(card) === 'product' && isGroup(nameOf(card))).forEach(card => {
+                card.hidden = true;
+                const mode = control(card, 'mode'), values = control(card, 'values');
+                if (mode) mode.value = 'ANY';
+                if (values) values.selectedIndex = -1;
+            });
+            if (path) filters.product.groupBranches = [{mode:'INCLUDE', path:[...path]}];
+            if (!path) {
+                box.querySelector('.lps-tree-search').value = '';
+                tree();
+            }
+            if (onReplaceGroups) onReplaceGroups(restoreScenario);
+            summary();
+            changed();
+        }
+        box.querySelector('[data-clear-groups]').addEventListener('click', () => replaceGroups(null));
         function addBranch(path, mode) {
             if (!supported || !path.at(-1)) return;
+            if (mode === 'ONLY') return replaceGroups(path);
             const branches=filters.product.groupBranches || (filters.product.groupBranches=[]);
             const existing=branches.find(b=>JSON.stringify(b.path)===JSON.stringify(path));
             if (existing) existing.mode=mode;
@@ -85,9 +110,9 @@
                 [...nodes.entries()].sort(([a],[b])=>a.localeCompare(b)).forEach(([name,item])=>{
                     const details=document.createElement('details'), head=document.createElement('summary');
                     const title=document.createElement('span');title.textContent=name || t('blank');head.append(title);
-                    for(const mode of ['INCLUDE','EXCLUDE']) {
+                    for(const mode of ['ONLY','INCLUDE','EXCLUDE']) {
                         const b=document.createElement('button');b.type='button';b.className='button';b.disabled=!name;
-                        b.textContent=t(mode==='INCLUDE'?'include':'exclude');b.addEventListener('click',e=>{e.preventDefault();addBranch(item.path,mode);});head.append(b);
+                        b.textContent=t(mode.toLowerCase());b.dataset.branchAction=mode;b.addEventListener('click',e=>{e.preventDefault();addBranch(item.path,mode);});head.append(b);
                     }
                     details.append(head);parent.append(details);
                     let loaded=false;
@@ -105,7 +130,7 @@
             box.querySelector('.lps-tree-warning').textContent=supported?'':t('unavailable');
             box.querySelector('.lps-tree-search').disabled=!supported;
             cards().forEach(card=>{
-                if (/^(groups|groupLevel[1-6])$/.test(nameOf(card))) card.hidden=true;
+                if (isGroup(nameOf(card))) card.hidden=true;
                 if (card.querySelector('[data-add-condition]')) return;
                 const button=document.createElement('button');button.type='button';button.className='button';button.dataset.addCondition='true';button.textContent=t('add');
                 const pending=document.createElement('small');pending.textContent=t('pending');
@@ -130,8 +155,12 @@
             }
             summary();
         }
-        box.querySelector('.lps-tree-search').addEventListener('input',tree);
-        return {refresh,apply,read:section=>{
+        const searchField = box.querySelector('.lps-tree-search');
+        searchField.addEventListener('input',tree);
+        searchField.addEventListener('keydown', event => {
+            if (event.key === 'Enter') event.preventDefault();
+        });
+        return {refresh,apply,restoreGroups:()=>replaceGroups(null, true),read:section=>{
             if(filters.product.groupBranches?.length && !supported) throw new Error(t('unavailable'));
             const result=copy(filters[section]); if(result.groupBranches && !result.groupBranches.length) delete result.groupBranches;return result;
         },clear:()=>{filters={product:{},movement:{}};editing.clear();summary();},set:(section,key,value)=>{filters[section][key]=copy(value);summary();changed();}};

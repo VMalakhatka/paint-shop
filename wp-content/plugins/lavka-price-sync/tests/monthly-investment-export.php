@@ -29,4 +29,13 @@ if ($params->getCell('B5')->getDataType() !== 's' || $params->getCell('B5')->get
     $params->getCell('A7')->getValue() !== 'Excluded condition' || $params->getCell('B7')->getValue() !== 'Paint › Sets') {
     throw new RuntimeException('Workbook lost the applied conditions');
 }
+$report['catalogue_scope'] = 'custom';
+$report['scenario_name'] = 'Kreul';
+$report['rules'] = [['mode'=>'INCLUDE','path'=>['Paint','Basic']]];
+$params = lps_investment_workbook($report)->getSheet(1);
+if ($params->getCell('B7')->getValue() !== 'Kreul' ||
+    $params->getCell('B8')->getValue() !== 'Scenario group filters are off for this report.' ||
+    $params->getCell('A9')->getValue() !== 'Included condition' || $params->getCell('B9')->getValue() !== 'Paint › Basic') {
+    throw new RuntimeException('Missing branch override in Excel');
+}
 echo "PASS: monthly XLSX amounts, coverage, totals and applied filters\n";

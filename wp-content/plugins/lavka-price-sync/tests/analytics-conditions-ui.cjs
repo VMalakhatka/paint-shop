@@ -43,6 +43,21 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),ass
   await page.locator('.lps-condition').filter({hasText:'groupLevel1: Textile'}).getByRole('button',{name:'edit',exact:true}).click();
   assert(await page.locator(`[${data}-selection="groupLevel1"]`).isVisible(),'explicit legacy editing remains available');
   assert.deepEqual((await page.evaluate(()=>editor.read('product'))).groupLevel1.values,['Textile','Paper']);
+  const currentSuppliers={mode:'INCLUDE',values:['Kreul']};
+  const move={operationKinds:{mode:'EXCLUDE',values:['*РАЗОВАЯ']}};
+  const legacy={mode:'EXCLUDE',values:['Textile']};
+  await page.evaluate(({legacy,currentSuppliers,move})=>editor.apply({
+   currentSuppliers,groups:legacy,groupLevel1:legacy,groupLevel6:legacy,
+   groupBranches:[{mode:'EXCLUDE',path:['Paper']}]
+  },move),{legacy,currentSuppliers,move});
+  await page.locator('.lps-tree-search').fill('Paper / Opaque');
+  await page.locator('.lps-group-tree summary').filter({has:page.locator('span',{hasText:/^Opaque$/})}).locator('[data-branch-action="ONLY"]').click();
+  assert.deepEqual(await page.evaluate(()=>editor.read('product')),{currentSuppliers,groupBranches:[{mode:'INCLUDE',path:['Paper','Opaque']}]});
+  assert(await page.locator(`[${data}-selection="groupLevel1"]`).isHidden());
+  await page.locator('[data-clear-groups]').click();
+  assert.deepEqual(await page.evaluate(()=>editor.read('product')),{currentSuppliers});
+  assert.deepEqual(await page.evaluate(()=>editor.read('movement')),move);
+  assert.equal(await page.locator('.lps-tree-search').inputValue(),'');
   await page.evaluate(saved=>{editor.refresh(cap);editor.apply(saved.product,saved.movement)},saved);
   await page.screenshot({path:path.join(require('os').tmpdir(),`conditions-${prefix}-${width}.png`),fullPage:true});
   assert.deepEqual(errors,[]);await page.close();

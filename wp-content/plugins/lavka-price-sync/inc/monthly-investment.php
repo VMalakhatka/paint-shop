@@ -69,7 +69,15 @@ function lps_investment_scenario_groups(array $filters, array &$args): string {
     return $sql . lps_investment_branch_filter($filters['groupBranches'] ?? [], $codes, $args);
 }
 
-/** Show the very same group conditions in the report and its Excel parameters. */
+/** Custom group selection replaces only the saved catalogue conditions for this run. */
+function lps_investment_catalogue_scope(array $filters, string $scope): array {
+    $saved = array_intersect_key($filters, array_flip(['groups','groupLevel1','groupLevel2','groupLevel3','groupLevel4','groupLevel5','groupLevel6','groupBranches']));
+    if (!in_array($scope, ['scenario', 'custom'], true)) {
+        throw new InvalidArgumentException(__('Invalid catalogue selection.', 'lavka-price-sync'));
+    }
+    return [$saved, $scope === 'custom' ? [] : $saved];
+}
+
 function lps_investment_scenario_labels(array $groups): array {
     $rows = [];
     foreach ($groups as $key => $rule) {
@@ -242,8 +250,10 @@ function lps_render_monthly_investment(): void {
         if ($scenario_id !== '' && !$scenario) throw new InvalidArgumentException(__('This analytics scenario is unavailable.', 'lavka-price-sync'));
         $one_off = lps_investment_one_off_mode($scenario['profile'] ?? [], $get('oneOffSales', ''));
         $filters = $scenario['profile']['productFilters'] ?? [];
-        $scenario_groups = array_intersect_key($filters, array_flip(['groups','groupLevel1','groupLevel2','groupLevel3','groupLevel4','groupLevel5','groupLevel6','groupBranches']));
-        $group_labels = lps_investment_scenario_labels($scenario_groups);
+        $catalogue_scope = $scenario ? $get('catalogueScope', 'scenario') : 'scenario';
+        [$saved_groups, $scenario_groups] = lps_investment_catalogue_scope($filters, $catalogue_scope);
+        $saved_labels = lps_investment_scenario_labels($saved_groups);
+        $group_labels = $scenario_groups ? $saved_labels : [];
         $scenario_name = $scenario ? $scenario['name'] . ' · v' . $scenario['version'] : '';
         $saved_suppliers = $filters['currentSuppliers'] ?? [];
         $supplier_choice = $get('supplierChoice', 'scenario');
@@ -295,9 +305,8 @@ function lps_render_monthly_investment(): void {
         <?php if ($scenario): ?>
         <input type="hidden" name="scenarioId" value="<?php echo esc_attr($scenario_id); ?>">
         <p><?php esc_html_e('The scenario sets warehouses, supplier, groups and one-off sales. Other movement filters are unavailable in monthly totals. Changes here apply to this run.', 'lavka-price-sync'); ?></p>
-        <?php if ($group_labels): ?><ul><?php foreach ($group_labels as [$mode, $caption]): ?>
-        <li><strong><?php echo esc_html($mode === 'EXCLUDE' ? __('Excluded condition', 'lavka-price-sync') : __('Included condition', 'lavka-price-sync')); ?></strong> <?php echo esc_html($caption); ?></li>
-        <?php endforeach; ?></ul><?php endif; endif; ?>
+        <input type="hidden" name="catalogueScope" value="<?php echo esc_attr($catalogue_scope); ?>">
+        <?php endif; ?>
         <label><?php esc_html_e('From month', 'lavka-price-sync'); ?> <input type="month" name="from" required value="<?php echo esc_attr($from); ?>"></label>
         <label><?php esc_html_e('Through month', 'lavka-price-sync'); ?> <input type="month" name="to" required max="<?php echo esc_attr($last->format('Y-m')); ?>" value="<?php echo esc_attr($to); ?>"></label>
         <label><?php esc_html_e('Supplier', 'lavka-price-sync'); ?> <select name="<?php echo $scenario ? 'supplierChoice' : 'supplier'; ?>">
@@ -312,21 +321,38 @@ function lps_render_monthly_investment(): void {
         <label style="display:inline-block;margin:.35em 1em .35em 0"><input type="checkbox" name="warehouses[]" value="<?php echo esc_attr($id); ?>"
             <?php checked(isset($warehouses[$id])); ?>><?php echo esc_html($label . ' (#' . $id . ')'); ?></label>
         <?php endforeach; ?></fieldset>
-        <div id="lps-investment-tree" <?php if ($scenario): ?>data-title="<?php esc_attr_e('Additional report conditions', 'lavka-price-sync'); ?>"<?php endif; ?> data-paths="<?php echo esc_attr(wp_json_encode($data['branches'], JSON_UNESCAPED_UNICODE)); ?>"></div>
+        <?php if ($scenario): ?>
+        <div id="lps-investment-saved-groups" <?php if ($catalogue_scope === 'custom') echo 'hidden'; ?>>
+        <?php if ($saved_labels): ?>
+        <details><summary><?php echo esc_html(sprintf(__('Active scenario group filters (%d)', 'lavka-price-sync'), count($saved_labels))); ?></summary>
+        <ul><?php foreach ($saved_labels as [$mode, $caption]): ?>
+        <li><strong><?php echo esc_html($mode === 'EXCLUDE' ? __('Excluded condition', 'lavka-price-sync') : __('Included condition', 'lavka-price-sync')); ?></strong> <?php echo esc_html($caption); ?></li>
+        <?php endforeach; ?></ul>
+        </details>
+        <?php endif; ?>
+        </div>
+        <div id="lps-investment-custom-groups" <?php if ($catalogue_scope !== 'custom') echo 'hidden'; ?>>
+            <p><strong><?php esc_html_e('Scenario group filters are off for this report.', 'lavka-price-sync'); ?></strong>
+            <button type="button" class="button" id="lps-investment-restore"><?php esc_html_e('Restore scenario groups', 'lavka-price-sync'); ?></button></p>
+        </div>
+        <?php endif; ?>
+        <div id="lps-investment-tree" data-paths="<?php echo esc_attr(wp_json_encode($data['branches'], JSON_UNESCAPED_UNICODE)); ?>"></div>
         <input type="hidden" name="branches" value="<?php echo esc_attr(wp_json_encode($rules, JSON_UNESCAPED_UNICODE)); ?>">
-        <button class="button button-primary"><?php esc_html_e('Show report', 'lavka-price-sync'); ?></button></form>
+        <button class="button button-primary"><?php esc_html_e('Show report', 'lavka-price-sync'); ?></button>
+        <span id="lps-investment-changed" role="status" hidden><?php esc_html_e('Filters changed. Show the report again before exporting.', 'lavka-price-sync'); ?></span></form>
         <?php if (!$warehouse_ids) {
             echo '<p>' . esc_html__('Select one or more available Folio warehouses.', 'lavka-price-sync') . '</p></div>';
             return;
         }
         $warehouses['network'] = __('Selected warehouses total', 'lavka-price-sync');
         ?>
+        <div id="lps-investment-result">
         <p><strong><?php echo esc_html(lps_one_off_modes()[$one_off]); ?> (*РАЗОВАЯ).</strong>
         <?php esc_html_e('UAH. Turnover and gross profit before returns. Supplier and group follow the published catalogue. A dash indicates missing coverage.', 'lavka-price-sync'); ?></p>
         <p><?php esc_html_e('Period totals use the last closing balance, the mean of monthly average investments, and the sum of turnover and gross profit. Monthly average investment is the mean of opening and closing stock at cost.', 'lavka-price-sync'); ?></p>
         <?php [$grid, $summary] = lps_investment_grid($from, $to, $data, $warehouse_ids); ?>
         <?php lps_investment_export_button(['supplier' => $use_saved_suppliers ? $supplier_label : $supplier] +
-            compact('from', 'to', 'one_off', 'scenario_name', 'group_labels', 'rules', 'warehouses', 'metrics', 'grid', 'summary')); ?>
+            compact('from', 'to', 'one_off', 'scenario_name', 'catalogue_scope', 'group_labels', 'rules', 'warehouses', 'metrics', 'grid', 'summary')); ?>
         <div style="overflow-x:auto"><table class="widefat striped" style="width:max-content;min-width:100%"><thead>
         <tr><th rowspan="2"><?php esc_html_e('Month', 'lavka-price-sync'); ?></th>
         <?php foreach ($metrics as $label): ?><th scope="colgroup" colspan="<?php echo count($warehouses); ?>" style="text-align:center"><?php echo esc_html($label); ?></th><?php endforeach; ?></tr>
@@ -335,7 +361,7 @@ function lps_render_monthly_investment(): void {
         <tr<?php if ($month === 'period') echo ' style="font-weight:bold"'; ?>><th scope="row"><?php echo esc_html($month === 'period' ? __('Selected period', 'lavka-price-sync') : $month); ?></th>
         <?php foreach ($metrics as $key => $_) foreach ($warehouses as $wh => $_label): $value = $row[$wh][$key] ?? null; ?>
         <td style="text-align:right;white-space:nowrap"><?php echo $value === null ? '—' : esc_html(number_format_i18n($value, 2)); ?></td>
-        <?php endforeach; ?></tr><?php endforeach; ?></tbody></table></div>
+        <?php endforeach; ?></tr><?php endforeach; ?></tbody></table></div></div>
         <?php
     } catch (RuntimeException | InvalidArgumentException $e) {
         echo '<p class="notice notice-error">' . esc_html($e->getMessage()) . '</p>';

@@ -7432,3 +7432,40 @@ msgstr "Выберите, учитывать ли разовые продажи.
 #: inc/purchase-planning.php
 msgid "Choose whether to count one-off sales in this forecast. The scenario limits the adjustment for days out of stock. Returns are shown separately. This preview creates no documents, orders or reservations."
 msgstr "Выберите, учитывать ли разовые продажи в прогнозе. Сценарий ограничивает поправку за дни отсутствия товара. Возвраты показаны отдельно. Предварительный расчёт не создаёт документов, заказов или резервов."
+
+#: inc/analytics-conditions.php
+msgid "Only this branch"
+msgstr "Только эта ветка"
+
+#: inc/analytics-conditions.php
+msgid "Clear group filters"
+msgstr "Сбросить группы"
+
+#: inc/analytics-conditions.php
+msgid "No additional branches selected."
+msgstr "Дополнительные ветки не выбраны."
+
+#: inc/analytics-conditions.php
+msgid "Only this branch replaces all group filters with this group and its subgroups. The supplier, period, warehouses and other filters stay the same."
+msgstr "«Только эта ветка» заменяет все условия по группам выбранной группой и её подгруппами. Поставщик, период, склады и другие условия сохраняются."
+
+#: inc/monthly-investment.php inc/monthly-investment-export.php
+msgid "Scenario group filters are off for this report."
+msgstr "В этом отчёте условия сценария по группам отключены."
+
+#: inc/monthly-investment.php
+msgid "Invalid catalogue selection."
+msgstr "Некорректный режим выбора групп каталога."
+
+#: inc/monthly-investment.php
+#, php-format
+msgid "Active scenario group filters (%d)"
+msgstr "Действующие условия сценария по группам (%d)"
+
+#: inc/monthly-investment.php
+msgid "Restore scenario groups"
+msgstr "Восстановить группы сценария"
+
+#: inc/monthly-investment.php
+msgid "Filters changed. Show the report again before exporting."
+msgstr "Условия изменены. Перед экспортом нажмите «Показать отчёт»."

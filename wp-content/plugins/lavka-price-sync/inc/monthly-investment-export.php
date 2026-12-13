@@ -63,6 +63,9 @@ function lps_investment_workbook(array $report) {
         if ($id !== 'network') $parameters[] = [__('Folio warehouses', 'lavka-price-sync'), $warehouse . ' (#' . $id . ')'];
     }
     if (!empty($report['scenario_name'])) $parameters[] = [__('Analytics scenario', 'lavka-price-sync'), $report['scenario_name']];
+    if (($report['catalogue_scope'] ?? '') === 'custom') {
+        $parameters[] = [__('Group or subgroup', 'lavka-price-sync'), __('Scenario group filters are off for this report.', 'lavka-price-sync')];
+    }
     foreach ($report['group_labels'] ?? [] as [$mode, $caption]) {
         $parameters[] = [$mode === 'EXCLUDE' ? __('Excluded condition', 'lavka-price-sync') : __('Included condition', 'lavka-price-sync'), $caption];
     }

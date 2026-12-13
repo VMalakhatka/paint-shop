@@ -23,6 +23,10 @@ function lps_analytics_conditions_enqueue(): void {
     $messages = [
         'title' => __('Selected conditions', 'lavka-price-sync'), 'empty' => __('No conditions added.', 'lavka-price-sync'),
         'tree' => __('Product group tree', 'lavka-price-sync'), 'search' => __('Find a group or subgroup', 'lavka-price-sync'),
+        'noExtraBranches' => __('No additional branches selected.', 'lavka-price-sync'),
+        'only' => __('Only this branch', 'lavka-price-sync'),
+        'resetGroups' => __('Clear group filters', 'lavka-price-sync'),
+        'groupHelp' => __('Only this branch replaces all group filters with this group and its subgroups. The supplier, period, warehouses and other filters stay the same.', 'lavka-price-sync'),
         'include' => __('Include branch', 'lavka-price-sync'), 'exclude' => __('Exclude branch', 'lavka-price-sync'),
         'included' => __('Included condition', 'lavka-price-sync'), 'excluded' => __('Excluded condition', 'lavka-price-sync'),
         'add' => __('Add condition', 'lavka-price-sync'), 'edit' => __('Edit condition', 'lavka-price-sync'), 'remove' => __('Remove condition', 'lavka-price-sync'),

@@ -4,14 +4,27 @@
     if (!form) return;
     const tree = form.querySelector('#lps-investment-tree');
     const field = form.elements.branches;
-    const editor = window.LPS_CONDITIONS(form, 'lps-investment', {}, tree);
-    if (tree.dataset.title) tree.querySelector('h2').textContent = tree.dataset.title;
+    const scope = form.elements.catalogueScope;
+    const editor = window.LPS_CONDITIONS(form, 'lps-investment', {}, tree, restore => {
+        if (!scope) return;
+        scope.value = restore ? 'scenario' : 'custom';
+        form.querySelector('#lps-investment-saved-groups').hidden = !restore;
+        form.querySelector('#lps-investment-custom-groups').hidden = restore;
+    });
+    form.querySelector('#lps-investment-restore')?.addEventListener('click', () => editor.restoreGroups());
     editor.refresh({features: {groupHierarchy: {supported: true, version: 1, paths: JSON.parse(tree.dataset.paths)}}});
     editor.apply({groupBranches: JSON.parse(field.value)}, {});
     function sync() {
         field.value = JSON.stringify(editor.read('product').groupBranches || []);
     }
-    tree.addEventListener('change', sync);
+    // A search in the tree does not change the report until a branch is chosen.
+    form.addEventListener('change', event => {
+        if (event.target.matches('.lps-tree-search')) return;
+        sync();
+        const result = document.getElementById('lps-investment-result');
+        if (result) result.hidden = true;
+        form.querySelector('#lps-investment-changed').hidden = false;
+    });
     (form.elements.supplierChoice || form.elements.supplier).addEventListener('change', () => form.requestSubmit());
     form.addEventListener('submit', () => {
         sync();

@@ -7213,3 +7213,40 @@ msgstr ""
 #: inc/purchase-planning.php
 msgid "Choose whether to count one-off sales in this forecast. The scenario limits the adjustment for days out of stock. Returns are shown separately. This preview creates no documents, orders or reservations."
 msgstr ""
+
+#: inc/analytics-conditions.php
+msgid "Only this branch"
+msgstr ""
+
+#: inc/analytics-conditions.php
+msgid "Clear group filters"
+msgstr ""
+
+#: inc/analytics-conditions.php
+msgid "No additional branches selected."
+msgstr ""
+
+#: inc/analytics-conditions.php
+msgid "Only this branch replaces all group filters with this group and its subgroups. The supplier, period, warehouses and other filters stay the same."
+msgstr ""
+
+#: inc/monthly-investment.php inc/monthly-investment-export.php
+msgid "Scenario group filters are off for this report."
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Invalid catalogue selection."
+msgstr ""
+
+#: inc/monthly-investment.php
+#, php-format
+msgid "Active scenario group filters (%d)"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Restore scenario groups"
+msgstr ""
+
+#: inc/monthly-investment.php
+msgid "Filters changed. Show the report again before exporting."
+msgstr ""

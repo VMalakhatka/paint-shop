@@ -7416,3 +7416,40 @@ msgstr "Виберіть, чи враховувати разові продаж�
 #: inc/purchase-planning.php
 msgid "Choose whether to count one-off sales in this forecast. The scenario limits the adjustment for days out of stock. Returns are shown separately. This preview creates no documents, orders or reservations."
 msgstr "Виберіть, чи враховувати разові продажі у прогнозі. Сценарій обмежує поправку за дні відсутності товару. Повернення показано окремо. Попередній розрахунок не створює документів, замовлень чи резервів."
+
+#: inc/analytics-conditions.php
+msgid "Only this branch"
+msgstr "Лише ця гілка"
+
+#: inc/analytics-conditions.php
+msgid "Clear group filters"
+msgstr "Скинути групи"
+
+#: inc/analytics-conditions.php
+msgid "No additional branches selected."
+msgstr "Додаткових гілок не вибрано."
+
+#: inc/analytics-conditions.php
+msgid "Only this branch replaces all group filters with this group and its subgroups. The supplier, period, warehouses and other filters stay the same."
+msgstr "«Лише ця гілка» замінює всі умови за групами на вибрану групу та її підгрупи. Постачальник, період, склади й інші умови залишаються без змін."
+
+#: inc/monthly-investment.php inc/monthly-investment-export.php
+msgid "Scenario group filters are off for this report."
+msgstr "Для цього звіту умови сценарію за групами вимкнено."
+
+#: inc/monthly-investment.php
+msgid "Invalid catalogue selection."
+msgstr "Некоректний режим вибору груп каталогу."
+
+#: inc/monthly-investment.php
+#, php-format
+msgid "Active scenario group filters (%d)"
+msgstr "Чинні умови сценарію за групами (%d)"
+
+#: inc/monthly-investment.php
+msgid "Restore scenario groups"
+msgstr "Відновити групи сценарію"
+
+#: inc/monthly-investment.php
+msgid "Filters changed. Show the report again before exporting."
+msgstr "Умови змінено. Перед експортом натисніть «Показати звіт»."

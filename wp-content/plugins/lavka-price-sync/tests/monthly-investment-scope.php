@@ -1,6 +1,7 @@
 <?php
 if (PHP_SAPI !== 'cli') exit;
 define('ABSPATH', __DIR__);
+function __($s, $domain = '') { return $s; }
 require __DIR__ . '/../inc/monthly-investment.php';
 
 // Overlapping includes select a SKU once. Excluding a subgroup preserves its namesake on another branch.
@@ -45,6 +46,22 @@ foreach (['Kreul'=>'2','Pebeo'=>'3'] as $supplier => $expected) {
     $query->execute([...$args, $supplier]);
     if ($query->fetchAll(PDO::FETCH_COLUMN) !== [$expected]) throw new RuntimeException('Lost a saved exclusion after changing supplier');
 }
+// The custom run can explicitly select a branch excluded in the template. Supplier still applies.
+$profile = $filters + ['currentSuppliers'=>['mode'=>'INCLUDE','values'=>['Kreul']]];
+foreach (['scenario'=>[], 'custom'=>['4']] as $mode=>$expected) {
+    [$original,$active] = lps_investment_catalogue_scope($profile, $mode);
+    if ($original !== $filters || $active !== ($mode === 'custom' ? [] : $filters)) throw new RuntimeException('Scope changed template');
+    $args = [];
+    $sql = lps_investment_scenario_groups($active, $args);
+    $sql .= lps_investment_branch_filter([['mode'=>'INCLUDE','path'=>['Я_НЕИСП']]], ['c.group_level_1_code','c.group_level_2_code'], $args);
+    $query = $db->prepare('SELECT sku FROM scenario_cards c WHERE 1=1' . str_replace('%s','?',$sql) . ' AND current_supplier=?');
+    $query->execute([...$args, 'Pebeo']);
+    if ($query->fetchAll(PDO::FETCH_COLUMN) !== $expected) throw new RuntimeException('Incorrect catalogue override');
+}
+try {
+    lps_investment_catalogue_scope($profile, 'unknown');
+    throw new RuntimeException('Unknown group mode accepted');
+} catch (InvalidArgumentException $expected) {}
 $row = ['closing' => 80.0,'invested' => 50.0,'turnover' => 15.0,'profit' => 5.0];
 $data = ['coverage' => [9 => ['2026-10-01','2026-12-01'], 10 => ['2026-11-01','2026-12-01']],
     'amounts' => ['2026-11-01' => [9 => $row, 7 => $row]]];
