@@ -982,7 +982,23 @@ Production deploy/приёмка этой версии ещё не выполн�
 новой активации, миграции или обновления темы не требуется. Откат — вернуть
 изменения 1.9.1 в enqueue, файл category-entry.js и связанный текст справки.
 
-## Checkout comfort (2026-10-23; 1.9.2)
+## Checkout comfort (1.9.6)
+
+Verified 2026-12-13 with WooCommerce 11.3.2 and local checkout assets. During
+`update_order_review`, the classic form prevents submission, shows the updating
+label and reports blocked button hits to the optional diagnostics module.
+The shipping radio regains focus without scrolling only if focus was lost during
+fragment replacement. Woo validation messages keep their own focus and scroll.
+On a transport error the retry button requests a new total only. A successful
+response never replays the original tap. The privacy text filter matches only
+the saved English Woo checkout default and keeps its policy link placeholder.
+No database migration or Woo core edits are required.
+
+Run `php tests/checkout-privacy.php` and `node tests/checkout-review.cjs` from
+this directory. For isolated worktrees set `WP_JQUERY` to WordPress's jquery.js
+and `PLAYWRIGHT_MODULE` to the installed Playwright module. Recheck the
+`update_checkout` target and overlay on Woo upgrades. To roll back, restore
+the previous plugin assets and PHP together, then invalidate asset caches.
 
 `inc/checkout-comfort.php` presents native Woo login and an explanation of the
 existing automatic email account workflow before classic checkout. Current

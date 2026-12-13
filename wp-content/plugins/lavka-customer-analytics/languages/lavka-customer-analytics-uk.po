@@ -350,3 +350,9 @@ msgstr "Діагностика магазину"
 
 msgid "With device data"
 msgstr "З відомим пристроєм"
+
+msgid "Order button pressed while updating the total"
+msgstr "Натискання кнопки замовлення під час перерахунку суми"
+
+msgid "This includes attempts to press the order button while the total is updating. No tap coordinates are recorded."
+msgstr "Серед цих подій є натискання кнопки замовлення під час перерахунку суми. Координати натискань не записуються."

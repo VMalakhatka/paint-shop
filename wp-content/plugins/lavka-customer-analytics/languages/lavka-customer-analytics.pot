@@ -351,3 +351,9 @@ msgstr ""
 
 msgid "With device data"
 msgstr ""
+
+msgid "Order button pressed while updating the total"
+msgstr ""
+
+msgid "This includes attempts to press the order button while the total is updating. No tap coordinates are recorded."
+msgstr ""

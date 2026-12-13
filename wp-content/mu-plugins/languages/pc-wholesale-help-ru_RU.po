@@ -1436,3 +1436,6 @@ msgstr "Для отделения или почтомата Новой почт�
 
 msgid "Open Point restrictions and hours below the selected address to see weight, dimensions, declared value and the weekly schedule. Check any missing or zero limit with the manager. Only available points can be selected."
 msgstr "Под выбранным адресом раскройте «Ограничения и график точки», чтобы посмотреть вес, габариты, объявленную стоимость и расписание. Отсутствующие или нулевые лимиты уточните у менеджера. Выбрать можно только доступный пункт."
+
+msgid "After changing delivery, wait until “Updating total…” disappears. Check the total and press the order button once. If the update fails, select “Update total” to recalculate without placing an order."
+msgstr "После смены доставки дождитесь, пока исчезнет надпись «Обновляем сумму…». Проверьте сумму и нажмите кнопку заказа один раз. Если произошла ошибка, нажмите «Обновить сумму». Это повторит расчёт без оформления заказа."

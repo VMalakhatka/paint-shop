@@ -185,6 +185,7 @@
         if ($) {
             $(document).on('ajaxSend.lcaUX', ajaxStart).on('ajaxComplete.lcaUX', ajaxEnd);
             $(document.body).on('psu_terms_blocked.lcaUX checkout_error.lcaUX', function () { responded('checkout'); })
+                .on('psu_review_blocked.lcaUX', function () { if (page === 'checkout') once('blocked_checkout'); })
                 .on('added_to_cart.lcaUX', function () { responded('add'); });
         }
         return {event:event, stop:function () {

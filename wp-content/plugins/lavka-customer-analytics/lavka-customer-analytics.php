@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.4.0
+ * Version: 0.4.1
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.4.0';
+    const VERSION = '0.4.1';
     const QUEUE = 'lca_event_queue';
 
     public static function settings(): array {
@@ -303,7 +303,8 @@ final class Lavka_Customer_Analytics {
         if (is_admin() || !is_page() || !in_the_loop() || !is_main_query() || !self::enabled()
             || get_the_ID() !== self::settings()['notice_page_id']) return $html;
         return $html . '<h2>' . esc_html__('Store diagnostics', 'lavka-customer-analytics') . '</h2><p>'
-            . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics') . '</p><p>'
+            . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
+            . ' ' . esc_html__('This includes attempts to press the order button while the total is updating. No tap coordinates are recorded.', 'lavka-customer-analytics') . '</p><p>'
             . esc_html__('For these measurements the browser stores step times in this tab for up to 30 minutes of use. GA4 receives only time ranges and predefined event types. Some clicks may be counted as having no visible response. The store saves a category with new orders. Use Analytics preferences to withdraw consent.', 'lavka-customer-analytics') . '</p>';
     }
 
@@ -312,7 +313,8 @@ final class Lavka_Customer_Analytics {
         echo '<section class="pc-help-section" id="analytics-preferences"><h2>' . esc_html__('Analytics preferences', 'lavka-customer-analytics') . '</h2><p>';
         echo esc_html__('When analytics is enabled, choose Allow analytics or Refuse analytics on the storefront. Refusal does not change prices, the cart or ordering access.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories.', 'lavka-customer-analytics');
-        echo '</p><p>' . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics');
+        echo '</p><p>' . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
+            . ' ' . esc_html__('This includes attempts to press the order button while the total is updating. No tap coordinates are recorded.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('Use Analytics preferences on the storefront to change your choice. The customer account, balances, documents and payment forms are excluded from this analytics module.', 'lavka-customer-analytics') . '</p></section>';
     }
 }

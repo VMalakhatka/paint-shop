@@ -10,7 +10,7 @@ final class Lavka_Checkout_Report {
     const TIMERS = ['load','cart','review','item_add','add_checkout','checkout_done'];
     const SIGNALS = ['js_item','js_catalog','js_cart','js_checkout','js_other','cart_failed','review_failed',
         'empty_filtered','empty_plain','search_recovered','repeat_add','repeat_checkout','repeat_search',
-        'quiet_add','quiet_checkout','quiet_search'];
+        'quiet_add','quiet_checkout','quiet_search','blocked_checkout'];
     const STEPS = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'];
     const ISSUES = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
 
@@ -50,7 +50,7 @@ final class Lavka_Checkout_Report {
         $stream = (string) ($config['stream_id'] ?? $config['view_id'] ?? '');
         $out = ['funnel'=>null, 'events'=>null, 'limited'=>false];
         if (!ctype_digit($property) || !ctype_digit($stream) || !class_exists('RankMath\\Google\\Api')) return $out;
-        $key = 'lca_funnel_v3_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
+        $key = 'lca_funnel_v4_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
         $cached = get_transient($key);
         if (is_array($cached)) return $cached;
         $api = \RankMath\Google\Api::get();

@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.4.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.4.1. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -80,6 +80,11 @@ At-most-once server hand-off can lose events on connection failure or parallel r
 not an accounting ledger. GA4 events may also be lost to blockers or rejected consent.
 
 ## Category filters and consented diagnostics (0.4.0)
+
+In 0.4.1 the storefront also listens for Paint Shop UX 1.9.6's
+`psu_review_blocked`. The report counts `ux_blocked_checkout` once per checkout
+page under the existing diagnostics grant. The signal has no pointer or form
+payload. See [the report guide](../../../docs/CUSTOMER_ANALYTICS.md).
 
 The WooCommerce report filters both GA4 API calls by the registered event segment
 and splits only the order snapshots that have consent. The cache key includes

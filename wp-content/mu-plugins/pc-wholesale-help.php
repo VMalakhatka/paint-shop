@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.1
+ * Version: 1.2.2
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 const PC_WHOLESALE_HELP_ENDPOINT = 'yak-zamovyty';
-const PC_WHOLESALE_HELP_VERSION = '1.2.1';
+const PC_WHOLESALE_HELP_VERSION = '1.2.2';
 
 /**
  * One allow-list shared by the quick-order page and the customer guide.
@@ -530,6 +530,7 @@ function pc_wholesale_help_render_endpoint(): void {
                 <?php pc_wholesale_help_step('5', __('Confirm once', 'pc-wholesale-help'), __('Wait for Folio processing to finish; do not submit a duplicate order.', 'pc-wholesale-help')); ?>
             </ol>
             <p><?php esc_html_e('For a Nova Poshta branch or locker, select the city and point. For a courier, enter the street and building. Agree to the store terms, then select Continue to card payment to pay by card.', 'pc-wholesale-help'); ?></p>
+            <p><?php esc_html_e('After changing delivery, wait until “Updating total…” disappears. Check the total and press the order button once. If the update fails, select “Update total” to recalculate without placing an order.', 'pc-wholesale-help'); ?></p>
             <p id="checkout-cod"><?php esc_html_e('For an eligible single Nova Poshta parcel, choose Payment on receipt after entering the delivery destination. Your choice is saved in the order for the manager; it does not confirm payment or create a TTN. The manager confirms the collection amount before shipment. This option is unavailable for store pickup, customer-provided TTNs and multiple parcels. Delivery and money-transfer fees follow the agreed delivery terms.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('After WayForPay, the website shows payment confirmation or a waiting message. If money was charged but confirmation is pending, refresh the page later and check My orders. Do not pay again; contact the manager if the status does not update.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('If WayForPay is temporarily unavailable, the site explains the problem and stops automatic redirects to payment. Choose another available method or contact the manager. An existing order is saved. If money was charged, do not pay again; ask the manager to check the payment. Refresh checkout after the service recovers.', 'pc-wholesale-help'); ?></p>

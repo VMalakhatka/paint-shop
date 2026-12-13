@@ -12,3 +12,26 @@ form.checkout .psu-pickup-address { display:none !important; }
 
 #psu-terms-error { margin: .4em 0; color: #962921; font-weight: 600; }
 #psu-terms-error[hidden] { display: none; }
+form.checkout .woocommerce-terms-and-conditions-wrapper label:has(#terms) {
+    display: block; position: relative; min-height: 44px;
+    padding: 8px 0 8px 36px; box-sizing: border-box; cursor: pointer;
+}
+form.checkout input#terms {
+    position: absolute; top: 8px; left: 0; width: 24px; height: 24px; margin: 0;
+    accent-color: #783e2d; cursor: pointer;
+}
+form.checkout input#terms:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+html.psu-review-pending { overflow-anchor: none; }
+form.checkout #place_order[aria-busy="true"] {
+    cursor: wait; background: #482971; color: white; opacity: 1;
+    box-sizing: border-box; max-width: 100%;
+}
+form.checkout .woocommerce-checkout-payment:has(#place_order[aria-busy="true"]) > .blockOverlay {
+    opacity: .18 !important; cursor: wait !important;
+}
+.psu-review-error { padding: 12px; color: #962921; background: #fff6f3; }
+.psu-review-error button {
+    display: block; min-height: 44px; margin-top: 8px; padding: 8px 16px;
+    border: 0; border-radius: 6px; background: #783e2d; color: white; cursor: pointer;
+}
+form.checkout:has(.psu-review-error) #place_order { opacity: .45; cursor: not-allowed; }

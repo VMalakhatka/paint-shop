@@ -1,6 +1,112 @@
 (function ($) {
     'use strict';
+    function watchReview(form, labels) {
+        let nextFocus = null, pending = null, failure = null;
+        const $body = $(document.body);
+        // Woo carries current_target through the debounce solely to focus the new
+        // shipping radio. Keep keyboard focus, but never scroll back from payment.
+        $body.on('update_checkout.psuComfort', function (_, args) {
+            const target = args?.current_target;
+            nextFocus = null;
+            if (!target?.id?.includes('shipping_method') || !form.contains(target)) return;
+            nextFocus = document.activeElement === target ? target.id : null;
+            args.current_target = null;
+        });
+        $body.on('updated_checkout.psuComfort', function (_, data) {
+            if (!pending?.focus || !data || (data.has_errors ?? data.result === 'failure')) return;
+            const input = document.getElementById(pending.focus);
+            if (input && form.contains(input) && document.activeElement === document.body) {
+                input.focus({preventScroll: true});
+            }
+        });
+
+        function busy(button) {
+            if (!button) return () => {};
+            const content = [...button.childNodes];
+            const previous = ['aria-disabled', 'aria-busy'].map(key => [key, button.getAttribute(key)]);
+            const minWidth = button.style.minWidth;
+            if (button.offsetWidth) button.style.minWidth = button.offsetWidth + 'px';
+            const message = document.createTextNode(labels.updating);
+            button.replaceChildren(message);
+            button.setAttribute('aria-disabled', 'true');
+            button.setAttribute('aria-busy', 'true');
+            return () => {
+                // Payment fragments and gateway labels may already have changed.
+                if (!button.isConnected) return;
+                if (button.firstChild === message) button.replaceChildren(...content);
+                button.style.minWidth = minWidth;
+                previous.forEach(([key, value]) => {
+                    if (value === null) button.removeAttribute(key);
+                    else button.setAttribute(key, value);
+                });
+            };
+        }
+        function showRetry() {
+            const payment = form.querySelector('.woocommerce-checkout-payment');
+            if (!payment || failure) return;
+            failure = document.createElement('div');
+            failure.className = 'psu-review-error';
+            failure.setAttribute('role', 'alert');
+            failure.textContent = labels.failed;
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.textContent = labels.retry;
+            retry.addEventListener('click', () => $body.trigger('update_checkout'));
+            failure.append(retry);
+            payment.after(failure);
+        }
+        $(document).on('ajaxSend.psuComfort', function (_, xhr, settings) {
+            if (!/[?&]wc-ajax=update_order_review(?:&|$)/.test(settings.url)) return;
+            pending?.restore();
+            failure?.remove();
+            failure = null;
+            // Fragment replacement can move Chrome's scroll anchor independently of focus.
+            document.documentElement.classList.add('psu-review-pending');
+            pending = {xhr, focus: nextFocus, restore: busy(form.querySelector('#place_order'))};
+            nextFocus = null;
+        }).on('ajaxError.psuComfort', function (_, xhr, settings, reason) {
+            if (pending?.xhr === xhr && reason !== 'abort' && xhr.statusText !== 'abort') showRetry();
+        }).on('ajaxComplete.psuComfort', function (_, xhr) {
+            if (pending?.xhr !== xhr) return;
+            pending.restore();
+            pending = null;
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                if (!pending) document.documentElement.classList.remove('psu-review-pending');
+            }));
+        });
+
+        // Woo's overlay receives pointer clicks instead of the button. Hit-test
+        // only while updating. No coordinates or form data leave this handler.
+        window.addEventListener('click', function (event) {
+            if ((!pending && !failure) || event.button !== 0 || !form.contains(event.target)) return;
+            const button = form.querySelector('#place_order');
+            if (!button) return;
+            if (!button.contains(event.target)) {
+                if (!event.target.closest('.woocommerce-checkout-payment .blockOverlay')) return;
+                const rect = button.getBoundingClientRect();
+                if (!rect.width || !rect.height || event.clientX < rect.left || event.clientX > rect.right ||
+                    event.clientY < rect.top || event.clientY > rect.bottom) return;
+            }
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (pending && event.isTrusted) $body.trigger('psu_review_blocked');
+        }, true);
+        // Catch Enter before the document-level order-in-progress notice.
+        window.addEventListener('submit', function (event) {
+            if (event.target !== form || (!pending && !failure)) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
+        $(form).on('checkout_place_order.psuReview', function (event) {
+            if (!pending && !failure) return;
+            event.stopImmediatePropagation();
+            return false;
+        });
+    }
+
     $(function () {
+        const checkout = document.querySelector('form.checkout');
+        if (checkout && window.psuCheckoutReview) watchReview(checkout, window.psuCheckoutReview);
         const selector = ['billing', 'shipping'].flatMap(section =>
             ['address_1', 'address_2', 'city', 'state', 'postcode'].map(field => '#' + section + '_' + field + '_field')
         ).join(',');

@@ -1,6 +1,18 @@
 <?php
 defined('ABSPATH') || exit;
 
+// Woo may have saved the English default as an option, bypassing its translated fallback.
+add_filter('woocommerce_get_privacy_policy_text', static function ($text, $type) {
+    if ($type !== 'checkout' || trim((string) $text) !== 'Your personal data will be used to process your order, support your experience throughout this website, and for other purposes described in our [privacy_policy].') {
+        return $text;
+    }
+    return sprintf(
+        /* translators: %s is the WooCommerce privacy policy link placeholder. */
+        __('Your personal data will be used to process your order, support your experience throughout this website, and for other purposes described in our %s.', 'paint-shop-ux'),
+        '[privacy_policy]'
+    );
+}, 10, 2);
+
 /** Keep classic checkout on the existing, email-based guest account workflow. */
 add_filter('pre_option_woocommerce_enable_checkout_login_reminder', static function ($value) {
     return function_exists('is_checkout') && is_checkout() ? 'yes' : $value;
@@ -66,6 +78,11 @@ add_action('wp_enqueue_scripts', static function (): void {
     $url = plugins_url('assets/', $base . '/paint-shop-ux.php');
     wp_enqueue_style('psu-checkout-comfort', $url . 'checkout-comfort.css', [], (string) filemtime($base . '/assets/checkout-comfort.css'));
     wp_enqueue_script('psu-checkout-comfort', $url . 'checkout-comfort.js', ['jquery', 'wc-checkout', 'wc-address-i18n'], (string) filemtime($base . '/assets/checkout-comfort.js'), true);
+    wp_localize_script('psu-checkout-comfort', 'psuCheckoutReview', [
+        'updating' => __('Updating total…', 'paint-shop-ux'),
+        'failed' => __('Could not update the total. Check your connection and try again.', 'paint-shop-ux'),
+        'retry' => __('Update total', 'paint-shop-ux'),
+    ]);
 });
 
 // Publish the actual rate IDs after each recalculation, rather than guessing by label.

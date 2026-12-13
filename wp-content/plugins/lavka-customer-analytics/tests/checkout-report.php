@@ -69,6 +69,7 @@ $report = [
     ['range'=>$ranges[0], 'events'=>['desktop'=>['view_search_results'=>42,'empty'=>7,'found'=>35,'ux_load_fast'=>8,'ux_load_slow'=>2,'ux_js_catalog'=>1], 'tablet'=>['catalog_filter'=>17], 'mobile'=>['checkout_diag_ready'=>6,'checkout_issue_point'=>3,'checkout_resumed_point'=>2]], 'funnel'=>['mobile'=>['view_item'=>20,'add_to_cart'=>5]]]+$common,
     ['range'=>$ranges[1], 'events'=>null, 'funnel'=>null]+$common,
 ];
+$report[0]['events']['mobile']['ux_blocked_checkout'] = 4;
 ob_start(); include dirname(__DIR__) . '/checkout-report-view.php'; $html = ob_get_clean();
 check(str_contains($html,'3 / 2') && str_contains($html,'5 (25.0%)') && str_contains($html,'3 (75.0%)'), 'Distinct denominators');
 check(str_contains($html,'could not be loaded') && str_contains($html,'—') && !str_contains($html,'<form'), 'Missing data and static snapshot');
@@ -78,5 +79,6 @@ check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===10, 'Cov
 check($activity['Search result views'] === [42,0,0,'—','—','—'] && $activity['Filtered or sorted catalog views'][2] === 17, 'Devices, zero and unavailable GA4');
 check(array_keys($signalLabels)===Lavka_Checkout_Report::SIGNALS && array_keys($timerLabels)===Lavka_Checkout_Report::TIMERS,'All metrics rendered');
 check(str_contains($html,'7 / 42 (16.7%)') && str_contains($html,'8 / 0 / 2'), 'Search coverage and timing histogram');
-check($signals['JS errors in catalog or search'] === [1,'—','—','—','—','—'], 'No inferred zero before rollout');
+check($signals['JS errors in catalog or search'] === [1,0,'—','—','—','—'], 'No inferred zero without device diagnostics');
+check($signals['Order button pressed while updating the total'] === [0,4,'—','—','—','—'], 'Blocked checkout separated by device');
 echo "Checkout report assertions passed\n";

@@ -33,6 +33,7 @@ $signalLabels = [
     'quiet_add'=>__('No response observed after add click', 'lavka-customer-analytics'),
     'quiet_checkout'=>__('No response observed after submit click', 'lavka-customer-analytics'),
     'quiet_search'=>__('No response observed after search click', 'lavka-customer-analytics'),
+    'blocked_checkout'=>__('Order button pressed while updating the total', 'lavka-customer-analytics'),
 ];
 $timerLabels = [
     'load'=>__('Page load · <2 / 2–<4 / ≥4 s', 'lavka-customer-analytics'),

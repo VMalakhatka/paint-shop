@@ -439,3 +439,16 @@ msgstr ""
 
 msgid "To continue, agree to the store terms."
 msgstr ""
+
+#, php-format
+msgid "Your personal data will be used to process your order, support your experience throughout this website, and for other purposes described in our %s."
+msgstr ""
+
+msgid "Updating total…"
+msgstr ""
+
+msgid "Could not update the total. Check your connection and try again."
+msgstr ""
+
+msgid "Update total"
+msgstr ""

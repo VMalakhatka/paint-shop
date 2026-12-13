@@ -1408,3 +1408,6 @@ msgstr ""
 
 msgid "Open Point restrictions and hours below the selected address to see weight, dimensions, declared value and the weekly schedule. Check any missing or zero limit with the manager. Only available points can be selected."
 msgstr ""
+
+msgid "After changing delivery, wait until “Updating total…” disappears. Check the total and press the order button once. If the update fails, select “Update total” to recalculate without placing an order."
+msgstr ""
