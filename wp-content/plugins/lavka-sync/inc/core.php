@@ -89,6 +89,8 @@ function lavka_sync_run_dbdelta(){
     duration_ms INT NOT NULL DEFAULT 0,
     status VARCHAR(32) NOT NULL DEFAULT 'OK',
     message TEXT NULL,
+    errors LONGTEXT NULL,
+    user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     KEY action (action),
     KEY ts (ts),
@@ -152,6 +154,8 @@ register_activation_hook(dirname(__DIR__) . '/lavka-sync.php', function () {
         duration_ms INT NOT NULL DEFAULT 0,
         status VARCHAR(20) NOT NULL DEFAULT 'OK',
         message TEXT NULL,
+        errors LONGTEXT NULL,
+        user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
         PRIMARY KEY (id),
         KEY ts (ts),
         KEY action (action)

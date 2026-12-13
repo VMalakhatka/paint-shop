@@ -1,12 +1,18 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
+// Freeze and request the same identities. Do not lose the literal SKU "0".
+function lavka_stock_query_skus(array $skus): array {
+    return array_values(array_unique(array_filter(array_map('trim', $skus),
+        static fn($sku) => $sku !== '')));
+}
+
 /**
  * Читает мэппинг из WP-опции и формирует payload для Java:
  *   { skus: [...], locations: [{id: <term_id>, codes: [..]}, ...] }
  * Затем POST к /admin/stock/stock/query и применение ответа к Woo.
  */
-function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_Full_Stock_Trace $trace = null): array {
+function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_Full_Stock_Trace $trace = null, ?callable $guard = null): array {
     $o = lavka_sync_get_options();
 
      static $cache_logged = false;
@@ -18,10 +24,7 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
     }
 
     // 1) Нормализуем SKU
-    $skus = array_values(array_filter(array_unique(array_map(function($s){
-        $s = trim((string)$s);
-        return $s !== '' ? $s : null;
-    }, $skus))));
+    $skus = lavka_stock_query_skus($skus);
 
     if (!$skus) {
         return ['ok'=>false, 'error'=>'Empty SKUs list', 'diagnostic'=>'EMPTY_SKUS'];
@@ -98,14 +101,31 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
         return ['ok'=>false, 'error'=>"Java status $code", 'body'=>$body, 'diagnostic'=>'JAVA_HTTP_' . (int)$code];
     }
 
-    // 5) Применяем к Woo
-    if ($trace) $trace->stage('APPLY_WOO_STOCK');
     $items = (array)($body['items'] ?? []);
+    // The full-stock query returns one item per requested SKU in order, even for zero stock.
+    // Validate the entire page before any update: a missing line is not a zero quantity.
+    if ($trace) {
+        if (array_column($items, 'sku') !== $skus || count($items) !== count($skus)) {
+            return ['ok' => false, 'diagnostic' => 'INCOMPLETE_SKU_RESPONSE'];
+        }
+        $ids = array_column($locations, 'id');
+        foreach ($items as $item) {
+            $lines = $item['lines'] ?? null;
+            if (!is_array($lines) || count($lines) !== count($ids) || array_column($lines, 'id') !== $ids) {
+                return ['ok' => false, 'diagnostic' => 'INCOMPLETE_LOCATION_RESPONSE'];
+            }
+            foreach ($lines as $line) {
+                if (!is_numeric($line['qty'] ?? null)) return ['ok' => false, 'diagnostic' => 'INVALID_QTY'];
+            }
+        }
+        $trace->stage('APPLY_WOO_STOCK');
+    }
 
     $results = [];
     $notFound = 0;
 
-   foreach ($items as $it) {
+    $nextGuard = 0;
+    foreach ($items as $it) {
         $sku   = (string)($it['sku'] ?? '');
         $lines = [];
 
@@ -116,7 +136,11 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
             ];
         }
 
-        if ($sku && $lines) {
+        if ($sku !== '' && $lines) {
+            if ($guard && time() >= $nextGuard) {
+                if (!$guard()) throw new RuntimeException('STOCK_LEASE_LOST');
+                $nextGuard = time() + 1;
+            }
 
             if ($trace) $trace->applying($sku);
             $res = lavka_write_stock_for_sku(
@@ -125,6 +149,9 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
                 $flags
             );
             if ($trace) $trace->applying('');
+            if ($trace && in_array(false, array_column($res['lines'] ?? [], 'ok'), true)) {
+                return ['ok' => false, 'diagnostic' => 'WOO_STOCK_LINE_FAILED'];
+            }
 
             $results[] = $res;
 

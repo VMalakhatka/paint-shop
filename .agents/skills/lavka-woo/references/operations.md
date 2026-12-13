@@ -1,5 +1,11 @@
 # Операции и регламенты
 
+Scheduled full stock (`lavka-sync` 0.2.2, 2026-12-13): `inc/full-stock-job.php`
+resumes through `lavka_full_stock_continue` with the shared lease and a fresh Java
+quantity query for a frozen SKU page. Never reconstruct a cursor from log counts
+or reuse the product-catalog job. See “Автоматическое продолжение полного обмена
+остатков” in `docs/OPERATIONS_RUNBOOK.md` and `tests/full-stock-recovery-wp.php`.
+
 `lavka-price-sync/inc/sync.php`: an absent or nonnumeric Folio value must not
 overwrite retail or role metadata. An explicit zero is a price. Release order
 and verification: `docs/OPERATIONS_RUNBOOK.md`, “Ноль и отсутствие цены ФОЛИО”.

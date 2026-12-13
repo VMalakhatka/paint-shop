@@ -1,7 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 
-/** One journal row per attempt; progress is evidence, never a lock or a resume cursor. */
+/** Resume the same journal row between slices. The log is never the resume cursor. */
 final class Lavka_Full_Stock_Trace {
     private $id = 0;
     private $closed = false;
@@ -16,10 +16,28 @@ final class Lavka_Full_Stock_Trace {
     private $failed = 0;
     private $first_failure = '';
 
-    public function __construct() {
-        $this->start = microtime(true);
+    private $job = '';
+
+    public function __construct(array $state = []) {
+        $this->start = $state['started'] ?? microtime(true);
+        $this->job = $state['id'] ?? '';
+        $this->completed = $state['completed'] ?? 0;
+        $this->failed = $state['failed'] ?? 0;
+        $this->first_failure = $state['first_failure'] ?? '';
+        $this->processed = $state['processed'] ?? 0;
+        $this->missing = $state['missing'] ?? 0;
+        $this->page = $this->completed + $this->failed;
+        $this->pages = $state['pages'] ?? 0;
+        // Keep a previous fatal/exception row intact for diagnosis.
+        $this->id = empty($state['attempts']) ? ($state['log_id'] ?? 0) : 0;
         try {
-            $this->id = lavka_log_write(['action' => 'auto_pull_all', 'status' => 'CHECKPOINT',
+            if (!empty($state['attempts']) && !empty($state['log_id'])) {
+                // A hard kill can bypass shutdown. Keep the last observed stage, never invent a PHP cause.
+                global $wpdb;
+                $wpdb->update($wpdb->prefix . 'lavka_sync_logs', ['status' => 'INTERRUPTED'],
+                    ['id' => $state['log_id'], 'action' => 'auto_pull_all', 'status' => 'CHECKPOINT']);
+            }
+            if (!$this->id) $this->id = lavka_log_write(['action' => 'auto_pull_all', 'status' => 'CHECKPOINT',
                 'message' => $this->summary(), 'user_id' => 0]);
         } catch (Throwable $e) {
             error_log('lavka-sync: stock checkpoint insert unavailable');
@@ -27,10 +45,20 @@ final class Lavka_Full_Stock_Trace {
         register_shutdown_function([$this, 'shutdown']);
     }
 
+    public function logId(): int {
+        return (int)$this->id;
+    }
+
+    public function pause(): void {
+        $this->stage('WAITING_CONTINUATION');
+        $this->closed = true;
+    }
+
     private function summary(): string {
         $sku = wp_html_excerpt(preg_replace('/[\p{C}\p{Zl}\p{Zp}]/u', '?', $this->sku) ?? '', 191);
         return sprintf('stage=%s page=%d/%d confirmedPages=%d confirmedItems=%d failedPages=%d',
             $this->stage, $this->page, $this->pages, $this->completed, $this->processed, $this->failed)
+            . ($this->job === '' ? '' : ' job=' . $this->job)
             . ($sku === '' ? '' : ' currentSku=' . $sku)
             . ($this->first_failure === '' ? '' : ' firstFailure=' . $this->first_failure);
     }
