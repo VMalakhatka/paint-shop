@@ -1,9 +1,27 @@
 # Paint Nova Poshta Multishipping
 
+## Customer shipments by Folio account (0.13.0)
+
+The manager can start from a mapped customer or the courier queue. See the
+[operator guide](../../../docs/MANAGER_CUSTOMER_GUIDE_UK.md#np-courier).
+Administrator setup explicitly installs schema v3. It retains v1/v2 data and
+adds InnoDB table pnpm_courier_account_documents linking active ACCOUNT IDs to
+shipment and customer IDs. This reservation is independent of EXPENSE IDs.
+Customer shipments use source folio_account and order_id 0. Only complete
+invoices for one physical location and one linked partner are supported.
+Registry and courier write controls still apply. No COD or automatic pickup.
+
+Preferred destinations are opt-in private user meta under
+_pnpm_folio_destinations_ followed by the SHA-256 of the current partner code.
+Only managers with both shipment and Woo management capabilities may manage
+them. A mapping change hides the old book. Back up these keys with user data.
+Removing an entry does not change any shipment snapshot. Local JSON exports
+contain personal data and no tokens. Never commit them.
+
 ## Cabinet TTNs and internal store transfers (0.12.0)
 
 In WooCommerce → Nova Poshta courier queue, an administrator installs or upgrades
-courier storage to v2. This adds the InnoDB invoice reservation table
+courier storage to v2 or later. This adds the InnoDB invoice reservation table
 `pnpm_courier_transfer_documents`. The existing shipment registry must be
 initialized for transfers. Existing courier activation and write gates still
 apply. The upgrade keeps earlier pickups and enrollment.

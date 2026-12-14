@@ -1,5 +1,26 @@
 # Нова пошта: перевірка контракту створення, друку та трекінгу
 
+## Клієнтські відправлення за рахунками ФОЛІО — 0.13.0
+
+Перевірено локально 14.12.2026 з перехопленим транспортом. Реальних записів НП
+не було. Для вулиці використано приклад [Address.getStreet і Address.save](https://essuir.sumdu.edu.ua/bitstream/123456789/85084/1/Lebedeva_Bachelor_thesis.pdf#page=51).
+Офіційна довідка developers.novaposhta.ua під час перевірки була за Cloudflare.
+Перед першою адресною відправкою перевірте їх на чинному обліковому записі.
+
+Форма для приватного одержувача шукає населений пункт через searchSettlements,
+відділення через getWarehouses або вулицю через Address.getStreet (CityRef,
+FindByString). Перед записом повторно перевіряє відповідність вибору довіднику,
+пару клієнт/контрагент, активні рахунки, оцінку, відправника й тариф.
+Після явного підтвердження резервує ID рахунків і зберігає контакти через
+CounterpartyGeneral.save. Перечитує контакт з getCounterpartyContactPersons.
+Для адреси передає CounterpartyRef, StreetRef, BuildingNumber, Flat і Note до
+Address.save. Лише отриманий Ref або перевірений Ref відділення стає
+RecipientAddress. InternetDocumentGeneral.save одержує Cost як суму обраних
+рахунків з округленням угору, OptionsSeat за кожною коробкою та PayerType.
+У цьому режимі PaymentMethod дорівнює Cash. Післяплата не передається.
+Адресна передача дає DoorsWarehouse або DoorsDoors. Самостійна передача
+дає WarehouseWarehouse або WarehouseDoors і не бере участі у виклику.
+
 <a id="courier-contract-pending"></a>
 <a id="courier-contract"></a>
 ## Спільний виклик кур’єра й переміщення — 0.12.0

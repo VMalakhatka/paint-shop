@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.12.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.13.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "POT-Creation-Date: 2026-08-24T18:51:18+00:00\n"
 "PO-Revision-Date: 2026-12-12 18:30+0000\n"
@@ -3410,3 +3410,132 @@ msgstr "Звірте маршрут, накладні, оплату та кор�
 #: src/Infrastructure/CabinetDrafts.php
 msgid "Refresh Nova Poshta drafts. The list is incomplete or a selected TTN has changed or is no longer available for pickup."
 msgstr "Оновіть чернетки НП. Список неповний або вибрана ТТН змінилася чи вже недоступна для забору."
+
+msgid "A JSON file contains personal data. Store it privately and check all fields after opening."
+msgstr "Файл JSON містить персональні дані. Зберігайте його в захищеному місці. Після відкриття перевірте всі поля."
+
+msgid "Address book updated."
+msgstr "Адресну книгу оновлено."
+
+msgid "Address comment"
+msgstr "Коментар до адреси"
+
+msgid "An invoice has already been used. Check the registry and shipment history."
+msgstr "Рахунок уже використано. Перевірте реєстр та історію відправлень."
+
+msgid "Apartment or office"
+msgstr "Квартира або офіс"
+
+msgid "Branch"
+msgstr "Відділення"
+
+msgid "Branch number or street name"
+msgstr "Номер відділення або назва вулиці"
+
+msgid "Branch or street"
+msgstr "Відділення або вулиця"
+
+msgid "Check 1–20 unique invoice numbers, customer, dates and dispatch location. Include the suffix if the number is ambiguous."
+msgstr "Перевірте від 1 до 20 різних номерів рахунків, клієнта, дати та місце відправлення. За кількох збігів додайте суфікс номера."
+
+msgid "Check each package line. Enter weight and three dimensions for 1–20 boxes."
+msgstr "Перевірте рядки коробок. Для кожної з 1–20 коробок вкажіть вагу й три розміри."
+
+msgid "Check shipment preview"
+msgstr "Перевірити відправлення"
+
+msgid "Check the preparation file and all selected fields."
+msgstr "Перевірте файл підготовки й усі вибрані поля."
+
+msgid "Check the recipient, city and branch or street, house and office. Select current directory entries."
+msgstr "Перевірте одержувача, місто, відділення або вулицю, будинок і офіс. Виберіть актуальні записи довідника."
+
+msgid "Choose a customer and a directory entry. Check the search text if it is missing."
+msgstr "Виберіть клієнта й запис із довідника. Якщо варіанта немає, уточніть пошук."
+
+msgid "Choose a customer linked to this Folio partner."
+msgstr "Виберіть клієнта, пов’язаного з цим контрагентом ФОЛІО."
+
+msgid "City"
+msgstr "Місто"
+
+msgid "Create customer TTN"
+msgstr "Створити ТТН для клієнта"
+
+msgid "Customer shipment by Folio invoices"
+msgstr "Відправлення клієнту за рахунками ФОЛІО"
+
+msgid "Customer shipments, store transfers and labels (latest 30)"
+msgstr "Відправлення клієнтам, переміщення й етикетки (останні 30)"
+
+msgid "Download preparation"
+msgstr "Завантажити файл підготовки"
+
+msgid "Find branch or street"
+msgstr "Знайти відділення або вулицю"
+
+msgid "Find city"
+msgstr "Знайти місто"
+
+msgid "Find customers"
+msgstr "Знайти клієнтів"
+
+msgid "House"
+msgstr "Будинок"
+
+msgid "I checked the full shipment, declared value and private recipient. Create the recipient, address if needed and one real TTN."
+msgstr "Я перевірив(-ла) повну комплектацію, оголошену вартість та одержувача — фізичну особу. Підтверджую створення одержувача, за потреби адреси й однієї реальної ТТН."
+
+msgid "Invoice numbers separated by commas"
+msgstr "Номери рахунків через кому"
+
+msgid "No COD"
+msgstr "Без післяплати"
+
+msgid "One customer, one dispatch location, up to 20 complete invoices. No Woo order, COD or automatic courier call."
+msgstr "Один клієнт, одне місце відправлення, до 20 повністю зібраних рахунків. Без замовлення Woo, післяплати й автоматичного виклику кур’єра."
+
+msgid "One line per box. Weight in kg, length × width × height in cm."
+msgstr "Один рядок на коробку. Вага в кг, довжина × ширина × висота в см."
+
+msgid "Open a local preparation file"
+msgstr "Відкрити файл підготовки з комп’ютера"
+
+msgid "Packed boxes"
+msgstr "Запаковані коробки"
+
+msgid "Preferred addresses"
+msgstr "Збережені адреси клієнта"
+
+msgid "Remove address"
+msgstr "Видалити адресу"
+
+msgid "Remove an old address before adding another one."
+msgstr "Щоб додати ще одну адресу, видаліть стару."
+
+msgid "Remove this preferred address from this customer?"
+msgstr "Видалити цю адресу зі збережених адрес клієнта?"
+
+msgid "Save preferred address for this customer"
+msgstr "Зберегти адресу для цього клієнта"
+
+msgid "Settlement"
+msgstr "Населений пункт"
+
+msgid "Street address"
+msgstr "Доставка за адресою"
+
+msgid "Update courier storage for customer shipments"
+msgstr "Оновити сховище для відправлень клієнтам"
+
+msgid "Use address"
+msgstr "Використати адресу"
+
+msgid "Verify invoices and full value"
+msgstr "Перевірити рахунки й повну оцінку"
+
+msgid "Customer"
+msgstr "Клієнт"
+
+msgid "Recipient or address verification failed before TTN creation. Check Nova Poshta and shipment history."
+msgstr "Не вдалося перевірити одержувача або адресу. Запит на створення ТТН не надіслано. Перевірте кабінет НП й історію відправлень."

@@ -7,10 +7,16 @@
 #pnpm-office .pnpm-fields :is(input, select) { margin:0; width:100%; min-width:0; max-width:100%; }
 #pnpm-office .pnpm-transfer-box label { flex-basis:110px; }
 #pnpm-office .pnpm-scroll { overflow:auto; max-height:380px; }
+#pnpm-account-fields { min-width:0; }
+#pnpm-account-fields textarea, #pnpm-account-file { width:100%; box-sizing:border-box; max-width:100%; }
+#pnpm-account-fields textarea { display:block; margin-top:6px; font:14px/1.6 monospace; }
+#pnpm-account-invoices:not(:empty) { border-left:4px solid #2271b1; background:#f0f6fc; padding:2px 12px; }
+#pnpm-account-invoices p:last-child { font-weight:600; }
+#pnpm-account-review { overflow-wrap:anywhere; }
 #pnpm-office table { min-width:740px; }
 #pnpm-office th { position:sticky; top:0; background:#f0f0f1; }
 #pnpm-office [role="status"] { font-weight:600; overflow-wrap:anywhere; }
-#pnpm-transfer-review { padding:8px 16px 16px; border-left:4px solid #2271b1; background:#f0f6fc; }
+#pnpm-account-review, #pnpm-transfer-review { padding:8px 16px 16px; border-left:4px solid #2271b1; background:#f0f6fc; }
 #pnpm-transfer-history form { display:inline-block; }
 #pnpm-transfer-history section { scroll-margin-top:50px; border-top:1px solid #ddd; margin-top:12px; }
 #pnpm-transfer-history section:target { padding:8px 12px; background:#edfaef; }

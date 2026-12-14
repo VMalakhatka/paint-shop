@@ -16,6 +16,11 @@ final class TransferPanel
             'declared'=>'Declared value, UAH','estimate'=>'Estimated delivery, UAH','branch'=>'Hand over at a branch',
             'doors'=>'Courier pickup','cash'=>'Cash','noncash'=>'Cashless payment','sender'=>'Sender','recipient'=>'Recipient',
             'pending'=>'Check transfer history before trying again.','imported'=>'Nova Poshta drafts refreshed',
+            'boxError'=>'Check each package line. Enter weight and three dimensions for 1–20 boxes.',
+            'choose'=>'Choose a customer and a directory entry. Check the search text if it is missing.',
+            'confirmRemove'=>'Remove this preferred address from this customer?',
+            'saved'=>'Address book updated.','invalid'=>'Check the preparation file and all selected fields.',
+            'noCod'=>'No COD','warehouse'=>'Folio warehouse code','customer'=>'Customer','date'=>'Document date',
             'empty'=>'Select an address, contact and invoices.',
         ]);
     }
@@ -49,6 +54,7 @@ final class TransferPanel
         if (!CourierStorage::transfersReady() || !Schema::ready()) {
             echo '<p>'.self::e('Initialize courier storage and the shipment registry to create transfers.').'</p>';
         } else {
+            if (CourierStorage::accountsReady()) AccountPanel::render();
             self::form();
             self::history();
         }
@@ -126,16 +132,19 @@ final class TransferPanel
     private static function history(): void
     {
         global $wpdb;
-        $rows=$wpdb->get_results("SELECT id,status,ttn_number,created_at,request_snapshot,response_snapshot FROM {$wpdb->prefix}pnpm_shipments
-            WHERE source='store_transfer' AND order_id=0 ORDER BY id DESC LIMIT 30",ARRAY_A);
+        $rows=$wpdb->get_results("SELECT id,source,status,ttn_number,created_at,request_snapshot,response_snapshot FROM {$wpdb->prefix}pnpm_shipments
+            WHERE source IN ('store_transfer','folio_account') AND order_id=0 ORDER BY id DESC LIMIT 30",ARRAY_A);
         if (!$rows) return;
-        echo '<details id="pnpm-transfer-history"><summary>'.self::e('Store transfers and labels (latest 30)').'</summary>';
+        echo '<details id="pnpm-transfer-history"><summary>'.self::e('Customer shipments, store transfers and labels (latest 30)').'</summary>';
         foreach ($rows as $row) {
             $id=(int)$row['id'];
             $plan=json_decode($row['request_snapshot'],true);
             $result=json_decode((string)$row['response_snapshot'],true);
             echo '<section id="pnpm-transfer-'.$id.'"><h3>'.esc_html(($row['ttn_number'] ?: '#'.$id).' · '.$plan['from'].' → '.$plan['to']).'</h3>';
             echo '<p>'.esc_html(get_date_from_gmt($row['created_at']).' · '.$plan['recipient']['address'].' · '.implode(', ',array_column($plan['documents'],'number')).' · '.$plan['total'].' UAH').'</p>';
+            if ($row['source']==='folio_account') {
+                echo '<p><a href="'.esc_url(admin_url('admin.php?page=pcoe-customers&customer_id='.(int)$plan['customer'])).'">'.self::e('Customer').' #'.(int)$plan['customer'].'</a> · '.esc_html($plan['recipient']['name'].' · '.$plan['documents'][0]['partner']).'</p>';
+            }
             if ($row['status']==='np_created') {
                 if (isset($result['registry_id'])) {
                     echo '<a class="button" href="'.esc_url(admin_url('admin.php?page=pnpm-registry&id='.(int)$result['registry_id'])).'">'.self::e('Shipment registry').'</a> ';

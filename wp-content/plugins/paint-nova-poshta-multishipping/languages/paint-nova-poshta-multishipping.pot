@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Nova Poshta Multishipping plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.12.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.13.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3573,4 +3573,133 @@ msgstr ""
 
 #: src/Infrastructure/CabinetDrafts.php
 msgid "Refresh Nova Poshta drafts. The list is incomplete or a selected TTN has changed or is no longer available for pickup."
+msgstr ""
+
+msgid "A JSON file contains personal data. Store it privately and check all fields after opening."
+msgstr ""
+
+msgid "Address book updated."
+msgstr ""
+
+msgid "Address comment"
+msgstr ""
+
+msgid "An invoice has already been used. Check the registry and shipment history."
+msgstr ""
+
+msgid "Apartment or office"
+msgstr ""
+
+msgid "Branch"
+msgstr ""
+
+msgid "Branch number or street name"
+msgstr ""
+
+msgid "Branch or street"
+msgstr ""
+
+msgid "Check 1–20 unique invoice numbers, customer, dates and dispatch location. Include the suffix if the number is ambiguous."
+msgstr ""
+
+msgid "Check each package line. Enter weight and three dimensions for 1–20 boxes."
+msgstr ""
+
+msgid "Check shipment preview"
+msgstr ""
+
+msgid "Check the preparation file and all selected fields."
+msgstr ""
+
+msgid "Check the recipient, city and branch or street, house and office. Select current directory entries."
+msgstr ""
+
+msgid "Choose a customer and a directory entry. Check the search text if it is missing."
+msgstr ""
+
+msgid "Choose a customer linked to this Folio partner."
+msgstr ""
+
+msgid "City"
+msgstr ""
+
+msgid "Create customer TTN"
+msgstr ""
+
+msgid "Customer shipment by Folio invoices"
+msgstr ""
+
+msgid "Customer shipments, store transfers and labels (latest 30)"
+msgstr ""
+
+msgid "Download preparation"
+msgstr ""
+
+msgid "Find branch or street"
+msgstr ""
+
+msgid "Find city"
+msgstr ""
+
+msgid "Find customers"
+msgstr ""
+
+msgid "House"
+msgstr ""
+
+msgid "I checked the full shipment, declared value and private recipient. Create the recipient, address if needed and one real TTN."
+msgstr ""
+
+msgid "Invoice numbers separated by commas"
+msgstr ""
+
+msgid "No COD"
+msgstr ""
+
+msgid "One customer, one dispatch location, up to 20 complete invoices. No Woo order, COD or automatic courier call."
+msgstr ""
+
+msgid "One line per box. Weight in kg, length × width × height in cm."
+msgstr ""
+
+msgid "Open a local preparation file"
+msgstr ""
+
+msgid "Packed boxes"
+msgstr ""
+
+msgid "Preferred addresses"
+msgstr ""
+
+msgid "Remove address"
+msgstr ""
+
+msgid "Remove an old address before adding another one."
+msgstr ""
+
+msgid "Remove this preferred address from this customer?"
+msgstr ""
+
+msgid "Save preferred address for this customer"
+msgstr ""
+
+msgid "Settlement"
+msgstr ""
+
+msgid "Street address"
+msgstr ""
+
+msgid "Update courier storage for customer shipments"
+msgstr ""
+
+msgid "Use address"
+msgstr ""
+
+msgid "Verify invoices and full value"
+msgstr ""
+
+msgid "Customer"
+msgstr ""
+
+msgid "Recipient or address verification failed before TTN creation. Check Nova Poshta and shipment history."
 msgstr ""

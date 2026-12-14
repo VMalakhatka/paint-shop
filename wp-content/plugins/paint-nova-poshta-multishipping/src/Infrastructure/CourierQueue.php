@@ -28,7 +28,7 @@ final class CourierQueue
         if (!ManagerPreparation::allowed()) throw new \RuntimeException(__('Shipment access denied.', 'paint-nova-poshta-multishipping'));
         global $wpdb;
         if (!CourierStorage::ready()) return ['groups'=>[], 'total'=>0, 'page'=>1, 'pages'=>1];
-        $where="s.source IN ('store_api','np_cabinet','store_transfer') AND s.status='np_created' AND s.sender_snapshot LIKE %s AND m.shipment_id IS NULL";
+        $where="s.source IN ('store_api','np_cabinet','store_transfer','folio_account') AND s.status='np_created' AND s.sender_snapshot LIKE %s AND m.shipment_id IS NULL";
         $from="{$wpdb->prefix}pnpm_shipments s LEFT JOIN {$wpdb->prefix}pnpm_courier_members m ON m.shipment_id=s.id";
         $pattern='%"sender_type":"doors"%';
         $count=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $from WHERE $where",$pattern));
@@ -43,7 +43,7 @@ final class CourierQueue
         $groups = [];
         foreach ($rows as $row) {
             $source = $row['source'] ?? '';
-            if ($source !== 'store_api' && (!$created || !in_array($source,['np_cabinet','store_transfer'],true))) continue;
+            if ($source !== 'store_api' && (!$created || !in_array($source,['np_cabinet','store_transfer','folio_account'],true))) continue;
             if ($created) {
                 if (($row['status'] ?? '') !== 'np_created' || !preg_match('/^\d{14}$/D', (string)($row['ttn_number'] ?? '')) || !ShipmentLifecycle::ref($row['np_ref'] ?? null)) continue;
             } elseif (($row['status'] ?? '') !== 'manager_draft' || !empty($row['ttn_number']) || !empty($row['np_ref'])) continue;

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.12.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.13.0\n"
 "PO-Revision-Date: 2026-12-12 18:30+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Russian\n"
@@ -2686,3 +2686,132 @@ msgstr "Сверьте маршрут, накладные, оплату и ко�
 #: src/Infrastructure/CabinetDrafts.php
 msgid "Refresh Nova Poshta drafts. The list is incomplete or a selected TTN has changed or is no longer available for pickup."
 msgstr "Обновите черновики НП. Список неполный или выбранная ТТН изменилась либо уже недоступна для забора."
+
+msgid "A JSON file contains personal data. Store it privately and check all fields after opening."
+msgstr "Файл JSON содержит персональные данные. Храните его в защищённом месте. После открытия проверьте все поля."
+
+msgid "Address book updated."
+msgstr "Адресная книга обновлена."
+
+msgid "Address comment"
+msgstr "Комментарий к адресу"
+
+msgid "An invoice has already been used. Check the registry and shipment history."
+msgstr "Счёт уже использован. Проверьте реестр и историю отправок."
+
+msgid "Apartment or office"
+msgstr "Квартира или офис"
+
+msgid "Branch"
+msgstr "Отделение"
+
+msgid "Branch number or street name"
+msgstr "Номер отделения или название улицы"
+
+msgid "Branch or street"
+msgstr "Отделение или улица"
+
+msgid "Check 1–20 unique invoice numbers, customer, dates and dispatch location. Include the suffix if the number is ambiguous."
+msgstr "Проверьте от 1 до 20 разных номеров счетов, клиента, даты и место отправки. При нескольких совпадениях добавьте суффикс номера."
+
+msgid "Check each package line. Enter weight and three dimensions for 1–20 boxes."
+msgstr "Проверьте строки коробок. Для каждой из 1–20 коробок укажите вес и три размера."
+
+msgid "Check shipment preview"
+msgstr "Проверить отправление"
+
+msgid "Check the preparation file and all selected fields."
+msgstr "Проверьте файл подготовки и все выбранные поля."
+
+msgid "Check the recipient, city and branch or street, house and office. Select current directory entries."
+msgstr "Проверьте получателя, город, отделение или улицу, дом и офис. Выберите актуальные записи справочника."
+
+msgid "Choose a customer and a directory entry. Check the search text if it is missing."
+msgstr "Выберите клиента и запись из справочника. Если варианта нет, уточните поиск."
+
+msgid "Choose a customer linked to this Folio partner."
+msgstr "Выберите клиента, связанного с этим контрагентом ФОЛІО."
+
+msgid "City"
+msgstr "Город"
+
+msgid "Create customer TTN"
+msgstr "Создать ТТН для клиента"
+
+msgid "Customer shipment by Folio invoices"
+msgstr "Отправка клиенту по счетам ФОЛІО"
+
+msgid "Customer shipments, store transfers and labels (latest 30)"
+msgstr "Отправки клиентам, перемещения и этикетки (последние 30)"
+
+msgid "Download preparation"
+msgstr "Скачать файл подготовки"
+
+msgid "Find branch or street"
+msgstr "Найти отделение или улицу"
+
+msgid "Find city"
+msgstr "Найти город"
+
+msgid "Find customers"
+msgstr "Найти клиентов"
+
+msgid "House"
+msgstr "Дом"
+
+msgid "I checked the full shipment, declared value and private recipient. Create the recipient, address if needed and one real TTN."
+msgstr "Я проверил(-а) полную комплектацию, объявленную стоимость и получателя — физическое лицо. Подтверждаю создание получателя, при необходимости адреса и одной реальной ТТН."
+
+msgid "Invoice numbers separated by commas"
+msgstr "Номера счетов через запятую"
+
+msgid "No COD"
+msgstr "Без наложенного платежа"
+
+msgid "One customer, one dispatch location, up to 20 complete invoices. No Woo order, COD or automatic courier call."
+msgstr "Один клиент, одно место отправки, до 20 полностью собранных счетов. Без заказа Woo, наложенного платежа и автоматического вызова курьера."
+
+msgid "One line per box. Weight in kg, length × width × height in cm."
+msgstr "Одна строка на коробку. Вес в кг, длина × ширина × высота в см."
+
+msgid "Open a local preparation file"
+msgstr "Открыть файл подготовки с компьютера"
+
+msgid "Packed boxes"
+msgstr "Упакованные коробки"
+
+msgid "Preferred addresses"
+msgstr "Сохранённые адреса клиента"
+
+msgid "Remove address"
+msgstr "Удалить адрес"
+
+msgid "Remove an old address before adding another one."
+msgstr "Чтобы добавить ещё один адрес, удалите старый."
+
+msgid "Remove this preferred address from this customer?"
+msgstr "Удалить адрес из сохранённых адресов клиента?"
+
+msgid "Save preferred address for this customer"
+msgstr "Сохранить адрес для этого клиента"
+
+msgid "Settlement"
+msgstr "Населённый пункт"
+
+msgid "Street address"
+msgstr "Доставка по адресу"
+
+msgid "Update courier storage for customer shipments"
+msgstr "Обновить хранилище для отправок клиентам"
+
+msgid "Use address"
+msgstr "Использовать адрес"
+
+msgid "Verify invoices and full value"
+msgstr "Проверить счета и полную оценку"
+
+msgid "Customer"
+msgstr "Клиент"
+
+msgid "Recipient or address verification failed before TTN creation. Check Nova Poshta and shipment history."
+msgstr "Не удалось проверить получателя или адрес. Запрос на создание ТТН не отправлен. Проверьте кабинет НП и историю отправок."

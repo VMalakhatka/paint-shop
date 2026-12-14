@@ -546,3 +546,7 @@ msgstr ""
 
 msgid "Select Download file, or verify the customer profile address and select Send by email. Confirm the document number, format, amount and recipient. Reopen the document to check Email history before retrying. Acceptance does not confirm delivery."
 msgstr ""
+
+#: inc/ManagerHelp.php
+msgid "For a complete shipment by Folio invoices, open the customer shipment shortcut or the Nova Poshta courier queue. Select a customer and dispatch location, enter invoice numbers separated by commas and verify the full value. Choose a saved recipient or select a branch or street. Save a preferred address explicitly. Enter one packed box per line. Review and confirm one TTN. The registry links all selected invoices. Print labels from shipment history. Select the numbered TTNs separately for a shared pickup."
+msgstr ""

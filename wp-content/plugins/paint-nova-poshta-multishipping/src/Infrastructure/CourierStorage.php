@@ -5,14 +5,21 @@ defined('ABSPATH') || exit;
 /** Durable pickup claims; never keep a database transaction open during carrier HTTP. */
 final class CourierStorage
 {
-    public static function ready(): bool { return in_array(get_option('pnpm_courier_schema'), ['1','2'], true); }
-    public static function transfersReady(): bool { return get_option('pnpm_courier_schema') === '2'; }
+    public static function ready(): bool { return in_array(get_option('pnpm_courier_schema'), ['1','2','3'], true); }
+    public static function transfersReady(): bool { return in_array(get_option('pnpm_courier_schema'), ['2','3'], true); }
+    public static function accountsReady(): bool { return get_option('pnpm_courier_schema') === '3'; }
 
     public static function install(): void
     {
         global $wpdb;
         require_once ABSPATH.'wp-admin/includes/upgrade.php';
         $tables = [
+            'account_documents'=>"document_id BIGINT UNSIGNED NOT NULL,
+                shipment_id BIGINT UNSIGNED NOT NULL,
+                customer_id BIGINT UNSIGNED NOT NULL,
+                PRIMARY KEY (document_id),
+                KEY shipment_id (shipment_id),
+                KEY customer_id (customer_id)",
             'transfer_documents'=>"document_id BIGINT UNSIGNED NOT NULL,
                 shipment_id BIGINT UNSIGNED NOT NULL,
                 PRIMARY KEY (document_id),
@@ -48,15 +55,16 @@ final class CourierStorage
                 KEY call_id (call_id)",
         ];
         foreach ($tables as $suffix=>$definition) dbDelta('CREATE TABLE '.$wpdb->prefix.'pnpm_courier_'.$suffix." (\n$definition\n) ENGINE=InnoDB ".$wpdb->get_charset_collate().';');
-        self::engine(true);
-        update_option('pnpm_courier_schema','2',false);
+        self::engine(true,true);
+        update_option('pnpm_courier_schema','3',false);
     }
 
-    public static function engine(bool $transfers = false): void
+    public static function engine(bool $transfers = false, bool $accounts = false): void
     {
         global $wpdb;
         $tables = ['calls','members','events'];
         if ($transfers) $tables[] = 'transfer_documents';
+        if ($accounts) $tables[] = 'account_documents';
         foreach ($tables as $suffix) {
             if (strtolower((string)$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$wpdb->prefix.'pnpm_courier_'.$suffix))) !== 'innodb') {
                 throw new \RuntimeException(__('Initialize courier storage before continuing.','paint-nova-poshta-multishipping'));

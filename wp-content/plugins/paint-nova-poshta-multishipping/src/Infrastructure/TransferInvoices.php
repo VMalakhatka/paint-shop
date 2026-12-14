@@ -7,7 +7,7 @@ defined('ABSPATH') || exit;
 final class TransferInvoices
 {
     /** Filter at the physical origin, including every accounting warehouse assigned to it. */
-    public function listing(array $input): array
+    public function listing(array $input,bool $accounts=false): array
     {
         Service::authorize();
         $origin=(int)($input['origin'] ?? 0);
@@ -15,7 +15,7 @@ final class TransferInvoices
         if (!$origin || !isset(BusinessDirectory::locations()[$origin]) || !$warehouses) {
             throw new \RuntimeException(__('Check Folio warehouse assignments for the dispatch location.','paint-nova-poshta-multishipping'));
         }
-        $query=['type'=>'EXPENSE','warehouses'=>implode(',',$warehouses),'date_from'=>$input['date_from'] ?? '',
+        $query=['type'=>$accounts?'ACCOUNT':'EXPENSE','warehouses'=>implode(',',$warehouses),'date_from'=>$input['date_from'] ?? '',
             'date_to'=>$input['date_to'] ?? '','cursor'=>''];
         $partner=Record::text($input['partner'] ?? '',32);
         $catalog=new Catalog();
@@ -23,7 +23,7 @@ final class TransferInvoices
         for ($i=0;$i<10;$i++) {
             $page=$catalog->documents($query,['partner_code'=>$partner]);
             foreach ($page['items'] as $row) {
-                if (!preg_match('/^\s*\*?\s*перем[еі]щ/iu',$row['operation'])) continue;
+                if (!$accounts && !preg_match('/^\s*\*?\s*перем[еі]щ/iu',$row['operation'])) continue;
                 if (isset($items[$row['id']])) self::fail();
                 $items[$row['id']]=$row;
             }
@@ -38,14 +38,17 @@ final class TransferInvoices
         throw new \RuntimeException(__('Select 1–20 current transfer invoices with positive amounts from the dispatch location.','paint-nova-poshta-multishipping'));
     }
 
-    public static function checkAvailable(array $ids): void
+    public static function checkAvailable(array $ids,bool $accounts=false): void
     {
         global $wpdb;
+        $table=$accounts?'account_documents':'transfer_documents';
+        $type=$accounts?'ACCOUNT':'EXPENSE';
         $list=implode(',',array_map('absint',$ids));
-        $exists=$wpdb->get_var("SELECT document_id FROM {$wpdb->prefix}pnpm_courier_transfer_documents WHERE document_id IN ($list) LIMIT 1");
+        $exists=$wpdb->get_var("SELECT document_id FROM {$wpdb->prefix}pnpm_courier_{$table} WHERE document_id IN ($list) LIMIT 1");
         if ($wpdb->last_error) CourierStorage::fail();
-        $linked=$wpdb->get_var("SELECT id FROM {$wpdb->prefix}pnpm_registry_links WHERE active=1 AND document_type='EXPENSE' AND document_id IN ('".implode("','",array_map('absint',$ids))."') LIMIT 1");
+        $linked=$wpdb->get_var("SELECT id FROM {$wpdb->prefix}pnpm_registry_links WHERE active=1 AND document_type='$type' AND document_id IN ('".implode("','",array_map('absint',$ids))."') LIMIT 1");
         if ($wpdb->last_error) CourierStorage::fail();
+        if (($exists || $linked) && $accounts) throw new \RuntimeException(__('An invoice has already been used. Check the registry and shipment history.','paint-nova-poshta-multishipping'));
         if ($exists || $linked) throw new \RuntimeException(__('An invoice already belongs to a shipment. Check the registry and transfer history.','paint-nova-poshta-multishipping'));
     }
 

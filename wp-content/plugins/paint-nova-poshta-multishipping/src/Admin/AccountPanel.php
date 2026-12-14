@@ -1,0 +1,188 @@
+<?php
+namespace Paint\NovaPoshta\Admin;
+use Paint\NovaPoshta\Infrastructure\{AccountDispatch,ApiClient,BusinessDirectory,CourierStorage,ManagerPreparation,RecipientDirectory,StoreTransfer};
+use Paint\NovaPoshta\Registry\Service;
+defined('ABSPATH') || exit;
+
+final class AccountPanel
+{
+    private const ADDRESS=['LastName','FirstName','MiddleName','phone','delivery','city_query','city','point_query','point','house','flat','note'];
+
+    private static function e(string $s): string { return esc_html(RegistryPage::t($s)); }
+
+    public static function link(): void
+    {
+        if (!ManagerPreparation::allowed() || ($_GET['page'] ?? '')!=='pcoe-customers') return;
+        $id=absint($_GET['customer_id'] ?? 0);
+        if (!$id || !get_user_meta($id,'_folio_partner_short_name',true)) return;
+        echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page=pnpm-courier&customer_id='.$id.'#pnpm-accounts')).'">'.self::e('Customer shipment by Folio invoices').'</a></p>';
+        if (!CourierStorage::accountsReady()) return;
+        global $wpdb;
+        $rows=$wpdb->get_results($wpdb->prepare("SELECT s.ttn_number,s.request_snapshot,s.response_snapshot
+            FROM {$wpdb->prefix}pnpm_shipments s
+            WHERE s.source='folio_account' AND s.status='np_created' AND s.id IN
+                (SELECT shipment_id FROM {$wpdb->prefix}pnpm_courier_account_documents WHERE customer_id=%d)
+            ORDER BY s.id DESC LIMIT 5",$id),ARRAY_A);
+        foreach ($rows as $row) {
+            $plan=json_decode($row['request_snapshot'],true);
+            if ((int)($plan['customer'] ?? 0)!==$id || ($plan['documents'][0]['partner'] ?? '')!==get_user_meta($id,'_folio_partner_short_name',true)) continue;
+            $result=json_decode($row['response_snapshot'],true);
+            $number=esc_html($row['ttn_number']);
+            if (!empty($result['registry_id'])) $number='<a href="'.esc_url(admin_url('admin.php?page=pnpm-registry&id='.(int)$result['registry_id'])).'">'.$number.'</a>';
+            echo '<p>'.self::e('TTN').' '.$number.' · '.esc_html(implode(', ',array_column($plan['documents'],'number')).' · '.$plan['to']).'</p>';
+        }
+    }
+
+    private static function customers(string $code,string $current): array
+    {
+        if (!$code) return [];
+        if ($current!=='' && ctype_digit($current) && ($user=get_userdata((int)$current)) &&
+            trim((string)get_user_meta($user->ID,'_folio_partner_short_name',true))===$code) {
+            return [['ref'=>(string)$user->ID,'label'=>$user->display_name.' · #'.$user->ID]];
+        }
+        $users=get_users(['meta_key'=>'_folio_partner_short_name','meta_value'=>$code,'number'=>50,'fields'=>['ID','display_name']]);
+        $rows=[];
+        foreach ($users as $u) {
+            if (trim((string)get_user_meta($u->ID,'_folio_partner_short_name',true))===$code)
+                $rows[]=['ref'=>(string)$u->ID,'label'=>$u->display_name.' · #'.$u->ID];
+        }
+        return $rows;
+    }
+
+    public static function request(string $cmd,array $post): array
+    {
+        Service::authorize();
+        if (!CourierStorage::accountsReady()) throw new \RuntimeException('Initialize courier storage before continuing.');
+        $fields=array_merge(self::ADDRESS,['numbers','origin','payer','customer','partner','date_from','date_to','handover']);
+        $input=array_intersect_key($post,array_flip($fields));
+        foreach ($input as $k=>$v) {
+            if (!is_string($v) || strlen($v)>1024) throw new \InvalidArgumentException('Invalid preparation request.');
+            $input[$k]=sanitize_text_field($v);
+        }
+        if ($cmd==='account_customers') return ['items'=>self::customers($input['partner'] ?? '',$input['customer'] ?? '')];
+        if ($cmd==='account_create' && ($post['agreed'] ?? '')==='1') return (new StoreTransfer())->create((string)($post['token'] ?? ''),true);
+        $partner=AccountDispatch::customer($input);
+        $id=(int)$input['customer'];
+        $key='_pnpm_folio_destinations_'.hash('sha256',$partner);
+        $api=new ApiClient();
+        $service=new AccountDispatch($api);
+        if ($cmd==='account_cities') {
+            $items=(new RecipientDirectory($api))->searchCities($input['city_query'] ?? '');
+            if (is_wp_error($items)) throw new \RuntimeException('Choose a city from the Nova Poshta list.');
+            return ['items'=>$items];
+        }
+        if ($cmd==='account_points') return ['items'=>$service->points($input)];
+        if ($cmd==='account_invoices') {
+            $verified=AccountDispatch::invoices($input);
+            $items=[];
+            foreach ($verified['documents'] as $d) $items[]=['number'=>$d['number'],'date'=>$d['date'],'warehouse'=>$d['warehouse'],'amount'=>$d['values']['document_amount']];
+            return ['items'=>$items,'total'=>$verified['total'],'declared'=>$verified['declared']];
+        }
+        if ($cmd==='account_preview') {
+            $input['kind']='customer';
+            $input['boxes']=$post['boxes'] ?? [];
+            if (!is_array($input['boxes']) || !array_is_list($input['boxes'])) throw new \InvalidArgumentException('Invalid preparation request.');
+            foreach ($input['boxes'] as $box) {
+                if (!is_array($box) || count($box)!==4 || count(array_filter($box,'is_scalar'))!==4)
+                    throw new \InvalidArgumentException('Invalid preparation request.');
+            }
+            return (new StoreTransfer())->preview($input);
+        }
+        // Separate opt-in address book. No automatic changes to billing, checkout or the Woo shipping address.
+        $old=get_user_meta($id,$key,true);
+        $book=is_array($old)?$old:[];
+        if ($cmd==='account_save') {
+            $r=$service->destination($input)['recipient'];
+            $data=array_intersect_key($input,array_flip(self::ADDRESS));
+            if ($data['delivery']==='branch') unset($data['house'],$data['flat'],$data['note']);
+            $hash=hash('sha256',wp_json_encode([$r,$data['city'],$data['point']]));
+            $entry=['ref'=>$hash,'label'=>implode(' · ',[$r['name'],$r['city_label'],$r['address']]),'data'=>$data];
+            $book=[$hash=>$entry]+$book;
+            if (count($book)>20) throw new \RuntimeException('Remove an old address before adding another one.');
+        } elseif ($cmd==='account_remove' && is_string($post['key'] ?? null) && isset($book[$post['key']])) {
+            unset($book[$post['key']]);
+        } elseif ($cmd!=='account_book') throw new \InvalidArgumentException('Invalid preparation request.');
+        if ($cmd!=='account_book' && $old!==$book) {
+            $saved=metadata_exists('user',$id,$key) ? update_user_meta($id,$key,wp_slash($book),$old) : add_user_meta($id,$key,wp_slash($book),true);
+            if (!$saved) throw new \RuntimeException('The record changed. Reload before saving.');
+        }
+        return ['items'=>array_values($book)];
+    }
+
+    private static function field(string $name,string $label,string $value='',string $type='text'): void
+    {
+        echo '<label>'.self::e($label).'<input autocomplete="off" type="'.esc_attr($type).'" name="'.esc_attr($name).'" value="'.esc_attr($value).'"></label>';
+    }
+
+    public static function render(): void
+    {
+        $id=absint($_GET['customer_id'] ?? 0);
+        $partner=$id?(string)get_user_meta($id,'_folio_partner_short_name',true):'';
+        $today=current_time('Y-m-d');
+        ?>
+        <details id="pnpm-accounts" <?= $partner!==''?'open':'' ?> data-customer="<?=esc_attr($id)?>">
+        <summary><strong><?=self::e('Customer shipment by Folio invoices')?></strong></summary>
+        <p><?=self::e('One customer, one dispatch location, up to 20 complete invoices. No Woo order, COD or automatic courier call.')?></p>
+        <fieldset id="pnpm-account-fields">
+            <div class="pnpm-fields">
+                <label><?=self::e('Folio partner code')?><input name="partner" value="<?=esc_attr($partner)?>" list="pnpm-account-partners" autocomplete="off"></label>
+                <datalist id="pnpm-account-partners"></datalist>
+                <button type="button" class="button" data-account="customers"><?=self::e('Find customers')?></button>
+                <label><?=self::e('Customer')?><select name="customer"></select></label>
+                <label><?=self::e('Dispatch location')?><select name="origin"><option value="">—</option>
+                <?php foreach (BusinessDirectory::locations() as $key=>$row): ?><option value="<?=esc_attr($key)?>"><?=esc_html($row['name'])?></option><?php endforeach;?>
+                </select></label>
+                <label><?=self::e('Handover')?><select name="handover"><option value="doors"><?=self::e('Courier pickup')?></option><option value="branch"><?=self::e('Hand over at a branch')?></option></select></label>
+            </div>
+            <div class="pnpm-fields">
+                <?php self::field('numbers','Invoice numbers separated by commas');
+                self::field('date_from','From date',(new \DateTimeImmutable($today))->modify('-180 days')->format('Y-m-d'),'date');
+                self::field('date_to','To date',$today,'date'); ?>
+                <button type="button" class="button" data-account="invoices"><?=self::e('Verify invoices and full value')?></button>
+            </div>
+            <div id="pnpm-account-invoices" aria-live="polite"></div>
+            <h3><?=self::e('Recipient')?></h3>
+            <div class="pnpm-fields">
+                <label><?=self::e('Preferred addresses')?><select name="book"></select></label>
+                <button type="button" class="button" data-account="use"><?=self::e('Use address')?></button>
+                <button type="button" class="button" data-account="remove"><?=self::e('Remove address')?></button>
+            </div>
+            <div class="pnpm-fields">
+                <?php self::field('LastName','Last name');self::field('FirstName','First name');self::field('MiddleName','Patronymic');self::field('phone','Recipient phone'); ?>
+            </div>
+            <div class="pnpm-fields">
+                <label><?=self::e('Delivery payment')?><select name="payer"><option value="Recipient"><?=self::e('Recipient')?></option><option value="Sender"><?=self::e('Sender')?></option></select></label>
+                <label><?=self::e('Delivery')?><select name="delivery"><option value="branch"><?=self::e('Branch')?></option><option value="address"><?=self::e('Street address')?></option></select></label>
+                <?php self::field('city_query','City'); ?>
+                <button class="button" type="button" data-account="cities"><?=self::e('Find city')?></button>
+                <label><?=self::e('Settlement')?><select name="city"></select></label>
+            </div>
+            <div class="pnpm-fields">
+                <?php self::field('point_query','Branch number or street name'); ?>
+                <button class="button" type="button" data-account="points"><?=self::e('Find branch or street')?></button>
+                <label><?=self::e('Branch or street')?><select name="point"></select></label>
+            </div>
+            <div class="pnpm-fields" id="pnpm-account-door" hidden>
+                <?php self::field('house','House');self::field('flat','Apartment or office');self::field('note','Address comment'); ?>
+            </div>
+            <button type="button" class="button" data-account="save"><?=self::e('Save preferred address for this customer')?></button>
+            <p><label><strong><?=self::e('Packed boxes')?></strong> · <?=self::e('One line per box. Weight in kg, length × width × height in cm.')?>
+            <textarea name="packages" rows="5" class="large-text" placeholder="1) 8 кг, 40*30*22&#10;2) 11,6 кг, 50*40*18"></textarea></label></p>
+            <p id="pnpm-account-count"></p>
+            <details><summary><?=self::e('Open a local preparation file')?></summary>
+                <p><?=self::e('A JSON file contains personal data. Store it privately and check all fields after opening.')?></p>
+                <input type="file" accept=".json,application/json" id="pnpm-account-file">
+                <button type="button" class="button" data-account="export"><?=self::e('Download preparation')?></button>
+            </details>
+            <p><button type="button" class="button button-primary" data-account="preview"><?=self::e('Check shipment preview')?></button></p>
+        </fieldset>
+        <div id="pnpm-account-review" hidden>
+            <div></div>
+            <p><label><input type="checkbox" id="pnpm-account-agree"> <?=self::e('I checked the full shipment, declared value and private recipient. Create the recipient, address if needed and one real TTN.')?></label></p>
+            <button class="button button-primary" type="button" data-account="create" disabled><?=self::e('Create customer TTN')?></button>
+        </div>
+        <p id="pnpm-account-result" role="status"></p>
+        </details>
+        <?php
+    }
+}

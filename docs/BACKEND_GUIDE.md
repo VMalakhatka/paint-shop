@@ -1,5 +1,14 @@
 # Backend Lavka / KREUL
 
+## Отправки по счетам ФОЛІО
+
+В плагине НП 0.13.0 AccountPanel работает с адресной книгой клиента, AccountDispatch
+проверяет счета через Catalog и Folio, StoreTransfer резервирует документы и
+создаёт отправление с источником folio_account. Реестр сохраняет исходящую
+продажу и связи sale_account. Курьер вызывается отдельно.
+[Контракт](api/NOVA_POSHTA_SHIPMENT_CONTRACT.md) и
+[хранение данных](../wp-content/plugins/paint-nova-poshta-multishipping/README.md).
+
 ## Полный обмен остатков
 
 В `lavka-sync/inc/full-stock-job.php` плановый запуск сохраняет ID и прогресс

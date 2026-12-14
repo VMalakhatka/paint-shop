@@ -5,7 +5,7 @@ if (!defined('WP_CLI') || !WP_CLI || wp_get_environment_type()!=='local'
     || function_exists('lps_java_get') || function_exists('pc_folio_documents_java_get')) throw new RuntimeException('Run with only WooCommerce and PNPM on the intercepted local test site.');
 use Paint\NovaPoshta\Infrastructure\{ApiClient,ApiRequestThrottle,CourierPickup,CourierStorage,CourierQueue,StoreTransfer,TransferInvoices,ShipmentLifecycle};
 use Paint\NovaPoshta\Registry\{Schema,Store,PackageFacts};
-use Paint\NovaPoshta\Admin\{CourierPage,TransferPanel};
+use Paint\NovaPoshta\Admin\{CourierPage,TransferPanel,AccountPanel};
 
 if (!function_exists('lps_java_get')) {
     function lps_java_get($path,$options) {
@@ -75,7 +75,18 @@ add_filter('pre_http_request',static function($pre,$args,$url) use ($ref,&$draft
     $m=$request['calledMethod'];
     $sender=($p['CounterpartyProperty'] ?? '')==='Sender';
     $extra=[];
-    if ($m==='getCounterparties') {
+    if ($m==='searchSettlements') $data=[['Addresses'=>[['DeliveryCity'=>$ref[6],'Ref'=>$ref[6],'Present'=>'Test town']]]];
+    elseif ($m==='getStreet') $data=[['Ref'=>$ref[18],'Description'=>'Test street','StreetsType'=>'вул.']];
+    elseif ($m==='getWarehouses' && $p['CityRef']===$ref[6]) $data=[['Ref'=>$ref[16],'Description'=>'Test branch','CityRef'=>$ref[6],'WarehouseStatus'=>'Working']];
+    elseif ($m==='save' && $request['modelName']==='CounterpartyGeneral') {
+        $writes[]=$p;
+        $data=[['Ref'=>$ref[7],'ContactPerson'=>['success'=>true,'data'=>[['Ref'=>$ref[17]]]]]];
+    } elseif ($m==='getCounterpartyContactPersons' && $p['Ref']===$ref[7] && str_starts_with($mode,'sale')) {
+        $data=[['Ref'=>$ref[17],'LastName'=>'Тестовий','FirstName'=>'Іван','Phones'=>$mode==='sale_bad'?'380000000003':'380000000002']];
+    } elseif ($m==='save' && $request['modelName']==='Address') {
+        $writes[]=$p;
+        $data=[['Ref'=>$ref[19]]];
+    } elseif ($m==='getCounterparties') {
         $data=[['Ref'=>$sender?$ref[1]:$ref[7],'Description'=>'Test Co','EDRPOU'=>!$sender && $mode==='foreign'?'87654321':'12345678']];
     } elseif ($m==='getCounterpartyAddresses') {
         $data=$sender?[['Ref'=>$ref[5],'CityRef'=>$ref[2],'Description'=>'Pickup'],['Ref'=>$ref[12],'CityRef'=>$ref[2],'Description'=>'Second address']]:
@@ -181,6 +192,67 @@ try {
     $drafts=[];
     $courier->importDrafts();
     $check((new CourierQueue())->createdPage()['total']===0,'Stale draft removed');
+    // Accounts and expenses may have identical IDs. User-specific metadata only on the synthetic local site.
+    $client=(int)get_users(['fields'=>'ID','number'=>1])[0];
+    $oldPartner=get_user_meta($client,'_folio_partner_short_name',true);
+    $bookKey='_pnpm_folio_destinations_'.hash('sha256','TEST');
+    $oldBook=get_user_meta($client,$bookKey,true);
+    update_user_meta($client,'_folio_partner_short_name','TEST');
+    $mode='sale';
+    foreach ($GLOBALS['testInvoices'] as $i=>&$doc) {
+        $doc['documentType']='ACCOUNT';
+        $doc['documentNumber']=(string)(11000+$i);
+        $doc['documentNumberSuffix']='/коп';
+        $doc['accounted']=true;
+    }
+    unset($doc);
+    $sale=['kind'=>'customer','customer'=>(string)$client,'origin'=>(string)$from,'partner'=>'TEST',
+        'numbers'=>'11001, 11002','FirstName'=>'Іван','LastName'=>'Тестовий','phone'=>'0000000002',
+        'delivery'=>'branch','point_query'=>'1','point'=>$ref[16],'city_query'=>'Test town','city'=>$ref[6],
+        'payer'=>'Recipient','handover'=>'doors','boxes'=>$input['boxes'],'date_from'=>$today,'date_to'=>$today];
+    $reject(fn()=>$service->preview(['numbers'=>'11001,11001/коп']+$sale),'Duplicate invoice');
+    $reject(fn()=>$service->preview(['partner'=>'OTHER']+$sale),'Other partner');
+    $reject(fn()=>$service->preview(['point'=>$ref[2]]+$sale),'Wrong branch');
+    $reject(fn()=>$service->preview(['numbers'=>'1100']+$sale),'Partial number');
+    $reject(fn()=>$service->preview(['phone'=>'']+$sale),'Phone required');
+    $GLOBALS['testInvoices'][6]['documentNumber']='11001';
+    $GLOBALS['testInvoices'][6]['documentNumberSuffix']='/2';
+    $reject(fn()=>$service->preview($sale),'Ambiguous number');
+    $sale['numbers']='11001/коп, 11002';
+    $list=AccountPanel::request('account_invoices',$sale);
+    $check($list['total']==='24.60' && $list['declared']===25 && count($list['items'])===2,'Exact match with suffix and rounding after addition');
+    $customers=AccountPanel::request('account_customers',$sale)['items'];
+    $check($customers[0]['ref']===(string)$client,'Direct customer shortcut');
+    $book=AccountPanel::request('account_save',$sale)['items'];
+    $check(count($book)===1 && !isset($book[0]['data']['numbers']),'Only recipient is remembered');
+    $reject(fn()=>AccountPanel::request('account_book',['partner'=>'OTHER']+$sale),'Cannot read another partner book');
+    $check(AccountPanel::request('account_remove',['key'=>$book[0]['ref']]+$sale)['items']===[],'Remove address');
+    $view=$service->preview($sale);
+    $reject(fn()=>$service->create($view['token']),'Cross-mode token');
+    $check(count($writes)===5 && $view['payer']==='Recipient','Preview is read-only');
+    $sent=$service->create($view['token'],true);
+    $check(count($writes)===7 && $writes[6]['PayerType']==='Recipient' && $writes[6]['ServiceType']==='DoorsWarehouse'
+        && $writes[6]['Cost']===25 && $writes[6]['RecipientAddress']===$ref[16],'Sale to branch, exact value');
+    $registry=$store->find($sent['registry']);
+    $check($registry['direction']==='outgoing' && $registry['purpose']==='sale' && (int)$registry['revision']===4,'Sale and both links registered');
+    $check((new ShipmentLifecycle($api))->pdf(0,$sent['id'],'a4')==='%PDF-synthetic','Customer labels');
+    $reject(fn()=>$service->preview($sale),'No duplicate customer shipment');
+    $door=['numbers'=>'11003','delivery'=>'address','point_query'=>'Test','point'=>$ref[18],'house'=>'21Г','flat'=>'106','note'=>'1 поверх']+$sale;
+    $sent2=$service->create($service->preview($door)['token'],true);
+    $check(count($writes)===10 && $writes[8]['StreetRef']===$ref[18] && $writes[8]['BuildingNumber']==='21Г'
+        && $writes[8]['Flat']==='106' && $writes[8]['Note']==='1 поверх' && $writes[9]['RecipientAddress']===$ref[19]
+        && $writes[9]['ServiceType']==='DoorsDoors' && !isset($writes[9]['AfterpaymentOnGoodsCost']),'Verified delivery to office, no COD or automatic call');
+    $pair=$courier->selection([$sent['id'],$sent2['id']]);
+    $check($pair['weight']===7.0 && $pair['places']===4,'Group customer TTNs from same sender');
+    $oldGet=$_GET;
+    $_GET=['page'=>'pcoe-customers','customer_id'=>$client];
+    ob_start(); AccountPanel::link(); $card=ob_get_clean();
+    $_GET=$oldGet;
+    $check(str_contains($card,$sent['ttn']) && str_contains($card,$sent2['ttn']) && str_contains($card,'pnpm-registry'),'TTNs on customer card');
+    $mode='sale_bad';
+    $badToken=$service->preview(['numbers'=>'11004']+$sale)['token'];
+    $reject(fn()=>$service->create($badToken,true),'Wrong phone from carrier');
+    $check(count($writes)===11,'No TTN after identity mismatch');
     ob_start(); (new CourierPage())->render(); $html=ob_get_clean();
     $check(str_contains($html,'pnpm-transfer-history') && !str_contains($html,'synthetic-test-key'),'History and safe HTML');
     if ($dir=getenv('PNPM_COURIER_FIXTURE_DIR')) {
@@ -190,6 +262,11 @@ try {
     $reject(fn()=>$service->row($created['id']),'Role gate');
     echo "Store transfers and draft import: $checks checks passed, synthetic requests only.\n";
 } finally {
+    if (isset($client)) {
+        foreach (['_folio_partner_short_name'=>$oldPartner,$bookKey=>$oldBook] as $key=>$value) {
+            if ($value==='') delete_user_meta($client,$key); else update_user_meta($client,$key,$value);
+        }
+    }
     foreach ($tokens as $token) delete_transient($token);
     foreach ($wpdb->get_col($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($oldPrefix.'pnpm_').'%')) as $table) {
         if (str_starts_with($table,$oldPrefix.'pnpm_')) $wpdb->query("DROP TABLE $table");

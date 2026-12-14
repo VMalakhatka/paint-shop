@@ -8,6 +8,7 @@ final class CourierPage
     private static function e(string $text): string { return esc_html__($text,'paint-nova-poshta-multishipping'); }
     public function hooks(): void
     {
+        add_action('admin_notices',[AccountPanel::class,'link']);
         add_action('admin_menu',function () {
             if (ManagerPreparation::allowed()) add_submenu_page('woocommerce',__('Nova Poshta courier queue','paint-nova-poshta-multishipping'),__('Nova Poshta courier queue','paint-nova-poshta-multishipping'),'manage_pnpm_shipments','pnpm-courier',[$this,'render']);
         });
@@ -17,6 +18,7 @@ final class CourierPage
             if (!ManagerPreparation::allowed() || ($_GET['page'] ?? '')!=='pnpm-courier') return;
             wp_enqueue_script('pnpm-courier',PNPM_URL.'assets/courier.js',['jquery'],PNPM_VERSION,true);
             wp_enqueue_script('pnpm-transfers',PNPM_URL.'assets/transfers.js',['pnpm-courier'],PNPM_VERSION,true);
+            wp_enqueue_script('pnpm-accounts',PNPM_URL.'assets/accounts.js',['pnpm-transfers'],PNPM_VERSION,true);
             wp_enqueue_style('pnpm-transfers',PNPM_URL.'assets/transfers.css',[],PNPM_VERSION);
             wp_localize_script('pnpm-transfers','pnpmTransfer',TransferPanel::labels());
             wp_localize_script('pnpm-courier','pnpmCourier',['url'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('pnpm_courier'),
@@ -54,6 +56,7 @@ final class CourierPage
         try {
             $s=new CourierPickup(); $command=sanitize_key($_POST['command'] ?? '');
             if ($command==='import_drafts') wp_send_json_success($s->importDrafts());
+            if (str_starts_with($command,'account_')) wp_send_json_success(AccountPanel::request($command,wp_unslash($_POST)));
             if (str_starts_with($command,'transfer_')) {
                 wp_send_json_success(TransferPanel::request($command,wp_unslash($_POST)));
             }
@@ -87,9 +90,9 @@ final class CourierPage
             if (current_user_can('manage_options')) { $this->setupForm('install'); echo '<button class="button button-primary">'.self::e('Initialize courier storage').'</button></form>'; }
         } else {
             $this->settings();
-            if (!CourierStorage::transfersReady() && current_user_can('manage_options')) {
+            if (!CourierStorage::accountsReady() && current_user_can('manage_options')) {
                 $this->setupForm('install');
-                echo '<button class="button button-primary">'.self::e('Update courier storage for store transfers').'</button></form>';
+                echo '<button class="button button-primary">'.self::e('Update courier storage for customer shipments').'</button></form>';
             }
             TransferPanel::render();
             echo '<h2>'.self::e('TTNs ready for a shared courier call').'</h2>';
@@ -135,9 +138,14 @@ final class CourierPage
                 $order=$row['source']==='store_api' ? wc_get_order((int)$row['order_id']) : false;
                 $source=match ($row['source']) {
                     'store_transfer'=>self::e('Store transfer'),
+                    'folio_account'=>self::e('Customer shipment by Folio invoices'),
                     'np_cabinet'=>self::e('Nova Poshta account'),
                     default=>self::e('Order unavailable.')
                 };
+                if ($row['source']==='folio_account') {
+                    $plan=json_decode($row['request_snapshot'],true);
+                    $source.=' · '.esc_html(implode(', ',array_column($plan['documents'] ?? [],'number')));
+                }
                 $location=get_term((int)$row['location_id'],'location');
                 $url=$order && class_exists('PaintCore\\PCOE\\ManagerWorkspace') ? \PaintCore\PCOE\ManagerWorkspace::url((int)$order->get_customer_id(),(int)$row['order_id']) : ($order ? $order->get_edit_order_url() : '');
                 echo '<tr><td>';

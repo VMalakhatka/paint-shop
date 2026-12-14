@@ -322,7 +322,13 @@ sender/city/address/contact/phone; incomplete origins never merge. External TTNs
 are excluded. Display labels remain outside the frozen order fingerprint; the
 actual verified origin label and account fingerprint are stored with creation.
 
-`CourierStorage` explicitly installs three InnoDB tables (calls/members/events)
+NP 0.13.0 adds customer shipments from complete Folio ACCOUNTs (source
+folio_account, order_id 0), independent of Woo order preparation. Keep private
+address books scoped to the customer and current Folio code. Schema v3 adds
+account reservations alongside v2 transfer reservations. See the [operator
+guide](../../../../docs/MANAGER_CUSTOMER_GUIDE_UK.md#np-courier).
+
+CourierStorage explicitly installs the InnoDB tables for calls, members, events and reservations
 through an administrator setup action, never silently during release validation.
 `CourierPickup` provides available intervals, a user/account/row-bound five-minute
 preview and explicit create → persist Barcode → insertDocuments. Unique token,

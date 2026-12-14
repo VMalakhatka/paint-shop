@@ -135,12 +135,12 @@ final class Store
     }
 
     /** Caller owns the transaction. Never overwrite an existing manager classification. */
-    public function registerTransfer(string $ttn,array $snapshot,array $documents): int
+    public function registerTransfer(string $ttn,array $snapshot,array $documents,bool $customer=false): int
     {
         $id=$this->observe($ttn,'manual',$snapshot,gmdate('Y-m-d H:i:s'));
         $row=$this->find($id,true);
         if ((int)$row['revision']!==1) throw new \RuntimeException('The record changed. Reload before saving.');
-        $this->classifyLocked($id,1,['partner_code'=>$documents[0]['partner'],'direction'=>'internal','purpose'=>'transfer']);
+        $this->classifyLocked($id,1,['partner_code'=>$documents[0]['partner'],'direction'=>$customer?'outgoing':'internal','purpose'=>$customer?'sale':'transfer']);
         $this->linkMany(['id'=>$id,'revision'=>2,'documents'=>$documents]);
         return $id;
     }
