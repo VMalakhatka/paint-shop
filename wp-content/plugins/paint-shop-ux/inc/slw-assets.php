@@ -17,6 +17,29 @@ final class PSU_SLW_Assets {
     public static function boot(): void {
         add_filter('script_loader_src', [self::class, 'source'], 20, 2);
         add_filter('style_loader_src', [self::class, 'source'], 20, 2);
+        add_action('wp_enqueue_scripts', [self::class, 'deduplicate_cart_blockui'], 110);
+    }
+
+    public static function deduplicate_cart_blockui(): void {
+        if (!defined('SLW_PLUGIN_DIR_URL') || !defined('WC_PLUGIN_FILE')
+            || !psu_is_classic_cart_page()
+            || !wp_script_is('slw-jquery-blockui', 'enqueued')
+            || !wp_script_is('wc-jquery-blockui', 'enqueued')) return;
+
+        $scripts = wp_scripts();
+        $slw = $scripts->registered['slw-jquery-blockui'] ?? null;
+        $wc = $scripts->registered['wc-jquery-blockui'] ?? null;
+        if (!$slw || !$wc || $slw->deps !== ['jquery']
+            || $slw->src !== trailingslashit(SLW_PLUGIN_DIR_URL) . self::FILES['slw-jquery-blockui']
+            || !in_array($wc->src, [
+                plugins_url('assets/js/jquery-blockui/jquery.blockUI.min.js', WC_PLUGIN_FILE),
+                plugins_url('assets/js/jquery-blockui/jquery.blockUI.js', WC_PLUGIN_FILE),
+            ], true)
+            || array_diff_key($slw->extra, ['group' => true])) return;
+
+        // SLW cart.js depends on the WooCommerce alias jquery-blockui. Drop
+        // only the standalone copy. Explicit dependencies can still load it.
+        wp_dequeue_script('slw-jquery-blockui');
     }
 
     public static function source(string $src, string $handle): string {

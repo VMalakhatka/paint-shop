@@ -447,11 +447,29 @@ WordPress: core caches общие. WPB включать для этого тес
 проверяется также отсутствие WPB JS/CSS. Старый A/B benchmark требует активного WPB.
 `category-menu-benchmark.php` предназначен только для прежнего сравнения WPB/native
 до переноса; не активируйте WPB ради повторной приёмки уже перенесённого меню.
-## Conditional social assets (2026-09-27)
+## Первое открытие классической корзины (2026-12-14)
+
+Для страницы с `[woocommerce_cart]` в обычном запросе `inc/cart-layout.php`
+добавляет класс `wp-image-ID` к стандартным миниатюрам только на время вывода
+строк. WordPress передаёт ID фактического вложения, включая фото родительского
+товара у вариации. Так Media Cloud получает ID и размер напрямую. При поиске
+по URL этот плагин может ошибочно отбросить числовой суффикс артикула.
+Проверено локально 2026-12-14 на `StorageContentHooks::filterContent` с
+тестовыми метаданными. Для `p-295-080.jpg` исчез поиск по `p-295.jpg`.
+Хранилище, файлы и настройки Media Cloud остаются прежними.
+
+`inc/slw-assets.php` снимает с очереди отдельную копию BlockUI от Stock
+Locations, когда WooCommerce уже загружает свою. Регистрация и зависимости
+сохраняются. Подменённые URL и встроенный код у второй копии исключают оптимизацию.
+Проверки описаны в [регламенте](../../../docs/OPERATIONS_RUNBOOK.md).
+
+## Conditional social assets
 
 `inc/social-assets.php` removes WP Social's four global frontend assets only on
-the front page, shop, product taxonomies and product search without known social
-placements. Account, login, checkout, single products and other pages retain the
+the front page, shop, product taxonomies, product search and classic cart without
+known social placements. On the cart only, an empty share list is ignored during
+detection. Its original HTML stays intact. A visible share count or a second
+widget still restores assets. Account, login, checkout and single products retain the
 vendor behavior. Fixed share placements, active login/share/counter widgets,
 Elementor and WP Social Pro conservatively retain assets. Unknown vendor handles
 also fail open. Direct custom theme integrations can return true from

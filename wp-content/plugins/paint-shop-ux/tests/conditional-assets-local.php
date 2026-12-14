@@ -76,6 +76,33 @@ $GLOBALS['wp_query']->queried_object_id = wc_get_page_id('cart');
 $GLOBALS['wp_query']->queried_object = get_post(wc_get_page_id('cart'));
 // Woo caches this predicate per request; simulate a new cart request explicitly.
 add_filter('woocommerce_is_cart', '__return_true');
+social_register();
+add_filter('psu_social_assets_required', $no_head);
+PSU_Social_Assets::defer_catalog_assets();
+remove_filter('psu_social_assets_required', $no_head);
+$shell = "<div class=\"xs_social_share_widget xs_share_url after_content \t\tmain_content  wslu-style-1\">\n<ul>\n\t</ul>\n</div>";
+assets_check(PSU_Social_Assets::rendered_content($shell) === $shell, 'Empty share widget HTML preserved');
+assets_check(!wp_script_is('xs_social_custom', 'enqueued') && !wp_style_is('xs-front-style', 'enqueued'),
+    'Empty cart share widget requires no assets');
+$real = str_replace('<ul>', '<ul><li><a href="/">Share</a></li>', $shell);
+$out = PSU_Social_Assets::rendered_content($shell . $real);
+assets_check(str_contains($out, 'xs-front-style-css') && wp_script_is('xs_social_custom', 'enqueued'),
+    'A second widget with real buttons restores the assets');
+
+$slw = 'slw-jquery-blockui';
+$wc = 'wc-jquery-blockui';
+wp_enqueue_script($slw, trailingslashit(SLW_PLUGIN_DIR_URL) . 'js/jquery.blockUI.js', ['jquery'], 'test', true);
+PSU_SLW_Assets::deduplicate_cart_blockui();
+assets_check(wp_script_is($slw, 'enqueued'), 'Keep the only BlockUI provider');
+wp_register_script($wc, plugins_url('assets/js/jquery-blockui/jquery.blockUI.min.js', WC_PLUGIN_FILE), ['jquery']);
+wp_enqueue_script('test-cart', '/cart.js', [$wc]);
+PSU_SLW_Assets::deduplicate_cart_blockui();
+assets_check(!wp_script_is($slw, 'enqueued') && wp_script_is($slw, 'registered') && wp_script_is($wc, 'enqueued'),
+    'Keep WooCommerce BlockUI when loaded as a dependency');
+wp_enqueue_script($slw);
+wp_add_inline_script($slw, '/* custom */');
+PSU_SLW_Assets::deduplicate_cart_blockui();
+assets_check(wp_script_is($slw, 'enqueued'), 'Preserve inline integrations');
 \PaintCore\PCOE\Ui::enqueue_page_assets();
 remove_filter('woocommerce_is_cart', '__return_true');
 assets_check(wp_script_is('pcoe-js', 'enqueued'), 'Cart retains import script');
