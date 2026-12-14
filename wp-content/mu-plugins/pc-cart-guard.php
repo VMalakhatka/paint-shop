@@ -468,9 +468,19 @@ add_action('wp_enqueue_scripts', function () {
 jQuery(function($){
   var QTY_SEL = '.pc-cart-qty, .quantity .qty';
   var config = window.pcCartGuardUpdate || {};
-  var pending = {};
-  var running = false;
-  var timers = {};
+  var pending = Object.create(null);
+  var running = null;
+  var timers = Object.create(null);
+
+  function confirmedQty($input){
+    return parseInt($input.attr('data-current-qty') || $input.prop('defaultValue'), 10);
+  }
+
+  function cancelQueued(key){
+    clearTimeout(timers[key]);
+    delete timers[key];
+    delete pending[key];
+  }
 
   function clamp($inp){
     var max  = parseFloat($inp.attr('max'));
@@ -516,7 +526,7 @@ jQuery(function($){
   function finishNext(){
     $('.pc-cart-item-status').remove();
     $('.cart_item.pc-cart-item-updating').removeClass('pc-cart-item-updating').removeAttr('aria-busy');
-    running = false;
+    running = null;
     processNext();
   }
 
@@ -528,9 +538,13 @@ jQuery(function($){
     var key = keys[0];
     var job = pending[key];
     delete pending[key];
-    running = true;
-
     var $input = job.input;
+    // A previous response may have clamped the quantity to this queued value.
+    if (!$input[0].isConnected || confirmedQty($input) === job.quantity) {
+      processNext();
+      return;
+    }
+    running = job;
     var $row = $input.closest('.cart_item');
     $row.addClass('pc-cart-item-updating').attr('aria-busy', 'true');
     $input.siblings('.pc-cart-item-status').remove();
@@ -563,11 +577,12 @@ jQuery(function($){
       }
 
       if (parseInt(data.quantity, 10) <= 0){
+        cancelQueued(key);
         $row.remove();
       } else {
-        $input.val(data.quantity)
-          .attr('max', data.allowed_max)
-          .attr('data-current-qty', data.quantity);
+        $input.attr('max', data.allowed_max).attr('data-current-qty', data.quantity);
+        // Never overwrite the next edit, including an empty field mid-typing.
+        if (!pending[key] && !timers[key] && $input.val() !== '') $input.val(data.quantity);
         $row.find('.product-subtotal').html(data.subtotal_html);
         if (typeof data.item_data_html === 'string') {
           var $name = $row.find('.product-name');
@@ -592,27 +607,37 @@ jQuery(function($){
 
   function queueUpdate($input, quantity, delay){
     var key = itemKey($input);
+    quantity = Math.max(0, parseInt(quantity, 10) || 0);
+    cancelQueued(key);
+    var sameRow = running && running.key === key;
+    if (quantity === (sameRow ? running.quantity : confirmedQty($input))) return;
     if (!key || !config.ajaxUrl || !config.nonce){
       requestClassicUpdate();
       return;
     }
 
-    clearTimeout(timers[key]);
     timers[key] = setTimeout(function(){
-      pending[key] = {
-        input: $input,
-        quantity: Math.max(0, parseInt(quantity, 10) || 0)
-      };
+      delete timers[key];
+      pending[key] = {key: key, input: $input, quantity: quantity};
       processNext();
     }, delay || 0);
   }
 
   $(document).on('input change', QTY_SEL, function(){
     var $input = $(this);
+    if ($input.val() === '') {
+      cancelQueued(itemKey($input));
+      return;
+    }
     queueUpdate($input, clamp($input), 450);
   });
   $(document).on('blur', QTY_SEL, function(){
     var $input = $(this);
+    if ($input.val() === '') {
+      var key = itemKey($input);
+      var last = running && running.key === key ? running.quantity : confirmedQty($input);
+      if (isFinite(last)) $input.val(last);
+    }
     queueUpdate($input, clamp($input), 0);
   });
   $(document).on('click', '.quantity .plus, .quantity .minus', function(){
@@ -632,7 +657,7 @@ jQuery(function($){
   }, true);
 
   $(document.body).on('updated_wc_div wc_fragments_refreshed', function(){
-    $(QTY_SEL).each(function(){ clamp($(this)); });
+    $(QTY_SEL).each(function(){ if (this.value !== '') clamp($(this)); });
   });
   $(QTY_SEL).each(function(){ clamp($(this)); });
 

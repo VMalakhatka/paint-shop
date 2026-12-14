@@ -1439,3 +1439,6 @@ msgstr "Под выбранным адресом раскройте «Огран
 
 msgid "After changing delivery, wait until “Updating total…” disappears. Check the total and press the order button once. If the update fails, select “Update total” to recalculate without placing an order."
 msgstr "После смены доставки дождитесь, пока исчезнет надпись «Обновляем сумму…». Проверьте сумму и нажмите кнопку заказа один раз. Если произошла ошибка, нажмите «Обновить сумму». Это повторит расчёт без оформления заказа."
+
+msgid "Leaving the quantity field blank restores the previous quantity. Enter zero or use the cross to remove a product."
+msgstr "Если очистить поле количества и выйти из него, прежнее количество восстановится. Чтобы удалить товар, введите ноль или нажмите крестик."

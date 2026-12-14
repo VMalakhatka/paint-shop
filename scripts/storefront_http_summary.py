@@ -19,6 +19,18 @@ FILTER = re.compile(rb'(?:^|&)(?:brand|unit|location|in_stock|min_price|max_pric
 ACTIONS = {b'checkout': 'submit', b'update_order_review': 'recalculate',
            b'add_to_cart': 'add', b'remove_from_cart': 'remove'}
 PATHS = {b'/cart_lh_klassick': 'cart', b'/checkout': 'checkout', b'': 'shop'}
+SITEMAP = re.compile(rb'/[a-z0-9._-]{0,40}sitemap[a-z0-9._-]{0,30}\.xml', re.I)
+
+
+def missing_catalog_page(target):
+    """Fixed labels only. Never return the requested path, query, slug or page number."""
+    path = target.partition(b'?')[0].rstrip(b'/')
+    if path.startswith(b'/p/'):
+        return 'product' if path.count(b'/') == 2 else 'product_nested'
+    if path.startswith(b'/category/'):
+        return 'category_pagination' if re.search(rb'/page/[0-9]+$', path) else 'category'
+    if SITEMAP.fullmatch(path):
+        return 'sitemap'
 
 
 def route(method, target):
@@ -35,6 +47,8 @@ def route(method, target):
         return 'checkout_post'
     if method != b'GET':
         return
+    if SITEMAP.fullmatch(path):
+        return 'sitemap'
     if path.startswith(b'/checkout/order-pay/'):
         return 'payment_page'
     if path.startswith(b'/checkout/order-received/'):
@@ -58,6 +72,7 @@ def summarize(stream, end, days, max_bytes):
         d = start + datetime.timedelta(days=i)
         dates.add(('%02d/%s/%04d' % (d.day, MONTHS[d.month-1], d.year)).encode('ascii'))
     totals = collections.defaultdict(collections.Counter)
+    missing = collections.Counter()
     stop = stream.seek(0, os.SEEK_END)
     offset = max(0, stop - max_bytes)
     stream.seek(offset)
@@ -97,6 +112,10 @@ def summarize(stream, end, days, max_bytes):
         group[str(status // 100) + 'xx'] += 1
         if status in (404, 429):
             group[str(status)] += 1
+        if status == 404 and match[2] == b'GET':
+            kind = missing_catalog_page(match[3])
+            if kind:
+                missing[kind] += 1
 
     def date_label(value):
         return value.decode('ascii') if value else None
@@ -104,7 +123,8 @@ def summarize(stream, end, days, max_bytes):
     return {'start': start.isoformat(), 'end': end.isoformat(), 'days_seen': len(hits),
             'first_scanned': date_label(first), 'last_scanned': date_label(last),
             'check_coverage': hits != dates or first is None or first in dates or last in dates,
-            'scan_bytes': stop - offset, 'unparsed_in_scan': skipped, 'routes': totals}
+            'scan_bytes': stop - offset, 'unparsed_in_scan': skipped, 'routes': totals,
+            'catalog_404': missing}
 
 
 def main():

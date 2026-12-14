@@ -168,7 +168,7 @@ foreach ($report as $period) {
 <p><?php esc_html_e('GA4 indicates sampling, thresholds or grouped rows. Treat the affected counts as approximate.', 'lavka-customer-analytics'); ?></p>
 <?php endif; ?>
 <h2><?php echo esc_html(__('All web orders and category coverage', 'lavka-customer-analytics')); ?></h2>
-<p><?php echo esc_html(__('This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified. The other tables follow the selected filter.', 'lavka-customer-analytics')); ?></p>
+<p><?php echo esc_html(__('This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified.', 'lavka-customer-analytics')); ?></p>
 <div style="overflow-x:auto"><table class="widefat striped" style="min-width:785px">
 <thead><tr>
 <th scope="col"><?php esc_html_e('Period', 'lavka-customer-analytics'); ?></th>
@@ -197,6 +197,33 @@ foreach ($report as $period) {
 <?php endforeach; ?>
 </tbody></table></div>
 <p><?php echo esc_html(__('GA4 groups actions by the role at that moment. WooCommerce uses the category saved at checkout. The same visitor can change groups after signing in.', 'lavka-customer-analytics')); ?></p>
+<h3><?php esc_html_e('Current status of web orders', 'lavka-customer-analytics'); ?></h3>
+<p><?php esc_html_e('Each original order appears once, in the period when it was created. This summary covers all customer groups. A hold or cancellation alone does not establish a payment error.', 'lavka-customer-analytics'); ?></p>
+<?php
+$statusNames = [
+    'pending'=>__('Pending payment', 'lavka-customer-analytics'),
+    'on-hold'=>__('On hold', 'lavka-customer-analytics'),
+    'failed'=>__('Failed', 'lavka-customer-analytics'),
+    'cancelled'=>__('Cancelled', 'lavka-customer-analytics'),
+    'other'=>__('Other statuses', 'lavka-customer-analytics'),
+];
+?>
+<div style="overflow-x:auto"><table class="widefat striped" style="min-width:680px">
+<thead><tr>
+<th scope="col"><?php esc_html_e('Period', 'lavka-customer-analytics'); ?></th>
+<?php foreach ($statusNames as $statusName): ?>
+    <th scope="col"><?php echo esc_html($statusName); ?></th>
+<?php endforeach; ?>
+</tr></thead><tbody>
+<?php foreach ($report as $period): ?>
+    <tr>
+    <th scope="row"><?php echo esc_html($period['range']['startDate'] . ' – ' . $period['range']['endDate']); ?></th>
+    <?php foreach ($statusNames as $state => $statusName): ?>
+        <td><?php echo esc_html((string) ($period['orders']['states'][$state] ?? '—')); ?></td>
+    <?php endforeach; ?>
+    </tr>
+<?php endforeach; ?>
+</tbody></table></div>
 <?php
 $groups = ['unassigned'=>__('No manager group', 'lavka-customer-analytics')];
 $assigned = [];

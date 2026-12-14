@@ -42,6 +42,21 @@ class SummaryTest(unittest.TestCase):
         for token in ['192.0.2.1', '12345', 'secret', 'email', 'private', '08:15', 'example.com']:
             self.assertNotIn(token, json.dumps(out))
 
+    def test_catalog_404_counts_requests_without_paths(self):
+        data = (request(10, '/p/outside/', 404) + request(11, '/p/secret/', 404) * 2 +
+                request(11, '/p/secret/feed', 404) + request(11, '/category/private/', 404) +
+                request(11, '/category/private/page/124/?brand=secret', 404) +
+                request(11, '/product_cat-sitemap19.xml', 404) +
+                request(11, '/sitemap_index.xml') + request(11, '/other.xml', 404) +
+                request(11, '/p/secret/', 404, 'POST') + request(12, '/sitemap.xml', 404))
+        out = http_summary.summarize(io.BytesIO(data), END, 1, 10240)
+        self.assertEqual(out['catalog_404'], {'product': 2, 'product_nested': 1,
+                         'category': 1, 'category_pagination': 1, 'sitemap': 1})
+        self.assertEqual(out['routes']['sitemap']['requests'], 2)
+        self.assertEqual(out['routes']['filter']['404'], 1)
+        for token in ['secret', 'private', '124', 'sitemap19', 'outside']:
+            self.assertNotIn(token, json.dumps(out))
+
     def test_partial_tail_and_empty(self):
         data = b''.join(request(i, '/checkout/') for i in [9,10,11,12])
         for stream in [io.BytesIO(data), io.BytesIO(b'')]:

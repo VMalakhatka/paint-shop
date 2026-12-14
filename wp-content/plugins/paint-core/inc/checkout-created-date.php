@@ -1,9 +1,11 @@
 <?php
-/** Preserve the existing checkout creation-date policy independently of the theme. */
+/** Keep the checkout creation instant independent of the display time zone. */
 defined('ABSPATH') || exit;
 
 function pc_checkout_set_created_date(WC_Order $order, $data): void {
-    // Keep the existing timestamp semantics during the theme migration.
-    $order->set_date_created(current_time('timestamp'));
+    // A resumed checkout can reuse a pending order. Never reset its creation time.
+    if ($order->get_id() || $order->get_date_created('edit')) return;
+    // WooCommerce converts Unix seconds to the store time zone on display.
+    $order->set_date_created(time());
 }
 add_action('woocommerce_checkout_create_order', 'pc_checkout_set_created_date', 10, 2);

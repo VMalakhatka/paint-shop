@@ -1440,3 +1440,6 @@ msgstr "Під вибраною адресою розгорніть «Обмеж
 
 msgid "After changing delivery, wait until “Updating total…” disappears. Check the total and press the order button once. If the update fails, select “Update total” to recalculate without placing an order."
 msgstr "Після зміни доставки зачекайте, поки зникне напис «Оновлюємо суму…». Перевірте суму й натисніть кнопку замовлення один раз. Якщо сталася помилка, натисніть «Оновити суму». Це повторить розрахунок без оформлення замовлення."
+
+msgid "Leaving the quantity field blank restores the previous quantity. Enter zero or use the cross to remove a product."
+msgstr "Якщо очистити поле кількості й вийти з нього, попередня кількість відновиться. Щоб видалити товар, введіть нуль або натисніть хрестик."

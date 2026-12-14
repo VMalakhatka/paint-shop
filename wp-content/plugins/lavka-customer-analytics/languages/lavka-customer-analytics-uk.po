@@ -210,8 +210,8 @@ msgstr "GA4 групує дії за роллю на момент події. Wo
 msgid "All web orders and category coverage"
 msgstr "Усі замовлення на сайті та охоплення за категоріями"
 
-msgid "This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified. The other tables follow the selected filter."
-msgstr "Це зведення завжди містить усі первинні замовлення, навіть неоплачені та скасовані. Без збереженої категорії замовлення залишаються нерозподіленими. Інші таблиці враховують обраний фільтр."
+msgid "This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified."
+msgstr "Це зведення завжди містить усі первинні замовлення, навіть неоплачені та скасовані. Без збереженої категорії замовлення залишаються нерозподіленими."
 
 msgid "No category recorded"
 msgstr "Без збереженої категорії"
@@ -356,3 +356,24 @@ msgstr "Натискання кнопки замовлення під час п�
 
 msgid "This includes attempts to press the order button while the total is updating. No tap coordinates are recorded."
 msgstr "Серед цих подій є натискання кнопки замовлення під час перерахунку суми. Координати натискань не записуються."
+
+msgid "Current status of web orders"
+msgstr "Поточний статус замовлень із сайту"
+
+msgid "Each original order appears once, in the period when it was created. This summary covers all customer groups. A hold or cancellation alone does not establish a payment error."
+msgstr "Кожне початкове замовлення враховано один раз за період його створення. Зведення охоплює всі групи покупців. Очікування чи скасування саме по собі не свідчить про помилку оплати."
+
+msgid "Other statuses"
+msgstr "Інші статуси"
+
+msgid "Pending payment"
+msgstr "Очікують на оплату"
+
+msgid "On hold"
+msgstr "На утриманні"
+
+msgid "Failed"
+msgstr "Невдалі"
+
+msgid "Cancelled"
+msgstr "Скасовані"

@@ -210,8 +210,8 @@ msgstr "GA4 группирует действия по роли на момен�
 msgid "All web orders and category coverage"
 msgstr "Все заказы на сайте и охват по категориям"
 
-msgid "This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified. The other tables follow the selected filter."
-msgstr "Сводка всегда включает все исходные заказы, даже неоплаченные и отменённые. Заказы без сохранённой категории показаны отдельно. Остальные таблицы учитывают выбранный фильтр."
+msgid "This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified."
+msgstr "Сводка всегда включает все исходные заказы, даже неоплаченные и отменённые. Заказы без сохранённой категории показаны отдельно."
 
 msgid "No category recorded"
 msgstr "Без сохранённой категории"
@@ -356,3 +356,24 @@ msgstr "Нажатие кнопки заказа во время пересчё�
 
 msgid "This includes attempts to press the order button while the total is updating. No tap coordinates are recorded."
 msgstr "Среди этих событий есть нажатия кнопки заказа во время пересчёта суммы. Координаты нажатий не записываются."
+
+msgid "Current status of web orders"
+msgstr "Текущий статус заказов с сайта"
+
+msgid "Each original order appears once, in the period when it was created. This summary covers all customer groups. A hold or cancellation alone does not establish a payment error."
+msgstr "Каждый исходный заказ учтён один раз за период его создания. Сводка охватывает все группы покупателей. Ожидание или отмена сами по себе не доказывают ошибку оплаты."
+
+msgid "Other statuses"
+msgstr "Другие статусы"
+
+msgid "Pending payment"
+msgstr "Ожидают оплаты"
+
+msgid "On hold"
+msgstr "На удержании"
+
+msgid "Failed"
+msgstr "Неудачные"
+
+msgid "Cancelled"
+msgstr "Отменённые"

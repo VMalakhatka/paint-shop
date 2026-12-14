@@ -1411,3 +1411,6 @@ msgstr ""
 
 msgid "After changing delivery, wait until “Updating total…” disappears. Check the total and press the order button once. If the update fails, select “Update total” to recalculate without placing an order."
 msgstr ""
+
+msgid "Leaving the quantity field blank restores the previous quantity. Enter zero or use the cross to remove a product."
+msgstr ""

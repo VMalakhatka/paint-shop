@@ -2,7 +2,7 @@
 /*
 Plugin Name: PSU Search & Filters
 Description: Базовые фильтры для витрин Woo (location / in_stock). Поиск — Relevanssi.
-Version: 1.6.2
+Version: 1.6.3
 Author: PaintCore
 Text Domain: psu-search-filters
 Domain Path: /languages
@@ -122,13 +122,78 @@ function psu_catalog_unit_where(string $product_id_sql, string $unit): string {
     return " AND ({$meta} OR (NOT {$has_meta} AND {$term}))";
 }
 
+/** Only shared filter dictionaries. Never cache the form, selection, prices or product results. */
+final class PSU_Catalog_Filter_Cache {
+    private const GROUP = 'psu_catalog_filters';
+    private const TAXONOMIES = ['product_cat', 'product_visibility', 'product_brand', 'location', 'pa_edin_izmer'];
+    private static bool $dirty = false;
+
+    public static function column(string $sql): array {
+        global $wpdb;
+        if (self::$dirty) return (array) $wpdb->get_col($sql);
+        // Prepared SQL includes category descendants and Woo visibility exclusions.
+        $key = md5(implode('|', [get_current_blog_id(), get_locale(), (int) is_search(),
+            wp_cache_get_last_changed(self::GROUP), $sql]));
+        $values = wp_cache_get($key, self::GROUP);
+        if (is_array($values)) return $values;
+        $values = $wpdb->get_col($sql);
+        if (!$wpdb->last_error && is_array($values) && !self::$dirty) {
+            wp_cache_set($key, $values, self::GROUP, 300);
+        }
+        return (array) $values;
+    }
+
+    public static function invalidate(): void {
+        // Invalidate once at the start and once after a batch, including any concurrent refills.
+        if (self::$dirty) return;
+        self::$dirty = true;
+        wp_cache_set_last_changed(self::GROUP);
+        add_action('shutdown', static function (): void {
+            wp_cache_set_last_changed(self::GROUP);
+        }, PHP_INT_MAX);
+    }
+
+    public static function terms_changed($ids, $taxonomy): void {
+        if ($taxonomy === '' || in_array($taxonomy, self::TAXONOMIES, true)) self::invalidate();
+    }
+}
+
+foreach (['added_post_meta', 'updated_post_meta', 'deleted_post_meta'] as $psu_meta_hook) {
+    add_action($psu_meta_hook, static function ($meta_id, $post_id, $key): void {
+        if ($key === '_edin_izmer') PSU_Catalog_Filter_Cache::invalidate();
+    }, 10, 3);
+}
+foreach (['added_term_relationship', 'deleted_term_relationships'] as $psu_rel_hook) {
+    add_action($psu_rel_hook, static function ($object_id, $ids, $taxonomy): void {
+        PSU_Catalog_Filter_Cache::terms_changed($ids, $taxonomy);
+    }, 10, 3);
+}
+add_action('clean_term_cache', [PSU_Catalog_Filter_Cache::class, 'terms_changed'], 10, 2);
+add_action('transition_post_status', static function ($new, $old, $post): void {
+    if ($post->post_type === 'product' && ($new === 'publish') !== ($old === 'publish')) {
+        PSU_Catalog_Filter_Cache::invalidate();
+    }
+}, 10, 3);
+add_action('deleted_post', static function ($id, $post): void {
+    if ($post->post_type === 'product') PSU_Catalog_Filter_Cache::invalidate();
+}, 10, 2);
+
 /** Read distinct values from both sync paths, without loading products or calling Java. */
 function psu_catalog_unit_values(?WP_Term $category = null): array {
     global $wpdb;
     $tax_sql = psu_catalog_filter_scope($category);
-    $has_meta = psu_catalog_unit_meta_sql("{$wpdb->posts}.ID");
+    // Materialize the nonempty meta IDs once on the full catalog. Keep indexed
+    // per-product probes for narrow branches instead of scanning all unit meta.
+    $unit_join = '';
+    $missing_meta = 'NOT ' . psu_catalog_unit_meta_sql("{$wpdb->posts}.ID");
+    if ($category === null) {
+        $unit_join = "LEFT JOIN (SELECT DISTINCT post_id FROM {$wpdb->postmeta}
+            WHERE meta_key = '_edin_izmer' AND TRIM(meta_value) <> '') unit_set
+            ON unit_set.post_id = {$wpdb->posts}.ID";
+        $missing_meta = 'unit_set.post_id IS NULL';
+    }
     $scope = "{$wpdb->posts}.post_type = 'product' AND {$wpdb->posts}.post_status = 'publish' {$tax_sql['where']}";
-    $values = $wpdb->get_col(
+    $values = PSU_Catalog_Filter_Cache::column(
         "SELECT DISTINCT BINARY TRIM(psu_unit.meta_value) AS unit FROM {$wpdb->postmeta} psu_unit
          INNER JOIN {$wpdb->posts} ON {$wpdb->posts}.ID = psu_unit.post_id
          {$tax_sql['join']}
@@ -139,7 +204,8 @@ function psu_catalog_unit_values(?WP_Term $category = null): array {
          INNER JOIN {$wpdb->terms} psu_un ON psu_un.term_id = psu_ut.term_id
          INNER JOIN {$wpdb->posts} ON {$wpdb->posts}.ID = psu_ur.object_id
          {$tax_sql['join']}
-         WHERE psu_ut.taxonomy = 'pa_edin_izmer' AND TRIM(psu_un.name) <> '' AND NOT {$has_meta} AND {$scope}"
+         {$unit_join}
+         WHERE psu_ut.taxonomy = 'pa_edin_izmer' AND TRIM(psu_un.name) <> '' AND {$missing_meta} AND {$scope}"
     );
     usort($values, static fn($a, $b): int => strnatcasecmp($a, $b) ?: strcmp($a, $b));
     return $values;
@@ -163,7 +229,7 @@ function psu_catalog_filter_scope(?WP_Term $category): array {
 function psu_catalog_scoped_terms(array $terms, string $taxonomy, ?WP_Term $category, array $selected = []): array {
     global $wpdb;
     $sql = psu_catalog_filter_scope($category);
-    $ids = array_map('intval', $wpdb->get_col($wpdb->prepare(
+    $ids = array_map('intval', PSU_Catalog_Filter_Cache::column($wpdb->prepare(
         "SELECT DISTINCT psu_ft.term_id FROM {$wpdb->term_taxonomy} psu_ft
          INNER JOIN {$wpdb->term_relationships} psu_fr ON psu_fr.term_taxonomy_id = psu_ft.term_taxonomy_id
          INNER JOIN {$wpdb->posts} ON {$wpdb->posts}.ID = psu_fr.object_id {$sql['join']}

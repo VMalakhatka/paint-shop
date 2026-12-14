@@ -4,6 +4,7 @@ defined('ABSPATH') || exit;
 
 final class Lavka_Checkout_Report {
     const DEVICES = ['desktop', 'mobile', 'tablet'];
+    const ORDER_STATES = ['pending', 'on-hold', 'failed', 'cancelled', 'other'];
     const ACTIVITY = ['view_item_list', 'select_item', 'view_item', 'view_search_results', 'catalog_filter', 'add_to_cart', 'remove_from_cart', 'view_cart', 'begin_checkout'];
     const SEGMENTS = ['all', 'retail', 'wholesale'];
     const KINDS = ['guest','member','partner','opt','opt_osn','schule','other'];
@@ -121,17 +122,21 @@ final class Lavka_Checkout_Report {
         $zone = wp_timezone();
         $start = new DateTimeImmutable($range['startDate'], $zone);
         $end = (new DateTimeImmutable($range['endDate'], $zone))->modify('+1 day');
-        $totals = ['total_created'=>0, 'with_device'=>0, 'segments'=>[], 'kinds'=>[], 'groups'=>[]];
+        $totals = ['total_created'=>0, 'with_device'=>0, 'segments'=>[], 'kinds'=>[], 'groups'=>[],
+            'states'=>array_fill_keys(self::ORDER_STATES, 0)];
+        $statuses = array_keys(wc_get_order_statuses());
         $page = 1;
         do {
-            $orders = wc_get_orders(['type'=>'shop_order', 'status'=>array_keys(wc_get_order_statuses()),
+            $orders = wc_get_orders(['type'=>'shop_order', 'status'=>$statuses,
                 'date_created'=>$start->getTimestamp() . '...' . ($end->getTimestamp() - 1),
                 'limit'=>100, 'paged'=>$page++, 'orderby'=>'ID', 'order'=>'ASC']);
             foreach ($orders as $order) {
                 if ($order->get_created_via() !== 'checkout'
                     || $order->get_meta('_folio_parent_order_id') || $order->get_meta('_folio_split_from_order_id')) continue;
-                // One operational total. Never infer a device or read attribution for an opt-out.
+                // Operational totals only. Never infer a device or read attribution for an opt-out.
                 ++$totals['total_created'];
+                $status = $order->get_status();
+                ++$totals['states'][isset($totals['states'][$status]) ? $status : 'other'];
                 if ($order->get_meta('_lca_consent') !== 'granted') continue;
                 $device = $order->get_meta('_lca_device');
                 if (in_array($device, self::DEVICES, true)) ++$totals['with_device'];

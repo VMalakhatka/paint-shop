@@ -113,6 +113,13 @@ and a known device. No extra collection, advertising tag or storefront request.
 Use the separate low-priority HTTPS summary in the operator guide for response
 codes. It runs outside WordPress and has no access to the order database.
 
+Version 0.4.2 groups those same original checkout orders by current WooCommerce
+status and creation period. Pending payment, on hold, failed, cancelled and other
+are mutually exclusive. This store-wide summary ignores the category filter.
+It reads no attribution fields for opted-out orders and sends nothing to GA4.
+Status can change after the reporting period. A cancellation alone gives no
+reason for stopping checkout. Older snapshots show a dash for missing counts.
+
 The admin submenu under WooCommerce requires `manage_options`. The two seven-day
 periods end on the selected completed day. The report reads the configured GA4
 property and stream through Rank Math. Successful GA aggregates are cached in an

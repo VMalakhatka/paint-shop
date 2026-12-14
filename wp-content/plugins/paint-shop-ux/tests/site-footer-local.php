@@ -19,10 +19,17 @@ try {
     $check(str_contains($crumbs['delimiter'], '→') && $crumbs['home'] === 'sentinel', 'Breadcrumb separator moved without changing other settings');
     $check(has_action('woocommerce_checkout_create_order', 'pc_checkout_set_created_date') === 10, 'Checkout date policy registered by Paint Core');
     $order = new WC_Order();
-    $before = current_time('timestamp');
+    $before = time();
     pc_checkout_set_created_date($order, []);
     $check($order->get_id() === 0 && $order->get_date_created()->getTimestamp() >= $before
-        && $order->get_date_created()->getTimestamp() <= current_time('timestamp'), 'Existing date semantics preserved on an unsaved order');
+        && $order->get_date_created()->getTimestamp() <= time(), 'New checkout uses actual Unix time');
+    $order->set_date_created($before - 3600);
+    pc_checkout_set_created_date($order, []);
+    $check($order->get_date_created()->getTimestamp() === $before - 3600, 'Existing creation date preserved');
+    $existing = new WC_Order();
+    $existing->set_id(123);
+    pc_checkout_set_created_date($existing, []);
+    $check($existing->get_date_created('edit') === null, 'Existing order with missing date left alone');
 
     $header_priority = has_action('generate_before_header', 'lavka_topbar');
     psu_site_footer_setup();

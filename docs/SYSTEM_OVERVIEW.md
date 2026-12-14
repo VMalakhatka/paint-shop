@@ -131,7 +131,8 @@ Java read API → проверенные реквизиты → подтверж
 С 2026-10-21 настройки магазина вынесены из дочерней темы: разделитель хлебных
 крошек — `paint-shop-ux/inc/store-presentation.php`, исходные 24 товара на странице —
 существующий MU `psu-force-per-page.php`, установка даты создания заказа при classic
-checkout — `paint-core/inc/checkout-created-date.php`. Семантика даты сохранена.
+checkout — `paint-core/inc/checkout-created-date.php`. Для нового заказа без даты
+используется Unix-время. Часовой пояс при отображении применяет WooCommerce.
 Новый футер заменяет вывод GeneratePress, сохраняет юридические ссылки и активные
 footer widgets. В 1.6.0 базовые стили
 каталога, товара, корзины, checkout, кабинета и списка товаров перенесены в

@@ -36,11 +36,18 @@ check(array_column(array_values($errors->codes),'lca-issue') === ['terms','city'
 // All orders contribute to the operational denominator. Only consented, known
 // devices can contribute to device/payment attribution. No Google API in tests.
 function get_option($key, $fallback) { return $fallback; }
-function wc_get_order_statuses() { return ['wc-pending'=>'Pending']; }
+function wc_get_order_statuses() {
+    return ['wc-pending'=>'Pending', 'wc-on-hold'=>'On hold', 'wc-failed'=>'Failed',
+        'wc-cancelled'=>'Cancelled', 'wc-completed'=>'Completed'];
+}
 class DeviceFixture {
     public function __construct(private string $device, private string $consent = 'granted',
         private string $source = 'checkout', private bool $child = false) {}
     function get_created_via() { return $this->source; }
+    function get_status() {
+        if ($this->consent === 'denied') return 'cancelled';
+        return ['desktop'=>'completed', 'tablet'=>'pending', 'mobile'=>'on-hold'][$this->device] ?? 'failed';
+    }
     function get_payment_method() { return 'wayforpay'; }
     function get_meta($key) {
         if ($this->consent !== 'granted' && in_array($key, ['_lca_device','_pc_wfp_verified','_lca_kind','_lca_group','_lca_segment'], true))
@@ -58,9 +65,11 @@ function wc_get_orders($args) {
 }
 $totals = Lavka_Checkout_Report::collect([$ranges[0]])[0]['orders'];
 check($totals['total_created'] === 5 && $totals['segments'] === ['wholesale'=>1,'retail'=>3], 'Root checkout denominator');
+check($totals['states'] === ['pending'=>1,'on-hold'=>1,'failed'=>1,'cancelled'=>1,'other'=>1], 'Every root counted once by operational status');
 foreach (Lavka_Checkout_Report::DEVICES as $device) check($totals[$device]['verified']===1, 'Consented devices');
 check($totals['kinds'] === ['partner'=>1] && $totals['groups'] === ['unassigned'=>1], 'Local groups only from bounded snapshots');
 $only = Lavka_Checkout_Report::collect([$ranges[0]],'wholesale')[0]['orders'];
+check($only['states'] === $totals['states'], 'No attribution or customer filter on status totals');
 check($only['total_created']===5 && $only['with_device']===3 && isset($only['desktop']) && !isset($only['mobile']) && !isset($only['tablet']), 'Filtered devices, unfiltered operational totals');
 try { Lavka_Checkout_Report::collect([], 'private'); check(false,'Reject arbitrary segments'); } catch (InvalidArgumentException $expected) {}
 $snapshot = true;
@@ -70,12 +79,15 @@ $report = [
     ['range'=>$ranges[1], 'events'=>null, 'funnel'=>null]+$common,
 ];
 $report[0]['events']['mobile']['ux_blocked_checkout'] = 4;
+$report[0]['orders']['states'] = ['pending'=>0,'on-hold'=>1,'failed'=>0,'cancelled'=>2,'other'=>7];
 ob_start(); include dirname(__DIR__) . '/checkout-report-view.php'; $html = ob_get_clean();
 check(str_contains($html,'3 / 2') && str_contains($html,'5 (25.0%)') && str_contains($html,'3 (75.0%)'), 'Distinct denominators');
 check(str_contains($html,'could not be loaded') && str_contains($html,'—') && !str_contains($html,'<form'), 'Missing data and static snapshot');
 check(array_keys($activityLabels) === Lavka_Checkout_Report::ACTIVITY, 'Every requested event has a label');
 check(array_keys($devices) === Lavka_Checkout_Report::DEVICES, 'Header order');
-check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===10, 'Coverage and tables');
+check(array_keys($statusNames) === Lavka_Checkout_Report::ORDER_STATES, 'Every status has a translated label');
+check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===11, 'Coverage and tables');
+check(str_contains($html,'On hold') && preg_match('~<td>0</td>\s*<td>1</td>\s*<td>0</td>\s*<td>2</td>\s*<td>7</td>~', $html), 'Root states including zero');
 check($activity['Search result views'] === [42,0,0,'—','—','—'] && $activity['Filtered or sorted catalog views'][2] === 17, 'Devices, zero and unavailable GA4');
 check(array_keys($signalLabels)===Lavka_Checkout_Report::SIGNALS && array_keys($timerLabels)===Lavka_Checkout_Report::TIMERS,'All metrics rendered');
 check(str_contains($html,'7 / 42 (16.7%)') && str_contains($html,'8 / 0 / 2'), 'Search coverage and timing histogram');

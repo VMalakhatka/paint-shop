@@ -211,7 +211,7 @@ msgstr ""
 msgid "All web orders and category coverage"
 msgstr ""
 
-msgid "This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified. The other tables follow the selected filter."
+msgid "This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified."
 msgstr ""
 
 msgid "No category recorded"
@@ -356,4 +356,25 @@ msgid "Order button pressed while updating the total"
 msgstr ""
 
 msgid "This includes attempts to press the order button while the total is updating. No tap coordinates are recorded."
+msgstr ""
+
+msgid "Current status of web orders"
+msgstr ""
+
+msgid "Each original order appears once, in the period when it was created. This summary covers all customer groups. A hold or cancellation alone does not establish a payment error."
+msgstr ""
+
+msgid "Other statuses"
+msgstr ""
+
+msgid "Pending payment"
+msgstr ""
+
+msgid "On hold"
+msgstr ""
+
+msgid "Failed"
+msgstr ""
+
+msgid "Cancelled"
 msgstr ""
