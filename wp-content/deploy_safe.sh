@@ -75,17 +75,27 @@ if [ ! -f "$COMPOSER_PHAR" ] || [ ! -r "$COMPOSER_PHAR" ]; then
   echo '❌ Не найден или недоступен для чтения ~/composer.phar' >&2
   exit 1
 fi
-if ! composer_version=$("$PHP_BIN" "$COMPOSER_PHAR" --no-plugins --no-scripts --no-ansi --version) ||
+# The Remi ZIP package can install its ini outside this CLI's scan directory.
+# Load the installed module only for these processes, never change the host.
+COMPOSER_PHP=("$PHP_BIN")
+if ! "$PHP_BIN" -r 'exit(extension_loaded("zip") ? 0 : 1);'; then
+  COMPOSER_PHP+=(-d extension=zip.so)
+fi
+if ! "${COMPOSER_PHP[@]}" -r 'exit(extension_loaded("zip") && class_exists("ZipArchive", false) ? 0 : 1);'; then
+  echo '❌ Не удалось загрузить ext-zip и ZipArchive для PHP 8.3. Проверьте модуль ZIP на сервере.' >&2
+  exit 1
+fi
+if ! composer_version=$("${COMPOSER_PHP[@]}" "$COMPOSER_PHAR" --no-plugins --no-scripts --no-ansi --version) ||
    ! grep -Eq '^Composer version [0-9]+\.' <<< "$composer_version"; then
   echo '❌ Не удалось подтвердить запуск Composer через PHP 8.3 и ~/composer.phar' >&2
   exit 1
 fi
-"$PHP_BIN" "$COMPOSER_PHAR" -d "$COMPOSER_DIR" install --no-dev --no-interaction --no-plugins --no-scripts -o
+"${COMPOSER_PHP[@]}" "$COMPOSER_PHAR" -d "$COMPOSER_DIR" install --no-dev --no-interaction --no-plugins --no-scripts -o
 if [ ! -r "$COMPOSER_DIR/vendor/autoload.php" ]; then
   echo '❌ Composer не создал wp-content/vendor/autoload.php' >&2
   exit 1
 fi
-"$PHP_BIN" -r '
+"${COMPOSER_PHP[@]}" -r '
 require $argv[1];
 foreach (["Dompdf\\Dompdf", "PhpOffice\\PhpSpreadsheet\\Spreadsheet"] as $class) {
     if (!class_exists($class)) {
