@@ -419,7 +419,7 @@ ssh kreul '/opt/remi/php83/root/bin/php /bin/wp-cli.phar --path=/var/www/virtual
 ## Что делает deploy_safe.sh
 
 1. Выполняет `git pull --ff-only`.
-2. Выполняет Composer install из wp-content/composer.lock и синхронизирует wp-content/vendor после проверки классов PDF и Excel. Для старого серверного скрипта см. docs/BOOTSTRAP_AND_RECOVERY.md#folio-export-libraries (wp-content/deploy_safe.sh, 2026-12-14).
+2. PHP 8.3 запускает `$HOME/composer.phar` напрямую, проверяет версию, выполняет install из `wp-content/composer.lock` и проверяет автозагрузку PDF и Excel перед синхронизацией vendor. Вызов PHP с shell-обёрткой `~/bin/composer` может завершиться с кодом 0 без установки. При сбое до самообновления используй первый запуск из checkout по `docs/BOOTSTRAP_AND_RECOVERY.md#folio-export-libraries`. Источник — журнал от 14.12.2026 и локальная проверка `wp-content/deploy_safe.sh` на PHP 8.3.
 3. Копирует Loco translations и ops scripts.
 4. Создаёт быстрый backup plugins и child theme, оставляет два последних.
 5. Читает `deploy_plugins.list` и синхронизирует только собственные plugins через checksum + delete внутри каждого каталога.

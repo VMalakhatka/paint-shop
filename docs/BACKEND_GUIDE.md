@@ -201,7 +201,7 @@ layer для frontend URL Stock Locations. Версия ресурса зави�
 - `wp-content/plugins/` — обычные собственные плагины с activation lifecycle.
 - `wp-content/mu-plugins/` — автоматически загружаемые integration/guard modules.
 - `wp-content/deploy_plugins.list` — allow-list обычных собственных plugins для deploy.
-- `wp-content/deploy_safe.sh` — application deploy WordPress-кода.
+- `wp-content/deploy_safe.sh` — выпуск WordPress-кода. [Установка PDF и Excel и восстановление после сбоя Composer](BOOTSTRAP_AND_RECOVERY.md#folio-export-libraries).
 - `wp-config.php`, `wp-config.common.php` — отслеживаемая несекретная логика.
 - `wp-config.local.php`, `wp-config.production.php` — ignored environment config.
 

@@ -63,13 +63,36 @@ fi
 # Use the versioned manifest, not an unrelated composer.json at repository root.
 COMPOSER_DIR="$REPO/wp-content"
 PHP_BIN=/opt/remi/php83/root/bin/php
+COMPOSER_PHAR="$HOME/composer.phar"
 if [ ! -f "$COMPOSER_DIR/composer.lock" ] || [ ! -f "$COMPOSER_DIR/composer.json" ]; then
   echo "❌ Не найден wp-content/composer.lock или wp-content/composer.json"
   exit 1
 fi
 echo "== Composer install (wp-content) =="
-"$PHP_BIN" /home/vmalakhatka/bin/composer -d "$COMPOSER_DIR" install --no-dev --no-interaction --no-plugins --no-scripts -o
-"$PHP_BIN" -r 'require $argv[1]; if (!class_exists("Dompdf\\Dompdf") || !class_exists("PhpOffice\\PhpSpreadsheet\\Spreadsheet")) exit(1);' "$COMPOSER_DIR/vendor/autoload.php"
+# ~/bin/composer is a shell launcher. PHP prints its contents and exits 0,
+# which could silently reuse a stale vendor directory from an earlier release.
+if [ ! -f "$COMPOSER_PHAR" ] || [ ! -r "$COMPOSER_PHAR" ]; then
+  echo '❌ Не найден или недоступен для чтения ~/composer.phar' >&2
+  exit 1
+fi
+if ! composer_version=$("$PHP_BIN" "$COMPOSER_PHAR" --no-plugins --no-scripts --no-ansi --version) ||
+   ! grep -Eq '^Composer version [0-9]+\.' <<< "$composer_version"; then
+  echo '❌ Не удалось подтвердить запуск Composer через PHP 8.3 и ~/composer.phar' >&2
+  exit 1
+fi
+"$PHP_BIN" "$COMPOSER_PHAR" -d "$COMPOSER_DIR" install --no-dev --no-interaction --no-plugins --no-scripts -o
+if [ ! -r "$COMPOSER_DIR/vendor/autoload.php" ]; then
+  echo '❌ Composer не создал wp-content/vendor/autoload.php' >&2
+  exit 1
+fi
+"$PHP_BIN" -r '
+require $argv[1];
+foreach (["Dompdf\\Dompdf", "PhpOffice\\PhpSpreadsheet\\Spreadsheet"] as $class) {
+    if (!class_exists($class)) {
+        fwrite(STDERR, "❌ В vendor отсутствует класс $class\n");
+        exit(1);
+    }
+}' "$COMPOSER_DIR/vendor/autoload.php"
 mkdir -p "$WP/wp-content/vendor"
 rsync "${RSYNC[@]}" "$COMPOSER_DIR/vendor/" "$WP/wp-content/vendor/"
 
