@@ -252,12 +252,13 @@ class ManagerWorkspace
         try {
             $user = self::customer(absint($_POST['customer_id'] ?? 0));
             $operation = sanitize_key($_POST['operation'] ?? '');
-            if (in_array($operation, ['pc_folio_customer_documents', 'pc_folio_customer_document_detail'], true)) {
+            if (in_array($operation, ['pc_folio_customer_documents', 'pc_folio_customer_document_detail', 'pc_folio_customer_invoice'], true)) {
                 $context = pc_folio_balance_user_context($user->ID, false);
                 if (!$context) throw new \RuntimeException(__('The customer is not linked to Folio.', 'pc-order-import-export'));
                 add_filter('pc_folio_documents_request_context', static function () use ($context) { return $context; });
                 if ($operation === 'pc_folio_customer_documents') pc_folio_documents_ajax_list();
-                else pc_folio_documents_ajax_detail();
+                elseif ($operation === 'pc_folio_customer_document_detail') pc_folio_documents_ajax_detail();
+                else pc_folio_invoice_ajax(true);
                 return;
             }
             $id = absint($_POST['order_id'] ?? 0);

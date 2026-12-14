@@ -6,10 +6,16 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
-function pc_folio_invoice_settings(): array {
+require_once __DIR__ . '/document-delivery.php';
+
+function pc_folio_invoice_logo(): int {
     $appearance = (array) get_option('pc_folio_invoice_settings', []);
     $logo = $appearance['logo_id'] ?? get_theme_mod('custom_logo');
-    return array_merge(pc_folio_bacs_source_settings(), ['logo_id' => is_scalar($logo) ? absint($logo) : 0]);
+    return is_scalar($logo) ? absint($logo) : 0;
+}
+
+function pc_folio_invoice_settings(): array {
+    return array_merge(pc_folio_bacs_source_settings(), ['logo_id' => pc_folio_invoice_logo()]);
 }
 
 function pc_folio_invoice_validate_settings(array $settings) {
@@ -93,7 +99,7 @@ add_action('admin_post_pc_folio_invoice_settings', static function (): void {
 });
 
 /** Normalize the authoritative document without repricing or dropping unavailable products. */
-function pc_folio_invoice_model(array $result, string $type, int $id) {
+function pc_folio_invoice_model(array $result, string $type, int $id, bool $barcodes = true) {
     $doc = $result['document'] ?? [];
     if (!in_array($type, ['ACCOUNT', 'EXPENSE'], true)
         || ($doc['documentType'] ?? '') !== $type || (int) ($doc['documentId'] ?? 0) !== $id
@@ -118,7 +124,7 @@ function pc_folio_invoice_model(array $result, string $type, int $id) {
         }
         if (!empty($item['returnLine'])) return new WP_Error('invoice_return', __('This document cannot be used for a payment invoice.', 'pc-folio-customer-balance'));
         $sku = trim((string) ($item['sku'] ?? ''));
-        $product_id = $sku !== '' && function_exists('wc_get_product_id_by_sku') ? wc_get_product_id_by_sku($sku) : 0;
+        $product_id = $barcodes && $sku !== '' && function_exists('wc_get_product_id_by_sku') ? wc_get_product_id_by_sku($sku) : 0;
         $product = $product_id ? wc_get_product($product_id) : false;
         $barcode = $product && function_exists('psu_product_display_barcode') ? psu_product_display_barcode($product) : '';
         if ($barcode === '') $missing++;
@@ -131,22 +137,23 @@ function pc_folio_invoice_model(array $result, string $type, int $id) {
     }
     return [
         'number' => $number, 'date' => $date, 'type' => $type,
-        'customer' => (string) ($doc['payerName'] ?? $result['partner']['name'] ?? ''),
+        'customer' => trim((string) ($doc['payerName'] ?? '')) ?: (string) ($result['partner']['name'] ?? ''),
+        'warehouse' => (string) ($doc['warehouseLabel'] ?? ''),
         'rows' => $rows, 'total' => $total_cents / 100, 'missing' => $missing,
     ];
 }
 
-function pc_folio_invoice_workbook(array $model, array $settings): Spreadsheet {
+function pc_folio_invoice_workbook(array $model, array $settings, bool $expense = false): Spreadsheet {
     $book = new Spreadsheet();
     $sheet = $book->getActiveSheet();
-    $sheet->setTitle(__('Payment invoice', 'pc-folio-customer-balance'));
+    $sheet->setTitle($expense ? __('Expense invoice', 'pc-folio-customer-balance') : __('Payment invoice', 'pc-folio-customer-balance'));
     $book->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11);
     $string = static function (string $cell, string $value) use ($sheet): void {
         $sheet->setCellValueExplicit($cell, $value, DataType::TYPE_STRING);
     };
     $sheet->mergeCells('A1:C3')->mergeCells('D1:G2')->mergeCells('D3:G3');
     $string('A1', get_bloginfo('name'));
-    $string('D1', sprintf(__('Payment invoice No. %s', 'pc-folio-customer-balance'), $model['number']));
+    $string('D1', pc_folio_delivery_title($model, $expense));
     $string('D3', sprintf(__('Document date: %s', 'pc-folio-customer-balance'), date('d.m.Y', strtotime($model['date']))));
     $sheet->getStyle('D1:G2')->getFont()->setBold(true)->setSize(18);
     $sheet->getStyle('A1:G3')->getAlignment()->setWrapText(true)->setVertical('center');
@@ -159,7 +166,10 @@ function pc_folio_invoice_workbook(array $model, array $settings): Spreadsheet {
         $drawing->setName('Logo')->setPath($logo)->setHeight(65)->setCoordinates('A1')->setOffsetX(6)->setOffsetY(4)->setWorksheet($sheet);
         $string('A1', '');
     }
-    $headers = [
+    $headers = $expense ? [
+        5 => [__('Customer', 'pc-folio-customer-balance'), $model['customer']],
+        6 => [__('Folio warehouse', 'pc-folio-customer-balance'), $model['warehouse']],
+    ] : [
         5 => [__('Customer', 'pc-folio-customer-balance'), $model['customer']],
         6 => [__('Supplier / payment recipient', 'pc-folio-customer-balance'), $settings['name']],
         7 => [__('Tax ID', 'pc-folio-customer-balance'), $settings['tax_id']],
@@ -172,6 +182,9 @@ function pc_folio_invoice_workbook(array $model, array $settings): Spreadsheet {
         $string("C$row", $value);
         $sheet->getRowDimension($row)->setRowHeight(32);
     }
+    if ($expense) {
+        foreach ([7, 8, 9] as $empty) $sheet->getRowDimension($empty)->setVisible(false);
+    }
     $sheet->mergeCells('A10:F10');
     $string('A10', __('Total, UAH', 'pc-folio-customer-balance'));
     $sheet->setCellValueExplicit('G10', $model['total'], DataType::TYPE_NUMERIC);
@@ -179,7 +192,7 @@ function pc_folio_invoice_workbook(array $model, array $settings): Spreadsheet {
     $sheet->getStyle('A10:G10')->getFont()->setBold(true)->setSize(14)->getColor()->setRGB('25634D');
     $sheet->getRowDimension(10)->setRowHeight(28);
     $sheet->mergeCells('A11:G11');
-    $string('A11', __('Full source document amount, not the outstanding balance. No new Folio document is created.', 'pc-folio-customer-balance'));
+    $string('A11', $expense ? pc_folio_delivery_copy_note() : __('Full source document amount, not the outstanding balance. No new Folio document is created.', 'pc-folio-customer-balance'));
     $sheet->getRowDimension(11)->setRowHeight(32);
     $labels = [__('Line', 'pc-folio-customer-balance'), __('SKU', 'pc-folio-customer-balance'), __('Barcode', 'pc-folio-customer-balance'), __('Name', 'pc-folio-customer-balance'), __('Quantity', 'pc-folio-customer-balance'), __('Price, UAH', 'pc-folio-customer-balance'), __('Amount, UAH', 'pc-folio-customer-balance')];
     foreach ($labels as $index => $label) $string(chr(65 + $index) . '13', $label);
@@ -195,7 +208,8 @@ function pc_folio_invoice_workbook(array $model, array $settings): Spreadsheet {
     }
     $sheet->mergeCells("A$row:F$row");
     $string("A$row", __('Total, UAH', 'pc-folio-customer-balance'));
-    $sheet->setCellValue("G$row", '=SUM(G14:G' . ($row - 1) . ')');
+    if ($expense) $sheet->setCellValueExplicit("G$row", $model['total'], DataType::TYPE_NUMERIC);
+    else $sheet->setCellValue("G$row", '=SUM(G14:G' . ($row - 1) . ')');
     $sheet->getStyle("A$row:G$row")->getFont()->setBold(true);
     $sheet->getRowDimension($row)->setRowHeight(28);
     $note = $row + 2;
@@ -226,81 +240,123 @@ function pc_folio_invoice_reserve_mail(int $user_id, string $request_key) {
     if ($state && (int) ($state['until'] ?? 0) > time()) {
         return new WP_Error('invoice_mail_busy', __('Please wait before sending another invoice email.', 'pc-folio-customer-balance'));
     }
+    global $wpdb;
     if ($state) {
-        global $wpdb;
         // Compare-and-delete: a competing request may already have reserved this slot.
         $removed = $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $key, maybe_serialize($state)));
         wp_cache_delete($key, 'options');
         if (!$removed) return new WP_Error('invoice_mail_busy', __('Please wait before sending another invoice email.', 'pc-folio-customer-balance'));
     }
-    if (!add_option($key, ['request' => $request_key, 'status' => 'pending', 'until' => time() + 600], '', false)) {
+    // add_option uses an upsert on some WordPress versions. A contested slot must never be replaced.
+    $pending = ['request' => $request_key, 'status' => 'pending', 'until' => time() + 600];
+    $inserted = $wpdb->query($wpdb->prepare(
+        "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+        $key, maybe_serialize($pending)
+    ));
+    wp_cache_delete($key, 'options');
+    wp_cache_delete('notoptions', 'options');
+    if ($inserted !== 1) {
         return new WP_Error('invoice_mail_busy', __('Please wait before sending another invoice email.', 'pc-folio-customer-balance'));
     }
     return true;
 }
 
-function pc_folio_invoice_ajax(): void {
+function pc_folio_invoice_ajax($from_manager = false): void {
     check_ajax_referer('pc_folio_customer_documents');
+    $manager = $from_manager === true;
     $context = pc_folio_documents_request_context();
     if (is_wp_error($context)) pc_folio_documents_send_error($context);
-    $type = strtoupper(sanitize_key(wp_unslash((string) ($_POST['document_type'] ?? ''))));
+    if (($manager && !current_user_can('manage_woocommerce')) || !pc_folio_delivery_personal($context)) {
+        wp_send_json_error(['message' => __('A personal Folio customer link is required for these files.', 'pc-folio-customer-balance')], 403);
+    }
+    $user = (int) $context['user_id'];
+    $type = strtoupper(sanitize_key($_POST['document_type'] ?? ''));
     $id = absint($_POST['document_id'] ?? 0);
-    $mode = sanitize_key($_POST['mode'] ?? '');
-    if (!in_array($type, ['ACCOUNT', 'EXPENSE'], true) || !$id || !in_array($mode, ['download', 'email'], true)) {
+    $mode = $_POST['mode'] ?? '';
+    // Older customer pages only know the payment XLSX action.
+    $format = $_POST['format'] ?? 'invoice_xlsx';
+    $expense = $format !== 'invoice_xlsx';
+    $pdf = $format === 'expense_pdf';
+    if (!in_array($type, ['ACCOUNT', 'EXPENSE'], true) || !$id || !in_array($mode, ['download', 'email'], true)
+        || !in_array($format, ['invoice_xlsx', 'expense_pdf', 'expense_xlsx'], true) || ($expense && $type !== 'EXPENSE')) {
         wp_send_json_error(['message' => __('Select a valid Folio document.', 'pc-folio-customer-balance')], 400);
     }
-    $email = trim(wp_unslash((string) ($_POST['email'] ?? '')));
-    $request_key = (string) ($_POST['request_key'] ?? '');
-    if ($mode === 'email' && (!is_email($email) || strlen($email) > 254 || !preg_match('/^[a-f0-9-]{36}$/i', $request_key))) {
-        wp_send_json_error(['message' => __('Enter a valid recipient email.', 'pc-folio-customer-balance')], 400);
+    if ($mode === 'email') {
+        $email = trim(wp_unslash((string) ($_POST['email'] ?? '')));
+        $request = (string) ($_POST['request_key'] ?? '');
+        if (!is_email($email) || strlen($email) > 254 || !wp_is_uuid($request, 4)) {
+            wp_send_json_error(['message' => __('Enter a valid recipient email.', 'pc-folio-customer-balance')], 400);
+        }
+        if ($manager && $email !== (string) (get_userdata($user)->user_email ?? '')) {
+            wp_send_json_error(['message' => __('Check the customer profile email and reload this page.', 'pc-folio-customer-balance')], 409);
+        }
     }
-    $settings = pc_folio_invoice_settings();
-    $valid = pc_folio_invoice_validate_settings($settings);
-    if (is_wp_error($valid)) pc_folio_documents_send_error($valid);
-    if (!class_exists(Spreadsheet::class)) wp_send_json_error(['message' => __('XLSX export is temporarily unavailable.', 'pc-folio-customer-balance')], 503);
+    $settings = $expense ? ['logo_id' => pc_folio_invoice_logo()] : pc_folio_invoice_settings();
+    if (!$expense) {
+        $valid = pc_folio_invoice_validate_settings($settings);
+        if (is_wp_error($valid)) pc_folio_documents_send_error($valid);
+    }
+    if (!class_exists($pdf ? \Dompdf\Dompdf::class : Spreadsheet::class) && defined('WP_CONTENT_DIR') && is_file(WP_CONTENT_DIR . '/vendor/autoload.php')) {
+        require_once WP_CONTENT_DIR . '/vendor/autoload.php';
+    }
+    if ($pdf && !class_exists(\Dompdf\Dompdf::class)) {
+        wp_send_json_error(['message' => __('PDF is temporarily unavailable. Choose Excel or contact the administrator.', 'pc-folio-customer-balance')], 503);
+    }
+    if (!$pdf && !class_exists(Spreadsheet::class)) wp_send_json_error(['message' => __('XLSX export is temporarily unavailable.', 'pc-folio-customer-balance')], 503);
     $result = pc_folio_documents_fetch_detail($context, $type, $id, false);
     if (is_wp_error($result)) pc_folio_documents_send_error($result);
-    $model = pc_folio_invoice_model($result, $type, $id);
+    $model = pc_folio_invoice_model($result, $type, $id, !$pdf);
     if (is_wp_error($model)) pc_folio_documents_send_error($model);
-    $mail_option = 'pc_folio_invoice_mail_' . (int) $context['user_id'];
-    if ($mode === 'email') {
-        $reservation = pc_folio_invoice_reserve_mail((int) $context['user_id'], $request_key);
-        if (is_wp_error($reservation)) pc_folio_documents_send_error($reservation);
-        if ($reservation === 'accepted') wp_send_json_success(['result' => ['accepted' => true]]);
+    $doc = $result['document'];
+    if (($manager || $expense || isset($_POST['format'])) &&
+        !hash_equals(pc_folio_delivery_token($context, $doc), (string) ($_POST['preview'] ?? ''))) {
+        wp_send_json_error(['message' => __('The document or session changed. Reopen the document and check the details.', 'pc-folio-customer-balance')], 409);
     }
+    $key = pc_folio_delivery_history_key($context, $doc);
+    $number = trim(preg_replace('/[^a-zA-Z0-9_-]+/', '-', $model['number']), '-') ?: 'document';
+    $filename = ($expense ? 'folio-expense-' : 'folio-invoice-') . $number . '-' . $model['date'] . ($pdf ? '.pdf' : '.xlsx');
     $path = '';
     $book = null;
     $error = null;
-    $bytes = '';
-    $filename = 'folio-invoice-' . strtolower($type) . '-' . $id . '.xlsx';
-    // Private temporary file, removed even on mail/writer failure; never stored in uploads.
     try {
-        $path = tempnam(sys_get_temp_dir(), 'folio-invoice-');
-        if (!$path) throw new RuntimeException('Temporary file unavailable');
-        chmod($path, 0600);
-        $book = pc_folio_invoice_workbook($model, $settings);
-        (new Xlsx($book))->save($path);
+        $path = tempnam(sys_get_temp_dir(), 'folio-document-');
+        if (!$path || !chmod($path, 0600)) throw new RuntimeException('Temporary file unavailable');
+        if ($pdf) {
+            require_once __DIR__ . '/expense-pdf.php';
+            $content = pc_folio_expense_pdf($model);
+            if (!str_starts_with($content, '%PDF-') || file_put_contents($path, $content) !== strlen($content)) {
+                throw new RuntimeException('PDF unavailable');
+            }
+        } else {
+            $book = pc_folio_invoice_workbook($model, $settings, $expense);
+            (new Xlsx($book))->save($path);
+        }
         if ($mode === 'email') {
-            $subject = sprintf(__('Payment invoice No. %s', 'pc-folio-customer-balance'), $model['number']);
-            $subject = str_replace(["\r", "\n"], ' ', $subject);
-            $body = __('Your payment invoice is attached as an Excel file. It contains the full source document amount, not the outstanding balance.', 'pc-folio-customer-balance');
-            $accepted = wp_mail($email, $subject, $body, [], [$filename => $path]);
-            update_option($mail_option, ['request' => $request_key, 'status' => $accepted ? 'accepted' : 'failed', 'until' => time() + 60], false);
-            if (!$accepted) throw new RuntimeException('Mail not accepted');
+            $subject = pc_folio_delivery_title($model, $expense);
+            $body = $expense ? pc_folio_delivery_copy_note()
+                : __('Your payment invoice is attached as an Excel file. It contains the full source document amount, not the outstanding balance.', 'pc-folio-customer-balance');
+            $fingerprint = hash_hmac('sha256', wp_json_encode([$request, $key, $format, $email, get_current_user_id()]), wp_salt('nonce'));
+            $sent = pc_folio_delivery_send($user, $key, $fingerprint, $manager, $format, $email, $subject, $body, $filename, $path);
+            if (is_wp_error($sent)) $error = $sent->get_error_message();
         } else {
             $bytes = file_get_contents($path);
-            if ($bytes === false) throw new RuntimeException('File unavailable');
+            if (!$bytes) throw new RuntimeException('File unavailable');
         }
     } catch (Throwable $exception) {
-        $error = __('The invoice could not be prepared or sent. Contact the manager before retrying an email.', 'pc-folio-customer-balance');
+        $error = isset($fingerprint) ? __('Sending was not confirmed. Reopen this document and check the email history and inbox before trying again.', 'pc-folio-customer-balance')
+            : __('The file could not be prepared. No email was sent.', 'pc-folio-customer-balance');
     } finally {
         if ($book) $book->disconnectWorksheets();
         if ($path && is_file($path)) unlink($path);
     }
+    if ($mode === 'email') {
+        $history = pc_folio_delivery_history($user, $key);
+        if ($error) wp_send_json_error(['message' => $error, 'history' => $history], 409);
+        wp_send_json_success(['result' => ['accepted' => true, 'history' => $history]]);
+    }
     if ($error) wp_send_json_error(['message' => $error], 502);
-    if ($mode === 'email') wp_send_json_success(['result' => ['accepted' => true]]);
     nocache_headers();
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Type: ' . ($pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('X-Content-Type-Options: nosniff');
     echo $bytes;

@@ -1494,3 +1494,75 @@ msgstr ""
 
 msgid "The site did not confirm the result. When the connection returns, check your cart or drafts before repeating this action."
 msgstr ""
+
+msgid "Expense invoice No. %s"
+msgstr ""
+
+msgid "Informational copy from Folio. No signature. This is not a payment request."
+msgstr ""
+
+msgid "A personal Folio customer link is required for these files."
+msgstr ""
+
+msgid "Check the customer profile email and reload this page."
+msgstr ""
+
+msgid "PDF is temporarily unavailable. Choose Excel or contact the administrator."
+msgstr ""
+
+msgid "The document or session changed. Reopen the document and check the details."
+msgstr ""
+
+msgid "The file could not be prepared. No email was sent."
+msgstr ""
+
+msgid "Sending was not confirmed. Reopen this document and check the email history and inbox before trying again."
+msgstr ""
+
+msgid "Could not save email history. No email was sent."
+msgstr ""
+
+msgid "The mail service did not accept the email. Check the recipient and email history."
+msgstr ""
+
+msgid "Document and format"
+msgstr ""
+
+msgid "Expense invoice PDF"
+msgstr ""
+
+msgid "Expense invoice XLSX"
+msgstr ""
+
+msgid "Payment invoice XLSX"
+msgstr ""
+
+msgid "Download file"
+msgstr ""
+
+msgid "Download started."
+msgstr ""
+
+msgid "Preparing the file…"
+msgstr ""
+
+msgid "Send this file to the following address?"
+msgstr ""
+
+msgid "The mail service accepted the email. Delivery is not confirmed."
+msgstr ""
+
+msgid "Email history"
+msgstr ""
+
+msgid "Manager"
+msgstr ""
+
+msgid "Sending not confirmed"
+msgstr ""
+
+msgid "Accepted by mail service"
+msgstr ""
+
+msgid "Not accepted by mail service"
+msgstr ""

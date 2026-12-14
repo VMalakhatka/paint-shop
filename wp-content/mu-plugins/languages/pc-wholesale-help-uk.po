@@ -1443,3 +1443,18 @@ msgstr "Після зміни доставки зачекайте, поки зн
 
 msgid "Leaving the quantity field blank restores the previous quantity. Enter zero or use the cross to remove a product."
 msgstr "Якщо очистити поле кількості й вийти з нього, попередня кількість відновиться. Щоб видалити товар, введіть нуль або натисніть хрестик."
+
+msgid "Download an expense invoice or a payment invoice"
+msgstr "Як завантажити видаткову накладну або рахунок на оплату"
+
+msgid "Open an expense invoice. Under Document and format choose Expense invoice PDF or Expense invoice XLSX for an unsigned copy of the shipment. Select Download file. Only Excel includes current verified barcodes. Missing barcodes stay blank."
+msgstr "Відкрийте видаткову накладну. У блоці «Документ і формат» виберіть «Видаткова накладна PDF» або «Видаткова накладна XLSX» і натисніть «Завантажити файл». Ви отримаєте копію без підпису. У файлі Excel також є актуальні перевірені штрихкоди. Якщо штрихкоду немає, клітинка буде порожньою."
+
+msgid "For payment, open an invoice or expense invoice and select Payment invoice XLSX. The file shows the full historical amount. Check your balance for partial payments. Payments and returns are excluded. Exporting does not change Folio."
+msgstr "Для оплати відкрийте рахунок або видаткову накладну й виберіть «Рахунок на оплату XLSX». Файл містить повну суму документа. Якщо вже сплачували частину, перевірте баланс. Для платежів і повернень ці дії недоступні. Завантаження не змінює даних у ФОЛІО."
+
+msgid "Email the selected file"
+msgstr "Як надіслати вибраний файл на email"
+
+msgid "Check the file and recipient. You can change your profile email for this message only. Select Send by email and confirm. Check Email history, your inbox and spam folder before retrying. Acceptance by the mail service does not confirm delivery."
+msgstr "Перевірте файл і адресу одержувача. Адресу з профілю можна замінити лише для цього листа. Натисніть «Надіслати на email» і підтвердьте вибір. Перед повторною спробою перевірте «Історію надсилань», вхідні листи та спам. Прийняття листа поштовою службою не підтверджує доставку."

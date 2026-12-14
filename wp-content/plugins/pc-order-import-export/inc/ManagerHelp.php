@@ -165,7 +165,8 @@ final class ManagerHelp {
             ]],
             'documents' => [__('Documents in our database', 'pcoe-manager-help'), [
                 __('In the linked customer card open Folio documents, set the period and available filters, and open the required document. Check its type, number, date, warehouse and items. A website order and an accounting document have different numbers; one order can have several documents.', 'pcoe-manager-help'),
-                __('Use only the actions offered in this manager screen. Customer cart and payment-invoice actions may differ from the customer account. For a repeat order from a website order, use Copy to a new draft; viewing a database document does not create a new order.', 'pcoe-manager-help'),
+                __('Open an expense invoice and choose an unsigned shipment copy in PDF or XLSX. For a payment invoice select Payment invoice XLSX on an invoice or expense invoice. It shows the full amount. Check the balance separately.', 'pcoe-manager-help'),
+                __('Select Download file, or verify the customer profile address and select Send by email. Confirm the document number, format, amount and recipient. Reopen the document to check Email history before retrying. Acceptance does not confirm delivery.', 'pcoe-manager-help'),
             ]],
             'balance' => [__('Balance and reconciliation', 'pcoe-manager-help'), [
                 __('Open Customer balance from the customer card. Verify the customer and period, then compare the opening balance, movements and closing balance with the underlying documents. Read the sign and labels shown by the report; an order total is not the customer\'s debt.', 'pcoe-manager-help'),

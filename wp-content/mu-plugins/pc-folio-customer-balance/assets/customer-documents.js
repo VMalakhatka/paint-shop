@@ -94,7 +94,7 @@
     }
 
     var managerRepeatKeys = {};
-    function request(action, params, signal) {
+    function requestBody(action, params) {
         var body = new URLSearchParams();
         body.set('action', managerMode ? 'pcoe_manager' : action);
         if (managerMode) {
@@ -111,6 +111,11 @@
         Object.keys(params || {}).forEach(function (key) {
             if (params[key] !== '' && params[key] != null) body.set(key, String(params[key]));
         });
+        return body;
+    }
+
+    function request(action, params, signal) {
+        var body = requestBody(action, params);
         return fetch(pcFolioDocuments.ajaxUrl, {
             method: 'POST',
             credentials: 'same-origin',
@@ -379,90 +384,158 @@
         return section;
     }
 
-    function renderInvoiceActions(folioDocument) {
-        if (managerMode || ['ACCOUNT', 'EXPENSE'].indexOf(folioDocument.documentType) === -1 || folioDocument.returnDocument) return;
+    function renderInvoiceActions(doc, preview) {
+        if (!preview || doc.returnDocument || !['ACCOUNT', 'EXPENSE'].includes(doc.documentType)) return;
         var section = documentNode('section', 'pc-folio-documents__invoice');
-        var heading = documentNode('h4');
-        heading.textContent = labels.invoiceTitle;
-        var invoiceForm = documentNode('form', 'pc-folio-documents__invoice-form');
+        detailContent.appendChild(section);
+        if (preview.blocked) {
+            section.textContent = labels.personalLink;
+            return;
+        }
+        var files = documentNode('form', 'pc-folio-documents__invoice-form');
+        var options = documentNode('fieldset', 'pc-folio-documents__formats');
+        var heading = documentNode('legend');
+        heading.textContent = labels.fileChoice;
+        options.append(heading);
+        var formats = doc.documentType === 'EXPENSE' ? ['expense_pdf', 'expense_xlsx', 'invoice_xlsx'] : ['invoice_xlsx'];
+        var selected = formats[0];
+        var hint = documentNode('p', 'pc-folio-documents__file-hint');
+        function setHint() {
+            hint.textContent = selected === 'invoice_xlsx' ? labels.fullAmount : labels.copyNote;
+        }
+        formats.forEach(function (name) {
+            var choice = documentNode('label');
+            var input = documentNode('input');
+            input.type = 'radio';
+            input.name = 'folio_format';
+            input.value = name;
+            input.checked = selected === name;
+            input.addEventListener('change', function () {
+                selected = name;
+                setHint();
+                status.textContent = '';
+            });
+            choice.append(input, labels.formats[name]);
+            options.append(choice);
+        });
+        setHint();
+        var actions = documentNode('div', 'pc-folio-documents__file-actions');
         var download = documentNode('button', 'button');
         download.type = 'button';
-        download.textContent = labels.invoiceDownload;
+        download.textContent = labels.download;
         var emailLabel = documentNode('label');
-        var emailText = documentNode('span');
-        emailText.textContent = labels.invoiceEmail;
         var email = documentNode('input');
         email.type = 'email';
         email.required = true;
         email.maxLength = 254;
-        email.autocomplete = 'email';
         email.value = pcFolioDocuments.invoiceEmail || '';
-        emailLabel.append(emailText, email);
+        email.readOnly = managerMode;
+        email.autocomplete = managerMode ? 'off' : 'email';
+        emailLabel.append(labels.invoiceEmail, email);
         var send = documentNode('button', 'button');
         send.type = 'submit';
         send.textContent = labels.invoiceSend;
-        var status = documentNode('p');
+        var status = documentNode('p', 'pc-folio-documents__file-status');
         status.setAttribute('role', 'status');
-        status.setAttribute('aria-live', 'polite');
-        var requestKey = '';
-        var attempted = false;
+        var history = documentNode('div', 'pc-folio-documents__mail-history');
+        function showHistory(events) {
+            history.replaceChildren();
+            if (!events || !events.length) return;
+            var title = documentNode('h4');
+            title.textContent = labels.history;
+            var list = documentNode('ul');
+            events.forEach(function (entry) {
+                var item = documentNode('li');
+                item.textContent = [entry.date, entry.manager ? labels.manager : labels.customer,
+                    labels.formats[entry.format], entry.recipient, labels.mailStatus[entry.status]].join(' · ');
+                list.append(item);
+            });
+            history.append(title, list);
+        }
+        showHistory(preview.history);
         var busy = false;
-        email.addEventListener('input', function () { requestKey = ''; attempted = false; });
-        function run(mode) {
-            if (busy) return;
-            if (mode === 'email' && !invoiceForm.reportValidity()) return;
-            if (mode === 'email' && !requestKey) requestKey = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-                var r = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
-                return (c === 'x' ? r : (r & 3) | 8).toString(16);
-            });
-            // Reuse the key after a transport error; never automatically send a second email.
-            busy = true;
-            download.disabled = send.disabled = email.disabled = true;
-            status.textContent = labels.invoiceBusy;
-            section.setAttribute('aria-busy', 'true');
-            var body = new URLSearchParams({
-                action: 'pc_folio_customer_invoice', _ajax_nonce: pcFolioDocuments.nonce,
-                document_type: folioDocument.documentType, document_id: folioDocument.documentId,
-                mode: mode, email: email.value, request_key: requestKey
-            });
-            fetch(pcFolioDocuments.ajaxUrl, {method: 'POST', credentials: 'same-origin', body: body}).then(function (response) {
-                if (mode === 'download' && response.ok && (response.headers.get('content-type') || '').indexOf('spreadsheetml') !== -1) {
-                    return response.blob().then(function (blob) {
-                        var url = URL.createObjectURL(blob);
-                        var link = documentNode('a');
-                        link.href = url;
-                        link.download = 'folio-invoice-' + folioDocument.documentType.toLowerCase() + '-' + folioDocument.documentId + '.xlsx';
-                        document.body.appendChild(link);
-                        link.click();
-                        link.remove();
-                        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
-                        status.textContent = labels.invoiceDownloaded;
+        var attempted = new Set();
+        function toggle(value) {
+            busy = options.disabled = email.disabled = download.disabled = value;
+            send.disabled = busy || attempted.has(selected);
+            section.setAttribute('aria-busy', String(busy));
+        }
+        options.addEventListener('change', function () { if (!busy) toggle(false); });
+        async function run(mode) {
+            var mailing = mode === 'email';
+            if (busy || (mailing && attempted.has(selected))) return;
+            if (mailing && managerMode && !email.value) {
+                status.textContent = labels.checkEmail;
+                return;
+            }
+            if (mailing && !files.reportValidity()) return;
+            var params = {document_type: doc.documentType, document_id: doc.documentId,
+                mode: mode, format: selected, preview: preview.token};
+            if (mailing) {
+                if (!window.confirm([labels.confirmSend, labels.formats[selected] + ' · ' + documentNumber(doc),
+                    moneyText(doc.totalAmount), email.value].join('\n'))) return;
+                params.email = email.value;
+                params.request_key = typeof crypto.randomUUID === 'function' ? crypto.randomUUID()
+                    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+                        var r = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
+                        return (c === 'x' ? r : (r & 3) | 8).toString(16);
                     });
+                attempted.add(selected);
+            }
+            toggle(true);
+            status.classList.remove('is-error');
+            status.textContent = labels.preparing;
+            var fallback = mailing ? labels.unconfirmed : labels.offline;
+            try {
+                var response = await fetch(pcFolioDocuments.ajaxUrl, {method: 'POST', credentials: 'same-origin',
+                    body: requestBody('pc_folio_customer_invoice', params)});
+                var mime = (response.headers.get('content-type') || '').split(';')[0];
+                var pdf = selected === 'expense_pdf';
+                if (!mailing && response.ok && mime === (pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) {
+                    var blob = await response.blob();
+                    if (!blob.size) throw new Error();
+                    var link = documentNode('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = (selected === 'invoice_xlsx' ? 'invoice-' : 'expense-') +
+                        documentNumber(doc).replace(/[^\p{L}\d._-]/gu, '_') + (pdf ? '.pdf' : '.xlsx');
+                    document.body.append(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
+                    status.textContent = labels.downloaded;
+                    return;
                 }
-                return response.json().then(function (payload) {
-                    if (!response.ok || !payload.success) throw new Error((payload.data || {}).message || labels.invoiceFailed);
-                    status.textContent = labels.invoiceMailAccepted;
-                    attempted = true;
-                });
-            }).catch(function (error) { status.textContent = error.message || labels.invoiceFailed; }).finally(function () {
-                busy = false;
-                download.disabled = email.disabled = false;
-                send.disabled = attempted;
-                section.removeAttribute('aria-busy');
-            });
+                var payload = await response.json();
+                var result = payload.success ? payload.data.result : payload.data;
+                if (result && result.history) showHistory(result.history);
+                if (!response.ok || !payload.success || !mailing || !result.accepted) {
+                    if (result && result.message) {
+                        fallback = result.message;
+                        // Release only explicit server rejections. An ambiguous response needs a history check.
+                        if (mailing && result.message !== labels.unconfirmed) attempted.delete(selected);
+                    }
+                    throw new Error();
+                }
+                status.textContent = labels.accepted;
+            } catch (error) {
+                status.classList.add('is-error');
+                status.textContent = fallback;
+            } finally {
+                toggle(false);
+            }
         }
         download.addEventListener('click', function () { run('download'); });
-        invoiceForm.addEventListener('submit', function (event) { event.preventDefault(); run('email'); });
-        invoiceForm.append(download, emailLabel, send);
-        section.append(heading, invoiceForm, status);
-        detailContent.appendChild(section);
+        files.addEventListener('submit', function (event) { event.preventDefault(); run('email'); });
+        actions.append(download, emailLabel, send);
+        files.append(options, hint, actions);
+        section.append(files, status, history);
     }
 
     function renderDetail(result) {
         var folioDocument = result.document || {};
         detailContent.replaceChildren();
         detailTitle.textContent = (labels.types[folioDocument.documentType] || text(folioDocument.documentType)) + ' ' + documentNumber(folioDocument);
-        renderInvoiceActions(folioDocument);
+        renderInvoiceActions(folioDocument, result.export);
         if (managerMode && pcFolioDocuments.approvalUrl && folioDocument.documentType === 'ACCOUNT' && !folioDocument.returnDocument) {
             var approval = documentNode('a', 'button');
             var approvalUrl = new URL(pcFolioDocuments.approvalUrl, window.location.href);

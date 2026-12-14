@@ -63,14 +63,32 @@ function pc_folio_documents_enqueue_assets(int $manager_customer_id = 0): void {
         'approvalLabel' => __('Customer confirmation', 'pc-folio-customer-balance'),
         'managerNonce' => $manager_customer_id > 0 ? wp_create_nonce('pcoe_manager') : '',
         'labels'  => [
-            'invoiceTitle' => __('Payment invoice', 'pc-folio-customer-balance'),
-            'invoiceDownload' => __('Invoice XLSX', 'pc-folio-customer-balance'),
+            'fileChoice' => __('Document and format', 'pc-folio-customer-balance'),
+            'formats' => [
+                'expense_pdf' => __('Expense invoice PDF', 'pc-folio-customer-balance'),
+                'expense_xlsx' => __('Expense invoice XLSX', 'pc-folio-customer-balance'),
+                'invoice_xlsx' => __('Payment invoice XLSX', 'pc-folio-customer-balance'),
+            ],
             'invoiceSend' => __('Send by email', 'pc-folio-customer-balance'),
             'invoiceEmail' => __('Recipient email', 'pc-folio-customer-balance'),
-            'invoiceBusy' => __('Preparing invoice...', 'pc-folio-customer-balance'),
-            'invoiceDownloaded' => __('Invoice downloaded.', 'pc-folio-customer-balance'),
-            'invoiceMailAccepted' => __('The invoice was accepted by the mail service. Delivery is not yet confirmed.', 'pc-folio-customer-balance'),
-            'invoiceFailed' => __('The invoice could not be prepared. Please try again later.', 'pc-folio-customer-balance'),
+            'personalLink' => __('A personal Folio customer link is required for these files.', 'pc-folio-customer-balance'),
+            'checkEmail' => __('Check the customer profile email and reload this page.', 'pc-folio-customer-balance'),
+            'copyNote' => pc_folio_delivery_copy_note(),
+            'fullAmount' => __('Full source document amount, not the outstanding balance. No new Folio document is created.', 'pc-folio-customer-balance'),
+            'download' => __('Download file', 'pc-folio-customer-balance'),
+            'downloaded' => __('Download started.', 'pc-folio-customer-balance'),
+            'preparing' => __('Preparing the file…', 'pc-folio-customer-balance'),
+            'confirmSend' => __('Send this file to the following address?', 'pc-folio-customer-balance'),
+            'accepted' => __('The mail service accepted the email. Delivery is not confirmed.', 'pc-folio-customer-balance'),
+            'unconfirmed' => __('Sending was not confirmed. Reopen this document and check the email history and inbox before trying again.', 'pc-folio-customer-balance'),
+            'history' => __('Email history', 'pc-folio-customer-balance'),
+            'manager' => __('Manager', 'pc-folio-customer-balance'),
+            'customer' => __('Customer', 'pc-folio-customer-balance'),
+            'mailStatus' => [
+                'unknown' => __('Sending not confirmed', 'pc-folio-customer-balance'),
+                'accepted' => __('Accepted by mail service', 'pc-folio-customer-balance'),
+                'failed' => __('Not accepted by mail service', 'pc-folio-customer-balance'),
+            ],
             'loading'       => __('Folio documents are being loaded...', 'pc-folio-customer-balance'),
             'detailsLoading'=> __('Document details are being loaded...', 'pc-folio-customer-balance'),
             'offline' => __('The site did not respond. Check your connection and load the documents again.', 'pc-folio-customer-balance'),
@@ -515,6 +533,10 @@ function pc_folio_documents_ajax_detail(): void {
     $data = pc_folio_documents_fetch_detail($context, $type, $document_id);
     if (is_wp_error($data)) {
         pc_folio_documents_send_error($data);
+    }
+    if (in_array($type, ['ACCOUNT', 'EXPENSE'], true) && empty($data['document']['returnDocument'])
+        && ($data['document']['documentType'] ?? '') === $type && (int) ($data['document']['documentId'] ?? 0) === $document_id) {
+        $data['export'] = pc_folio_delivery_preview($context, $data['document']);
     }
     wp_send_json_success(['result' => $data]);
 }

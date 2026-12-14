@@ -37,7 +37,7 @@
         ['.pcoe-customer-team h2, .pcoe-customer-team button', 'team'],
         ['a[href*="new_customer="]', 'reply'],
         ['a[href="#pcoe-folio-documents"], #pcoe-folio-documents h2', 'documents'],
-        ['[data-pc-documents-form] button, [data-document-view], [data-pc-document-detail-title]', 'documents'],
+        ['[data-pc-documents-form] button, [data-document-view], [data-pc-document-detail-title], .pc-folio-documents__formats legend', 'documents'],
         ['a[href*="page=pc-folio-customer-balance"]', 'balance'],
         ['a[href*="action=pcoe_export"]', 'orders'],
         ['a[href*="page=pcoe-approvals"]', 'approval'],

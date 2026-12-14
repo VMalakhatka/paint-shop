@@ -537,3 +537,9 @@ msgstr "Спосіб передачі вибирайте окремо для к�
 
 msgid "If the order has no recipient phone, ask the recipient for it and enter it in Recipient phone. After editing, tick the review checkbox again. If preview or save fails, read the message beside the buttons and use Go to the field to correct the indicated value."
 msgstr "Якщо в замовленні немає телефону одержувача, уточніть його та заповніть поле «Телефон одержувача». Після редагування знову позначте, що дані узгоджено. Якщо перегляд або збереження відхилено, прочитайте повідомлення біля кнопок і натисніть «Перейти до поля», щоб виправити значення."
+
+msgid "Open an expense invoice and choose an unsigned shipment copy in PDF or XLSX. For a payment invoice select Payment invoice XLSX on an invoice or expense invoice. It shows the full amount. Check the balance separately."
+msgstr "У видатковій накладній виберіть копію без підпису у форматі PDF або XLSX. Для оплати відкрийте рахунок або видаткову накладну й виберіть «Рахунок на оплату XLSX». Там зазначено повну суму. Окремо перевірте баланс."
+
+msgid "Select Download file, or verify the customer profile address and select Send by email. Confirm the document number, format, amount and recipient. Reopen the document to check Email history before retrying. Acceptance does not confirm delivery."
+msgstr "Натисніть «Завантажити файл» або перевірте адресу з профілю клієнта й натисніть «Надіслати на email». Підтвердьте номер документа, формат, суму й одержувача. Перед повторною спробою відкрийте документ ще раз і перевірте «Історію надсилань». Прийняття листа не підтверджує доставку."

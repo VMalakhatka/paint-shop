@@ -1588,3 +1588,75 @@ msgstr "Сайт не відповів. Перевірте з’єднання �
 
 msgid "The site did not confirm the result. When the connection returns, check your cart or drafts before repeating this action."
 msgstr "Сайт не підтвердив результат. Після відновлення зв’язку перевірте кошик або чернетки перед повторною дією."
+
+msgid "Expense invoice No. %s"
+msgstr "Видаткова накладна № %s"
+
+msgid "Informational copy from Folio. No signature. This is not a payment request."
+msgstr "Інформаційна копія з ФОЛІО без підпису. Оплата за цією копією не вимагається."
+
+msgid "A personal Folio customer link is required for these files."
+msgstr "Для цих файлів потрібна прив’язка до окремого клієнта ФОЛІО."
+
+msgid "Check the customer profile email and reload this page."
+msgstr "Перевірте email у профілі клієнта й оновіть сторінку."
+
+msgid "PDF is temporarily unavailable. Choose Excel or contact the administrator."
+msgstr "PDF тимчасово недоступний. Виберіть Excel або зверніться до адміністратора."
+
+msgid "The document or session changed. Reopen the document and check the details."
+msgstr "Документ або сеанс змінився. Знову відкрийте документ і перевірте дані."
+
+msgid "The file could not be prepared. No email was sent."
+msgstr "Не вдалося підготувати файл. Листа не надіслано."
+
+msgid "Sending was not confirmed. Reopen this document and check the email history and inbox before trying again."
+msgstr "Надсилання не підтверджено. Перш ніж повторити спробу, відкрийте документ знову, перевірте історію надсилань і пошту."
+
+msgid "Could not save email history. No email was sent."
+msgstr "Не вдалося зберегти історію надсилань. Листа не надіслано."
+
+msgid "The mail service did not accept the email. Check the recipient and email history."
+msgstr "Поштова служба не прийняла листа. Перевірте адресу й історію надсилань."
+
+msgid "Document and format"
+msgstr "Документ і формат"
+
+msgid "Expense invoice PDF"
+msgstr "Видаткова накладна PDF"
+
+msgid "Expense invoice XLSX"
+msgstr "Видаткова накладна XLSX"
+
+msgid "Payment invoice XLSX"
+msgstr "Рахунок на оплату XLSX"
+
+msgid "Download file"
+msgstr "Завантажити файл"
+
+msgid "Download started."
+msgstr "Завантаження розпочато."
+
+msgid "Preparing the file…"
+msgstr "Готуємо файл…"
+
+msgid "Send this file to the following address?"
+msgstr "Надіслати цей файл на вказану адресу?"
+
+msgid "The mail service accepted the email. Delivery is not confirmed."
+msgstr "Поштова служба прийняла листа. Доставку ще не підтверджено."
+
+msgid "Email history"
+msgstr "Історія надсилань"
+
+msgid "Manager"
+msgstr "Менеджер"
+
+msgid "Sending not confirmed"
+msgstr "Надсилання не підтверджено"
+
+msgid "Accepted by mail service"
+msgstr "Поштова служба прийняла листа"
+
+msgid "Not accepted by mail service"
+msgstr "Поштова служба не прийняла листа"

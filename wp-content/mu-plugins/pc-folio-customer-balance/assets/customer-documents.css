@@ -269,14 +269,48 @@
         flex-direction: column;
     }
 }
-.pc-folio-documents__invoice {border-block:1px solid #d4d9d6;padding:16px 0;margin:16px 0;}
-.pc-folio-documents__invoice h4 {margin:0 0 12px;font-size:18px;}
-.pc-folio-documents__invoice-form {display:flex;flex-wrap:wrap;gap:12px;align-items:end;}
-.pc-folio-documents__invoice-form label {display:flex;flex:1 1 220px;flex-direction:column;gap:5px;min-width:0;}
-.pc-folio-documents__invoice-form input {width:100%;min-width:0;box-sizing:border-box;}
-.pc-folio-documents__invoice-form button {min-height:42px;white-space:normal;}
-.pc-folio-documents__invoice p {overflow-wrap:anywhere;margin-bottom:0;}
-@media (max-width:480px) {
-    .pc-folio-documents__invoice-form {flex-direction:column;align-items:stretch;}
-    .pc-folio-documents__invoice-form label {flex-basis:auto;}
+.pc-folio-documents__invoice {
+    border-block: 1px solid #d4d9d6;
+    padding: 16px 0;
+    margin: 16px 0;
+    overflow-wrap: anywhere;
+}
+.pc-folio-documents__invoice .pc-folio-documents__invoice-form { margin: 0; }
+.pc-folio-documents__invoice .pc-folio-documents__formats {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    margin: 0;
+}
+.pc-folio-documents__formats legend, .pc-folio-documents__mail-history h4 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 8px;
+}
+.pc-folio-documents__formats label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid #c7cecb;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.pc-folio-documents__formats input[type="radio"] { margin: 0; flex-shrink: 0; width: 16px; height: 16px; }
+.pc-folio-documents__formats label:has(:checked) { border-color: currentColor; font-weight: 600; background: #f3f7f5; }
+.pc-folio-documents__file-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.pc-folio-documents__file-actions label { display: flex; flex: 1 1 220px; flex-direction: column; gap: 5px; min-width: 0; }
+.pc-folio-documents__file-actions input { width: 100%; min-width: 0; box-sizing: border-box; }
+.pc-folio-documents__file-actions .button { min-height: 42px; white-space: normal; margin: 0; }
+.pc-folio-documents__invoice .pc-folio-documents__file-hint { margin: 8px 0 14px; }
+.pc-folio-documents__file-status:empty { display: none; }
+.pc-folio-documents__file-status.is-error { color: #a12221; font-weight: 600; }
+.pc-folio-documents__mail-history:not(:empty) { margin-top: 16px; }
+.pc-folio-documents__mail-history ul { margin: 0; max-height: 12em; overflow-y: auto; }
+@media (max-width: 600px) {
+    .pc-folio-documents__file-actions, .pc-folio-documents__formats { flex-direction: column; align-items: stretch; }
+    .pc-folio-documents__file-actions label { flex-basis: auto; }
 }

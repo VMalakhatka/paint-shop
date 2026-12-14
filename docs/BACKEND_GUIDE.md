@@ -110,6 +110,15 @@ Frontend не обращается напрямую к MSSQL или MariaDB. PHP
 
 ## Репозитории и владельцы
 
+Выдача документов ФОЛІО (2026-12-14) принадлежит MU-плагину
+`pc-folio-customer-balance`. `inc/customer-invoice.php` проверяет документ и
+формирует Excel, `inc/expense-pdf.php` формирует PDF через Dompdf,
+`inc/document-delivery.php` ведёт историю отправок. Менеджер входит через
+`PCOE ManagerWorkspace::ajax` с проверкой прав, выбранного клиента и двух nonce.
+Клиент использует только свою учётную запись. Проверка при выдаче повторно
+читает документ через существующий Java API без записи в ФОЛІО. Экспорт
+накладной не использует банковских реквизитов. [Эксплуатация и хранение](OPERATIONS_RUNBOOK.md#folio-copy-mail).
+
 Банковский QR (2026-11-14, код, без production deploy) принадлежит
 `pc-folio-customer-balance/inc/bacs-qr.php`. Переиспользует подтверждённый Woo
 BACS recipient, HPOS CRUD и приватные Woo order pages; ничего не записывает.

@@ -32,8 +32,8 @@
         ['#pc-folio-balance-title, [data-pc-folio-form] button, [data-pc-folio-export], [data-pc-folio-print]', 'balans'],
         ['#pc-folio-documents-title, [data-pc-documents-form] button, [data-document-view], [data-pc-document-detail-title]', 'folio-search'],
         ['.pc-folio-documents__repeat h4, [data-repeat-target]', 'folio-repeat'],
-        ['.pc-folio-documents__invoice h4, .pc-folio-documents__invoice-form button[type="button"]', 'folio-invoice'],
-        ['.pc-folio-documents__invoice-form button[type="submit"]', 'folio-invoice-email']
+        ['.pc-folio-documents__formats legend, .pc-folio-documents__invoice-form button[type="button"]', 'folio-invoice'],
+        ['.pc-folio-documents__mail-history h4, .pc-folio-documents__invoice-form button[type="submit"]', 'folio-invoice-email']
     ];
     function refresh() {
         rules.forEach(function (rule) {

@@ -390,3 +390,75 @@ msgstr "Сайт не ответил. Проверьте соединение и
 
 msgid "The site did not confirm the result. When the connection returns, check your cart or drafts before repeating this action."
 msgstr "Сайт не подтвердил результат. Когда связь восстановится, проверьте корзину или черновики перед повторной отправкой."
+
+msgid "Expense invoice No. %s"
+msgstr "Расходная накладная № %s"
+
+msgid "Informational copy from Folio. No signature. This is not a payment request."
+msgstr "Информационная копия из ФОЛИО без подписи. Оплата по этой копии не требуется."
+
+msgid "A personal Folio customer link is required for these files."
+msgstr "Для этих файлов нужна привязка к отдельному клиенту ФОЛИО."
+
+msgid "Check the customer profile email and reload this page."
+msgstr "Проверьте email в профиле клиента и обновите страницу."
+
+msgid "PDF is temporarily unavailable. Choose Excel or contact the administrator."
+msgstr "PDF временно недоступен. Выберите Excel или обратитесь к администратору."
+
+msgid "The document or session changed. Reopen the document and check the details."
+msgstr "Документ или сеанс изменился. Откройте документ заново и проверьте данные."
+
+msgid "The file could not be prepared. No email was sent."
+msgstr "Не удалось подготовить файл. Письмо не отправлено."
+
+msgid "Sending was not confirmed. Reopen this document and check the email history and inbox before trying again."
+msgstr "Отправка не подтверждена. Перед повторной попыткой откройте документ заново, проверьте историю отправок и почту."
+
+msgid "Could not save email history. No email was sent."
+msgstr "Не удалось сохранить историю отправок. Письмо не отправлено."
+
+msgid "The mail service did not accept the email. Check the recipient and email history."
+msgstr "Почтовый сервис не принял письмо. Проверьте адрес и историю отправок."
+
+msgid "Document and format"
+msgstr "Документ и формат"
+
+msgid "Expense invoice PDF"
+msgstr "Расходная накладная PDF"
+
+msgid "Expense invoice XLSX"
+msgstr "Расходная накладная XLSX"
+
+msgid "Payment invoice XLSX"
+msgstr "Счёт на оплату XLSX"
+
+msgid "Download file"
+msgstr "Скачать файл"
+
+msgid "Download started."
+msgstr "Скачивание началось."
+
+msgid "Preparing the file…"
+msgstr "Готовим файл…"
+
+msgid "Send this file to the following address?"
+msgstr "Отправить этот файл на указанный адрес?"
+
+msgid "The mail service accepted the email. Delivery is not confirmed."
+msgstr "Почтовый сервис принял письмо. Доставка пока не подтверждена."
+
+msgid "Email history"
+msgstr "История отправок"
+
+msgid "Manager"
+msgstr "Менеджер"
+
+msgid "Sending not confirmed"
+msgstr "Отправка не подтверждена"
+
+msgid "Accepted by mail service"
+msgstr "Почтовый сервис принял письмо"
+
+msgid "Not accepted by mail service"
+msgstr "Почтовый сервис не принял письмо"

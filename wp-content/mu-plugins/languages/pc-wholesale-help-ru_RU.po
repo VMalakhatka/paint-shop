@@ -1442,3 +1442,18 @@ msgstr "После смены доставки дождитесь, пока ис
 
 msgid "Leaving the quantity field blank restores the previous quantity. Enter zero or use the cross to remove a product."
 msgstr "Если очистить поле количества и выйти из него, прежнее количество восстановится. Чтобы удалить товар, введите ноль или нажмите крестик."
+
+msgid "Download an expense invoice or a payment invoice"
+msgstr "Как скачать расходную накладную или счёт на оплату"
+
+msgid "Open an expense invoice. Under Document and format choose Expense invoice PDF or Expense invoice XLSX for an unsigned copy of the shipment. Select Download file. Only Excel includes current verified barcodes. Missing barcodes stay blank."
+msgstr "Откройте расходную накладную. В блоке «Документ и формат» выберите «Расходная накладная PDF» или «Расходная накладная XLSX» и нажмите «Скачать файл». Вы получите копию без подписи. В Excel также есть актуальные проверенные штрихкоды. Если штрихкода нет, ячейка останется пустой."
+
+msgid "For payment, open an invoice or expense invoice and select Payment invoice XLSX. The file shows the full historical amount. Check your balance for partial payments. Payments and returns are excluded. Exporting does not change Folio."
+msgstr "Для оплаты откройте счёт или расходную накладную и выберите «Счёт на оплату XLSX». В файле указана полная сумма документа. При частичной оплате проверьте баланс. Для платежей и возвратов эти действия недоступны. Скачивание не меняет данные в ФОЛИО."
+
+msgid "Email the selected file"
+msgstr "Как отправить выбранный файл на email"
+
+msgid "Check the file and recipient. You can change your profile email for this message only. Select Send by email and confirm. Check Email history, your inbox and spam folder before retrying. Acceptance by the mail service does not confirm delivery."
+msgstr "Проверьте файл и адрес получателя. Адрес из профиля можно заменить только для этого письма. Нажмите «Отправить на email» и подтвердите выбор. Перед повторной попыткой проверьте «Историю отправок», входящие письма и спам. Принятие письма почтовым сервисом не подтверждает доставку."

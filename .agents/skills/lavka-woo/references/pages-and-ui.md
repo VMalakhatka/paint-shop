@@ -301,10 +301,15 @@ and verify returned document identity; never accept posted prices or customer
 mapping. Confirmed payee details are runtime configuration, not `receiverName`
 from the source document. No Folio document write is part of this export.
 Current verified Woo barcodes are not historical document data; absent values
-stay blank. Manager workspace does not expose these invoice actions yet.
+stay blank. ManagerWorkspace::ajax routes the same handler after the manager
+capability, nonce and customer checks. Only the customer can override the address.
+EXPENSE supports separate unsigned PDF/XLSX shipment copies without BACS data.
+Keep preview identity checks, personal partner scope, masked per-document history
+and fail-closed mail replay handling in inc/document-delivery.php. PDF and XLSX
+depend on wp-content/composer.lock and the updated wp-content/deploy_safe.sh.
 Setup, mail acceptance/unknown-outcome semantics and acceptance tests:
 `docs/OPERATIONS_RUNBOOK.md`, section "Счёт на оплату из документа ФОЛИО".
-Source: local implementation and synthetic tests, 2026-09-12.
+Source: local implementation and synthetic tests, 2026-12-14.
 `pc-folio-invoices` belongs to the Lavka settings menu group and hub links;
 keep `manage_options` for payee editing. Runtime defaults survive code deploys.
 

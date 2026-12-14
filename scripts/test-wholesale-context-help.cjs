@@ -22,7 +22,7 @@ for (const match of source.matchAll(/, '([a-z-]+)'\]/g)) {
         await page.evaluate(() => {window.pcWholesaleContextHelp={url:'https://example.invalid/help/',label:'? Як це працює',newTab:'Відкриває інструкцію в новій вкладці'};});
         await page.addScriptTag({content:source});
         assert.equal(await page.locator('.pc-context-help').count(), 2);
-        await page.evaluate(() => {document.querySelector('#dynamic').innerHTML='<section class="pc-folio-documents__invoice"><h4>Рахунок на оплату</h4><form class="pc-folio-documents__invoice-form"><button type="button">Рахунок XLSX</button><input type="email" value="example@example.invalid"><button type="submit">Надіслати на email</button></form></section>';});
+        await page.evaluate(() => {document.querySelector('#dynamic').innerHTML='<section class="pc-folio-documents__invoice"><form class="pc-folio-documents__invoice-form"><fieldset class="pc-folio-documents__formats"><legend>Документ і формат</legend></fieldset><button type="button">Завантажити файл</button><input type="email" value="example@example.invalid"><button type="submit">Надіслати на email</button></form></section>';});
         await page.waitForFunction(() => document.querySelectorAll('.pc-context-help').length === 5);
         assert.equal(await page.locator('button[type=submit] + a').getAttribute('href'),'https://example.invalid/help/#folio-invoice-email');
         await page.evaluate(() => {document.querySelector('#dynamic').appendChild(document.createElement('p'));});

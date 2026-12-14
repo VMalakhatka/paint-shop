@@ -142,6 +142,7 @@ try {
     invoice_assert(!$result['success'] && $mail_calls === 2, 'Failed mail is not silently retried');
 } finally {
     delete_option($key);
+    delete_user_meta($user_id, pc_folio_delivery_history_key($context_filter(), $fixture['document']));
     remove_filter('wp_die_ajax_handler', $die, 999);
     remove_filter('pc_folio_documents_request_context', $context_filter);
     remove_filter('pre_option_woocommerce_bacs_accounts', $settings_filter);

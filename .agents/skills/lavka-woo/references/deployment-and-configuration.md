@@ -419,7 +419,7 @@ ssh kreul '/opt/remi/php83/root/bin/php /bin/wp-cli.phar --path=/var/www/virtual
 ## Что делает deploy_safe.sh
 
 1. Выполняет `git pull --ff-only`.
-2. При необходимости запускает Composer и синхронизирует vendor.
+2. Выполняет Composer install из wp-content/composer.lock и синхронизирует wp-content/vendor после проверки классов PDF и Excel. Для старого серверного скрипта см. docs/BOOTSTRAP_AND_RECOVERY.md#folio-export-libraries (wp-content/deploy_safe.sh, 2026-12-14).
 3. Копирует Loco translations и ops scripts.
 4. Создаёт быстрый backup plugins и child theme, оставляет два последних.
 5. Читает `deploy_plugins.list` и синхронизирует только собственные plugins через checksum + delete внутри каждого каталога.

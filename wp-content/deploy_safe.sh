@@ -60,21 +60,18 @@ else
 fi
 
 
-# == Composer install (если есть composer.json) ==
-if [ -f "$REPO/composer.json" ]; then
-  echo "== Composer install =="
-  if [ ! -f "$REPO/vendor/autoload.php" ] || [ "$REPO/composer.lock" -nt "$REPO/vendor/autoload.php" ]; then
-    /home/vmalakhatka/bin/composer -d "$REPO" install --no-dev -o
-  else
-    echo "✓ vendor/ актуален — пропускаем composer install"
-  fi
+# Use the versioned manifest, not an unrelated composer.json at repository root.
+COMPOSER_DIR="$REPO/wp-content"
+PHP_BIN=/opt/remi/php83/root/bin/php
+if [ ! -f "$COMPOSER_DIR/composer.lock" ] || [ ! -f "$COMPOSER_DIR/composer.json" ]; then
+  echo "❌ Не найден wp-content/composer.lock или wp-content/composer.json"
+  exit 1
 fi
-
-# копируем vendor
-if [ -d "$REPO/vendor" ]; then
-  mkdir -p "$WP/wp-content/vendor"
-  rsync "${RSYNC[@]}" "$REPO/vendor/" "$WP/wp-content/vendor/"
-fi
+echo "== Composer install (wp-content) =="
+"$PHP_BIN" /home/vmalakhatka/bin/composer -d "$COMPOSER_DIR" install --no-dev --no-interaction --no-plugins --no-scripts -o
+"$PHP_BIN" -r 'require $argv[1]; if (!class_exists("Dompdf\\Dompdf") || !class_exists("PhpOffice\\PhpSpreadsheet\\Spreadsheet")) exit(1);' "$COMPOSER_DIR/vendor/autoload.php"
+mkdir -p "$WP/wp-content/vendor"
+rsync "${RSYNC[@]}" "$COMPOSER_DIR/vendor/" "$WP/wp-content/vendor/"
 
 # копируем свои переводы Loco
 if [ -d "$REPO/wp-content/languages/loco" ]; then

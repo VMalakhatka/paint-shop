@@ -1414,3 +1414,18 @@ msgstr ""
 
 msgid "Leaving the quantity field blank restores the previous quantity. Enter zero or use the cross to remove a product."
 msgstr ""
+
+msgid "Download an expense invoice or a payment invoice"
+msgstr ""
+
+msgid "Open an expense invoice. Under Document and format choose Expense invoice PDF or Expense invoice XLSX for an unsigned copy of the shipment. Select Download file. Only Excel includes current verified barcodes. Missing barcodes stay blank."
+msgstr ""
+
+msgid "For payment, open an invoice or expense invoice and select Payment invoice XLSX. The file shows the full historical amount. Check your balance for partial payments. Payments and returns are excluded. Exporting does not change Folio."
+msgstr ""
+
+msgid "Email the selected file"
+msgstr ""
+
+msgid "Check the file and recipient. You can change your profile email for this message only. Select Send by email and confirm. Check Email history, your inbox and spam folder before retrying. Acceptance by the mail service does not confirm delivery."
+msgstr ""

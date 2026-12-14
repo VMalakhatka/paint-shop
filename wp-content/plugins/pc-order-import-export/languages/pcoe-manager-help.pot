@@ -540,3 +540,9 @@ msgstr ""
 
 msgid "If the order has no recipient phone, ask the recipient for it and enter it in Recipient phone. After editing, tick the review checkbox again. If preview or save fails, read the message beside the buttons and use Go to the field to correct the indicated value."
 msgstr ""
+
+msgid "Open an expense invoice and choose an unsigned shipment copy in PDF or XLSX. For a payment invoice select Payment invoice XLSX on an invoice or expense invoice. It shows the full amount. Check the balance separately."
+msgstr ""
+
+msgid "Select Download file, or verify the customer profile address and select Send by email. Confirm the document number, format, amount and recipient. Reopen the document to check Email history before retrying. Acceptance does not confirm delivery."
+msgstr ""
