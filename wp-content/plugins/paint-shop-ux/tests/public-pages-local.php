@@ -210,6 +210,8 @@ try {
     $check(psu_public_page_context() === 'not-found', '404 context classified');
     $check(psu_public_page_template($theme_root . '/404.php') === $own_template, '404 gets own template');
     $check($q->is_404 && !$q->is_page, '404 query remains a 404');
+    $q = $query('not-found', null, ['post_type' => 'product', 'name' => 'deleted-item']);
+    $check(psu_public_page_template($theme_root . '/404.php') === $own_template && $q->is_404, 'Missing product keeps 404 and offers catalogue search');
 
     $post = clone $reference; $post->post_type = 'post';
     $query('single', $post, ['post_type' => 'post']);

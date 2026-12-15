@@ -21,9 +21,10 @@ function psu_public_page_context(): string {
     if (get_template() !== 'generatepress' && !current_theme_supports('psu-public-pages')) return '';
     if (function_exists('psu_storefront_context') && psu_storefront_context() !== '') return '';
     if (function_exists('is_woocommerce') && is_woocommerce()) return '';
+    // A missing product still has post_type=product. Give it the catalogue search form.
+    if (is_404()) return 'not-found';
     // Catalogue search may use an array post_type or an exact-SKU query with s cleared.
     if (get_query_var('_psu_catalog_query') || in_array('product', (array) get_query_var('post_type'), true)) return '';
-    if (is_404()) return 'not-found';
     if (is_search()) return 'search';
     if (!is_page() || is_front_page() || is_home()) return '';
     $page = get_queried_object();

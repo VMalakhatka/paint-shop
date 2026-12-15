@@ -323,6 +323,7 @@ function pc_wholesale_help_render_endpoint(): void {
 
         <section class="pc-help-section" id="katalog">
             <div class="pc-help-section__heading"><span>02</span><div><h2><?php esc_html_e('Order from catalogue cards', 'pc-wholesale-help'); ?></h2><p><?php esc_html_e('Best when you want to browse photos, categories and product variants.', 'pc-wholesale-help'); ?></p></div></div>
+            <p><?php esc_html_e('If an old page number no longer exists, the catalogue may open the first page of the same category or brand. If a product link no longer works, search by name or SKU on the error page or open the catalogue.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('On a phone, choosing a category from its tile, the category menu or breadcrumbs opens it at the large heading. Scroll up to reach search and filters. Tablets, computers, page reloads and Back keep normal browser scrolling.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('On a category page, search and filters appear above its title and description. When products are found, you can also choose 12, 24 or 48 products per page there. The illustration stays in the description, with available subcategories and products below. Open a product card to view that product\'s photos.', 'pc-wholesale-help'); ?></p>
             <?php pc_wholesale_help_image('catalog-category-layout-2026-10-21.jpg', __('Search above the category title and description', 'pc-wholesale-help'), __('Click the image to enlarge it.', 'pc-wholesale-help')); ?>

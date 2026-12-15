@@ -102,3 +102,16 @@ Check one edit, rapid changes, the cart total, allocation and the help link
 refresh outcomes before concluding that a shopper lost an order. To roll back,
 restore the previous MU files and translations together. The former full-form
 fallback will return.
+
+### Production guest check · 2026-12-15
+
+The release log completed at 21:50:45 CET. The deployed cart guard, wholesale
+help and four compiled translations matched Git revision `a5d9f98a`. In separate
+guest Chrome contexts at 390 and 1440 px, editing one line updated the subtotal
+and total. Invalidating the browser token produced one 403, one successful
+renewal and one successful retry. An intercepted connection failure left the
+quantity editable. Manual recalculation succeeded and the quantity persisted on
+reload. No full form submission, JavaScript error or horizontal overflow occurred.
+Both guest baskets were emptied. No customer session, order or payment was used.
+This check covers the cart only. The new catalogue recovery rules were tested
+separately in an isolated WordPress instance.

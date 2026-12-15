@@ -485,6 +485,14 @@ PHP-каркас всё ещё у GP. Новый parent theme требует о�
 shortcodes, custom/reusable blocks или отчёты. Товарный поиск определять также
 по array `post_type` и `_psu_catalog_query`; fallback обычного поиска не меняет query.
 На 404 форма отправляет явный `post_type=product` в существующий каталог.
+В том числе при отсутствующей карточке с `post_type=product` в main query.
+Проверено 15.12.2026 на изолированном WordPress. Владелец восстановления
+старых ссылок — `paint-shop-ux/inc/catalog-recovery.php`. Только после 404,
+точный путь категории из `catalog-aliases.php` и сверка полного permalink с
+видимой веткой. Для пагинации — 302 на свой раздел, бренд должен входить
+в `psu_catalog_supplier_terms(true)`. Отсутствие карточки не даёт основания для
+перенаправления на другую по похожему названию. Проверка и откат в
+`docs/OPERATIONS_RUNBOOK.md`, раздел «Старые ссылки каталога».
 
 Сохранять `the_content`, password guard, `wp_link_pages` и comments API.
 Featured image на принятой обычной странице принадлежит этому шаблону: adapter

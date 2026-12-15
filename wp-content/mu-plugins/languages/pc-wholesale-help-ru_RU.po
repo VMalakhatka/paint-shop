@@ -1469,3 +1469,7 @@ msgstr "При оформлении или подтверждении заказ
 
 msgid "If the cart cannot confirm a change, your entry stays in the field. Check the quantity and select “Recalculate cart”. If asked to reload, note your changes first. Check the updated total before proceeding to checkout."
 msgstr "Если корзина не подтвердила изменение, введённое количество останется в поле. Проверьте его и нажмите «Пересчитать корзину». Если сайт просит обновить страницу, сначала запишите изменения. Перед оформлением проверьте новую сумму."
+
+#: pc-wholesale-help.php:326
+msgid "If an old page number no longer exists, the catalogue may open the first page of the same category or brand. If a product link no longer works, search by name or SKU on the error page or open the catalogue."
+msgstr "Если страницы со старым номером больше нет, каталог может открыть первую страницу той же категории или бренда. Если ссылка на товар не работает, найдите его по названию или артикулу на странице ошибки либо откройте каталог."
