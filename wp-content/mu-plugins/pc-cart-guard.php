@@ -266,6 +266,29 @@ add_action('wp_ajax_nopriv_pc_cart_adjust', 'pc_cart_adjust_qty');
 add_action('wp_ajax_pc_cart_update_item',        'pc_cartguard_update_item');
 add_action('wp_ajax_nopriv_pc_cart_update_item', 'pc_cartguard_update_item');
 
+// A rejected nonce never reaches the quantity mutation. Only renew the token
+// for the same browser origin and the line the shopper last saw confirmed.
+add_action('wp_ajax_pc_cart_refresh_nonce', 'pc_cartguard_refresh_nonce');
+add_action('wp_ajax_nopriv_pc_cart_refresh_nonce', 'pc_cartguard_refresh_nonce');
+
+function pc_cartguard_refresh_nonce(): void {
+    $origin = get_http_origin();
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+        || ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest'
+        || !$origin || !str_starts_with(admin_url('admin-ajax.php'), $origin . '/')) {
+        wp_send_json_error([], 403);
+    }
+    $key = is_string($_POST['cart_item_key'] ?? null) ? wp_unslash($_POST['cart_item_key']) : '';
+    $confirmed = $_POST['confirmed_quantity'] ?? null;
+    $cart = function_exists('WC') ? WC()->cart : null;
+    $item = $cart && $key !== '' ? $cart->get_cart_item($key) : [];
+    if (!isset($item['quantity']) || !is_string($confirmed) || (string) $item['quantity'] !== $confirmed) {
+        wp_send_json_error(['code' => 'cart_changed'], 409);
+    }
+    nocache_headers();
+    wp_send_json_success(['nonce' => wp_create_nonce('pc_cart_update_item')]);
+}
+
 /** Render the same item metadata as the cart page, including its allocation row. */
 function pc_cartguard_item_data_html(array $item): string {
     if (empty($item['quantity'])) return '';
@@ -443,7 +466,10 @@ add_action('wp_enqueue_scripts', function () {
       .slu-stock-mini strong{font-weight:600;color:#333}
       .slu-stock-mini .is-preferred{font-weight:600}
       .slu-stock-mini .slu-nb{display:inline-flex;gap:.25em;white-space:nowrap}
-      .cart_item.pc-cart-item-updating{opacity:.6;pointer-events:none}
+      .cart_item.pc-cart-item-updating .product-subtotal{opacity:.6}
+      .pc-cart-problem,.pc-cart-wait{display:block;margin:.5rem 0;color:#83321d;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+      .pc-cart-problem button{display:block;margin-top:.4rem;padding:8px 12px;min-height:44px;max-width:100%;white-space:normal}
+      .pc-cart-unsaved .wc-proceed-to-checkout .checkout-button{opacity:.65;cursor:wait}
       .pc-cart-item-status{display:block;margin-top:.25rem;font-size:12px;color:#333}
     ';
     wp_register_style('pc-cart-inline', false);
@@ -459,6 +485,10 @@ add_action('wp_enqueue_scripts', function () {
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce'   => wp_create_nonce('pc_cart_update_item'),
             'updating' => __('Updating cart…', 'pc-cart-guard'),
+            'failed' => __('We could not confirm the change. Check the quantity and try again. The total may be out of date.', 'pc-cart-guard'),
+            'retry' => __('Recalculate cart', 'pc-cart-guard'),
+            'changed' => __('Your cart has changed. Reload the page and check the quantities before checking out.', 'pc-cart-guard'),
+            'unsaved' => __('Check the highlighted item before checking out.', 'pc-cart-guard'),
         ]) . ';',
         'before'
     );
@@ -468,9 +498,30 @@ add_action('wp_enqueue_scripts', function () {
 jQuery(function($){
   var QTY_SEL = '.pc-cart-qty, .quantity .qty';
   var config = window.pcCartGuardUpdate || {};
+  if (!config.ajaxUrl || !config.nonce) return; // Leave the native Woo form intact.
   var pending = Object.create(null);
   var running = null;
   var timers = Object.create(null);
+  var failed = null;
+
+  function unsettled(){
+    return !!(running || failed || Object.keys(timers).length || Object.keys(pending).length);
+  }
+
+  function checkoutState(){
+    var busy = unsettled();
+    $('body').toggleClass('pc-cart-unsaved', busy);
+    var $checkout = $('.wc-proceed-to-checkout');
+    var $wait = $checkout.find('.pc-cart-wait');
+    if (!busy) {
+      $wait.remove();
+      $checkout.removeData('pcWaiting');
+    } else if (failed || $checkout.data('pcWaiting')) {
+      if (!$wait.length) $wait = $('<span class="pc-cart-wait" role="status"></span>').prependTo($checkout);
+      var text = failed ? config.unsaved : config.updating;
+      if ($wait.text() !== text) $wait.text(text);
+    }
+  }
 
   function confirmedQty($input){
     return parseInt($input.attr('data-current-qty') || $input.prop('defaultValue'), 10);
@@ -498,6 +549,7 @@ jQuery(function($){
   }
 
   function requestClassicUpdate(){
+    if (unsettled()) return;
     var $form = $('form.woocommerce-cart-form');
     var $btn  = $form.find('button[name="update_cart"]');
     if ($btn.length){
@@ -524,14 +576,45 @@ jQuery(function($){
   }
 
   function finishNext(){
+    if (running && running.quantity === 0) running.input.prop('readOnly', false);
     $('.pc-cart-item-status').remove();
     $('.cart_item.pc-cart-item-updating').removeClass('pc-cart-item-updating').removeAttr('aria-busy');
     running = null;
     processNext();
+    checkoutState();
+  }
+
+  // Stop the queue on an unknown result. A full Woo form POST could otherwise
+  // replay every edit, including later quantities from other rows.
+  function pause(job, changed, notices){
+    var $row = job.input.closest('.cart_item');
+    if ($row.length && job.input[0].isConnected) {
+      failed = job;
+      cancelQueued(job.key);
+      showNotices(notices);
+      var $box = $('<div class="pc-cart-problem" role="alert"></div>')
+        .text(changed ? config.changed : config.failed);
+      if (!changed) {
+        $('<button type="button" class="pc-cart-retry"></button>').text(config.retry)
+          .on('click', function(){
+            if (failed !== job) return;
+            var $input = job.input;
+            if ($input.val() === '') { $input.trigger('focus'); return; }
+            cancelQueued(job.key);
+            $box.remove();
+            failed = null;
+            job.quantity = clamp($input);
+            startUpdate(job);
+          }).appendTo($box);
+      }
+      var $name = $row.find('.product-name').first();
+      $box.appendTo($name.length ? $name : job.input.closest('td'));
+    }
+    finishNext();
   }
 
   function processNext(){
-    if (running) return;
+    if (running || failed) return;
     var keys = Object.keys(pending);
     if (!keys.length) return;
 
@@ -544,7 +627,13 @@ jQuery(function($){
       processNext();
       return;
     }
+    startUpdate(job);
+  }
+
+  function startUpdate(job){
     running = job;
+    checkoutState();
+    var $input = job.input;
     var $row = $input.closest('.cart_item');
     $row.addClass('pc-cart-item-updating').attr('aria-busy', 'true');
     $input.siblings('.pc-cart-item-status').remove();
@@ -552,10 +641,43 @@ jQuery(function($){
       .text(config.updating || '')
       .insertAfter($input);
 
+    sendUpdate(job, false);
+  }
+
+  function renew(job){
+    $.ajax({
+      type: 'POST', url: config.ajaxUrl, dataType: 'json', timeout: 10000,
+      data: {action:'pc_cart_refresh_nonce', cart_item_key:job.key, confirmed_quantity:confirmedQty(job.input)}
+    }).done(function(response){
+      var token = response && response.success && response.data && response.data.nonce;
+      if (!token || typeof token !== 'string' || token === config.nonce) {
+        pause(job, false);
+        return;
+      }
+      config.nonce = token;
+      // The rejected write did not happen. Fold edits made while waiting into
+      // the single retry. Never turn a temporarily empty field into a removal.
+      var $input = job.input;
+      cancelQueued(job.key);
+      if (!$input[0].isConnected || $input.val() === '' || clamp($input) === confirmedQty($input)) {
+        finishNext();
+        return;
+      }
+      job.quantity = Number($input.val());
+      sendUpdate(job, true);
+    }).fail(function(xhr){
+      pause(job, xhr.status === 409);
+    });
+  }
+
+  function sendUpdate(job, retried){
+    var key = job.key, $input = job.input, $row = $input.closest('.cart_item');
+    if (job.quantity === 0) $input.prop('readOnly', true);
     $.ajax({
       type: 'POST',
       url: config.ajaxUrl,
       dataType: 'json',
+      timeout: 20000,
       data: {
         action: 'pc_cart_update_item',
         nonce: config.nonce,
@@ -563,13 +685,13 @@ jQuery(function($){
         quantity: job.quantity
       }
     }).done(function(response){
-      if (!response || !response.success || !response.data){
-        if (response && response.data && response.data.notices) showNotices(response.data.notices);
-        requestClassicUpdate();
+      var data = response && response.data;
+      if (!response || response.success !== true || !data || !Number.isInteger(data.quantity)
+          || data.quantity < 0 || data.cart_item_key !== key) {
+        pause(job, false, data && data.notices);
         return;
       }
-
-      var data = response.data;
+      if (!$input[0].isConnected) { finishNext(); return; }
       showNotices(data.notices_html);
       if (data.cart_empty){
         window.location.reload();
@@ -597,12 +719,17 @@ jQuery(function($){
       }
       $(document.body).trigger('updated_cart_totals');
       $(document.body).trigger('updated_wc_div');
+      finishNext();
     }).fail(function(xhr){
-      if (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.notices){
-        showNotices(xhr.responseJSON.data.notices);
+      // WordPress check_ajax_referer stops before the write with exactly -1.
+      // Never replay generic denials, validation errors or ambiguous timeouts.
+      if (!retried && xhr.status === 403 && String(xhr.responseText).trim() === '-1') {
+        renew(job);
+        return;
       }
-      requestClassicUpdate();
-    }).always(finishNext);
+      var data = xhr.responseJSON && xhr.responseJSON.data;
+      pause(job, xhr.status === 404, data && data.notices);
+    });
   }
 
   function queueUpdate($input, quantity, delay){
@@ -610,9 +737,8 @@ jQuery(function($){
     quantity = Math.max(0, parseInt(quantity, 10) || 0);
     cancelQueued(key);
     var sameRow = running && running.key === key;
-    if (quantity === (sameRow ? running.quantity : confirmedQty($input))) return;
-    if (!key || !config.ajaxUrl || !config.nonce){
-      requestClassicUpdate();
+    if (quantity === (sameRow ? running.quantity : confirmedQty($input)) || !key || (failed && failed.key === key)) {
+      checkoutState();
       return;
     }
 
@@ -620,13 +746,16 @@ jQuery(function($){
       delete timers[key];
       pending[key] = {key: key, input: $input, quantity: quantity};
       processNext();
+      checkoutState();
     }, delay || 0);
+    checkoutState();
   }
 
   $(document).on('input change', QTY_SEL, function(){
     var $input = $(this);
     if ($input.val() === '') {
       cancelQueued(itemKey($input));
+      checkoutState();
       return;
     }
     queueUpdate($input, clamp($input), 450);
@@ -645,18 +774,38 @@ jQuery(function($){
     setTimeout(function(){ queueUpdate($input, clamp($input), 120); }, 0);
   });
 
+  // Woo also submits the entire form on Enter in a numeric input.
+  document.addEventListener('keydown', function(event){
+    if (event.key !== 'Enter' || event.isComposing || !event.target.matches('.woocommerce-cart-form .pc-cart-qty')) return;
+    event.preventDefault();
+    event.target.blur();
+  }, true);
+
   document.addEventListener('click', function(event){
-    var link = event.target.closest && event.target.closest('.woocommerce-cart-form .product-remove > a');
+    if (!event.target.closest) return;
+    if (unsettled() && event.target.closest('.wc-proceed-to-checkout .checkout-button, .woocommerce-cart-form [type="submit"]')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      $('.wc-proceed-to-checkout').data('pcWaiting', true);
+      checkoutState();
+      if (failed) failed.input.trigger('focus');
+      return;
+    }
+    var link = event.target.closest('.woocommerce-cart-form .product-remove > a');
     if (!link) return;
     var $row = $(link).closest('.cart_item');
     var $input = $row.find(QTY_SEL).first();
-    if (!$input.length) return;
+    if (!$input.length || !itemKey($input)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    if ($input.prop('readOnly')) return;
+    $input.val(0);
     queueUpdate($input, 0, 0);
   }, true);
 
   $(document.body).on('updated_wc_div wc_fragments_refreshed', function(){
+    if (failed && !failed.input[0].isConnected) { failed = null; processNext(); }
+    checkoutState();
     $(QTY_SEL).each(function(){ if (this.value !== '') clamp($(this)); });
   });
   $(QTY_SEL).each(function(){ clamp($(this)); });

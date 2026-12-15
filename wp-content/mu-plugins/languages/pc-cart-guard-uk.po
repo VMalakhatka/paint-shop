@@ -61,3 +61,15 @@ msgstr "Не вдалося оновити кількість."
 
 msgid "Updating cart…"
 msgstr "Оновлення кошика…"
+
+msgid "We could not confirm the change. Check the quantity and try again. The total may be out of date."
+msgstr "Не вдалося підтвердити зміну. Перевірте кількість і спробуйте ще раз. Сума могла не оновитися."
+
+msgid "Recalculate cart"
+msgstr "Перерахувати кошик"
+
+msgid "Your cart has changed. Reload the page and check the quantities before checking out."
+msgstr "Кошик змінився. Занотуйте введені зміни, оновіть сторінку та перевірте кількість товарів."
+
+msgid "Check the highlighted item before checking out."
+msgstr "Перед оформленням перевірте товар із повідомленням про помилку."

@@ -61,3 +61,15 @@ msgstr "Не удалось обновить количество."
 
 msgid "Updating cart…"
 msgstr "Обновление корзины…"
+
+msgid "We could not confirm the change. Check the quantity and try again. The total may be out of date."
+msgstr "Не удалось подтвердить изменение. Проверьте количество и попробуйте ещё раз. Сумма могла не обновиться."
+
+msgid "Recalculate cart"
+msgstr "Пересчитать корзину"
+
+msgid "Your cart has changed. Reload the page and check the quantities before checking out."
+msgstr "Корзина изменилась. Запишите введённые изменения, обновите страницу и проверьте количество товаров."
+
+msgid "Check the highlighted item before checking out."
+msgstr "Перед оформлением проверьте товар с сообщением об ошибке."

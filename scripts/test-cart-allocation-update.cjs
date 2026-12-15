@@ -23,7 +23,7 @@ const script = php.match(/<<<'JS'\n([\s\S]*?)\nJS/)[1];
           const qty = window.clampQty ?? Number(data.quantity);
           const metadata = window.emptyMetadata ? '' : `<dl class="variation"><dt>Allocation</dt><dd>${qty > 2 ? 'Kyiv - 2, Odesa - ' + (qty - 2) : 'Kyiv - ' + qty}</dd><dt>Color</dt><dd>Red</dd></dl>`;
           const deferred = jQuery.Deferred();
-          const resolve = () => deferred.resolve({success: true, data: {quantity: qty, allowed_max: 10, subtotal_html: String(qty * 10), item_data_html: metadata, totals_html: `<div class="cart_totals">${qty * 10}</div>`, cart_empty: false}});
+          const resolve = () => deferred.resolve({success: true, data: {cart_item_key: data.cart_item_key, quantity: qty, allowed_max: 10, subtotal_html: String(qty * 10), item_data_html: metadata, totals_html: `<div class="cart_totals">${qty * 10}</div>`, cart_empty: false}});
           if (window.hold) window.release = resolve;
           else setTimeout(resolve, 10);
           return deferred.promise();
@@ -107,7 +107,7 @@ const script = php.match(/<<<'JS'\n([\s\S]*?)\nJS/)[1];
       assert.deepEqual(await sent(), [['test', 4], ['second', 0]]);
       assert.equal(await field.inputValue(), '4');
 
-      // On an unavailable AJAX endpoint, hand off once to the normal Woo form.
+      // An unknown outcome must never replay all quantities through the form.
       await page.evaluate(() => {
         window.fallbacks = 0;
         jQuery('form').on('submit', event => { event.preventDefault(); window.fallbacks++; });
@@ -115,8 +115,9 @@ const script = php.match(/<<<'JS'\n([\s\S]*?)\nJS/)[1];
       });
       await field.fill('2');
       await field.blur();
-      await page.waitForFunction(() => window.fallbacks > 0);
-      assert.equal(await page.evaluate(() => window.fallbacks), 1);
+      await page.waitForSelector('.pc-cart-retry');
+      assert.equal(await field.inputValue(), '2');
+      assert.equal(await page.evaluate(() => window.fallbacks), 0);
       assert.equal(await page.locator('.pc-cart-item-updating, .pc-cart-item-status').count(), 0);
       await page.close();
       console.log(`Cart allocation DOM ${width}px: OK`);

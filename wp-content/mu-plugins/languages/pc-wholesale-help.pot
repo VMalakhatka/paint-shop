@@ -1438,3 +1438,6 @@ msgstr ""
 
 msgid "At checkout or when confirming an order, choose Nova Poshta, check the selected recipient and switch stores if needed. You can also add or edit an address here. The manager sees the same book. Changes do not update earlier orders."
 msgstr ""
+
+msgid "If the cart cannot confirm a change, your entry stays in the field. Check the quantity and select “Recalculate cart”. If asked to reload, note your changes first. Check the updated total before proceeding to checkout."
+msgstr ""

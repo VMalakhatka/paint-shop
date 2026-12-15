@@ -77,3 +77,28 @@ in this task. After deployment, test changing quantities in an authorized cart
 without checkout. Rollback restores the prior MU file, which also restores the
 stale-display defect. The customer guide and published-help source were updated;
 production help publication awaits deployment.
+
+<a id="cart-recovery"></a>
+## Cart recovery (2026-12-15)
+
+The classic cart retries a rejected line update once after renewing its token.
+A newer edit replaces the rejected quantity. A second rejection, a network
+failure, an invalid reply or a timeout pauses further changes and keeps the
+entries on the page. A customer can check the field, select **Recalculate cart**
+and verify totals before checkout. A missing or changed line requires a fresh
+page. Edits are held in the current document only. Neither a full form POST nor
+a checkout submission is an automatic recovery action.
+
+Run `php scripts/tests/cart-nonce.php`, `node scripts/test-cart-allocation-update.cjs`
+and `node scripts/test-cart-recovery.cjs` locally. Set `WP_JQUERY` and
+`WP_WOO_CART` to the local WordPress jQuery and WooCommerce frontend cart.js
+if the worktree omits third-party assets. The browser test uses simulated
+responses at 390 and 1280 px. Check its output for Woo cart.js coverage.
+
+Ship the cart guard, wholesale help and both sets of translations together.
+No plugin activation or migration is needed. Open a new cart page after release.
+Check one edit, rapid changes, the cart total, allocation and the help link
+`#koshyk` with an authorized wholesale role. Compare failed line updates with
+refresh outcomes before concluding that a shopper lost an order. To roll back,
+restore the previous MU files and translations together. The former full-form
+fallback will return.

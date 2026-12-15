@@ -55,3 +55,15 @@ msgstr ""
 
 msgid "Updating cart…"
 msgstr ""
+
+msgid "We could not confirm the change. Check the quantity and try again. The total may be out of date."
+msgstr ""
+
+msgid "Recalculate cart"
+msgstr ""
+
+msgid "Your cart has changed. Reload the page and check the quantities before checking out."
+msgstr ""
+
+msgid "Check the highlighted item before checking out."
+msgstr ""

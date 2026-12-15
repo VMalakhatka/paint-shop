@@ -1467,3 +1467,6 @@ msgstr "У кабінеті відкрийте «Адреси» → «Додат
 
 msgid "At checkout or when confirming an order, choose Nova Poshta, check the selected recipient and switch stores if needed. You can also add or edit an address here. The manager sees the same book. Changes do not update earlier orders."
 msgstr "Під час оформлення або підтвердження замовлення виберіть Нову пошту. Перевірте одержувача й за потреби виберіть інший магазин. Тут також можна додати або змінити адресу. Менеджер бачить цю саму книгу. Зміни не впливають на попередні замовлення."
+
+msgid "If the cart cannot confirm a change, your entry stays in the field. Check the quantity and select “Recalculate cart”. If asked to reload, note your changes first. Check the updated total before proceeding to checkout."
+msgstr "Якщо кошик не підтвердив зміну, введена кількість залишиться в полі. Перевірте її та натисніть «Перерахувати кошик». Якщо сайт просить оновити сторінку, спершу занотуйте зміни. Перед оформленням перевірте оновлену суму."
