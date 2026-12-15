@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.2\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.3\n"
 "PO-Revision-Date: 2026-12-12 18:30+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Russian\n"
@@ -2905,3 +2905,9 @@ msgstr "Не удалось проверить статус вызова. Пов
 
 msgid "Could not verify the full TTN list. Check again later. Do not book a second pickup."
 msgstr "Не удалось сверить полный список ТТН. Повторите проверку позже. Не создавайте ещё один вызов."
+
+msgid "Requested pickup (Kyiv time)"
+msgstr "Забор в заявке (киевское время)"
+
+msgid "Pickup per Nova Poshta (Kyiv time)"
+msgstr "Забор по данным НП (киевское время)"

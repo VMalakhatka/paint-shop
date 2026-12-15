@@ -135,7 +135,11 @@ History shows the latest 30 local operations, their numbers and TTNs. Since
 The carrier rejects `[]` for this method. Refresh checks all document pages,
 compares reported totals when present and reports missing or extra TTNs.
 A failed check keeps the last snapshot and timestamp. Only the selected card
-updates, preserving unsaved form inputs elsewhere on the page. A missing
+updates, preserving unsaved form inputs elsewhere on the page.
+Version 0.15.3 highlights the local Kyiv pickup window from the saved carrier
+fields `PreferredDeliveryDate` and `TimeIntervalDescription`. Show the requested
+window when the carrier schedule is incomplete or differs. The check timestamp
+remains in UTC. Both rendering paths use the same snapshot fields. A missing
 old call is not inferred cancelled. Unknown/partial/rejected attempts retain
 membership and require reconciliation in the NP account. Editing/cancelling,
 adding to an existing call and releasing/recovering unknown claims are not in

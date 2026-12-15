@@ -68,7 +68,7 @@ final class CourierPage
             if ($command==='create' && ($_POST['agreed'] ?? '')==='1') { $row=$s->create(sanitize_text_field($_POST['token'] ?? '')); wp_send_json_success(['id'=>(int)$row['id']]); }
             if ($command==='refresh') {
                 $row=$s->refresh(absint($_POST['id'] ?? 0));
-                wp_send_json_success(['read'=>true,'lines'=>self::historyLines($row)]);
+                wp_send_json_success(['read'=>true]+self::historyResult($row));
             }
             throw new \RuntimeException(__('Invalid preparation request.','paint-nova-poshta-multishipping'));
         } catch (\Throwable $e) {
@@ -169,24 +169,40 @@ final class CourierPage
         }
     }
 
-    /** Share text between initial rendering and refresh. Never send raw carrier data to the browser. */
-    private static function historyLines(array $row): array
+    /** Keep the local Kyiv interval independent of the UTC verification timestamp. */
+    private static function pickupWindow($date,$interval): string
     {
+        if (!is_string($date) || !is_string($interval)) return '';
+        $date=preg_replace('/^(\d{4})-(\d{2})-(\d{2})$/D','$3.$2.$1',trim($date));
+        if (!preg_match('/^(\d{2})\.(\d{2})\.(\d{4})$/D',$date,$d) || !checkdate((int)$d[2],(int)$d[1],(int)$d[3])) return '';
+        $clock='(?:[01]\d|2[0-3]):[0-5]\d';
+        if (!preg_match("/^($clock)\s*[-–—]\s*($clock)$/uD",trim($interval),$t) || $t[1]>=$t[2]) return '';
+        return $date.' · '.$t[1].'–'.$t[2];
+    }
+
+    /** Share text between initial rendering and refresh. Never send raw carrier data to the browser. */
+    private static function historyResult(array $row,?array $request=null): array
+    {
+        $request??=json_decode($row['request_snapshot'],true);
         $read=json_decode($row['response_snapshot'],true)['read'] ?? null;
+        $requested=self::pickupWindow($request['date'] ?? $request['payload']['PreferredDeliveryDate'] ?? null,$request['slot']['label'] ?? null);
+        $reported=self::pickupWindow($read['call']['PreferredDeliveryDate'] ?? null,$read['call']['TimeIntervalDescription'] ?? null);
+        $original=__('Requested pickup (Kyiv time)','paint-nova-poshta-multishipping').' · '.($requested ?: '—');
+        $pickup=$reported!=='' ? __('Pickup per Nova Poshta (Kyiv time)','paint-nova-poshta-multishipping').' · '.$reported : $original;
         if (!$read) {
-            return [RegistryPage::t($row['status']==='documents_added'
+            $lines=[RegistryPage::t($row['status']==='documents_added'
                 ? 'Nova Poshta confirmed the call number and all selected TTNs. Pickup is not yet confirmed.'
                 : 'The operation is incomplete or its result is unknown. Do not create another call. Reconcile it with Nova Poshta.')];
+            return ['pickup'=>$pickup,'lines'=>$lines];
         }
-        $lines=[
-            RegistryPage::t('Carrier status:').' '.($read['call']['StatusDescription'] ?? RegistryPage::t('Not returned in the seven-day carrier list.')),
-            RegistryPage::t($read['matches']?'The carrier document list matches the selected TTNs.':'The carrier document list differs. Reconcile missing or extra TTNs in the Nova Poshta account.'),
-        ];
+        $lines=[RegistryPage::t('Carrier status:').' '.($read['call']['StatusDescription'] ?? RegistryPage::t('Not returned in the seven-day carrier list.'))];
+        if ($reported!=='' && $requested!=='' && $reported!==$requested) $lines[]=$original;
+        $lines[]=RegistryPage::t($read['matches']?'The carrier document list matches the selected TTNs.':'The carrier document list differs. Reconcile missing or extra TTNs in the Nova Poshta account.');
         foreach (['missing'=>'Missing TTNs:','extra'=>'Extra TTNs:'] as $key=>$label) {
             if (!empty($read[$key])) $lines[]=RegistryPage::t($label).' '.implode(', ',$read[$key]);
         }
         $lines[]=RegistryPage::t('Last checked (UTC):').' '.$read['at'];
-        return $lines;
+        return ['pickup'=>$pickup,'lines'=>$lines];
     }
 
     private function history(): void
@@ -197,9 +213,11 @@ final class CourierPage
         if (!$rows) echo '<p>'.self::e('No courier calls have been recorded.').'</p>';
         foreach ($rows as $row) {
             $request=json_decode($row['request_snapshot'],true) ?: [];
-            echo '<section class="card" style="max-width:none"><h3>#'.esc_html($row['id']).' · '.esc_html($row['barcode'] ?: __('Number not confirmed','paint-nova-poshta-multishipping')).'</h3><p>'.esc_html(($request['date'] ?? '').' · '.($request['slot']['label'] ?? '').' · '.($request['selection']['sender']['sender_address_label'] ?? '')).'</p><p>'.self::e('Planned weight, kg').': '.esc_html($request['payload']['PlanedWeight'] ?? '—').'</p><p>'.self::e('TTN').': '.esc_html(implode(', ',$request['selection']['ttns'] ?? [])).'</p>';
+            echo '<section class="card" style="max-width:none"><h3>#'.esc_html($row['id']).' · '.esc_html($row['barcode'] ?: __('Number not confirmed','paint-nova-poshta-multishipping')).'</h3><p>'.self::e('Pickup address:').' '.esc_html($request['selection']['sender']['sender_address_label'] ?? '—').'</p><p>'.self::e('Planned weight, kg').': '.esc_html($request['payload']['PlanedWeight'] ?? '—').'</p><p>'.self::e('TTN').': '.esc_html(implode(', ',$request['selection']['ttns'] ?? [])).'</p>';
+            $result=self::historyResult($row,$request);
             echo '<div class="pnpm-courier-result" aria-live="polite">';
-            foreach (self::historyLines($row) as $line) echo '<p>'.esc_html($line).'</p>';
+            echo '<strong class="pnpm-courier-time">'.esc_html($result['pickup']).'</strong>';
+            foreach ($result['lines'] as $line) echo '<p>'.esc_html($line).'</p>';
             echo '</div>';
             if ($row['barcode']) echo '<button type="button" class="button" data-courier-command="refresh" data-id="'.esc_attr($row['id']).'">'.self::e('Check call and TTNs with Nova Poshta').'</button><p class="pnpm-courier-status" role="status"></p>';
             echo '</section>';

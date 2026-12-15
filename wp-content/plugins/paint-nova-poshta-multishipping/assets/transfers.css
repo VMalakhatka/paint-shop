@@ -28,3 +28,7 @@
 #pnpm-accounts .pnpm-draft-actions .button { white-space:normal; }
 #pnpm-accounts .pnpm-saved { color:#006b36; }
 #pnpm-route-warning, #pnpm-company.pnpm-error, #pnpm-accounts .pnpm-error { color:#b32d2e; }
+.pnpm-courier .pnpm-courier-time {
+    display:block; padding:10px 12px; border-left:4px solid #2271b1;
+    background:#f0f6fc; color:#1d2327; font-size:16px; line-height:1.5;
+}

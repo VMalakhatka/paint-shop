@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.2\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "POT-Creation-Date: 2026-08-24T18:51:18+00:00\n"
 "PO-Revision-Date: 2026-12-12 18:30+0000\n"
@@ -3629,3 +3629,9 @@ msgstr "Не вдалося перевірити статус виклику. П
 
 msgid "Could not verify the full TTN list. Check again later. Do not book a second pickup."
 msgstr "Не вдалося звірити повний список ТТН. Повторіть перевірку пізніше. Не створюйте ще один виклик."
+
+msgid "Requested pickup (Kyiv time)"
+msgstr "Забір у заявці (київський час)"
+
+msgid "Pickup per Nova Poshta (Kyiv time)"
+msgstr "Забір за даними НП (київський час)"

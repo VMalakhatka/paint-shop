@@ -43,7 +43,8 @@ add_filter('pre_http_request',static function($pre,$args,$url) use (&$mode,&$wri
         $props=json_decode($args['body'])->methodProperties ?? null;
         if (!is_object($props) || (array)$props!==[]) throw new LogicException('Expected an empty JSON object for courier history');
         if ($mode==='bad_properties') return ['response'=>['code'=>200],'body'=>wp_json_encode(['success'=>false,'warnings'=>['Invalid method properties'],'data'=>[]])];
-        foreach($attached as $number=>$docs) $data[]=['Number'=>$number,'Status'=>'ReadyToDone','StatusDescription'=>'Готово до виконання','Ref'=>$refs[9]];
+        foreach($attached as $number=>$docs) $data[]=['Number'=>$number,'Status'=>'ReadyToDone','StatusDescription'=>'Готово до виконання',
+            'PreferredDeliveryDate'=>'15.12.2026','TimeIntervalDescription'=>'15:00 - 17:00','Ref'=>$refs[9]];
         if ($mode==='old_list') $data=[];
         if ($mode==='duplicate_call') $data[]=$data[0];
         $total=count($data);
@@ -111,6 +112,22 @@ try {
     $reject(fn()=>$preview($ids),'Members cannot join another call');
     $new=$createShipment();$reject(fn()=>$preview([$new]),'Same address interval with different TTNs rejected');
     $checked=$s->refresh((int)$row['id']);$r=json_decode($checked['response_snapshot'],true);$check($r['read']['matches']===true && $r['read']['call']['Status']==='ReadyToDone','Fresh carrier membership and status');
+    $history=new ReflectionMethod(Paint\NovaPoshta\Admin\CourierPage::class,'historyResult');
+    $planned=$history->invoke(null,$row);
+    $reported=$history->invoke(null,$checked);
+    $check(str_ends_with($planned['pickup'],(new DateTimeImmutable($tomorrow))->format('d.m.Y').' · 08:00–18:00'),'Requested local window before verification');
+    $check(str_ends_with($reported['pickup'],'15.12.2026 · 15:00–17:00') && in_array($planned['pickup'],$reported['lines'],true),'Changed carrier window and original booking both visible');
+    $same=$r;
+    $same['read']['call']['PreferredDeliveryDate']=(new DateTimeImmutable($tomorrow))->format('d.m.Y');
+    $same['read']['call']['TimeIntervalDescription']='08:00 - 18:00';
+    $equal=$history->invoke(null,['response_snapshot'=>wp_json_encode($same)]+$checked);
+    $check(!in_array($planned['pickup'],$equal['lines'],true) && $equal['pickup']!==$planned['pickup'],'Matching interval displayed once with carrier attribution');
+    foreach (['','09:00 - 26:00','<script>','17:00 - 15:00',null] as $invalid) {
+        $partial=$r;
+        $partial['read']['call']['TimeIntervalDescription']=$invalid;
+        $fallback=$history->invoke(null,['response_snapshot'=>wp_json_encode($partial)]+$checked);
+        $check($fallback['pickup']===$planned['pickup'],'Incomplete response keeps original date and time together');
+    }
     $writesBeforeRefresh=count($writes);
     foreach (['bad_properties'=>false,'call_warning'=>false,'duplicate_call'=>false,
               'short_list'=>true,'repeat_page'=>true,'foreign_pickup'=>true,'changed_total'=>true] as $mode=>$docsFailed) {
@@ -126,6 +143,7 @@ try {
             && count($writes)===$writesBeforeRefresh,'Keep last check and never rebook for '.$mode);
     }
     $mode='old_list';$checked=$s->refresh((int)$row['id']);$r=json_decode($checked['response_snapshot'],true);$check($r['read']['call']===null && $r['read']['matches'],'Missing seven-day list does not erase membership');$mode='ok';
+    $check($history->invoke(null,$checked)['pickup']===$planned['pickup'],'Seven-day list gap retains labelled booking window');
     foreach(['create_timeout','create_reject','insert_timeout','partial','create_warning'] as $i=>$failure) {
         $a=$createShipment();$b=$createShipment();$p=$preview([$a,$b],$i+1);$mode=$failure;$before=count($writes);
         $row=$s->create($p['token']);$callIds[]=(int)$row['id'];$check($row['status']!=='documents_added',$failure.' is not success');
@@ -148,6 +166,8 @@ try {
         switch_to_locale('uk');load_textdomain('paint-nova-poshta-multishipping',dirname(__DIR__).'/languages/paint-nova-poshta-multishipping-uk.mo');
         ob_start();(new Paint\NovaPoshta\Admin\CourierPage())->render();$html=ob_get_clean();restore_previous_locale();
         file_put_contents($dir.'/courier-full.html','<!doctype html><html lang="uk"><meta charset="utf-8"><style>body{font:16px/1.5 system-ui;background:#f0f0f1;margin:24px}.card{background:white;border:1px solid #ccc;padding:20px;margin:16px 0}table{width:100%;text-align:left}th,td{padding:10px}button,input,select{font:inherit;padding:6px}a{color:#3858e9}</style>'.$html.'</html>');
+        $check(str_contains($html,'class="pnpm-courier-time"') && str_contains($html,'15.12.2026 · 15:00–17:00')
+            && str_contains($html,'08:00–18:00'),'Both pickup sources rendered in history');
         $check(str_contains($html,'pnpm-courier-select') && str_contains($html,'data-courier-command="refresh"'),'Ready selection and durable history rendered');
     }
     echo "Courier pickup: $checks checks passed; no real HTTP/mail\n";

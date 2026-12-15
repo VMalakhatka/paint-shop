@@ -44,9 +44,12 @@
         }
         status.text('');
         if (command==='refresh') {
-            const lines=result.data?.lines, output=g.find('.pnpm-courier-result');
-            if (!output.length || !Array.isArray(lines) || !lines.length) { status.text(c.refreshFailed); return; }
-            output.empty();
+            const {pickup,lines}=result.data || {}, output=g.find('.pnpm-courier-result');
+            if (!output.length || typeof pickup!=='string' || !pickup || !Array.isArray(lines) || !lines.length) {
+                status.text(c.refreshFailed);
+                return;
+            }
+            output.empty().append($('<strong class="pnpm-courier-time">').text(pickup));
             lines.forEach(line=>output.append($('<p>').text(line)));
             return;
         }
