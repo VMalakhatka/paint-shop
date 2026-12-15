@@ -74,7 +74,7 @@ final class CourierPickup
         if (!$ids[0]) self::fail();
         $rows=$wpdb->get_results("SELECT * FROM {$wpdb->prefix}pnpm_shipments WHERE id IN (".implode(',',$ids).') ORDER BY id',ARRAY_A);
         if (count($rows)!==count($ids)) self::fail();
-        $groups=CourierQueue::project($rows,true);
+        $groups=CourierQueue::readyGroups($rows);
         if (count($groups)!==1 || count($groups[0]['rows'])!==count($ids) || !$groups[0]['complete'] || !$groups[0]['totals_known']) self::fail();
         $group=$groups[0];
         $this->requireEnrollment($group['sender']['counterparty_ref']);
@@ -87,8 +87,19 @@ final class CourierPickup
             if ($row['source'] === 'store_api') (new ManagerPreparation())->order((int)$row['order_id']);
             elseif ((int)$row['order_id'] !== 0) self::fail();
         }
+        $previous=array_values(array_unique($group['previous_contacts'] ?? []));
+        $names=array_unique($group['sender_names'] ?? []);
+        if (count($names)>1) throw new SenderContactMismatch(BusinessDirectory::pickupWarning());
         return ['ids'=>$ids,'sender'=>$group['sender'],'weight'=>round($group['weight'],3),'places'=>$group['places'],
-            'ttns'=>array_column($rows,'ttn_number'),'hash'=>hash('sha256',wp_json_encode($rows))];
+            'ttns'=>array_column($rows,'ttn_number'),'sender_name'=>$names[0] ?? '','previous_contacts'=>$previous,
+            'hash'=>hash('sha256',wp_json_encode([$rows,$group['sender']['contact_ref'],$previous]))];
+    }
+
+    private function verifyContacts(array $selection): void
+    {
+        if ($selection['sender_name']!=='') {
+            (new BusinessDirectory($this->api))->verifyPickupContact($selection['sender'],$selection['sender_name'],$selection['previous_contacts']);
+        }
     }
 
     public function intervals(array $ids,string $date): array
@@ -115,6 +126,7 @@ final class CourierPickup
         return $this->locked(function () use ($ids,$date,$interval,$weight) {
             CourierStorage::engine();
             $s=$this->selection($ids);
+            $this->verifyContacts($s);
             (new CabinetDrafts($this->api))->verifySelection($s['ids']);
             $weight=str_replace(',','.',$weight);
             if (!is_numeric($weight) || !is_finite((float)$weight) || (float)$weight<=0 || (float)$weight<$s['weight'] || (float)$weight>100000) self::fail();
@@ -133,7 +145,7 @@ final class CourierPickup
                 'pickup_key'=>$pickupKey,'selection'=>$s,'payload'=>$payload,'date'=>$date,'slot'=>$slot[0]];
             if (!set_transient('pnpm_pickup_'.$token,$cache,300)) self::fail();
             return ['token'=>$token,'date'=>$date,'time'=>$slot[0]['label'],'weight'=>(float)$weight,'places'=>$s['places'],
-                'address'=>$s['sender']['sender_address_label'] ?? '', 'phone'=>$s['sender']['phone'],'ttns'=>$s['ttns'],'enabled'=>$this->api->writesEnabled()];
+                'address'=>$s['sender']['sender_address_label'] ?? '', 'sender_name'=>$s['sender_name'], 'phone'=>$s['sender']['phone'],'ttns'=>$s['ttns'],'enabled'=>$this->api->writesEnabled()];
         });
     }
 
@@ -150,6 +162,8 @@ final class CourierPickup
                 || !hash_equals($cache['account'],$this->api->accountFingerprint()) || !$this->api->writesEnabled()) self::fail();
             $s=$this->selection($cache['selection']['ids']);
             if (!hash_equals($cache['selection']['hash'],$s['hash'])) self::fail();
+            if ($cache['payload']['ContactSenderRef']!==$s['sender']['contact_ref']) self::fail();
+            $this->verifyContacts($s);
             $slots=$this->readIntervals($s['sender']['city_ref'],$cache['date']);
             if (!in_array($cache['slot'],$slots,true)) self::fail();
             (new CabinetDrafts($this->api))->verifySelection($s['ids']);

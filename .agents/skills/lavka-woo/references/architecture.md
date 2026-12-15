@@ -321,8 +321,13 @@ store-owned address TTNs at WooCommerce → Nova Poshta courier queue. Group exa
 sender/city/address/contact/phone; incomplete origins never merge. External TTNs
 are excluded. Display labels remain outside the frozen order fingerprint; the
 actual verified origin label and account fingerprint are stored with creation.
+For named Folio shipments a changed contact Ref in the warehouse mapping is a
+candidate only when business, city, address and phone match. Verify disappearance
+of the old Ref and the unique current name/phone match before pickup preview
+and again before booking. Never rewrite historical shipments. Recipient lists
+remain available when the dispatch contact is stale. TTN creation stays blocked.
 
-NP 0.15.0 supports customer shipments from complete Folio ACCOUNTs (source
+NP 0.15.1 supports customer shipments from complete Folio ACCOUNTs (source
 folio_account, order_id 0), independent of Woo order preparation. Keep private
 address books scoped to the customer and current Folio code. Schema v3 adds
 account reservations alongside v2 transfer reservations. Store transfers select

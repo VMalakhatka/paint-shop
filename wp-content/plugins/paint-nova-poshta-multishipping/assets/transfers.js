@@ -27,7 +27,10 @@
         }
         const response = await fetch(c.url,{method:'POST',body,credentials:'same-origin'});
         const json = await response.json();
-        if (!response.ok || !json.success) throw new Error(json?.data?.message || c.failed);
+        if (!response.ok || !json.success) {
+            const message = json?.data?.message || (command === 'transfer_route' ? t.routeError : c.failed);
+            throw new Error(message);
+        }
         return json.data;
     }
 
@@ -55,6 +58,54 @@
         boxes.querySelectorAll('button').forEach(button => button.disabled = boxes.children.length <= 1);
         find('[data-box="add"]').disabled = boxes.children.length >= 20;
     }
+    let routeKey = '', routeVersion = 0;
+    async function loadRoute(refresh = false) {
+        const origin = field('origin').value, destination = field('destination').value;
+        const key = origin + ':' + destination;
+        if (!refresh && key === routeKey) return; // input and change fire for the same choice.
+        const version = ++routeVersion;
+        const button = find('[data-office="transfer_route"]'), status = find('#pnpm-company');
+        const warning = find('#pnpm-route-warning');
+        const previous = key === routeKey ? {address:field('address').value, contact:field('contact').value} : {};
+        routeKey = key;
+        invalidate();
+        status.classList.remove('pnpm-error');
+        status.textContent = '';
+        warning.hidden = true;
+        button.disabled = false;
+        for (const name of ['address','contact']) field(name).replaceChildren(new Option('—',''));
+        if (!origin || !destination) {
+            if (refresh) (origin ? field('destination') : field('origin')).reportValidity();
+            return;
+        }
+        if (origin === destination) {
+            status.classList.add('pnpm-error');
+            status.textContent = t.differentStores;
+            return;
+        }
+        button.disabled = true;
+        status.textContent = t.loadingRoute;
+        try {
+            const out = await request('transfer_route',{origin,destination});
+            if (version !== routeVersion) return;
+            if (!out?.company || !Object.keys(out.addresses || {}).length || !Object.keys(out.contacts || {}).length) {
+                throw new Error(t.routeError);
+            }
+            for (const [name,items] of [['address',out.addresses],['contact',out.contacts]]) {
+                for (const [id,label] of Object.entries(items)) field(name).append(new Option(label,id,false,id === previous[name]));
+            }
+            status.textContent = out.company;
+            warning.querySelector('span').textContent = out.warning || '';
+            warning.hidden = !out.warning;
+        } catch (error) {
+            if (version !== routeVersion) return;
+            status.classList.add('pnpm-error');
+            status.textContent = error instanceof TypeError || error instanceof SyntaxError ? t.routeError : error.message || t.routeError;
+        } finally {
+            if (version === routeVersion) button.disabled = false;
+        }
+    }
+
     if (fields) {
         addBox();
         boxButtons();
@@ -69,11 +120,7 @@
         function edited(e) {
             invalidate();
             const key = e.target.name;
-            if (key === 'origin' || key === 'destination') {
-                field('address').replaceChildren();
-                field('contact').replaceChildren();
-                find('#pnpm-company').textContent = '';
-            }
+            if (key === 'origin' || key === 'destination') loadRoute();
             if (['origin','partner','document_type','date_from','date_to'].includes(key)) {
                 rows.replaceChildren();
                 rows.closest('table').hidden = true;
@@ -82,6 +129,7 @@
         }
         fields.addEventListener('input',edited);
         fields.addEventListener('change',edited);
+        if (field('origin').value && field('destination').value) loadRoute();
         field('partner').addEventListener('input',() => {
             const partner = field('partner').value.trim(), options = find('#pnpm-transfer-partners');
             clearTimeout(search);
@@ -145,6 +193,7 @@
         const button = e.target.closest('[data-office]');
         if (!button || busy) return;
         const command = button.dataset.office;
+        if (command === 'transfer_route') return loadRoute(true);
         const status = command === 'import_drafts' ? find('#pnpm-import-result')
             : command === 'transfer_register' ? button.nextElementSibling : result;
         const data = {};
@@ -157,8 +206,7 @@
             data.id = button.dataset.id;
         } else if (command !== 'import_drafts') {
             invalidate();
-            const keys = command === 'transfer_route' ? ['origin','destination']
-                : command === 'transfer_invoices' ? ['origin','partner','document_type','date_from','date_to']
+            const keys = command === 'transfer_invoices' ? ['origin','partner','document_type','date_from','date_to']
                 : ['origin','destination','handover','payment','contact','address','partner','document_type','date_from','date_to'];
             for (const key of keys) {
                 if (!field(key).reportValidity()) return;
@@ -180,13 +228,7 @@
         try {
             const out = await request(command,data);
             status.textContent = '';
-            if (command === 'transfer_route') {
-                find('#pnpm-company').textContent = out.company;
-                for (const [name,items] of [['address',out.addresses],['contact',out.contacts]]) {
-                    field(name).replaceChildren(new Option('—',''));
-                    for (const [id,label] of Object.entries(items)) field(name).append(new Option(label,id));
-                }
-            } else if (command === 'transfer_invoices') {
+            if (command === 'transfer_invoices') {
                 invoices(out.items);
                 if (!out.items.length) status.textContent = t.none;
             } else if (command === 'transfer_preview') {

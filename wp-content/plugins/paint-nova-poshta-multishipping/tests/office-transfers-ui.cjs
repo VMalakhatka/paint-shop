@@ -12,6 +12,7 @@ const path = require('node:path');
             const page = await browser.newPage({viewport:{width,height:900}});
             page.setDefaultTimeout(4000);
             let creates = 0, imports = 0, expectedType = 'EXPENSE';
+            let routes = 0, releaseOld;
             const errors = [];
             page.on('pageerror',e => errors.push(e.message));
             await page.route('**/*',async route => {
@@ -31,7 +32,17 @@ const path = require('node:path');
                 }
                 const numbers=expectedType==='ACCOUNT'?['A1','A2']:['F1','F2'];
                 switch (data.get('command')) {
-                    case 'transfer_route': return reply({company:'Test',addresses:{a:'Store'},contacts:{c:'Person'}});
+                    case 'transfer_route': {
+                        const attempt = ++routes;
+                        assert.notEqual(data.get('origin'),data.get('destination'));
+                        assert.ok(data.get('origin') && data.get('destination'));
+                        if (attempt === 1) {
+                            await new Promise(resolve => { releaseOld = resolve; });
+                            return reply({company:'Wrong store',addresses:{b:'Stale'},contacts:{d:'Stale'}});
+                        }
+                        if (attempt === 3) return route.fulfill({status:409,json:{success:false,data:{message:'Directory failed'}}});
+                        return reply({company:'Test',addresses:{a:'Store'},contacts:{c:'Person'},warning:attempt===2?'Check sender':''});
+                    }
                     case 'transfer_partners': return reply({items:[]});
                     case 'transfer_invoices': return reply({items:[1,2].map(n => ({id:n,number:numbers[n-1],amount:'12.30',source_info:'<script>'}))});
                     case 'transfer_preview':
@@ -54,8 +65,28 @@ const path = require('node:path');
             const field = name => fields.locator('[name="'+name+'"]');
             await page.click('#pnpm-store-transfer summary');
             await field('origin').selectOption({index:1});
+            await field('destination').selectOption({index:1});
+            assert.equal(routes,0);
+            assert.ok(await page.textContent('#pnpm-company'));
+            await Promise.all([page.waitForRequest(r=>r.postData()?.includes('transfer_route')),field('destination').selectOption({index:2})]);
+            assert.ok(await button('transfer_route').isDisabled());
+            await field('destination').selectOption({index:0});
             await field('destination').selectOption({index:2});
             await field('handover').selectOption('doors');
+            await field('address').selectOption('a');
+            assert.equal(routes,2);
+            assert.ok(await page.isVisible('#pnpm-route-warning a'));
+            assert.match(await page.textContent('#pnpm-route-warning'),/Check sender/);
+            const oldDone = page.waitForResponse(r=>r.url().endsWith('/ajax'));
+            releaseOld();
+            await (await oldDone).finished();
+            await field('contact').selectOption('c');
+            assert.equal(await field('address').inputValue(),'a');
+            assert.equal(await page.textContent('#pnpm-company'),'Test');
+            await button('transfer_route').click();
+            await page.locator('#pnpm-company').getByText('Directory failed').waitFor();
+            assert.equal(await field('address').inputValue(),'');
+            assert.ok(await page.locator('#pnpm-route-warning').isHidden());
             await button('transfer_route').click();
             await field('address').selectOption('a');
             await field('contact').selectOption('c');
@@ -66,6 +97,13 @@ const path = require('node:path');
             assert.match(await page.textContent('#pnpm-transfer-total'),/24\.60/);
             await page.click('[data-box="add"]');
             for (const input of await fields.locator('input[type="number"]').all()) await input.fill('2');
+            await button('transfer_route').click();
+            await page.locator('#pnpm-company').getByText('Test').waitFor();
+            assert.equal(await field('address').inputValue(),'a');
+            assert.equal(await field('contact').inputValue(),'c');
+            assert.equal(await page.locator('#pnpm-transfer-items input:checked').count(),2);
+            assert.equal(await field('weight').nth(1).inputValue(),'2');
+            assert.equal(routes,5);
             assert.ok(await fields.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Transfer fields fit viewport');
             await button('transfer_preview').click();
             await page.check('#pnpm-transfer-agree');

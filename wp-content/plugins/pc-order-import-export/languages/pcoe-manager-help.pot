@@ -556,5 +556,5 @@ msgid "To continue later, select Save preparation and wait for confirmation. The
 msgstr ""
 
 #: inc/ManagerHelp.php
-msgid "For a store transfer, choose Account or Expense document under Document type. Enter the transfer partner and document dates, then select Load documents. Check the destination and select up to 20 documents of one type. Add boxes and review the transfer. If the TTN was issued from accounts, link later expenses to it in the registry. Do not issue a second TTN for the same shipment."
+msgid "After choosing both stores, select the receiving address and contact from the lists that load automatically. If the sender contact has expired, update it in sender settings and reload the lists. For a store transfer, choose Account or Expense document under Document type. Enter the transfer partner and document dates, then select Load documents. Check the destination and select up to 20 documents of one type. Add boxes and review the transfer. If the TTN was issued from accounts, link later expenses to it in the registry. Do not issue a second TTN for the same shipment."
 msgstr ""

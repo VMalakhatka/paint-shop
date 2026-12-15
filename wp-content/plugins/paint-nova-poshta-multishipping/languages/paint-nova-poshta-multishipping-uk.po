@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "POT-Creation-Date: 2026-08-24T18:51:18+00:00\n"
 "PO-Revision-Date: 2026-12-12 18:30+0000\n"
@@ -3599,3 +3599,27 @@ msgstr "Чернетку змінено або видалено. Перед пр
 
 msgid "There are 100 drafts. Delete an unused draft first."
 msgstr "Уже є 100 чернеток. Спочатку видаліть непотрібну чернетку."
+
+msgid "Could not read the Nova Poshta directory. Load the addresses and contacts again."
+msgstr "Не вдалося прочитати довідник Нової пошти. Завантажте адреси й контакти ще раз."
+
+msgid "No unique recipient business matches the sender in Nova Poshta. Check the recipient directory."
+msgstr "У довіднику одержувачів НП не вдалося однозначно визначити компанію відправника. Перевірте дані компанії."
+
+msgid "Nova Poshta has no receiving address for this business in the selected store city."
+msgstr "НП не повернула адреси цієї компанії в місті магазину-одержувача."
+
+msgid "Nova Poshta has no recipient contact with a valid phone for this business."
+msgstr "У довіднику НП для цієї компанії немає контакту одержувача з коректним телефоном."
+
+msgid "Loading store addresses and contacts…"
+msgstr "Завантажуємо адреси й контакти магазину…"
+
+msgid "Choose different dispatch and receiving locations."
+msgstr "Виберіть різні магазини для відправлення й отримання."
+
+msgid "The pickup contact could not be verified. Check the sender name and phone in Nova Poshta and in the warehouse settings. No pickup was booked."
+msgstr "Не вдалося перевірити контакт для забору. Звірте ім’я й телефон відправника в Новій пошті та налаштуваннях складу. Кур’єра не викликано."
+
+msgid "The warehouse contact reference changed. The pickup preview will check the sender name and phone with Nova Poshta. Existing TTNs stay unchanged."
+msgstr "Змінився ідентифікатор контакту складу. Під час перегляду виклику сайт звірить ім’я й телефон відправника з довідником НП. Наявні ТТН залишаться без змін."

@@ -31,7 +31,7 @@ them. A mapping change hides the old book. Back up these keys with user data.
 Removing an entry does not change any shipment snapshot. Local JSON exports
 contain personal data and no tokens. Never commit them.
 
-## Cabinet TTNs and internal store transfers (0.15.0)
+## Cabinet TTNs and internal store transfers (0.15.1)
 
 In WooCommerce → Nova Poshta courier queue, an administrator installs or upgrades
 courier storage to v2 or later. This adds the InnoDB invoice reservation table
@@ -45,7 +45,10 @@ apply. The upgrade keeps earlier pickups and enrollment.
   posted documents cannot enter through this import. Registry observations retain
   manager metadata. Preview and confirmation recheck the selected imports.
 - **Create a store transfer** uses registered contacts and addresses for the
-  business in the recipient role. Select 1–20 complete transfer documents of
+  business in the recipient role. Choosing distinct stores loads both lists.
+  The manual reload preserves valid selections. A stale sender contact shows
+  a settings warning alongside the recipient lists. Re-select the verified
+  sender in settings before previewing. Select 1–20 complete transfer documents of
   one type from the origin. EXPENSE is the legacy default. Schema v3 also
   supports ACCOUNT. Both require a transfer operation. Switching type clears
   the document selection and preview, retaining the route and boxes. Confirm
@@ -106,6 +109,12 @@ At `WooCommerce → Nova Poshta courier queue` (`pnpm-courier`), select 1–50 c
 store-owned TTNs from one exact sender/city/address/contact/phone, choose a Kyiv
 date (today through +30 days), load carrier intervals and review planned weight.
 A five-minute preview is bound to user, API account and shipment snapshots.
+For Folio dispatches and transfers a contact Ref can expire after TTN creation.
+When the warehouse mapping changes, the local queue can propose the new Ref
+only for the same business, city, pickup address and phone. Preview and booking
+verify the saved sender name, current Ref, address and phone against the directory.
+A replacement requires a unique phone and absence of every superseded Ref.
+The original TTN snapshots and warehouse settings are never rewritten by this flow.
 One confirmation creates a call, durably saves its Barcode, then adds TTNs using
 verified `CarCallGeneral.saveCourierCall` and `insertDocuments`. Partial results
 are not success. No write retries. Calls and membership are saved before HTTP;

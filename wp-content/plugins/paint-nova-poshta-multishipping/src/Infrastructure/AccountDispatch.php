@@ -119,7 +119,7 @@ final class AccountDispatch
         if (!$sender || !in_array($input['payer'] ?? '',['Recipient','Sender'],true)) self::badAddress();
         $business=(new BusinessDirectory($this->api))->senders()[$sender['counterparty_ref']] ?? [];
         $contact=$business['contacts'][($sender['contact_ref'] ?? '').'|'.RecipientIdentity::phone($sender['phone'] ?? '')] ?? null;
-        if (!$contact) BusinessDirectory::fail();
+        if (!$contact) throw new SenderContactMismatch(BusinessDirectory::senderWarning());
         $sender['phone']=$contact['phone'];
         $sender['sender_type']=$input['handover'];
         $doors=$input['handover']==='doors';

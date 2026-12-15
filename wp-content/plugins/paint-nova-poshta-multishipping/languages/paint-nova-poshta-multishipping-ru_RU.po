@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.1\n"
 "PO-Revision-Date: 2026-12-12 18:30+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Russian\n"
@@ -2875,3 +2875,27 @@ msgstr "Черновик изменён или удалён. Перед прод
 
 msgid "There are 100 drafts. Delete an unused draft first."
 msgstr "Уже есть 100 черновиков. Сначала удалите ненужный черновик."
+
+msgid "Could not read the Nova Poshta directory. Load the addresses and contacts again."
+msgstr "Не удалось прочитать справочник Новой почты. Загрузите адреса и контакты ещё раз."
+
+msgid "No unique recipient business matches the sender in Nova Poshta. Check the recipient directory."
+msgstr "В справочнике получателей НП не удалось однозначно определить компанию отправителя. Проверьте данные компании."
+
+msgid "Nova Poshta has no receiving address for this business in the selected store city."
+msgstr "НП не вернула адреса этой компании в городе магазина-получателя."
+
+msgid "Nova Poshta has no recipient contact with a valid phone for this business."
+msgstr "В справочнике НП у этой компании нет контакта получателя с корректным телефоном."
+
+msgid "Loading store addresses and contacts…"
+msgstr "Загружаем адреса и контакты магазина…"
+
+msgid "Choose different dispatch and receiving locations."
+msgstr "Выберите разные магазины для отправки и получения."
+
+msgid "The pickup contact could not be verified. Check the sender name and phone in Nova Poshta and in the warehouse settings. No pickup was booked."
+msgstr "Не удалось проверить контакт для забора. Сверьте имя и телефон отправителя в Новой почте и настройках склада. Курьера не вызывали."
+
+msgid "The warehouse contact reference changed. The pickup preview will check the sender name and phone with Nova Poshta. Existing TTNs stay unchanged."
+msgstr "Изменился идентификатор контакта склада. При просмотре заявки сайт сверит имя и телефон отправителя со справочником НП. Существующие ТТН останутся без изменений."

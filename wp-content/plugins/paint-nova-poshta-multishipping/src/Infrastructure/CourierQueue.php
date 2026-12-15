@@ -34,11 +34,32 @@ final class CourierQueue
         $count=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $from WHERE $where",$pattern));
         $pages=max(1,(int)ceil($count/self::PAGE_SIZE)); $page=min(max(1,$page),$pages);
         $rows=$wpdb->get_results($wpdb->prepare("SELECT s.* FROM $from WHERE $where ORDER BY s.id DESC LIMIT %d OFFSET %d",$pattern,self::PAGE_SIZE,($page-1)*self::PAGE_SIZE),ARRAY_A);
-        return ['groups'=>self::project((array)$rows,true),'total'=>$count,'page'=>$page,'pages'=>$pages];
+        return ['groups'=>self::readyGroups((array)$rows),'total'=>$count,'page'=>$page,'pages'=>$pages];
+    }
+
+    public static function readyGroups(array $rows): array
+    {
+        return self::project($rows,true,(array)get_option('pnpm_location_mappings',[]));
+    }
+
+    /** A settings change can link old and new Folio shipments provisionally.
+     *  Require the same location, business, address and phone. Confirm identity
+     *  in the fresh directory before preview AND before booking a pickup.
+     */
+    private static function replacement(array $sender,array $mapping,array $request): ?string
+    {
+        if (($mapping['enabled'] ?? '')!=='yes' || !ShipmentLifecycle::ref($mapping['contact_ref'] ?? null)
+            || $mapping['contact_ref']===$sender['contact_ref'] || empty($request['sender_name'])
+            || !is_string($request['sender_name']) || empty($request['courier_account'])
+            || ltrim($mapping['phone'] ?? '','+')!==ltrim($sender['phone'],'+')) return null;
+        foreach (['counterparty_ref','city_ref','sender_address_ref'] as $field) {
+            if (($mapping[$field] ?? '')!==$sender[$field]) return null;
+        }
+        return $mapping['contact_ref'];
     }
 
     /** Only exact saved origins are grouped. Labels/phones alone never establish an origin. */
-    public static function project(array $rows, bool $created = false): array
+    public static function project(array $rows, bool $created = false, array $mappings = []): array
     {
         $groups = [];
         foreach ($rows as $row) {
@@ -71,8 +92,22 @@ final class CourierQueue
             }
             // An incomplete mapping stays separate, even when several rows have empty references.
             $origin['phone'] = preg_replace('/\D/', '', (string)($sender['phone'] ?? ''));
+            $previous = null;
+            if ($valid && $created && in_array($source,['folio_account','store_transfer'],true)) {
+                $mapping=$mappings[$row['location_id'] ?? 0] ?? [];
+                $current=self::replacement($sender,$mapping,$request);
+                if ($current!==null) {
+                    $previous=$sender['contact_ref'];
+                    $sender['contact_ref']=$current;
+                    $origin['contact_ref']=strtolower($current);
+                }
+            }
             $key = $valid ? hash('sha256', wp_json_encode($origin)) : 'missing-' . (int)$row['id'];
             if (!isset($groups[$key])) $groups[$key] = ['sender'=>$sender,'complete'=>$valid,'rows'=>[], 'weight'=>0.0,'places'=>0,'totals_known'=>true];
+            if ($previous!==null) $groups[$key]['previous_contacts'][]=$previous;
+            if ($created && !empty($request['sender_name']) && is_string($request['sender_name'])) {
+                $groups[$key]['sender_names'][]=$request['sender_name'];
+            }
             $boxes = $request['boxes'] ?? [];
             $weight = 0.0;
             $known = is_array($boxes) && count($boxes) > 0 && count($boxes) <= 20;

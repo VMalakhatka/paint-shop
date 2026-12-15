@@ -16,6 +16,9 @@ final class TransferPanel
             'account'=>'Account','expense'=>'Expense document',
             'declared'=>'Declared value, UAH','estimate'=>'Estimated delivery, UAH','branch'=>'Hand over at a branch',
             'doors'=>'Courier pickup','cash'=>'Cash','noncash'=>'Cashless payment','sender'=>'Sender','recipient'=>'Recipient',
+            'loadingRoute'=>'Loading store addresses and contacts…',
+            'routeError'=>'Could not read the Nova Poshta directory. Load the addresses and contacts again.',
+            'differentStores'=>'Choose different dispatch and receiving locations.',
             'pending'=>'Check transfer history before trying again.','imported'=>'Nova Poshta drafts refreshed',
             'boxError'=>'Check each package line. Enter weight and three dimensions for 1–20 boxes.',
             'choose'=>'Choose a customer and a directory entry. Check the search text if it is missing.',
@@ -95,7 +98,11 @@ final class TransferPanel
                     </select></label>
                     <button class="button" type="button" data-office="transfer_route"><?=self::e('Load store addresses and contacts')?></button>
                 </div>
-                <p id="pnpm-company"></p>
+                <p id="pnpm-company" role="status"></p>
+                <p id="pnpm-route-warning" hidden>
+                    <span role="alert"></span>
+                    <a href="<?=esc_url(admin_url('admin.php?page=pnpm-settings'))?>" target="_blank" rel="noopener"><?=self::e('Check sender settings')?></a>
+                </p>
                 <div class="pnpm-fields">
                     <label><?=self::e('Receiving address')?><select name="address" required></select></label>
                     <label><?=self::e('Receiving contact')?><select name="contact" required></select></label>

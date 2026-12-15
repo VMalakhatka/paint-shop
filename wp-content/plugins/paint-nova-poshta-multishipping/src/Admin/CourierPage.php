@@ -129,6 +129,7 @@ final class CourierPage
         if (!$page['groups']) echo '<p>'.self::e($ready?'No created TTNs awaiting a courier call.':'No saved courier preparations on this page.').'</p>';
         foreach ($page['groups'] as $group) {
             echo '<section class="card pnpm-courier-group" style="max-width:none"><h3>'.esc_html($group['sender']['customer_label'] ?? '').'</h3><p>'.self::e('Pickup address:').' '.esc_html(($group['sender']['sender_address_label'] ?? '') ?: __('Check the registered address in sender settings.','paint-nova-poshta-multishipping')).'</p><p>'.self::e('Contact phone:').' '.esc_html($group['sender']['phone'] ?? '').'</p>';
+            if (!empty($group['previous_contacts'])) echo '<p>'.self::e('The warehouse contact reference changed. The pickup preview will check the sender name and phone with Nova Poshta. Existing TTNs stay unchanged.').'</p>';
             if (!$group['complete']) echo '<p>'.self::e('Sender settings are incomplete. This preparation cannot be grouped with others.').'</p>';
             echo '<div style="overflow:auto"><table class="widefat striped"><thead><tr>';
             foreach (['TTN','Order or source','Stock Location','Recipient','Places','Weight, kg'] as $label) echo '<th>'.self::e($label).'</th>';

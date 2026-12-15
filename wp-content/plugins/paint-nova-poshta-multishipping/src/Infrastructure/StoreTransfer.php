@@ -24,8 +24,9 @@ final class StoreTransfer
     public function choices(array $input): array
     {
         self::access();
-        $route=(new BusinessDirectory($this->api))->route((int)$input['origin'],(int)$input['destination']);
+        $route=(new BusinessDirectory($this->api))->route((int)$input['origin'],(int)$input['destination'],true);
         $choices=['addresses'=>[],'contacts'=>[],'company'=>$route['company']];
+        if (!$route['sender_contact']) $choices['warning']=BusinessDirectory::senderWarning();
         foreach ($route['addresses'] as $key=>$a) $choices['addresses'][$key]=$a['description'];
         foreach ($route['contacts'] as $key=>$c) $choices['contacts'][$key]=$c['name'].' · '.$c['phone'];
         return $choices;

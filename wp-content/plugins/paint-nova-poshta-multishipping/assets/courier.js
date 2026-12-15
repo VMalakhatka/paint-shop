@@ -48,7 +48,7 @@
             return;
         }
         const p=result.data.preview, view=g.find('.pnpm-pickup-preview');
-        [c.address+' '+p.address, p.phone, p.date+' · '+p.time, c.weight+': '+p.weight+' · '+c.places+': '+p.places,p.ttns.join(', ')].forEach(line=>view.append($('<p>').text(line)));
+        [c.address+' '+p.address, [p.sender_name,p.phone].filter(Boolean).join(' · '), p.date+' · '+p.time, c.weight+': '+p.weight+' · '+c.places+': '+p.places,p.ttns.join(', ')].forEach(line=>view.append($('<p>').text(line)));
         if (!p.enabled) { status.text(c.disabled); return; }
         g.data('pickup-token',p.token); g.find('.pnpm-pickup-agreed').prop('disabled',false);
         g.data('pickup-timer',setTimeout(function(){clear(g,false); status.text(c.expired);},290000));

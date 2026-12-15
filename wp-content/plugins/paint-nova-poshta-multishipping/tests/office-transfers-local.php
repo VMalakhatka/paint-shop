@@ -43,7 +43,9 @@ $ref=[];
 foreach (range(1,20) as $n) $ref[$n]=sprintf('00000000-0000-0000-0000-%012d',$n);
 $mapping=['enabled'=>'yes','counterparty_ref'=>$ref[1],'city_ref'=>$ref[2],'contact_ref'=>$ref[3],'phone'=>'380000000001',
     'handover_warehouse_ref'=>$ref[4],'sender_address_ref'=>$ref[5],'customer_label'=>'Fixture'];
-add_filter('pre_option_pnpm_location_mappings',static fn()=>[$from=>$mapping,$to=>['city_ref'=>$ref[6]]+$mapping]);
+add_filter('pre_option_pnpm_location_mappings',static function () use ($from,$to,&$mapping,$ref) {
+    return [$from=>$mapping,$to=>['city_ref'=>$ref[6]]+$mapping];
+});
 add_filter('get_term_metadata',static function ($value,$id,$key) use ($from) {
     if ($key==='lavka_folio_warehouses') return [$id===$from?[['id'=>1],['id'=>7]]:[['id'=>5]]];
     return $value;
@@ -66,8 +68,9 @@ $draft=['IntDocNumber'=>'59000000000001','Ref'=>$ref[11],'CanCourierCall'=>true,
 $drafts=[$draft,['IntDocNumber'=>'59000000000002','SenderAddress'=>$ref[12],'Ref'=>$ref[13]]+$draft,
     ['IntDocNumber'=>'59000000000003','CanCourierCall'=>false]+$draft,['IntDocNumber'=>'59000000000004','PickupNumber'=>'102-10000000']+$draft,
     ['IntDocNumber'=>'59000000000005','ServiceType'=>'WarehouseDoors']+$draft,['IntDocNumber'=>'59000000000006','Sender'=>$ref[19]]+$draft];
+$senderRef=$ref[3];
 $mode='ok'; $writes=[]; $next=59000000000100;
-add_filter('pre_http_request',static function($pre,$args,$url) use ($ref,&$drafts,&$mode,&$writes,&$next) {
+add_filter('pre_http_request',static function($pre,$args,$url) use ($ref,&$drafts,&$mode,&$writes,&$next,&$senderRef) {
     if (str_starts_with($url,'https://my.novaposhta.ua/orders/print')) {
         return ['response'=>['code'=>200],'headers'=>['content-type'=>'application/pdf'],'body'=>'%PDF-synthetic'];
     }
@@ -94,8 +97,12 @@ add_filter('pre_http_request',static function($pre,$args,$url) use ($ref,&$draft
         $data=$sender?[['Ref'=>$ref[5],'CityRef'=>$ref[2],'Description'=>'Pickup'],['Ref'=>$ref[12],'CityRef'=>$ref[2],'Description'=>'Second address']]:
             [['Ref'=>$ref[8],'CityRef'=>$ref[6],'Description'=>'Store door'],['Ref'=>$ref[15],'CityRef'=>$ref[2],'Description'=>'Other city']];
     } elseif ($m==='getCounterpartyContactPersons') {
-        $data=$p['Ref']===$ref[1]?[['Ref'=>$ref[3],'Description'=>'Sender','Phones'=>'380000000001']]:
-            [['Ref'=>$ref[9],'Description'=>'Recipient','Phones'=>'380000000002']];
+        if ($p['Ref']===$ref[1]) {
+            $data=[['Ref'=>$senderRef,'Description'=>$mode==='reassigned'?'Other':'Sender','Phones'=>'380000000001']];
+            if ($mode==='incomplete') $extra=['info'=>['totalCount'=>2]];
+            if ($mode==='duplicate') $data[]=['Ref'=>$ref[11],'Description'=>'Sender','Phones'=>'380000000001'];
+            if ($mode==='old_active') $data[]=['Ref'=>$ref[3],'Description'=>'Other','Phones'=>'380000000003'];
+        } else $data=$mode==='empty_people'?[]:[['Ref'=>$ref[9],'Description'=>'Recipient','Phones'=>'380000000002']];
     } elseif ($m==='getEWTemplateList') {
         if (isset($p['IsPickupTable'])) throw new RuntimeException('Incorrect draft filter');
         $data=$p['Page']==='1'||$mode==='repeat'?$drafts:[];
@@ -107,7 +114,7 @@ add_filter('pre_http_request',static function($pre,$args,$url) use ($ref,&$draft
         $writes[]=$p;
         if ($mode==='timeout') return new WP_Error('timeout','Synthetic');
         $data=[['Ref'=>$ref[10],'IntDocNumber'=>(string)++$next,'CostOnSite'=>'120']];
-    } elseif ($m==='saveCourierCall') { $writes[]=$p; $data=[['Barcode'=>'102-12345678']]; }
+    } elseif ($m==='saveCourierCall') { $writes[]=$p; $data=[['Barcode'=>'102-'.(12345678+count($writes))]]; }
     elseif ($m==='insertDocuments') { $writes[]=$p; $data=[['Barcode'=>$p['Number'],'succeeded'=>$p['LinkedDocuments']]]; }
     else throw new RuntimeException('Unexpected carrier operation '.$m);
     return ['response'=>['code'=>200],'body'=>wp_json_encode(['success'=>true,'data'=>$data]+$extra)];
@@ -133,6 +140,15 @@ try {
     $check(count((new TransferInvoices())->listing($input))===5,'Two warehouses, second page and sale excluded');
     $choices=$service->choices($input);
     $check(count($choices['addresses'])===1 && isset($choices['contacts'][$input['contact']]),'Recipient directory and city');
+    $senderRef=$ref[20];
+    $warned=$service->choices($input);
+    $check($warned['addresses']===$choices['addresses'] && $warned['contacts']===$choices['contacts']
+        && !empty($warned['warning']),'Missing sender contact leaves the recipient directory usable with a warning');
+    $enrolled=true;
+    $reject(fn()=>$service->preview($input),'Stale sender blocks TTN preview even with valid recipient');
+    $check(!$writes && get_option('pnpm_location_mappings')[$from]['contact_ref']===$ref[3],'No implicit contact replacement');
+    $senderRef=$ref[3]; $enrolled=false;
+    $mode='empty_people'; $reject(fn()=>$service->choices($input),'Missing recipient contacts');
     $mode='foreign'; $reject(fn()=>$service->choices($input),'Foreign business'); $mode='ok';
     $reject(fn()=>$service->preview($input),'Enrollment');
     $enrolled=true;
@@ -317,6 +333,10 @@ try {
     $GLOBALS['testInvoices'][5]['accounted']=false;
     $reject(fn()=>$service->preview($transferAccounts),'Excluded account');
     $GLOBALS['testInvoices'][5]['accounted']=true;
+    // NP issued a new contact reference after both customer TTNs. An administrator verified the mapping.
+    $senderRef=$ref[20];
+    $reject(fn()=>$courier->preview([$sent['id'],$sent2['id']],$tomorrow,'test','7'),'Stale saved contact blocks pickup before mapping correction');
+    $mapping['contact_ref']=$senderRef;
     $transferView=TransferPanel::request('transfer_preview',$transferAccounts);
     $check($transferView['document_type']==='ACCOUNT' && $transferView['numbers']===['11005/коп','17007/коп']
         && $transferView['total']==='20.01' && $transferView['declared']===21 && count($writes)===11,'Accounts preview uses header total once');
@@ -334,6 +354,24 @@ try {
     $check((int)$wpdb->get_var("SELECT COUNT(*) FROM {$oldPrefix}pnpm_courier_account_documents WHERE customer_id=0 AND shipment_id=".(int)$moved['id'])===2,'Transfer claims use the account namespace');
     $group=$courier->selection([$sent['id'],$sent2['id'],$moved['id']]);
     $check($group['places']===6 && $group['weight']===10.5 && count($group['ttns'])===3,'One pickup for two sales and one account transfer');
+    $batch=[$sent['id'],$sent2['id'],$moved['id']];
+    $check(count((new CourierQueue())->createdPage()['groups'])===1 && $group['sender']['contact_ref']===$ref[20]
+        && $writes[11]['ContactSender']===$ref[20],'One displayed group with the updated sender contact');
+    foreach (['duplicate','reassigned','old_active','incomplete'] as $mode) {
+        $reject(fn()=>$courier->preview($batch,$tomorrow,'test','10.5'),'Unsafe contact for shared pickup: '.$mode);
+    }
+    $mode='ok';
+    $future=wp_date('Y-m-d',time()+3*86400,new DateTimeZone('Europe/Kyiv'));
+    $groupPreview=$courier->preview($batch,$future,'test','10.5');
+    $check($groupPreview['sender_name']==='Sender','Preview identifies the verified contact');
+    $tokens[]='pnpm_pickup_'.$groupPreview['token'];
+    $mapping['contact_ref']=$ref[3];
+    $reject(fn()=>$courier->create($groupPreview['token']),'Changed mapping invalidates call');
+    $mapping['contact_ref']=$ref[20];
+    $mode='duplicate';
+    $reject(fn()=>$courier->create($groupPreview['token']),'Ambiguous sender after preview');
+    $mode='ok';
+    $check(count($writes)===12,'No courier request on a changed contact');
     $reject(fn()=>$service->preview($transferAccounts),'Duplicate account transfer');
     $reject(fn()=>$service->preview(['numbers'=>'11005']+$sale),'Cannot send a transfer account as a customer shipment');
     $reject(fn()=>$service->create($transferView['token']),'Duplicate create');
@@ -349,6 +387,10 @@ try {
     $tokens[]='pnpm_transfer_'.$separate['token'];
     $check($separate['document_type']==='EXPENSE' && $separate['numbers']===['E5/коп'] && count($writes)===12,
         'Unrelated expense with same numeric ID is still usable');
+    $confirmed=$courier->create($groupPreview['token']);
+    $check($confirmed['status']==='documents_added' && count($writes)===14 && $writes[12]['ContactSenderRef']===$ref[20]
+        && count($writes[13]['LinkedDocuments'])===3,'One pickup request with the current reference and all three TTNs');
+    $check(json_decode($service->row($sent['id'])['sender_snapshot'],true)['contact_ref']===$ref[3],'Historical sender not rewritten');
     ob_start(); (new CourierPage())->render(); $html=ob_get_clean();
     $check(str_contains($html,'pnpm-transfer-history') && !str_contains($html,'synthetic-test-key'),'History and safe HTML');
     if ($dir=getenv('PNPM_COURIER_FIXTURE_DIR')) {

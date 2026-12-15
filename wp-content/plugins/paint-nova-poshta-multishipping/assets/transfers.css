@@ -27,4 +27,4 @@
 #pnpm-accounts .pnpm-draft-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 #pnpm-accounts .pnpm-draft-actions .button { white-space:normal; }
 #pnpm-accounts .pnpm-saved { color:#006b36; }
-#pnpm-accounts .pnpm-error { color:#b32d2e; }
+#pnpm-route-warning, #pnpm-company.pnpm-error, #pnpm-accounts .pnpm-error { color:#b32d2e; }
