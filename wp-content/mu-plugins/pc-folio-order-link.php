@@ -1090,6 +1090,9 @@ if (!function_exists('pc_folio_copy_order_customer_data')) {
         $target->set_customer_note($source->get_customer_note());
         $target->set_address($source->get_address('billing'), 'billing');
         $target->set_address($source->get_address('shipping'), 'shipping');
+        // Both checkout and manager splits need the same carrier references. No quote or shipment is copied.
+        $recipient = $source->get_meta('_pnpm_recipient');
+        if (is_array($recipient) && !empty($recipient['city_ref'])) $target->update_meta_data('_pnpm_recipient', $recipient);
     }
 }
 

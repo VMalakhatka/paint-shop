@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.3
+ * Version: 1.2.4
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 const PC_WHOLESALE_HELP_ENDPOINT = 'yak-zamovyty';
-const PC_WHOLESALE_HELP_VERSION = '1.2.3';
+const PC_WHOLESALE_HELP_VERSION = '1.2.4';
 
 /**
  * One allow-list shared by the quick-order page and the customer guide.
@@ -537,6 +537,12 @@ function pc_wholesale_help_render_endpoint(): void {
             <p><?php esc_html_e('If WayForPay is temporarily unavailable, the site explains the problem and stops automatic redirects to payment. Choose another available method or contact the manager. An existing order is saved. If money was charged, do not pay again; ask the manager to check the payment. Refresh checkout after the service recovers.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('Bank transfers, payment invoices and the contacts page use the same verified recipient details. Check the recipient name and IBAN shown for the order. If the site says the details await verification, contact your manager before paying. Previously sent emails and downloaded files do not update automatically.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('For an unpaid bank-transfer order in UAH, the order result page and My account show a bank QR with the amount and order number. Scan it inside your banking app, or use Open banking app on the same phone. Camera links depend on your bank and phone settings. Check the details before confirming. If you have already paid, do not pay again: the manager must confirm receipt of the funds.', 'pc-wholesale-help'); ?></p>
+            <div class="pc-help-card" id="np-address-book">
+                <h3><?php esc_html_e('Nova Poshta delivery addresses', 'pc-wholesale-help'); ?></h3>
+                <p><?php esc_html_e('In My account → Addresses, choose Add address. Enter a store label, first and last name and phone. Select the city and branch or parcel locker from the lists, or enter a courier address. Tick Use by default for new orders and save.', 'pc-wholesale-help'); ?></p>
+                <?php pc_wholesale_help_image('np-address-book.png', __('Nova Poshta delivery addresses', 'pc-wholesale-help'), __('At checkout or when confirming an order, choose Nova Poshta, check the selected recipient and switch stores if needed. You can also add or edit an address here. The manager sees the same book. Changes do not update earlier orders.', 'pc-wholesale-help')); ?>
+                <a href="<?php echo esc_url(wc_get_account_endpoint_url('edit-address')); ?>"><?php esc_html_e('Nova Poshta delivery addresses', 'pc-wholesale-help'); ?></a>
+            </div>
             <div class="pc-help-card" id="np-point-limits">
                 <h3><?php esc_html_e('Nova Poshta point restrictions', 'pc-wholesale-help'); ?></h3>
                 <p><?php esc_html_e('Choose a city and delivery type, then search by point number or address. Use Load more points to continue beyond the first results, even if the current page has no points of your chosen type.', 'pc-wholesale-help'); ?></p>

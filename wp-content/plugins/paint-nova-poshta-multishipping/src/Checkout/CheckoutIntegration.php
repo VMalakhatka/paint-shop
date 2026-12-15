@@ -8,12 +8,15 @@ use Paint\NovaPoshta\Infrastructure\RecipientIdentity;
 use Paint\NovaPoshta\Domain\ExternalShipmentPolicy;
 use Paint\NovaPoshta\Infrastructure\WarehouseDirectory;
 use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
+use Paint\NovaPoshta\Infrastructure\DeliveryAddresses;
 use WC_Order;
 
 defined('ABSPATH') || exit;
 
 final class CheckoutIntegration
 {
+    private array $checkedAddress = [];
+
     public function __construct(
         private readonly RecipientDirectory $recipients,
         private readonly WarehouseDirectory $warehouses
@@ -36,6 +39,17 @@ final class CheckoutIntegration
         add_filter('woocommerce_checkout_fields', [$this, 'phoneFields'], 1001);
         add_action('woocommerce_after_checkout_validation', [$this, 'validate'], 10, 2);
         add_action('woocommerce_checkout_create_order', [$this, 'saveOrder'], 20, 2);
+        add_action('woocommerce_checkout_order_processed', static function () {
+            if (!WC()->session) return;
+            $choice = WC()->session->get('pnpm_book_choice', []);
+            if (!$choice) return;
+            WC()->session->__unset('pnpm_book_choice');
+            if (!empty($choice['revision'])) {
+                WC()->session->__unset('pnpm_recipient');
+                WC()->session->__unset('pnpm_quote');
+            }
+        }, 100);
+        add_filter('psu_pnpm_saved_courier', fn(bool $selected): bool => $selected || ($this->checkedAddress['delivery_type'] ?? '') === 'address');
         add_filter('woocommerce_available_payment_gateways', [$this, 'filterPaymentGateways'], 900);
         add_action('woocommerce_review_order_after_shipping', [$this, 'renderQuoteSummary']);
         add_action('woocommerce_cart_totals_after_shipping', [$this, 'renderQuoteSummary']);
@@ -82,15 +96,16 @@ final class CheckoutIntegration
             return;
         }
         $state = WC()->session ? (array) WC()->session->get('pnpm_recipient', []) : [];
-        $this->renderDestination($state);
+        $this->renderDestination($state, false, 'checkout');
     }
 
-    public function renderDestination(array $state = [], bool $approval = false): void
+    public function renderDestination(array $state = [], bool $approval = false, string $bookMode = ''): void
     {
         echo '<section class="pnpm-checkout-fields" id="pnpm-checkout-fields">';
         echo '<h3>' . esc_html__('Nova Poshta delivery', 'paint-nova-poshta-multishipping') . '</h3>';
         echo '<p class="pnpm-checkout-intro">' . esc_html__('Choose the destination. Delivery is paid separately to Nova Poshta, not with the goods. The estimate and any store contribution are shown below.', 'paint-nova-poshta-multishipping') . '</p>';
 
+        if ($bookMode !== '' && is_user_logged_in()) AddressBook::render(get_current_user_id(), $bookMode, $state);
         woocommerce_form_field('pnpm_city_label', [
             'type' => 'text',
             'required' => true,
@@ -143,6 +158,13 @@ final class CheckoutIntegration
         }
         parse_str($posted_data, $data);
         $state = $this->sanitizeState($data);
+        if (isset($data['pnpm_book_id']) && is_user_logged_in()) {
+            WC()->session->set('pnpm_book_choice', [
+                'owner'=>get_current_user_id(),
+                'id'=>sanitize_text_field((string)$data['pnpm_book_id']),
+                'revision'=>sanitize_text_field((string)($data['pnpm_book_revision'] ?? '')),
+            ]);
+        }
         $previous = (array) WC()->session->get('pnpm_recipient', []);
         WC()->session->set('pnpm_recipient', $state);
         if ($previous !== $state) {
@@ -171,11 +193,20 @@ final class CheckoutIntegration
 
     public function validate(array $data, \WP_Error $errors): void
     {
+        $this->checkedAddress = [];
         $methods = $this->shippingMethods($data);
         $storeShipment = $this->novaPoshtaSelected($methods);
         if (!$this->needsPhone($methods)) return;
         $field = empty($data['ship_to_different_address']) ? 'billing_phone' : 'shipping_phone';
-        $phone = $data[$field] ?? '';
+        if ($storeShipment && !empty($_POST['pnpm_book_id'])) {
+            try {
+                $this->checkedAddress = DeliveryAddresses::selection(get_current_user_id(), wp_unslash($_POST), false);
+            } catch (\RuntimeException $error) {
+                $errors->add('pnpm_saved_address', $error->getMessage());
+                return;
+            }
+        }
+        $phone = $this->checkedAddress['phone'] ?? $data[$field] ?? '';
         $message = RecipientIdentity::phoneError(is_string($phone) ? $phone : '');
         if ($message !== '') {
             $errors->add('pnpm_recipient_phone', $message, ['id' => $field]);
@@ -183,13 +214,16 @@ final class CheckoutIntegration
         if (!$storeShipment) return;
         $posted = wp_unslash($_POST);
         $state = $this->sanitizeState($data + (is_array($posted) ? $posted : []));
+        if ($this->checkedAddress && array_diff_assoc($state, $this->checkedAddress)) {
+            $errors->add('pnpm_saved_address', __('Select the saved delivery address again or enter the delivery details manually.', 'paint-nova-poshta-multishipping'));
+        }
         if ($state['city_ref'] === '') {
             $errors->add('pnpm_city_required', __('Choose a city from the Nova Poshta list.', 'paint-nova-poshta-multishipping'));
         }
         if ($state['delivery_type'] !== 'address' && $state['point_ref'] === '') {
             $errors->add('pnpm_point_required', __('Choose a Nova Poshta branch or parcel locker from the list.', 'paint-nova-poshta-multishipping'));
         }
-        if ($state['delivery_type'] === 'address') {
+        if (!$this->checkedAddress && $state['delivery_type'] === 'address') {
             $different = !empty($data['ship_to_different_address']);
             $address = trim((string) ($data[$different ? 'shipping_address_1' : 'billing_address_1'] ?? ''));
             if ($address === '') {
@@ -230,7 +264,14 @@ final class CheckoutIntegration
         }
         $state = WC()->session ? (array) WC()->session->get('pnpm_recipient', []) : $this->sanitizeState($data);
         $quote = WC()->session ? (array) WC()->session->get('pnpm_quote', []) : [];
-        $order->update_meta_data('_pnpm_recipient', $state);
+        if ($this->checkedAddress) {
+            if ((int)$order->get_customer_id() !== get_current_user_id() || array_diff_assoc($state, $this->checkedAddress)) {
+                throw new \RuntimeException(__('Select the saved delivery address again or enter the delivery details manually.', 'paint-nova-poshta-multishipping'));
+            }
+            DeliveryAddresses::apply($order, $this->checkedAddress);
+        } else {
+            $order->update_meta_data('_pnpm_recipient', $state);
+        }
         $order->update_meta_data('_pnpm_checkout_quote', $quote);
         $order->update_meta_data('_pnpm_shipment_count', count((array) ($quote['shipments'] ?? [])));
     }

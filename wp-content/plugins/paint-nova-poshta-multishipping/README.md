@@ -1,5 +1,22 @@
 # Paint Nova Poshta Multishipping
 
+## Shared delivery addresses (0.16.0)
+
+Customers manage their Nova Poshta recipients under My account → Addresses.
+The account owner and an authorised PCOE manager share up to 50 entries in
+`_pnpm_delivery_addresses` with one optional default. Changes use the authenticated
+`pnpm_address_book` action, an owner and mode nonce, a per-owner lock and a revision.
+Keep the separate manager destination history private. New classic checkout and
+manager drafts can use saved shipping details. Split orders keep the reviewed
+destination even if the preferred store changes. Selecting another address for
+approval or shipment requires a fresh review. No carrier document is created
+by saving a recipient.
+
+Run `php tests/address-book.php` in the project checkout for synthetic ownership,
+directory, order and split checks. Run `node tests/address-book-ui.cjs` with
+Playwright, Chrome and local WordPress core available for offline browser checks.
+See [customer help](../../../docs/WHOLESALE_CUSTOMER_GUIDE_UK.md#np-address-book).
+
 ## Customer shipments by Folio account (0.14.0)
 
 The manager can start from a mapped customer or the courier queue. See the
@@ -24,7 +41,7 @@ Preview and confirmation are required again. Creation checks the revision under
 the courier lock before reserving invoices. Only a durable created TTN retires its
 draft. Verify shipment history on ambiguous results even when a draft remains.
 
-Preferred destinations are opt-in private user meta under
+Legacy manager-only dispatch destinations are opt-in private user meta under
 _pnpm_folio_destinations_ followed by the SHA-256 of the current partner code.
 Only managers with both shipment and Woo management capabilities may manage
 them. A mapping change hides the old book. Back up these keys with user data.

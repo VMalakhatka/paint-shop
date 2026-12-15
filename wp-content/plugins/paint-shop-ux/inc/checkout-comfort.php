@@ -58,7 +58,9 @@ function psu_checkout_validate_contact_and_pickup(array $data, WP_Error $errors)
     $packages = WC()->shipping()->get_packages();
     $methods = (array) ($data['shipping_method'] ?? []);
     $type = $data['pnpm_delivery_type'] ?? $_POST['pnpm_delivery_type'] ?? '';
-    $point = in_array($type, ['branch', 'parcel_locker'], true)
+    // Only the NP validator can attest a saved courier address for this owner and request.
+    $point = (in_array($type, ['branch', 'parcel_locker'], true)
+        || ($type === 'address' && !empty($_POST['pnpm_book_id']) && apply_filters('psu_pnpm_saved_courier', false)))
         && psu_checkout_all_rates_match($methods, $packages, 'pnpm_nova_poshta');
     if (!$point && !psu_checkout_all_rates_match($methods, $packages, 'local_pickup')) return;
     foreach (['billing', 'shipping'] as $section) {

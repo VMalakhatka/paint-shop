@@ -277,6 +277,18 @@
         }
     });
 
+    // Apply a complete destination at once, cancelling old directory requests and invalidating quotes.
+    $(document.body).on('pnpm_apply_address', function (_, row) {
+        clearTimeout(cityTimer); cityGeneration++;
+        if (cityRequest) cityRequest.abort();
+        resetPoint();
+        $('#pnpm-city-results').empty().prop('hidden', true);
+        ['city_ref','city_label','delivery_type','point_ref','point_label','address'].forEach(function (key) {
+            $('#pnpm_' + key).val(row[key] || (key === 'delivery_type' ? 'branch' : ''));
+        });
+        updateFieldVisibility();
+        deliveryChanged();
+    });
     $(document.body).on('updated_checkout', updateFieldVisibility);
     $(document.body).on('pcoe_contact_changed', function () {
         clearTimeout(cityTimer); cityGeneration++;

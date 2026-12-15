@@ -3635,3 +3635,117 @@ msgstr "Забір у заявці (київський час)"
 
 msgid "Pickup per Nova Poshta (Kyiv time)"
 msgstr "Забір за даними НП (київський час)"
+
+msgid "Nova Poshta delivery addresses"
+msgstr "Адреси доставки Нової пошти"
+
+msgid "Make default"
+msgstr "Зробити основною"
+
+msgid "Remove as default"
+msgstr "Зняти позначку основної"
+
+msgid "Default"
+msgstr "Основна"
+
+msgid "Add address"
+msgstr "Додати адресу"
+
+msgid "Edit address"
+msgstr "Змінити адресу"
+
+msgid "Delete address"
+msgstr "Видалити адресу"
+
+msgid "Enter manually"
+msgstr "Ввести вручну"
+
+msgid "Keep order details"
+msgstr "Залишити дані замовлення"
+
+msgid "No saved addresses yet"
+msgstr "Ще немає збережених адрес"
+
+msgid "No saved address selected"
+msgstr "Адресу не вибрано"
+
+msgid "Use this address"
+msgstr "Використати цю адресу"
+
+msgid "Delete this address from the customer’s address book? Existing orders will keep their delivery details."
+msgstr "Видалити цю адресу з адресної книги клієнта? Дані доставки в попередніх замовленнях збережуться."
+
+msgid "Store or address label (optional)"
+msgstr "Назва магазину або адреси (необов’язково)"
+
+msgid "Recipient last name"
+msgstr "Прізвище одержувача"
+
+msgid "Recipient first name"
+msgstr "Ім’я одержувача"
+
+msgid "Street, building and apartment"
+msgstr "Вулиця, будинок і квартира"
+
+msgid "Type and select from the list"
+msgstr "Введіть і виберіть зі списку"
+
+msgid "Show more results"
+msgstr "Показати ще"
+
+msgid "No matches. Refine the search."
+msgstr "Збігів немає. Уточніть пошук."
+
+msgid "Choose the city and pickup point from the lists. For courier delivery enter a street address."
+msgstr "Виберіть місто та пункт видачі зі списків. Для кур’єра вкажіть вулицю та будинок."
+
+msgid "Use by default for new orders"
+msgstr "Використовувати за замовчуванням для нових замовлень"
+
+msgid "Save address"
+msgstr "Зберегти адресу"
+
+msgid "Cancel"
+msgstr "Скасувати"
+
+msgid "Changes to saved addresses are visible to the customer. Choosing an address here does not create a shipment."
+msgstr "Зміни збережених адрес бачить клієнт. Вибір адреси не створює відправлення."
+
+msgid "The parcel will go to this recipient. Billing details stay unchanged."
+msgstr "Посилку буде надіслано цьому одержувачу. Платіжні дані залишаться без змін."
+
+msgid "Saving address book…"
+msgstr "Зберігаємо адресну книгу…"
+
+msgid "Could not confirm the change. Reload the page and check the address book before trying again."
+msgstr "Зміну не підтверджено. Оновіть сторінку й перевірте адресну книгу перед повторною спробою."
+
+msgid "Delivery addresses changed. Reload the page and check the recipient."
+msgstr "Адреси доставки змінилися. Оновіть сторінку й перевірте одержувача."
+
+msgid "Delivery address access denied."
+msgstr "Доступ до адрес доставки заборонено."
+
+msgid "Check the delivery address fields."
+msgstr "Перевірте поля адреси доставки."
+
+msgid "The address book is full. Remove an unused address first."
+msgstr "Адресна книга заповнена. Спочатку видаліть зайву адресу."
+
+msgid "Select the saved delivery address again or enter the delivery details manually."
+msgstr "Виберіть збережену адресу повторно або введіть дані доставки вручну."
+
+msgid "Private dispatch addresses"
+msgstr "Службові адреси для відправлень"
+
+msgid "Save for shipment managers only"
+msgstr "Зберегти лише для менеджерів відправлень"
+
+msgid "Select the street from the directory and complete the building and apartment before preview."
+msgstr "До перевірки виберіть вулицю з довідника і вкажіть будинок та квартиру."
+
+msgid "For a parcel locker, use shipment preparation in the Woo order."
+msgstr "Для поштомата скористайтеся підготовкою відправлення в замовленні Woo."
+
+msgid "For a courier TTN, use customer shipment by Folio invoices."
+msgstr "Для кур’єрської ТТН скористайтеся відправленням за документами ФОЛІО."

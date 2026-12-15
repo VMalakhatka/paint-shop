@@ -1457,3 +1457,12 @@ msgstr "Как отправить выбранный файл на email"
 
 msgid "Check the file and recipient. You can change your profile email for this message only. Select Send by email and confirm. Check Email history, your inbox and spam folder before retrying. Acceptance by the mail service does not confirm delivery."
 msgstr "Проверьте файл и адрес получателя. Адрес из профиля можно заменить только для этого письма. Нажмите «Отправить на email» и подтвердите выбор. Перед повторной попыткой проверьте «Историю отправок», входящие письма и спам. Принятие письма почтовым сервисом не подтверждает доставку."
+
+msgid "Nova Poshta delivery addresses"
+msgstr "Адреса доставки Новой почты"
+
+msgid "In My account → Addresses, choose Add address. Enter a store label, first and last name and phone. Select the city and branch or parcel locker from the lists, or enter a courier address. Tick Use by default for new orders and save."
+msgstr "В кабинете откройте «Адреса» → «Добавить адрес». Укажите название магазина, имя, фамилию и телефон. Выберите город и отделение или почтомат из списков либо введите адрес для курьера. Отметьте «Использовать по умолчанию для новых заказов» и сохраните адрес."
+
+msgid "At checkout or when confirming an order, choose Nova Poshta, check the selected recipient and switch stores if needed. You can also add or edit an address here. The manager sees the same book. Changes do not update earlier orders."
+msgstr "При оформлении или подтверждении заказа выберите Новую почту. Проверьте получателя и при необходимости выберите другой магазин. Здесь также можно добавить или изменить адрес. Менеджер видит ту же книгу. Изменения не влияют на предыдущие заказы."

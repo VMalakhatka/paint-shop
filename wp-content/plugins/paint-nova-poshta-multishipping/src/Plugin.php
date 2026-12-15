@@ -45,6 +45,7 @@ final class Plugin
         );
         $order_panel->hooks();
 
+        \Paint\NovaPoshta\Checkout\AddressBook::hooks();
         CheckoutIntegration::create()->hooks();
         (new \Paint\NovaPoshta\Shipping\CheckoutRates())->hooks();
         (new \Paint\NovaPoshta\Checkout\ExternalTtnCheckout())->hooks();

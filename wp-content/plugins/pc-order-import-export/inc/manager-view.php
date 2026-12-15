@@ -113,6 +113,7 @@ $context = function_exists('pc_folio_balance_user_context') ? pc_folio_balance_u
 <?php CustomerManagers::render($customer_id); ?>
 <?php if (!$order): ?>
 <section class="pcoe-card"><h2><?php esc_html_e('New customer draft', 'pc-order-import-export'); ?></h2>
+<?php if (class_exists(\Paint\NovaPoshta\Checkout\AddressBook::class)) \Paint\NovaPoshta\Checkout\AddressBook::render($customer_id, 'draft'); ?>
 <form data-pcoe-manager><?php $form_fields('new'); ?>
 <label><?php esc_html_e('Draft title', 'pc-order-import-export'); ?><input name="title" type="text" maxlength="200"></label>
 <?php DraftPurpose::field(); ?>

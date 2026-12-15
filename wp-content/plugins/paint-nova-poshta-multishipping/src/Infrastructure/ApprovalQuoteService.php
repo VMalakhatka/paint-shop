@@ -20,6 +20,9 @@ final class ApprovalQuoteService {
         $type = (string)($input['pnpm_delivery_type'] ?? 'branch');
         if (!in_array($type, ['branch','parcel_locker','address'], true)) $this->invalid();
         $city = (new RecipientDirectory(new ApiClient()))->selected((string)($input['pnpm_city_ref'] ?? ''));
+        if (is_wp_error($city) && class_exists(DeliveryAddresses::class)) {
+            $city = DeliveryAddresses::savedCity(get_current_user_id(), (string)($input['pnpm_city_ref'] ?? '')) ?? $city;
+        }
         if (is_wp_error($city)) throw new \RuntimeException($city->get_error_message());
         $recipient = ['city_ref'=>$city['ref'], 'city_label'=>$city['label'], 'delivery_type'=>$type, 'point_ref'=>'', 'point_label'=>'', 'address'=>''];
         if ($type === 'address') {

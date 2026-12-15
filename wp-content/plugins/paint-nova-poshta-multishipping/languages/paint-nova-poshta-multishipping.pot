@@ -3799,3 +3799,117 @@ msgstr ""
 
 msgid "Pickup per Nova Poshta (Kyiv time)"
 msgstr ""
+
+msgid "Nova Poshta delivery addresses"
+msgstr ""
+
+msgid "Make default"
+msgstr ""
+
+msgid "Remove as default"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Add address"
+msgstr ""
+
+msgid "Edit address"
+msgstr ""
+
+msgid "Delete address"
+msgstr ""
+
+msgid "Enter manually"
+msgstr ""
+
+msgid "Keep order details"
+msgstr ""
+
+msgid "No saved addresses yet"
+msgstr ""
+
+msgid "No saved address selected"
+msgstr ""
+
+msgid "Use this address"
+msgstr ""
+
+msgid "Delete this address from the customer’s address book? Existing orders will keep their delivery details."
+msgstr ""
+
+msgid "Store or address label (optional)"
+msgstr ""
+
+msgid "Recipient last name"
+msgstr ""
+
+msgid "Recipient first name"
+msgstr ""
+
+msgid "Street, building and apartment"
+msgstr ""
+
+msgid "Type and select from the list"
+msgstr ""
+
+msgid "Show more results"
+msgstr ""
+
+msgid "No matches. Refine the search."
+msgstr ""
+
+msgid "Choose the city and pickup point from the lists. For courier delivery enter a street address."
+msgstr ""
+
+msgid "Use by default for new orders"
+msgstr ""
+
+msgid "Save address"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Changes to saved addresses are visible to the customer. Choosing an address here does not create a shipment."
+msgstr ""
+
+msgid "The parcel will go to this recipient. Billing details stay unchanged."
+msgstr ""
+
+msgid "Saving address book…"
+msgstr ""
+
+msgid "Could not confirm the change. Reload the page and check the address book before trying again."
+msgstr ""
+
+msgid "Delivery addresses changed. Reload the page and check the recipient."
+msgstr ""
+
+msgid "Delivery address access denied."
+msgstr ""
+
+msgid "Check the delivery address fields."
+msgstr ""
+
+msgid "The address book is full. Remove an unused address first."
+msgstr ""
+
+msgid "Select the saved delivery address again or enter the delivery details manually."
+msgstr ""
+
+msgid "Private dispatch addresses"
+msgstr ""
+
+msgid "Save for shipment managers only"
+msgstr ""
+
+msgid "Select the street from the directory and complete the building and apartment before preview."
+msgstr ""
+
+msgid "For a parcel locker, use shipment preparation in the Woo order."
+msgstr ""
+
+msgid "For a courier TTN, use customer shipment by Folio invoices."
+msgstr ""

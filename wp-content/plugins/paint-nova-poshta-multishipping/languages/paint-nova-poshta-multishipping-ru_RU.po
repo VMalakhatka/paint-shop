@@ -2911,3 +2911,141 @@ msgstr "Забор в заявке (киевское время)"
 
 msgid "Pickup per Nova Poshta (Kyiv time)"
 msgstr "Забор по данным НП (киевское время)"
+
+msgid "Nova Poshta delivery addresses"
+msgstr "Адреса доставки Новой почты"
+
+msgid "Make default"
+msgstr "Сделать основным"
+
+msgid "Remove as default"
+msgstr "Убрать выбор по умолчанию"
+
+msgid "Default"
+msgstr "Основной"
+
+msgid "Add address"
+msgstr "Добавить адрес"
+
+msgid "Edit address"
+msgstr "Изменить адрес"
+
+msgid "Delete address"
+msgstr "Удалить адрес"
+
+msgid "Enter manually"
+msgstr "Ввести вручную"
+
+msgid "Keep order details"
+msgstr "Оставить данные заказа"
+
+msgid "No saved addresses yet"
+msgstr "Пока нет сохранённых адресов"
+
+msgid "No saved address selected"
+msgstr "Адрес не выбран"
+
+msgid "Use this address"
+msgstr "Использовать этот адрес"
+
+msgid "Delete this address from the customer’s address book? Existing orders will keep their delivery details."
+msgstr "Удалить этот адрес из адресной книги клиента? Данные доставки в предыдущих заказах сохранятся."
+
+msgid "Store or address label (optional)"
+msgstr "Название магазина или адреса (необязательно)"
+
+msgid "Recipient last name"
+msgstr "Фамилия получателя"
+
+msgid "Recipient first name"
+msgstr "Имя получателя"
+
+msgid "City or settlement"
+msgstr "Город или населённый пункт"
+
+msgid "How to receive the parcel"
+msgstr "Способ получения"
+
+msgid "Nova Poshta branch"
+msgstr "Отделение Новой почты"
+
+msgid "Nova Poshta parcel locker"
+msgstr "Почтомат Новой почты"
+
+msgid "Courier delivery to the address"
+msgstr "Доставка курьером по адресу"
+
+msgid "Street, building and apartment"
+msgstr "Улица, дом и квартира"
+
+msgid "Branch or parcel locker"
+msgstr "Отделение или почтомат"
+
+msgid "Type and select from the list"
+msgstr "Введите и выберите из списка"
+
+msgid "Show more results"
+msgstr "Показать ещё"
+
+msgid "No matches. Refine the search."
+msgstr "Совпадений нет. Уточните поиск."
+
+msgid "Choose the city and pickup point from the lists. For courier delivery enter a street address."
+msgstr "Выберите город и пункт выдачи из списков. Для курьера укажите улицу и дом."
+
+msgid "Use by default for new orders"
+msgstr "Использовать по умолчанию для новых заказов"
+
+msgid "Save address"
+msgstr "Сохранить адрес"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Changes to saved addresses are visible to the customer. Choosing an address here does not create a shipment."
+msgstr "Изменения сохранённых адресов видны клиенту. Выбор адреса не создаёт отправление."
+
+msgid "The parcel will go to this recipient. Billing details stay unchanged."
+msgstr "Посылка будет отправлена этому получателю. Платёжные данные останутся без изменений."
+
+msgid "Saving address book…"
+msgstr "Сохраняем адресную книгу…"
+
+msgid "Could not confirm the change. Reload the page and check the address book before trying again."
+msgstr "Изменение не подтверждено. Обновите страницу и проверьте адресную книгу перед повторной попыткой."
+
+msgid "Searching Nova Poshta..."
+msgstr "Поиск в Новой почте…"
+
+msgid "Nova Poshta directory could not be loaded."
+msgstr "Не удалось загрузить справочник Новой почты."
+
+msgid "Delivery addresses changed. Reload the page and check the recipient."
+msgstr "Адреса доставки изменились. Обновите страницу и проверьте получателя."
+
+msgid "Delivery address access denied."
+msgstr "Доступ к адресам доставки запрещён."
+
+msgid "Check the delivery address fields."
+msgstr "Проверьте поля адреса доставки."
+
+msgid "The address book is full. Remove an unused address first."
+msgstr "Адресная книга заполнена. Сначала удалите ненужный адрес."
+
+msgid "Select the saved delivery address again or enter the delivery details manually."
+msgstr "Выберите сохранённый адрес повторно или введите данные доставки вручную."
+
+msgid "Private dispatch addresses"
+msgstr "Служебные адреса для отправлений"
+
+msgid "Save for shipment managers only"
+msgstr "Сохранить только для менеджеров отправлений"
+
+msgid "Select the street from the directory and complete the building and apartment before preview."
+msgstr "До проверки выберите улицу из справочника и укажите дом и квартиру."
+
+msgid "For a parcel locker, use shipment preparation in the Woo order."
+msgstr "Для почтомата используйте подготовку отправления в заказе Woo."
+
+msgid "For a courier TTN, use customer shipment by Folio invoices."
+msgstr "Для курьерской ТТН используйте отправление по документам ФОЛІО."

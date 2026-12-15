@@ -1429,3 +1429,12 @@ msgstr ""
 
 msgid "Check the file and recipient. You can change your profile email for this message only. Select Send by email and confirm. Check Email history, your inbox and spam folder before retrying. Acceptance by the mail service does not confirm delivery."
 msgstr ""
+
+msgid "Nova Poshta delivery addresses"
+msgstr ""
+
+msgid "In My account → Addresses, choose Add address. Enter a store label, first and last name and phone. Select the city and branch or parcel locker from the lists, or enter a courier address. Tick Use by default for new orders and save."
+msgstr ""
+
+msgid "At checkout or when confirming an order, choose Nova Poshta, check the selected recipient and switch stores if needed. You can also add or edit an address here. The manager sees the same book. Changes do not update earlier orders."
+msgstr ""

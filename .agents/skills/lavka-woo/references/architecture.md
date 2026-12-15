@@ -1,5 +1,14 @@
 # Архитектура и границы ответственности
 
+Nova Poshta delivery book (2026-12-15, local). Scope
+`_pnpm_delivery_addresses` to an authenticated Woo account, never a shared
+Folio organisation. Reuse NP `DeliveryAddresses` for ownership, version and
+pickup checks. Keep internal dispatch notes private. Persist the reviewed
+shipping fields and `_pnpm_recipient` before enqueueing and copy them on
+both split paths. A later preferred destination must never reroute an order.
+Changing recipients invalidates the quote or shipment review. See
+[the guide](../../../../docs/WHOLESALE_CUSTOMER_GUIDE_UK.md#np-address-book).
+
 NP manager preparation (2026-10-18, local): PCOE's existing-order hook
 `pcoe_manager_order_shipments` delegates to NP `ManagerPreparationPanel` and
 `ManagerPreparation`. Reuse `pnpm_shipments/items/events` and PCOE's exact order

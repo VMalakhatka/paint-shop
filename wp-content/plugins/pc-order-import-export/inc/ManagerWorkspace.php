@@ -194,6 +194,14 @@ class ManagerWorkspace
         $order->save();
     }
 
+    public static function delivery_address(int $owner, array $input): array {
+        if (empty($input['pnpm_book_id'])) return [];
+        if (!class_exists(\Paint\NovaPoshta\Infrastructure\DeliveryAddresses::class)) {
+            throw new \RuntimeException(__('Nova Poshta delivery is currently unavailable.', 'paint-nova-poshta-multishipping'));
+        }
+        return \Paint\NovaPoshta\Infrastructure\DeliveryAddresses::selection($owner, $input, true);
+    }
+
     private static function new_draft(\WP_User $user): \WC_Order {
         $order = wc_create_order(['status' => 'pc-draft', 'customer_id' => $user->ID, 'created_via' => 'pcoe-manager']);
         if (!$order instanceof \WC_Order) throw new \RuntimeException(__('Failed to create draft order.', 'pc-order-import-export'));
@@ -348,7 +356,9 @@ class ManagerWorkspace
             $report = Helpers::render_report($res['report']);
             if (!$prepared) return ['report_html' => $report, 'message' => __('No rows were imported. Correct the file and try again.', 'pc-order-import-export')];
         }
+        $delivery = self::delivery_address($user->ID, wp_unslash($_POST));
         $order = self::new_draft($user);
+        if ($delivery) \Paint\NovaPoshta\Infrastructure\DeliveryAddresses::apply($order, $delivery);
         foreach ($prepared as [$product, $qty, $price]) $order->add_product($product, $qty, ['subtotal' => $qty * $price, 'total' => $qty * $price]);
         DraftPurpose::store($order, $_POST);
         $order->update_meta_data('_pc_draft_title', sanitize_text_field(wp_unslash($_POST['title'] ?? '')));

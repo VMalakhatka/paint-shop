@@ -66,6 +66,13 @@ final class RecipientIdentity
             [$order->get_billing_first_name(), $order->get_billing_last_name(), $order->get_billing_phone()],
         ];
         if ($order->get_customer_id() && get_userdata($order->get_customer_id())) {
+            if (class_exists(DeliveryAddresses::class)) {
+                foreach (DeliveryAddresses::read((int)$order->get_customer_id())['entries'] as $entry) {
+                    if ($entry['phone'] === $phone && $full === self::name($entry['first'].' '.$entry['last'])) {
+                        $candidates[] = [$entry['first'], $entry['last'], $entry['phone']];
+                    }
+                }
+            }
             $customer = new \WC_Customer($order->get_customer_id());
             $candidates[] = [$customer->get_shipping_first_name(), $customer->get_shipping_last_name(), $customer->get_shipping_phone() ?: $customer->get_billing_phone()];
             $candidates[] = [$customer->get_billing_first_name(), $customer->get_billing_last_name(), $customer->get_billing_phone()];

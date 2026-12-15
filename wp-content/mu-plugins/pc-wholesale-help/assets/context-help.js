@@ -5,6 +5,7 @@
     if (!config || document.querySelector('.pc-wholesale-help') ||
         (window.pcFolioDocuments && Number(window.pcFolioDocuments.managerCustomerId) > 0)) return;
     var rules = [
+        ['.pnpm-book-title', 'np-address-book'],
         ['.pcoe-chat > h2', 'messages'],
         ['.pcoe-chat-filters', 'messages-status'],
         ['.pcoe-chat-card:has(input[name="action"][value="pcoe_chat"]) > h3, .pcoe-chat form:has(input[name="operation"][value="start"]) button', 'messages-new'],

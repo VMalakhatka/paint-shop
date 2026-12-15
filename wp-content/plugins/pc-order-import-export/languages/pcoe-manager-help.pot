@@ -558,3 +558,9 @@ msgstr ""
 #: inc/ManagerHelp.php
 msgid "After choosing both stores, select the receiving address and contact from the lists that load automatically. If the sender contact has expired, update it in sender settings and reload the lists. For a store transfer, choose Account or Expense document under Document type. Enter the transfer partner and document dates, then select Load documents. Check the destination and select up to 20 documents of one type. Add boxes and review the transfer. If the TTN was issued from accounts, link later expenses to it in the registry. Do not issue a second TTN for the same shipment."
 msgstr ""
+
+msgid "Choose the store in Nova Poshta delivery addresses when creating or importing a draft, or before creating orders. Check the recipient, phone and destination. Changes to the shared book are visible to the customer. Each warehouse order keeps the selected delivery details."
+msgstr ""
+
+msgid "To change the recipient in shipment preparation, choose an address, check the details and save preparation again. Check the shipment with Nova Poshta before creating the TTN. In dispatch by Folio invoices click Use this address. Private dispatch addresses remain manager-only."
+msgstr ""

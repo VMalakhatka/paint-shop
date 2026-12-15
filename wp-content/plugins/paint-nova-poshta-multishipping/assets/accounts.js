@@ -109,12 +109,13 @@
         clearTimeout(autoTimer);
         clearTimeout(debounce);
         bindDraft();
+        if (shared) shared.replaceChildren();
         dirty=false;
         draftMessage('');
         invoices.replaceChildren();
         clearRecipient();
-        showBook([]);
         select('customer',[]);
+        showBook([]);
         for (const name of settings) {
             const el=field(name);
             if (el.tagName==='SELECT') el.selectedIndex=0;
@@ -198,7 +199,9 @@
     function showBook(items) {
         book = items;
         select('book',book);
+        if (!items.length && shared && !field('customer').value) shared.replaceChildren();
     }
+    const shared = find('#pnpm-account-book');
     function clearRecipient() {
         for (const name of destination) field(name).value = name==='delivery'?'branch':'';
         select('city',[]); select('point',[]);
@@ -214,12 +217,24 @@
     }
     async function loadBook() {
         showBook([]);
-        if (field('customer').value) showBook((await request('account_book',values(['partner','customer']))).items);
+        if (shared) shared.replaceChildren();
+        const customer = field('customer').value;
+        if (!customer) return;
+        const data = await request('account_book',values(['partner','customer']));
+        if (field('customer').value !== customer) return;
+        showBook(data.items);
+        if (shared && data.shared?.owner === Number(customer)) {
+            const node = document.createElement('div');
+            node.className = 'pnpm-book';
+            node.dataset.pnpmBook = JSON.stringify(data.shared);
+            shared.append(node);
+            node.dispatchEvent(new CustomEvent('pnpm_book_mount', {bubbles:true}));
+        }
     }
     async function customers(id = '') {
         clearRecipient();
-        showBook([]);
         select('customer',[]);
+        showBook([]);
         const data = await request('account_customers',{...values(['partner']),customer:id});
         select('customer',data.items,id);
         if (!field('customer').value || (id && field('customer').value!==id)) throw new Error(t.choose);
@@ -238,6 +253,28 @@
         await directory('city',data.city);
         await directory('point',data.point);
     }
+    shared?.addEventListener('pnpm_book_use', event => {
+        const {owner,row} = event.detail;
+        if (busy || String(owner) !== field('customer').value) return;
+        invalidate();
+        clearRecipient();
+        field('FirstName').value = row.first;
+        field('LastName').value = row.last;
+        field('phone').value = row.phone;
+        field('delivery').value = row.delivery_type;
+        field('city_query').value = row.city_label.split(',')[0].replace(/^\S+\. /,'');
+        select('city',[{ref:row.city_ref,label:row.city_label}],row.city_ref);
+        if (row.delivery_type === 'branch') {
+            field('point_query').value = row.point_label.match(/№\s*(\d+)/)?.[1] || row.point_label;
+            select('point',[{ref:row.point_ref,label:row.point_label}],row.point_ref);
+            status.textContent = '';
+        } else {
+            find('#pnpm-account-door').hidden = false;
+            field('point_query').value = row.address;
+            status.textContent = event.detail.hint;
+        }
+        changed();
+    });
     function preview(p) {
         const to = p.recipient;
         lines(review.querySelector('div'),[

@@ -1,0 +1,49 @@
+.pnpm-book, .pnpm-book-editor {
+    --book-accent: #1c6653;
+    box-sizing: border-box;
+    background: #f6f9f8;
+    color: #233832;
+    border: 1px solid #c8dcd5;
+    border-radius: 8px;
+    padding: 16px;
+    line-height: 1.5;
+    text-align: left;
+}
+.pnpm-book { display: grid; gap: 10px; min-width: 0; margin: 14px 0; clear: both; grid-column: 1/-1; }
+.pnpm-book > :empty, .pnpm-book-editor [hidden], .pnpm-book-status:empty { display: none !important; }
+.pnpm-book .pnpm-book-title, .pnpm-book-editor label { display: grid; gap: 5px; font-weight: 600; min-width: 0; margin: 0; }
+.pnpm-book .pnpm-book-title select, .pnpm-book-editor :is(input:not([type=checkbox]),select) {
+    box-sizing: border-box; max-width: 100%; width: 100%; min-width: 0; padding: 6px 26px 6px 10px;
+    border: 1px solid #8da49e; border-radius: 5px; background-color: white; color: #233832;
+    font: inherit; font-weight: 400; min-height: 40px; margin: 0; text-overflow: ellipsis;
+}
+.pnpm-book .pnpm-book-summary { border-left: 3px solid var(--book-accent); padding-left: 12px; overflow-wrap: anywhere; }
+.pnpm-book small { display: block; color: #425e56; font-size: .92em; }
+.pnpm-book-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pnpm-book-actions button.button, .pnpm-book-results button.button {
+    padding: 7px 12px; line-height: 1.4; white-space: normal; font-size: 14px; min-height: 36px;
+    background: white; color: #155344; border: 1px solid #8da49e; border-radius: 5px; cursor: pointer;
+}
+.pnpm-book-actions button.button:first-child, .pnpm-book-actions button.button:hover, .pnpm-book-results button.button:hover {
+    background: var(--book-accent); color: white; border-color: var(--book-accent);
+}
+.pnpm-book-actions button.button:nth-child(4) { color: #912d22; background: #fff; }
+.pnpm-book-status { font-weight: 500; margin: 0; }
+.pnpm-book-editor { margin: auto; width: min(94vw, 600px); max-height: 90vh; max-height: 90dvh; overflow-y: auto; padding: clamp(14px,4vw,25px); background: white; font-size: 15px; }
+.pnpm-book-editor::backdrop { background: rgb(17 33 32 / 52%); }
+.pnpm-book-editor form { display: grid; gap: 16px; margin: 0; }
+.pnpm-book-editor h3 { font-size: 21px; line-height: 1.3; margin: 0; }
+.pnpm-book-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.pnpm-book-grid label:nth-of-type(n+5), .pnpm-book-results { grid-column: 1/-1; }
+.pnpm-book-editor .pnpm-book-check { display: flex; align-items: center; gap: 8px; }
+.pnpm-book-editor .pnpm-book-check input { flex-shrink: 0; margin: 0; }
+.pnpm-book-results { max-height: 190px; overflow-y: auto; display: grid; gap: 4px; padding: 3px; }
+.pnpm-book-results button.button { text-align: left; }
+.pnpm-book-results button:disabled { opacity: .6; cursor: default; }
+#pnpm-checkout-fields.pnpm-book-picked :is(#pnpm_city_label_field,#pnpm_delivery_type_field,#pnpm_point_label_field,#pnpm-address-help) { display:none !important; }
+@media (max-width: 600px) {
+    .pnpm-book-grid { grid-template-columns: minmax(0,1fr); }
+    .pnpm-book-editor input, .pnpm-book-editor select { font-size: 16px; }
+    .pnpm-book { padding: 12px; }
+    .pnpm-book-actions button.button { flex: 1 1 130px; }
+}

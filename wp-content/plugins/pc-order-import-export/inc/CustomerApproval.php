@@ -405,7 +405,7 @@ class CustomerApproval {
         wp_nonce_field('pcoe_approval_confirm');
         foreach (['action' => 'pcoe_approval_confirm', 'approval_id' => $post->ID, 'revision' => $data['revision']] as $key => $value) self::hidden($key, $value);
         ApprovalContacts::render($data['source'],$choices);
-        ApprovalDelivery::render();
+        ApprovalDelivery::render($data['source']);
         echo '<p>' . esc_html__('Delivery and payment are saved for the manager. Delivery availability and cost will be agreed separately; this does not make a payment or start shipment.', 'pc-order-import-export') . '</p>';
         echo '<p><label><input type="checkbox" name="consent" value="1" required> ' . esc_html__('I have checked the products, quantities, prices, delivery and payment preferences and confirm this order.', 'pc-order-import-export') . '</label></p>';
         echo '<button type="submit" class="button">' . esc_html__('Confirm order', 'pc-order-import-export') . '</button></form>';

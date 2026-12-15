@@ -111,7 +111,8 @@ final class AccountPanel
             }
             return (new StoreTransfer())->preview($input);
         }
-        // Separate opt-in address book. No automatic changes to billing, checkout or the Woo shipping address.
+        // Legacy dispatch-only addresses may include private notes or third-party recipients.
+        // Never expose or migrate these through the customer address book.
         $old=get_user_meta($id,$key,true);
         $book=is_array($old)?$old:[];
         if ($cmd==='account_save') {
@@ -129,7 +130,11 @@ final class AccountPanel
             $saved=metadata_exists('user',$id,$key) ? update_user_meta($id,$key,wp_slash($book),$old) : add_user_meta($id,$key,wp_slash($book),true);
             if (!$saved) throw new \RuntimeException('The record changed. Reload before saving.');
         }
-        return ['items'=>array_values($book)];
+        $response = ['items'=>array_values($book)];
+        if ($cmd === 'account_book' && class_exists(\Paint\NovaPoshta\Checkout\AddressBook::class)) {
+            $response['shared'] = \Paint\NovaPoshta\Checkout\AddressBook::config($id, 'folio');
+        }
+        return $response;
     }
 
     private static function field(string $name,string $label,string $value='',string $type='text'): void
@@ -181,8 +186,9 @@ final class AccountPanel
             </div>
             <div id="pnpm-account-invoices" aria-live="polite"></div>
             <h3><?=self::e('Recipient')?></h3>
+            <div id="pnpm-account-book"></div>
             <div class="pnpm-fields">
-                <label><?=self::e('Preferred addresses')?><select name="book"></select></label>
+                <label><?=self::e('Private dispatch addresses')?><select name="book"></select></label>
                 <button type="button" class="button" data-account="use"><?=self::e('Use address')?></button>
                 <button type="button" class="button" data-account="remove"><?=self::e('Remove address')?></button>
             </div>
@@ -204,7 +210,7 @@ final class AccountPanel
             <div class="pnpm-fields" id="pnpm-account-door" hidden>
                 <?php self::field('house','House');self::field('flat','Apartment or office');self::field('note','Address comment'); ?>
             </div>
-            <button type="button" class="button" data-account="save"><?=self::e('Save preferred address for this customer')?></button>
+            <button type="button" class="button" data-account="save"><?=self::e('Save for shipment managers only')?></button>
             <p><label><strong><?=self::e('Packed boxes')?></strong> · <?=self::e('One line per box. Weight in kg, length × width × height in cm.')?>
             <textarea name="packages" rows="5" class="large-text" placeholder="<?=self::e('Example: 8 kg, 40 × 30 × 22 cm')?>"></textarea></label></p>
             <p id="pnpm-account-count"></p>

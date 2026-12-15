@@ -23,8 +23,13 @@ final class ApprovalDelivery {
             'cod'=>__('Cash on delivery is unavailable for this delivery. Choose another payment preference.', 'pc-order-import-export'),
         ]);
     }
-    public static function render(): void {
-        if (class_exists(CheckoutIntegration::class)) CheckoutIntegration::create()->renderDestination([],true);
+    public static function render(array $source = []): void {
+        if (class_exists(CheckoutIntegration::class)) {
+            $order = !empty($source['order_id']) ? wc_get_order($source['order_id']) : false;
+            $state = $order instanceof \WC_Order && get_current_user_id() === (int)$order->get_customer_id()
+                ? (array)$order->get_meta('_pnpm_recipient') : [];
+            CheckoutIntegration::create()->renderDestination($state, true, 'approval');
+        }
         echo '<div data-approval-delivery hidden><p>'.esc_html__('Delivery is an estimate for this order, shown separately from its total. The manager will check packaging and final shipment conditions.', 'pc-order-import-export').'</p>';
         echo '<button type="button" class="button" data-quote-button>'.esc_html__('Calculate delivery', 'pc-order-import-export').'</button>';
         echo '<div data-quote-result role="status" aria-live="polite"></div><input type="hidden" name="delivery_quote_token" value=""></div>';

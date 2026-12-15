@@ -60,6 +60,7 @@ final class ManagerPreparationPanel
         echo '<form id="pnpm-manager-form" data-order="' . esc_attr($order->get_id()) . '" data-revision="' . esc_attr($context['revision']) . '">';
         echo '<p><button type="button" class="button" data-pnpm-command="confirmation">' . esc_html__('Use current customer confirmation', 'paint-nova-poshta-multishipping') . '</button></p>';
         echo '<p class="description">' . esc_html__('Import checks the current order version. Review imported details and save separately; your saved preparation is not overwritten automatically.', 'paint-nova-poshta-multishipping') . '</p>';
+        \Paint\NovaPoshta\Checkout\AddressBook::render((int)$order->get_customer_id(), 'shipment', $context['recipient']);
         foreach (['name'=>__('Recipient name', 'paint-nova-poshta-multishipping'), 'phone'=>__('Recipient phone', 'paint-nova-poshta-multishipping')] as $key=>$label) {
             echo '<label>' . esc_html($label) . '<input name="' . esc_attr($key) . '"' . ($key === 'phone' ? ' type="tel" autocomplete="tel"' : '') . ' maxlength="300" value="' . esc_attr($context['recipient'][$key] ?? '') . '" required></label>';
         }

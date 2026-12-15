@@ -103,6 +103,14 @@ final class ManagerQuickOrder {
         $account=ManagerOrderFlow::customer_draft_account($order);
         if ($account) $job['source_customer_account']=$account;
         if (!$job['folio']) self::fail();
+        // Pin the reviewed address before queuing. Workers and retries never look up a later default.
+        if (!empty($input['pnpm_book_id'])) {
+            $delivery = ManagerWorkspace::delivery_address($user->ID, $input);
+            \Paint\NovaPoshta\Infrastructure\DeliveryAddresses::apply($order, $delivery);
+            $order->save();
+            ManagerWorkspace::require_saved_meta($order, '_pnpm_recipient', \Paint\NovaPoshta\Infrastructure\DeliveryAddresses::destination($delivery));
+            $job['revision'] = ManagerWorkspace::revision($order);
+        }
         self::save($order,$job); self::enqueue($order->get_id());
         return ['url'=>ManagerWorkspace::url($user->ID,$order->get_id()).'#pcoe-quick-order'];
     }
@@ -401,6 +409,12 @@ final class ManagerQuickOrder {
         echo '<p><a href="'.esc_url(add_query_arg(['page'=>'pcoe-customers','view'=>'help'],admin_url('admin.php')).'#quick-order').'" target="_blank">'.esc_html__('How it works','pc-order-import-export').'</a></p>';
         echo '<form data-pcoe-manager>';
         foreach (['operation'=>'quick_order','customer_id'=>$order->get_customer_id(),'order_id'=>$order->get_id(),'revision'=>ManagerWorkspace::revision($order)] as $k=>$v) echo '<input type="hidden" name="'.esc_attr($k).'" value="'.esc_attr($v).'">';
+        if (class_exists(\Paint\NovaPoshta\Checkout\AddressBook::class)) {
+            $recipient = (array)$order->get_meta('_pnpm_recipient');
+            $recipient['name'] = trim($order->get_shipping_first_name().' '.$order->get_shipping_last_name());
+            $recipient['phone'] = $order->get_shipping_phone();
+            \Paint\NovaPoshta\Checkout\AddressBook::render((int)$order->get_customer_id(), 'quick', $recipient);
+        }
         echo '<div class="pcoe-actions"><label>'.esc_html__('Warehouse mode','pc-order-import-export').'<select name="warehouse_mode"><option value="auto">'.esc_html__('Automatic allocation','pc-order-import-export').'</option><option value="manual">'.esc_html__('Prioritize selected warehouse','pc-order-import-export').'</option><option value="single">'.esc_html__('Selected warehouse only','pc-order-import-export').'</option></select></label>';
         echo '<label>'.esc_html__('Website warehouse group','pc-order-import-export').'<select name="warehouse_id" disabled><option value="">—</option>';
         $locations=self::locations(['mode'=>'auto','term_id'=>0]); $first=reset($locations);

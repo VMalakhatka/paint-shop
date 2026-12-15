@@ -133,7 +133,8 @@
             const choices = Array.from(document.querySelectorAll('form.checkout input[name^="shipping_method"]:checked, form.checkout input[type="hidden"][name^="shipping_method"], form.checkout select[name^="shipping_method"]'));
             const pickup = choices.length > 0 && choices.every(input => pickupRates.includes(input.value));
             const type = document.getElementById('pnpm_delivery_type')?.value;
-            const point = ['branch', 'parcel_locker'].includes(type) && choices.length > 0
+            const savedCourier = type === 'address' && !!document.querySelector('#pnpm-checkout-fields [name="pnpm_book_id"]')?.value;
+            const point = (['branch', 'parcel_locker'].includes(type) || savedCourier) && choices.length > 0
                 && choices.every(input => pointRates.includes(input.value));
             if (hint) hint.hidden = !pickup;
             if (!pickup && !point) { restore(); active = false; return; }
