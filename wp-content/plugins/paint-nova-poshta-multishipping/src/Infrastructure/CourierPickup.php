@@ -214,32 +214,63 @@ final class CourierPickup
         return $row;
     }
 
+    private static function checkFailed(bool $documents): never
+    {
+        throw new \RuntimeException($documents
+            ? __('Could not verify the full TTN list. Check again later. Do not book a second pickup.','paint-nova-poshta-multishipping')
+            : __('Could not verify the pickup status. Check again later. Do not book a second pickup.','paint-nova-poshta-multishipping'));
+    }
+
+    /** Reject incomplete reads before replacing any previously confirmed result. */
+    private static function checkPage($response,bool $documents,?int &$total): array
+    {
+        if (!is_array($response) || ($response['success'] ?? null)!==true || !empty($response['errors'])
+            || !empty($response['warnings']) || !is_array($response['data'] ?? null) || !array_is_list($response['data'])) {
+            self::checkFailed($documents);
+        }
+        $count=$response['info']['totalCount'] ?? null;
+        if ($count!==null) {
+            if ((!is_int($count) && !is_string($count)) || !ctype_digit((string)$count)
+                || ($total!==null && $total!==(int)$count)) self::checkFailed($documents);
+            $total=(int)$count;
+        }
+        return $response['data'];
+    }
+
     /** Reading cannot unlock or repeat a mutation, including after a seven-day list gap. */
     public function refresh(int $id): array
     {
         return $this->locked(function () use ($id) {
             $row=$this->owned($id);
             if (!self::number($row['barcode'])) throw new \RuntimeException(__('The call number was not confirmed. Reconcile it in the Nova Poshta account with an administrator; do not create another call.','paint-nova-poshta-multishipping'));
-            $calls=$this->data($this->api->call('CarCallGeneral','getOrdersListCourierCall'));
-            $found=array_values(array_filter($calls,static fn($call)=>is_array($call) && ($call['Number'] ?? '')===$row['barcode']));
-            if (count($found)>1) self::fail();
-            $documents=[]; $complete=false;
+            $callCount=null;
+            $calls=self::checkPage($this->api->call('CarCallGeneral','getOrdersListCourierCall'),false,$callCount);
+            if ($callCount!==null && count($calls)!==$callCount) self::checkFailed(false);
+            $found=null;
+            foreach ($calls as $call) {
+                if (!self::number($call['Number'] ?? null)) self::checkFailed(false);
+                if ($call['Number']!==$row['barcode']) continue;
+                if ($found!==null || !is_string($call['StatusDescription'] ?? null) || trim($call['StatusDescription'])==='') self::checkFailed(false);
+                $found=$call;
+            }
+            $documents=[]; $complete=false; $documentCount=null;
             for ($page=1;$page<=20;$page++) {
-                $data=$this->data($this->api->call('InternetDocumentGeneral','getEWTemplateList',[
-                    'Page'=>(string)$page,'Limit'=>'100','PickupNumber'=>$row['barcode'],'State'=>'00000000-0000-0000-0000-000000000000','IsPickupTable'=>'true']));
+                $data=self::checkPage($this->api->call('InternetDocumentGeneral','getEWTemplateList',[
+                    'Page'=>(string)$page,'Limit'=>'100','PickupNumber'=>$row['barcode'],'State'=>'00000000-0000-0000-0000-000000000000','IsPickupTable'=>'true']),true,$documentCount);
                 if (!$data) { $complete=true; break; }
                 foreach ($data as $doc) {
                     $ttn=(string)($doc['IntDocNumber'] ?? $doc['Number'] ?? '');
-                    if (!preg_match('/^\d{14}$/D',$ttn) || isset($documents[$ttn])) self::fail();
+                    if (!preg_match('/^\d{14}$/D',$ttn) || isset($documents[$ttn])
+                        || (!empty($doc['PickupNumber']) && $doc['PickupNumber']!==$row['barcode'])) self::checkFailed(true);
                     $documents[$ttn]=$doc;
                 }
             }
-            if (!$complete) self::fail();
+            if (!$complete || ($documentCount!==null && $documentCount!==count($documents))) self::checkFailed(true);
             $request=json_decode($row['request_snapshot'],true);
             $expected=$request['selection']['ttns']; sort($expected);
             $actual=array_map('strval',array_keys($documents)); sort($actual);
             $result=json_decode($row['response_snapshot'],true) ?: [];
-            $result['read']=['at'=>current_time('mysql',true),'call'=>$found[0] ?? null,'documents'=>array_values($documents),
+            $result['read']=['at'=>current_time('mysql',true),'call'=>$found,'documents'=>array_values($documents),
                 'matches'=>$expected===$actual,'missing'=>array_values(array_diff($expected,$actual)),'extra'=>array_values(array_diff($actual,$expected))];
             return CourierStorage::change($id,'checked',$result);
         });

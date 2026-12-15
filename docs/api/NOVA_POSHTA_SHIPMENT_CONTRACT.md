@@ -87,7 +87,7 @@ RecipientAddress. InternetDocumentGeneral.save одержує Cost як суму
 | [CarCallGeneral.saveCourierCall](https://developers.novaposhta.ua/view/model/96141693-eaae-11ef-84e0-48df37b921da/method/ee2a2001-eab1-11ef-84e0-48df37b921da) | `ContactSenderRef`, `PreferredDeliveryDate` (dd.mm.yyyy), `PlanedWeight` (саме таке написання), `TimeInterval`, `CounterpartySender`, `AddressSenderRef`. Успіх: `data[0].Barcode`. |
 | [CarCallGeneral.insertDocuments](https://developers.novaposhta.ua/view/model/96141693-eaae-11ef-84e0-48df37b921da/method/730e80bc-eab9-11ef-84e0-48df37b921da) | `Number` — номер виклику, `LinkedDocuments` — масив номерів ТТН. Відповідь: `data[0].Barcode`, `succeeded` — прийняті номери; можливий частковий результат. |
 | [CommonGeneral.getPickupTimeIntervals](https://developers.novaposhta.ua/view/model/a55b2c64-8512-11ec-8ced-005056b2dbe1/method/c4389a2c-eaaf-11ef-84e0-48df37b921da) | `SenderCityRef`, `DateTime` (dd.mm.yyyy). Рядки: `Number`, `Start`, `End`, `BoundaryTime`. Використовуємо повернений ідентифікатор інтервалу; повторно читаємо перед створенням. |
-| [CarCallGeneral.getOrdersListCourierCall](https://developers.novaposhta.ua/view/model/96141693-eaae-11ef-84e0-48df37b921da/method/6ed8c0ea-eabd-11ef-84e0-48df37b921da) | Порожні properties. Заявки лише за останні **7 днів від створення**, усіх статусів. `Number`, `Ref`, `Status`, `StatusDescription`, дата, інтервал, планова/фактична вага, описи адреси/контакту, `AvailableActions`. |
+| [CarCallGeneral.getOrdersListCourierCall](https://developers.novaposhta.ua/view/model/96141693-eaae-11ef-84e0-48df37b921da/method/6ed8c0ea-eabd-11ef-84e0-48df37b921da) | Передати порожній об’єкт `methodProperties: {}`. З масивом `[]` НП повертає `Invalid method properties` (перевірено читанням 15.12.2026). Заявки лише за останні **7 днів від створення**, усіх статусів. `Number`, `Ref`, `Status`, `StatusDescription`, дата, інтервал, планова/фактична вага, описи адреси/контакту, `AvailableActions`. |
 | [InternetDocumentGeneral.getEWTemplateList](https://developers.novaposhta.ua/view/model/a90d323c-8512-11ec-8ced-005056b2dbe1/method/dfc923e9-eaa6-11ef-84e0-48df37b921da) | `Page`, `Limit=100`, `PickupNumber`, `State=00000000-0000-0000-0000-000000000000`, `IsPickupTable="true"`. Плоский список документів з `IntDocNumber`. Читання до порожньої сторінки; повтори або ліміт 20 сторінок означають непідтверджений результат. |
 
 [InternetDocumentGeneral.save](https://developers.novaposhta.ua/view/model/a90d323c-8512-11ec-8ced-005056b2dbe1/method/a965630e-8512-11ec-8ced-005056b2dbe1)
@@ -115,7 +115,10 @@ RecipientAddress. InternetDocumentGeneral.save одержує Cost як суму
    чи часткового результату не повторювати жоден запис автоматично. Номер з
    неоднозначної відповіді зберігається для читання, додавання не продовжується.
 6. «Перевірити виклик і ТТН у Новій пошті» звіряє статус та точний набір номерів,
-   показує відсутні/зайві. Немає рядка в семиденному списку — статус невідомий,
+   показує відсутні/зайві. З версії 0.15.2 перевірка відхиляє попередження НП,
+   дублікати ТТН, чужий номер виклику й неповну вибірку за `info.totalCount`,
+   якщо НП вказала загальну кількість. При помилці залишається попередній
+   результат з його часом перевірки. Немає рядка в семиденному списку — статус невідомий,
    а не скасований/виконаний. Повторне читання не знімає резервування і не пише в НП.
 
 Таблиці `pnpm_courier_calls`, `pnpm_courier_members`, `pnpm_courier_events`

@@ -39,13 +39,25 @@ add_filter('pre_http_request',static function($pre,$args,$url) use (&$mode,&$wri
         if ($mode==='partial') $attached[$prop['Number']]=array_slice($prop['LinkedDocuments'],0,1);
         $data=[['Barcode'=>$prop['Number'],'succeeded'=>$attached[$prop['Number']]]];
     } elseif ($m==='getOrdersListCourierCall') {
+        // Associative decoding loses the distinction between [] and {}.
+        $props=json_decode($args['body'])->methodProperties ?? null;
+        if (!is_object($props) || (array)$props!==[]) throw new LogicException('Expected an empty JSON object for courier history');
+        if ($mode==='bad_properties') return ['response'=>['code'=>200],'body'=>wp_json_encode(['success'=>false,'warnings'=>['Invalid method properties'],'data'=>[]])];
         foreach($attached as $number=>$docs) $data[]=['Number'=>$number,'Status'=>'ReadyToDone','StatusDescription'=>'Готово до виконання','Ref'=>$refs[9]];
         if ($mode==='old_list') $data=[];
+        if ($mode==='duplicate_call') $data[]=$data[0];
+        $total=count($data);
     } elseif ($m==='getEWTemplateList') {
         if ($prop['Page']==='1') foreach($attached[$prop['PickupNumber']] ?? [] as $number) $data[]=['IntDocNumber'=>$number];
+        $total=count($attached[$prop['PickupNumber']]);
+        if ($mode==='foreign_pickup' && $data) $data[0]['PickupNumber']='102-99999';
+        if ($mode==='short_list' || ($mode==='changed_total' && $prop['Page']==='2')) ++$total;
         if ($mode==='repeat_page') $data=[['IntDocNumber'=>$attached[$prop['PickupNumber']][0]]];
     } else throw new RuntimeException('Unexpected method: '.$m);
-    return ['response'=>['code'=>200],'body'=>wp_json_encode(['success'=>true,'data'=>$data,'errors'=>[],'warnings'=>[]])];
+    $response=['success'=>true,'data'=>$data,'errors'=>[],'warnings'=>[]];
+    if (isset($total)) $response['info']=['totalCount'=>$total];
+    if ($mode==='call_warning') $response['warnings'][]='Partial results';
+    return ['response'=>['code'=>200],'body'=>wp_json_encode($response)];
 },PHP_INT_MAX,3);
 $orders=[];$callIds=[];$tokens=[];$shipments=[];
 $names=['FirstName'=>'Тест','LastName'=>'Кур’єр','MiddleName'=>''];
@@ -99,6 +111,20 @@ try {
     $reject(fn()=>$preview($ids),'Members cannot join another call');
     $new=$createShipment();$reject(fn()=>$preview([$new]),'Same address interval with different TTNs rejected');
     $checked=$s->refresh((int)$row['id']);$r=json_decode($checked['response_snapshot'],true);$check($r['read']['matches']===true && $r['read']['call']['Status']==='ReadyToDone','Fresh carrier membership and status');
+    $writesBeforeRefresh=count($writes);
+    foreach (['bad_properties'=>false,'call_warning'=>false,'duplicate_call'=>false,
+              'short_list'=>true,'repeat_page'=>true,'foreign_pickup'=>true,'changed_total'=>true] as $mode=>$docsFailed) {
+        try {
+            $s->refresh((int)$row['id']);
+            throw new LogicException('Incomplete refresh accepted for '.$mode);
+        } catch (RuntimeException $error) {
+            $message=$docsFailed?'Could not verify the full TTN list. Check again later. Do not book a second pickup.'
+                :'Could not verify the pickup status. Check again later. Do not book a second pickup.';
+            $check($error->getMessage()===__($message,'paint-nova-poshta-multishipping'),'Specific refresh error for '.$mode);
+        }
+        $check(CourierStorage::record((int)$row['id'])['response_snapshot']===$checked['response_snapshot']
+            && count($writes)===$writesBeforeRefresh,'Keep last check and never rebook for '.$mode);
+    }
     $mode='old_list';$checked=$s->refresh((int)$row['id']);$r=json_decode($checked['response_snapshot'],true);$check($r['read']['call']===null && $r['read']['matches'],'Missing seven-day list does not erase membership');$mode='ok';
     foreach(['create_timeout','create_reject','insert_timeout','partial','create_warning'] as $i=>$failure) {
         $a=$createShipment();$b=$createShipment();$p=$preview([$a,$b],$i+1);$mode=$failure;$before=count($writes);

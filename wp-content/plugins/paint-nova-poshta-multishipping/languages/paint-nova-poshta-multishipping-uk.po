@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.1\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "POT-Creation-Date: 2026-08-24T18:51:18+00:00\n"
 "PO-Revision-Date: 2026-12-12 18:30+0000\n"
@@ -3623,3 +3623,9 @@ msgstr "Не вдалося перевірити контакт для забо�
 
 msgid "The warehouse contact reference changed. The pickup preview will check the sender name and phone with Nova Poshta. Existing TTNs stay unchanged."
 msgstr "Змінився ідентифікатор контакту складу. Під час перегляду виклику сайт звірить ім’я й телефон відправника з довідником НП. Наявні ТТН залишаться без змін."
+
+msgid "Could not verify the pickup status. Check again later. Do not book a second pickup."
+msgstr "Не вдалося перевірити статус виклику. Повторіть перевірку пізніше. Не створюйте ще один виклик."
+
+msgid "Could not verify the full TTN list. Check again later. Do not book a second pickup."
+msgstr "Не вдалося звірити повний список ТТН. Повторіть перевірку пізніше. Не створюйте ще один виклик."

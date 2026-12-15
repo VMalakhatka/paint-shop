@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.1\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.2\n"
 "PO-Revision-Date: 2026-12-12 18:30+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Russian\n"
@@ -2899,3 +2899,9 @@ msgstr "Не удалось проверить контакт для забор�
 
 msgid "The warehouse contact reference changed. The pickup preview will check the sender name and phone with Nova Poshta. Existing TTNs stay unchanged."
 msgstr "Изменился идентификатор контакта склада. При просмотре заявки сайт сверит имя и телефон отправителя со справочником НП. Существующие ТТН останутся без изменений."
+
+msgid "Could not verify the pickup status. Check again later. Do not book a second pickup."
+msgstr "Не удалось проверить статус вызова. Повторите проверку позже. Не создавайте ещё один вызов."
+
+msgid "Could not verify the full TTN list. Check again later. Do not book a second pickup."
+msgstr "Не удалось сверить полный список ТТН. Повторите проверку позже. Не создавайте ещё один вызов."

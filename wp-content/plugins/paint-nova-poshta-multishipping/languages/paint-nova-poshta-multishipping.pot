@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Nova Poshta Multishipping plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.1\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3786,4 +3786,10 @@ msgid "The pickup contact could not be verified. Check the sender name and phone
 msgstr ""
 
 msgid "The warehouse contact reference changed. The pickup preview will check the sender name and phone with Nova Poshta. Existing TTNs stay unchanged."
+msgstr ""
+
+msgid "Could not verify the pickup status. Check again later. Do not book a second pickup."
+msgstr ""
+
+msgid "Could not verify the full TTN list. Check again later. Do not book a second pickup."
 msgstr ""

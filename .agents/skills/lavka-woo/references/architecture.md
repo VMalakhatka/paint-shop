@@ -327,7 +327,7 @@ of the old Ref and the unique current name/phone match before pickup preview
 and again before booking. Never rewrite historical shipments. Recipient lists
 remain available when the dispatch contact is stale. TTN creation stays blocked.
 
-NP 0.15.1 supports customer shipments from complete Folio ACCOUNTs (source
+NP 0.15.2 supports customer shipments from complete Folio ACCOUNTs (source
 folio_account, order_id 0), independent of Woo order preparation. Keep private
 address books scoped to the customer and current Folio code. Schema v3 adds
 account reservations alongside v2 transfer reservations. Store transfers select
@@ -347,8 +347,10 @@ origin/date/interval and membership keys plus a shared lock prevent duplicate
 calls. Durable local claims precede HTTP; no DB transaction spans an API call.
 All courier mutations require the existing double write gate and never retry.
 
-Partial/unknown responses retain claims. Refresh is read-only: carrier call list
-covers seven days, while the document list is paged until empty. Persist the raw
+Partial/unknown responses retain claims. Refresh sends `methodProperties: {}`
+to `CarCallGeneral.getOrdersListCourierCall` for the seven-day list. Read document
+pages until empty and check reported totals. Retain the previous check on
+invalid or incomplete reads. Update only the selected history card. Persist the raw
 responses and exact missing/extra TTNs. Never infer cancellation from absence or
 recover an unknown call by similar address text. Local history keeps the latest
 30 operations visible. Editing/cancelling/adding to old calls/releasing claims

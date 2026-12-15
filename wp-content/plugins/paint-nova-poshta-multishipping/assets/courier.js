@@ -38,9 +38,19 @@
         catch (error) { result=error.responseJSON || null; }
         controls.each(function(i){this.disabled=disabled[i];}); g.data('busy',false);
         const status=g.find('.pnpm-courier-status');
-        if (!result || !result.success) { status.text(result?.data?.message || c.failed); return; }
+        if (!result || !result.success) {
+            status.text(result?.data?.message || (command==='refresh' ? c.refreshFailed : c.failed));
+            return;
+        }
         status.text('');
-        if (command==='create' || command==='refresh') { window.location.reload(); return; }
+        if (command==='refresh') {
+            const lines=result.data?.lines, output=g.find('.pnpm-courier-result');
+            if (!output.length || !Array.isArray(lines) || !lines.length) { status.text(c.refreshFailed); return; }
+            output.empty();
+            lines.forEach(line=>output.append($('<p>').text(line)));
+            return;
+        }
+        if (command==='create') { window.location.reload(); return; }
         if (command==='intervals') {
             const select=g.find('.pnpm-pickup-interval').empty().append($('<option>').val('').text(c.choose));
             result.data.slots.forEach(slot=>select.append($('<option>').val(slot.number).text(slot.label)));

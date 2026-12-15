@@ -70,7 +70,9 @@ final class ApiClient
             'apiKey' => $key,
             'modelName' => $model,
             'calledMethod' => $method,
-            'methodProperties' => $properties,
+            // NP rejects [] for the parameterless courier list. Only this read needs {}.
+            'methodProperties' => $model === 'CarCallGeneral' && $method === 'getOrdersListCourierCall' && $properties === []
+                ? new \stdClass() : $properties,
         ];
         $attempts = in_array($model . '.' . $method, self::RETRYABLE_READS, true) ? 2 : 1;
         for ($attempt = 0; $attempt < $attempts; $attempt++) {

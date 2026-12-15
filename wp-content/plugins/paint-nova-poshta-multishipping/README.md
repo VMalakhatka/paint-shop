@@ -130,9 +130,12 @@ Both Woo and shipment capabilities apply; setup also requires manage_options.
 Existing real-write gates remain required. No production migration/deploy is
 performed by development tests.
 
-History shows latest 30 local operations, their numbers and TTNs. Explicit refresh
-reads the carrier's **seven-day** call list and all pages of its document list;
-it reports missing/extra TTNs and preserves raw snapshots and audit. A missing
+History shows the latest 30 local operations, their numbers and TTNs. Since
+0.15.2 the **seven-day** courier list read sends `methodProperties` as `{}`.
+The carrier rejects `[]` for this method. Refresh checks all document pages,
+compares reported totals when present and reports missing or extra TTNs.
+A failed check keeps the last snapshot and timestamp. Only the selected card
+updates, preserving unsaved form inputs elsewhere on the page. A missing
 old call is not inferred cancelled. Unknown/partial/rejected attempts retain
 membership and require reconciliation in the NP account. Editing/cancelling,
 adding to an existing call and releasing/recovering unknown claims are not in
@@ -147,8 +150,10 @@ or courier-handover event is fabricated by creating the call.
 Checks: pure queue fixtures, local preparation/lifecycle regressions and
 `tests/courier-pickup-local.php` with all HTTP/mail intercepted cover success,
 write/access gates, ownership, stale previews, duplicate confirmation, timeout,
-partial/ambiguous results and read reconciliation. Local rendered UK interface
-is inspected separately. No real TTNs, courier requests or notifications.
+partial/ambiguous results and read reconciliation. Run
+`node tests/courier-refresh-ui.cjs <courier-full.html> <jquery.min.js>` with the
+generated local fixture and WordPress jQuery to verify desktop and mobile
+refresh, including errors. No real TTNs, courier requests or notifications.
 [Manager instructions](../../../docs/MANAGER_CUSTOMER_GUIDE_UK.md#np-courier).
 [Verified API contract](../../../docs/api/NOVA_POSHTA_SHIPMENT_CONTRACT.md#courier-contract).
 
