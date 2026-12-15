@@ -11,8 +11,9 @@ final class TransferPanel
     public static function labels(): array
     {
         return array_map([RegistryPage::class,'t'],[
-            'added'=>'Added','updated'=>'Updated','skipped'=>'Skipped','invoice'=>'Invoice','weight'=>'Weight, kg','places'=>'Places',
-            'none'=>'No transfer invoices found. Check the partner and dates.','selected'=>'Selected invoices','amount'=>'Invoice total, UAH',
+            'added'=>'Added','updated'=>'Updated','skipped'=>'Skipped','weight'=>'Weight, kg','places'=>'Places',
+            'none'=>'No transfer documents found. Check the type, partner and dates.','selected'=>'Selected documents','amount'=>'Selected document total, UAH',
+            'account'=>'Account','expense'=>'Expense document',
             'declared'=>'Declared value, UAH','estimate'=>'Estimated delivery, UAH','branch'=>'Hand over at a branch',
             'doors'=>'Courier pickup','cash'=>'Cash','noncash'=>'Cashless payment','sender'=>'Sender','recipient'=>'Recipient',
             'pending'=>'Check transfer history before trying again.','imported'=>'Nova Poshta drafts refreshed',
@@ -21,7 +22,7 @@ final class TransferPanel
             'confirmRemove'=>'Remove this preferred address from this customer?',
             'saved'=>'Address book updated.','invalid'=>'Check the preparation file and all selected fields.',
             'noCod'=>'No COD','warehouse'=>'Folio warehouse code','customer'=>'Customer','date'=>'Document date',
-            'empty'=>'Select an address, contact and invoices.',
+            'empty'=>'Select an address, contact and transfer documents.',
             'draftSaving'=>'Saving preparation…','draftSaved'=>'Preparation saved on the site.',
             'draftDirty'=>'Unsaved changes.','draftError'=>'Preparation was not saved. Keep this page open and try again.',
             'draftOpened'=>'Draft opened. Check the recipient, invoices and boxes before creating the TTN.',
@@ -38,7 +39,7 @@ final class TransferPanel
         Service::authorize();
         $transfer=new StoreTransfer();
         $input=array_intersect_key($post,array_flip(['origin','destination','address','contact','payment','handover',
-            'partner','date_from','date_to','documents','boxes']));
+            'partner','date_from','date_to','document_type','documents','boxes']));
         foreach ($input as $key=>$value) {
             if ($key==='boxes' || $key==='documents') continue;
             if (!is_string($value) || strlen($value)>256) throw new \InvalidArgumentException('Invalid preparation request.');
@@ -76,7 +77,7 @@ final class TransferPanel
         <details id="pnpm-store-transfer">
             <summary><strong><?=self::e('Create a store transfer')?></strong></summary>
             <p><?=self::e('Delivery to your own store address. The sender pays. No WooCommerce order, COD or automatic pickup.')?></p>
-            <p><?=self::e('Select the receiving address and contact together. The declared value is the invoice total rounded up to whole hryvnias.')?></p>
+            <p><?=self::e('Check the receiving address and contact. The declared value is the document total rounded up to whole hryvnias.')?></p>
             <fieldset id="pnpm-transfer-fields">
                 <div class="pnpm-fields">
                 <?php foreach (['origin'=>'Dispatch location','destination'=>'Receiving store'] as $name=>$title): ?>
@@ -99,18 +100,27 @@ final class TransferPanel
                     <label><?=self::e('Receiving address')?><select name="address" required></select></label>
                     <label><?=self::e('Receiving contact')?><select name="contact" required></select></label>
                 </div>
-                <h3><?=self::e('Folio transfer invoices')?></h3>
+                <h3><?=self::e('Folio transfer documents')?></h3>
+                <?php if (CourierStorage::accountsReady()): ?>
+                    <p><?=self::e('Choose accounts if expense documents are not ready. Select up to 20 transfer documents of one type for this store. If a TTN already exists, link the later expense in the registry.')?></p>
+                <?php endif; ?>
                 <div class="pnpm-fields">
+                    <label><?=self::e('Document type')?><select name="document_type" required>
+                        <option value="EXPENSE"><?=self::e('Expense document')?></option>
+                        <?php if (CourierStorage::accountsReady()): ?>
+                            <option value="ACCOUNT"><?=self::e('Account')?></option>
+                        <?php endif; ?>
+                    </select></label>
                     <label><?=self::e('Folio partner code')?><input name="partner" list="pnpm-transfer-partners" maxlength="32" autocomplete="off" required></label>
                     <datalist id="pnpm-transfer-partners"></datalist>
                     <?php foreach (['date_from'=>'From date','date_to'=>'To date'] as $key=>$title): ?>
                     <label><?=self::e($title)?><input type="date" name="<?=esc_attr($key)?>" max="<?=esc_attr($today)?>" value="<?=esc_attr($today)?>" required></label>
                     <?php endforeach; ?>
-                    <button class="button" type="button" data-office="transfer_invoices"><?=self::e('Load transfer invoices')?></button>
+                    <button class="button" type="button" data-office="transfer_invoices"><?=self::e('Load documents')?></button>
                 </div>
                 <div class="pnpm-scroll">
                     <table class="widefat striped" hidden><thead><tr>
-                    <?php foreach (['Invoice','Document date','Folio warehouse code','Amount, UAH','Operation type','Source information','Additional information'] as $heading) echo '<th>'.self::e($heading).'</th>'; ?>
+                    <?php foreach (['Document number','Document date','Folio warehouse code','Amount, UAH','Operation type','Source information','Additional information'] as $heading) echo '<th>'.self::e($heading).'</th>'; ?>
                     </tr></thead><tbody id="pnpm-transfer-items"></tbody></table>
                 </div>
                 <p id="pnpm-transfer-total" aria-live="polite"></p>
@@ -128,12 +138,18 @@ final class TransferPanel
             </fieldset>
             <div id="pnpm-transfer-review" hidden>
                 <div></div>
-                <p><label><input id="pnpm-transfer-agree" type="checkbox"> <?=self::e('I checked the addresses, contact, invoices, value and boxes. Create one real TTN.')?></label></p>
+                <p><label><input id="pnpm-transfer-agree" type="checkbox"> <?=self::e('I checked the addresses, contact, transfer documents, value and boxes. Create one real TTN.')?></label></p>
                 <button class="button button-primary" type="button" data-office="transfer_create" disabled><?=self::e('Create transfer TTN')?></button>
             </div>
             <p id="pnpm-transfer-result" role="status"></p>
         </details>
         <?php
+    }
+
+    public static function documentLabel(array $plan): string
+    {
+        $docs=$plan['documents'] ?? [];
+        return self::e(($docs[0]['type'] ?? '')==='ACCOUNT'?'Account':'Expense document').' · '.esc_html(implode(', ',array_column($docs,'number')));
     }
 
     private static function history(): void
@@ -148,7 +164,7 @@ final class TransferPanel
             $plan=json_decode($row['request_snapshot'],true);
             $result=json_decode((string)$row['response_snapshot'],true);
             echo '<section id="pnpm-transfer-'.$id.'"><h3>'.esc_html(($row['ttn_number'] ?: '#'.$id).' · '.$plan['from'].' → '.$plan['to']).'</h3>';
-            echo '<p>'.esc_html(get_date_from_gmt($row['created_at']).' · '.$plan['recipient']['address'].' · '.implode(', ',array_column($plan['documents'],'number')).' · '.$plan['total'].' UAH').'</p>';
+            echo '<p>'.esc_html(get_date_from_gmt($row['created_at']).' · '.$plan['recipient']['address']).' · '.self::documentLabel($plan).' · '.esc_html($plan['total'].' UAH').'</p>';
             if ($row['source']==='folio_account') {
                 echo '<p><a href="'.esc_url(admin_url('admin.php?page=pcoe-customers&customer_id='.(int)$plan['customer'])).'">'.self::e('Customer').' #'.(int)$plan['customer'].'</a> · '.esc_html($plan['recipient']['name'].' · '.$plan['documents'][0]['partner']).'</p>';
             }

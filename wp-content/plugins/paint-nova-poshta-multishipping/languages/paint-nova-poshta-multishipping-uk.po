@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.14.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "POT-Creation-Date: 2026-08-24T18:51:18+00:00\n"
 "PO-Revision-Date: 2026-12-12 18:30+0000\n"
@@ -3232,16 +3232,16 @@ msgid "Invoice"
 msgstr "Накладна"
 
 #: src/Admin/TransferPanel.php
-msgid "No transfer invoices found. Check the partner and dates."
-msgstr "Накладних переміщення не знайдено. Перевірте контрагента й дати."
+msgid "No transfer documents found. Check the type, partner and dates."
+msgstr "Документів переміщення не знайдено. Перевірте тип документа, контрагента й дати."
 
 #: src/Admin/TransferPanel.php
-msgid "Selected invoices"
-msgstr "Вибрано накладних"
+msgid "Selected documents"
+msgstr "Вибрано документів"
 
 #: src/Admin/TransferPanel.php
-msgid "Invoice total, UAH"
-msgstr "Сума накладних, грн"
+msgid "Selected document total, UAH"
+msgstr "Сума вибраних документів, грн"
 
 #: src/Admin/TransferPanel.php
 msgid "Estimated delivery, UAH"
@@ -3276,8 +3276,8 @@ msgid "Nova Poshta drafts refreshed"
 msgstr "Чернетки Нової пошти оновлено"
 
 #: src/Admin/TransferPanel.php
-msgid "Select an address, contact and invoices."
-msgstr "Виберіть адресу, контакт і накладні."
+msgid "Select an address, contact and transfer documents."
+msgstr "Виберіть адресу, контакт і документи переміщення."
 
 #: src/Admin/CourierPage.php src/Admin/TransferPanel.php
 msgid "Nova Poshta account"
@@ -3304,8 +3304,8 @@ msgid "Delivery to your own store address. The sender pays. No WooCommerce order
 msgstr "Доставка на адресу свого магазину коштом відправника. Без замовлення WooCommerce, післяплати й автоматичного виклику кур’єра."
 
 #: src/Admin/TransferPanel.php
-msgid "Select the receiving address and contact together. The declared value is the invoice total rounded up to whole hryvnias."
-msgstr "Звірте, що контакт працює за вибраною адресою. Оголошена вартість дорівнює сумі накладних з округленням вгору до цілої гривні."
+msgid "Check the receiving address and contact. The declared value is the document total rounded up to whole hryvnias."
+msgstr "Звірте адресу й контакт одержувача. Оголошена вартість дорівнює сумі вибраних документів з округленням угору до цілої гривні."
 
 #: src/Admin/TransferPanel.php
 msgid "Dispatch location"
@@ -3336,12 +3336,12 @@ msgid "Receiving contact"
 msgstr "Контакт одержувача"
 
 #: src/Admin/TransferPanel.php
-msgid "Folio transfer invoices"
-msgstr "Накладні переміщення ФОЛІО"
+msgid "Folio transfer documents"
+msgstr "Документи переміщення ФОЛІО"
 
 #: src/Admin/TransferPanel.php
-msgid "Load transfer invoices"
-msgstr "Завантажити накладні переміщення"
+msgid "Choose accounts if expense documents are not ready. Select up to 20 transfer documents of one type for this store. If a TTN already exists, link the later expense in the registry."
+msgstr "Якщо видаткових ще немає, виберіть «Рахунок». Позначте до 20 документів одного типу для цього магазину. Якщо ТТН уже створено, видаткову можна прив’язати до неї пізніше в реєстрі."
 
 #: src/Admin/TransferPanel.php
 msgid "Amount, UAH"
@@ -3352,8 +3352,8 @@ msgid "Review transfer"
 msgstr "Перевірити переміщення"
 
 #: src/Admin/TransferPanel.php
-msgid "I checked the addresses, contact, invoices, value and boxes. Create one real TTN."
-msgstr "Я звірив(-ла) адреси, контакт, накладні, вартість і коробки. Підтверджую створення однієї реальної ТТН."
+msgid "I checked the addresses, contact, transfer documents, value and boxes. Create one real TTN."
+msgstr "Я звірив(-ла) адреси, контакт, документи переміщення, вартість і коробки. Підтверджую створення однієї реальної ТТН."
 
 #: src/Admin/TransferPanel.php
 msgid "Create transfer TTN"
@@ -3392,8 +3392,8 @@ msgid "Too many documents. Shorten the date range."
 msgstr "Забагато документів. Скоротіть період пошуку."
 
 #: src/Infrastructure/TransferInvoices.php
-msgid "Select 1–20 current transfer invoices with positive amounts from the dispatch location."
-msgstr "Виберіть від 1 до 20 чинних накладних переміщення з додатною сумою зі складу відправлення."
+msgid "Select 1–20 current transfer documents of one type with positive amounts from the dispatch location."
+msgstr "Виберіть від 1 до 20 чинних документів переміщення одного типу з додатною сумою зі складу відправлення."
 
 #: src/Infrastructure/TransferInvoices.php
 msgid "An invoice already belongs to a shipment. Check the registry and transfer history."
@@ -3404,8 +3404,8 @@ msgid "Check the business, city, address and contact in the Nova Poshta director
 msgstr "Перевірте компанію, місто, адресу й контакт у довіднику НП."
 
 #: src/Infrastructure/StoreTransfer.php
-msgid "Check the route, invoices, payment and packed boxes. Request a fresh transfer preview."
-msgstr "Звірте маршрут, накладні, оплату та коробки. Перевірте переміщення ще раз."
+msgid "Check the route, documents, payment and packed boxes. Request a fresh transfer preview."
+msgstr "Звірте маршрут, документи, оплату та коробки. Перевірте переміщення ще раз."
 
 #: src/Infrastructure/CabinetDrafts.php
 msgid "Refresh Nova Poshta drafts. The list is incomplete or a selected TTN has changed or is no longer available for pickup."

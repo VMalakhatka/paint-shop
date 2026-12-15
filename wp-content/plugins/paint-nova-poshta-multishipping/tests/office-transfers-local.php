@@ -11,12 +11,14 @@ if (!function_exists('lps_java_get')) {
     function lps_java_get($path,$options) {
         parse_str(parse_url($path,PHP_URL_QUERY),$query);
         if ($query['warehouses']!=='1,7' || $query['partnerShortName']!=='TEST') throw new RuntimeException('Incorrect origin');
+        $GLOBALS['listedType']=$query['types'];
         $rows=array_values($GLOBALS['testInvoices']);
         $data=['ok'=>true,'partner'=>['shortName'=>'TEST'],'documents'=>empty($query['cursor'])?array_slice($rows,0,1):array_slice($rows,1),
             'hasMore'=>empty($query['cursor']),'nextCursor'=>'more'];
         return ['response'=>['code'=>200],'body'=>wp_json_encode($data)];
     }
     function pc_folio_documents_java_get($path,$query) {
+        if (str_ends_with($path,'/basis-account')) return $GLOBALS['transferBasis'] ?? ['ok'=>false];
         return str_ends_with($path,'/values') ? ['ok'=>false] :
             ['ok'=>true,'partner'=>['shortName'=>'TEST'],'document'=>$GLOBALS['testInvoices'][basename($path)]];
     }
@@ -296,6 +298,57 @@ try {
     $check(AccountPanel::request('account_draft_open',$badDraft)['data']['packages']===$lines,'Failed creation keeps draft');
     $reject(fn()=>$service->preview($badDraft+$mismatch),'Draft does not bypass a shipment claim');
     AccountPanel::request('account_draft_remove',$badDraft);
+    // A transfer can precede the expense. Its account is not a customer sale.
+    $mode='ok';
+    $transferAccounts=['document_type'=>'ACCOUNT','documents'=>['5','7'],'origin'=>(string)$from,
+        'destination'=>(string)$to]+$input;
+    $GLOBALS['testInvoices'][7]=['documentId'=>7,'documentNumber'=>'17007','warehouseId'=>7,
+        'operationKind'=>'Переміщення','sourceInfo'=>'Destination','totalAmount'=>'7.71']+$GLOBALS['testInvoices'][5];
+    $GLOBALS['testInvoices'][8]=['documentId'=>8,'documentNumber'=>'17008','returnDocument'=>true]+$GLOBALS['testInvoices'][5];
+    $items=TransferPanel::request('transfer_invoices',$transferAccounts)['items'];
+    $check($GLOBALS['listedType']==='ACCOUNT' && array_column($items,'id')===['1','2','3','4','5','7']
+        && end($items)['source_info']==='Destination','Transfer accounts from both warehouses, excluding sales and returns');
+    $reject(fn()=>TransferPanel::request('transfer_invoices',['document_type'=>'RECEIPT']+$transferAccounts),'Invalid transfer type');
+    $reject(fn()=>TransferPanel::request('transfer_preview',['document_type'=>['ACCOUNT']]+$transferAccounts),'Bad type shape');
+    $reject(fn()=>$service->preview(['documents'=>['1']]+$transferAccounts),'Customer account already claimed');
+    $reject(fn()=>$service->preview(['documents'=>['6']]+$transferAccounts),'Account marked sale');
+    $reject(fn()=>$service->preview(['documents'=>['7','7']]+$transferAccounts),'Same account twice');
+    $reject(fn()=>$service->preview(['document_type'=>'EXPENSE']+$transferAccounts),'Account IDs not valid as expenses');
+    $GLOBALS['testInvoices'][5]['accounted']=false;
+    $reject(fn()=>$service->preview($transferAccounts),'Excluded account');
+    $GLOBALS['testInvoices'][5]['accounted']=true;
+    $transferView=TransferPanel::request('transfer_preview',$transferAccounts);
+    $check($transferView['document_type']==='ACCOUNT' && $transferView['numbers']===['11005/коп','17007/коп']
+        && $transferView['total']==='20.01' && $transferView['declared']===21 && count($writes)===11,'Accounts preview uses header total once');
+    $reject(fn()=>$service->create($transferView['token'],true),'Transfer cannot be issued as customer shipment');
+    $GLOBALS['testInvoices'][7]['totalAmount']='7.70';
+    $reject(fn()=>$service->create($transferView['token']),'Changed account after preview');
+    $GLOBALS['testInvoices'][7]['totalAmount']='7.71';
+    $moved=TransferPanel::request('transfer_create',['agreed'=>'1','token'=>$transferView['token']]);
+    $check(count($writes)===12 && $writes[11]['Cost']===21 && $writes[11]['PayerType']==='Sender'
+        && $writes[11]['Recipient']===$ref[7] && $writes[11]['ServiceType']==='DoorsDoors','Only store TTN, no booking or customer');
+    $moveRow=$service->row($moved['id']);
+    $moveReg=$store->find($moved['registry']);
+    $check($moveRow['source']==='store_transfer' && $moveReg['direction']==='internal' && $moveReg['purpose']==='transfer'
+        && (int)$wpdb->get_var("SELECT COUNT(*) FROM {$oldPrefix}pnpm_registry_links WHERE registry_id=".(int)$moved['registry']." AND active=1 AND document_type='ACCOUNT' AND role='other'")===2,'Internal links for both accounts');
+    $check((int)$wpdb->get_var("SELECT COUNT(*) FROM {$oldPrefix}pnpm_courier_account_documents WHERE customer_id=0 AND shipment_id=".(int)$moved['id'])===2,'Transfer claims use the account namespace');
+    $group=$courier->selection([$sent['id'],$sent2['id'],$moved['id']]);
+    $check($group['places']===6 && $group['weight']===10.5 && count($group['ttns'])===3,'One pickup for two sales and one account transfer');
+    $reject(fn()=>$service->preview($transferAccounts),'Duplicate account transfer');
+    $reject(fn()=>$service->preview(['numbers'=>'11005']+$sale),'Cannot send a transfer account as a customer shipment');
+    $reject(fn()=>$service->create($transferView['token']),'Duplicate create');
+    $GLOBALS['testInvoices'][5]['documentType']='EXPENSE';
+    $GLOBALS['testInvoices'][5]['documentNumber']='E5';
+    $later=['documents'=>['5']]+$input;
+    $GLOBALS['transferBasis']=['ok'=>true,'status'=>'MATCHED','partnerShortName'=>'TEST','expenseId'=>5,'basis'=>'',
+        'account'=>['partnerShortName'=>'TEST','documentType'=>'ACCOUNT','documentId'=>7,'documentDate'=>$today,
+            'documentNumber'=>'17007','documentNumberSuffix'=>'/коп','source'=>'ARCHIVE_LEDGER','warehouseId'=>7]];
+    $reject(fn()=>$service->preview($later),'Do not ship the matched expense after the account');
+    unset($GLOBALS['transferBasis']);
+    $separate=$service->preview($later);
+    $tokens[]='pnpm_transfer_'.$separate['token'];
+    $check($separate['document_type']==='EXPENSE' && $separate['numbers']===['E5/коп'] && count($writes)===12,
+        'Unrelated expense with same numeric ID is still usable');
     ob_start(); (new CourierPage())->render(); $html=ob_get_clean();
     $check(str_contains($html,'pnpm-transfer-history') && !str_contains($html,'synthetic-test-key'),'History and safe HTML');
     if ($dir=getenv('PNPM_COURIER_FIXTURE_DIR')) {

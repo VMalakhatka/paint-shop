@@ -554,3 +554,7 @@ msgstr ""
 #: inc/ManagerHelp.php
 msgid "To continue later, select Save preparation and wait for confirmation. The site also autosaves invoices and boxes after you select a customer. In Saved shipment drafts, choose the invoices and select Open draft. Check the shipment again before creating a TTN. Use New shipment for another dispatch. A local file is optional."
 msgstr ""
+
+#: inc/ManagerHelp.php
+msgid "For a store transfer, choose Account or Expense document under Document type. Enter the transfer partner and document dates, then select Load documents. Check the destination and select up to 20 documents of one type. Add boxes and review the transfer. If the TTN was issued from accounts, link later expenses to it in the registry. Do not issue a second TTN for the same shipment."
+msgstr ""

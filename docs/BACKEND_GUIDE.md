@@ -2,7 +2,7 @@
 
 ## Отправки по счетам ФОЛІО
 
-В плагине НП 0.14.0 AccountPanel работает с адресной книгой клиента, AccountDispatch
+В плагине НП 0.15.0 AccountPanel работает с адресной книгой клиента, AccountDispatch
 проверяет счета через Catalog и Folio, StoreTransfer резервирует документы и
 создаёт отправление с источником folio_account. Реестр сохраняет исходящую
 продажу и связи sale_account. Курьер вызывается отдельно.
@@ -16,6 +16,15 @@
 и кабинет НП, даже если в списке осталась черновая запись.
 [Контракт](api/NOVA_POSHTA_SHIPMENT_CONTRACT.md) и
 [хранение данных](../wp-content/plugins/paint-nova-poshta-multishipping/README.md).
+
+Для перемещений `TransferInvoices` принимает `document_type` со значениями
+`EXPENSE` (по умолчанию) и `ACCOUNT` (схема v3). Оба варианта ограничены
+операциями перемещения для текущего контрагента и складов отправителя.
+Счета резервируются в `pnpm_courier_account_documents` с `customer_id=0`,
+накладные в `pnpm_courier_transfer_documents`. Источник `store_transfer`,
+направление `internal`, назначение `transfer` и роль `other` сохраняются.
+При однозначном ответе `basis-account` проверяется занятость ID исходного счёта.
+При отсутствии связи направление и предыдущие ТТН проверяет менеджер.
 
 ## Полный обмен остатков
 

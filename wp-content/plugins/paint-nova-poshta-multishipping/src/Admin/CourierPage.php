@@ -142,9 +142,9 @@ final class CourierPage
                     'np_cabinet'=>self::e('Nova Poshta account'),
                     default=>self::e('Order unavailable.')
                 };
-                if ($row['source']==='folio_account') {
+                if (in_array($row['source'],['folio_account','store_transfer'],true)) {
                     $plan=json_decode($row['request_snapshot'],true);
-                    $source.=' · '.esc_html(implode(', ',array_column($plan['documents'] ?? [],'number')));
+                    if (!empty($plan['documents'])) $source.=' · '.TransferPanel::documentLabel($plan);
                 }
                 $location=get_term((int)$row['location_id'],'location');
                 $url=$order && class_exists('PaintCore\\PCOE\\ManagerWorkspace') ? \PaintCore\PCOE\ManagerWorkspace::url((int)$order->get_customer_id(),(int)$row['order_id']) : ($order ? $order->get_edit_order_url() : '');

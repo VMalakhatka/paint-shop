@@ -10,7 +10,7 @@ final class StoreTransfer
 
     private static function fail(): never
     {
-        throw new \RuntimeException(__('Check the route, invoices, payment and packed boxes. Request a fresh transfer preview.','paint-nova-poshta-multishipping'));
+        throw new \RuntimeException(__('Check the route, documents, payment and packed boxes. Request a fresh transfer preview.','paint-nova-poshta-multishipping'));
     }
 
     private static function access(): void
@@ -89,7 +89,8 @@ final class StoreTransfer
         self::access();
         $customer=($input['kind'] ?? '')==='customer';
         if ($customer && !CourierStorage::accountsReady()) self::fail();
-        CourierStorage::engine(true,$customer);
+        $accounts=$customer || TransferInvoices::type($input)==='ACCOUNT';
+        CourierStorage::engine(true,$accounts);
         CourierStorage::checkShipments();
         [$boxes,$seats]=self::boxes($input['boxes'] ?? []);
         $origin=(int)($input['origin'] ?? 0);
@@ -132,7 +133,7 @@ final class StoreTransfer
         foreach ($plan['documents'] as $document) {
             $amounts[]=['number'=>$document['number'],'warehouse'=>$document['warehouse'],'date'=>$document['date'],'amount'=>$document['values']['document_amount']];
         }
-        return ['invoices'=>$amounts,'token'=>$token,'enabled'=>$this->api->writesEnabled(),'pickup'=>$plan['courier_origin_label'],'sender'=>$plan['sender_name'],
+        return ['document_type'=>$plan['documents'][0]['type'],'invoices'=>$amounts,'token'=>$token,'enabled'=>$this->api->writesEnabled(),'pickup'=>$plan['courier_origin_label'],'sender'=>$plan['sender_name'],
             'phone'=>$plan['sender']['phone'],'weight'=>$plan['carrier']['Weight'],'service'=>$plan['carrier']['ServiceType'],
             'payer'=>$plan['carrier']['PayerType'],'payment'=>$plan['carrier']['PaymentMethod'],'numbers'=>array_column($plan['documents'],'number')]
             +array_intersect_key($plan,array_flip(['recipient','from','to','estimate','boxes','total','declared']));
@@ -144,7 +145,9 @@ final class StoreTransfer
         return CourierStorage::transaction(function () use ($wpdb,$plan,$token) {
             $ids=array_column($plan['documents'],'id');
             $customer=isset($plan['customer']);
-            TransferInvoices::checkAvailable($ids,$customer);
+            // Registry direction depends on the route. The reservation key depends on the Folio type.
+            $accounts=$plan['documents'][0]['type']==='ACCOUNT';
+            TransferInvoices::checkAvailable($ids,$accounts);
             $now=gmdate('Y-m-d H:i:s');
             if ($wpdb->insert($wpdb->prefix.'pnpm_shipments',[
                 'shipment_uuid'=>wp_generate_uuid4(),'order_id'=>0,'location_id'=>$plan['origin'],'source'=>$customer?'folio_account':'store_transfer',
@@ -155,11 +158,11 @@ final class StoreTransfer
             $id=(int)$wpdb->insert_id;
             foreach ($ids as $doc) {
                 $claim=['shipment_id'=>$id,'document_id'=>$doc];
-                if ($customer) $claim['customer_id']=$plan['customer'];
-                $table=$customer?'pnpm_courier_account_documents':'pnpm_courier_transfer_documents';
+                if ($accounts) $claim['customer_id']=$plan['customer'] ?? 0;
+                $table=$accounts?'pnpm_courier_account_documents':'pnpm_courier_transfer_documents';
                 if ($wpdb->insert($wpdb->prefix.$table,$claim)!==1) CourierStorage::fail();
             }
-            CourierStorage::event(0,$customer?'account_claimed':'transfer_claimed',['shipment_id'=>$id,'documents'=>$ids]);
+            CourierStorage::event(0,$customer?'account_claimed':'transfer_claimed',['shipment_id'=>$id,'document_type'=>$plan['documents'][0]['type'],'documents'=>$ids]);
             return $id;
         });
     }

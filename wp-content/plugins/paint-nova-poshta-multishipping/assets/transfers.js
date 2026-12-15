@@ -74,7 +74,7 @@
                 field('contact').replaceChildren();
                 find('#pnpm-company').textContent = '';
             }
-            if (['origin','partner','date_from','date_to'].includes(key)) {
+            if (['origin','partner','document_type','date_from','date_to'].includes(key)) {
                 rows.replaceChildren();
                 rows.closest('table').hidden = true;
             }
@@ -121,7 +121,7 @@
             plan.from + ' → ' + plan.to + ' · ' + plan.recipient.company,
             [plan.service === 'DoorsDoors' ? t.doors : t.branch,plan.pickup,plan.sender,plan.phone],
             [t.recipient,plan.recipient.city_label,plan.recipient.address,plan.recipient.name,plan.recipient.phone],
-            [t.invoice,plan.numbers.join(', ')],
+            [plan.document_type === 'ACCOUNT' ? t.account : t.expense,plan.numbers.join(', ')],
             [t.amount,plan.total,t.declared,plan.declared],
             [t.places,plan.boxes.length,t.weight,plan.weight],
             ...plan.boxes.map((box,i) => ['#'+(i+1),t.weight,box.weight,[box.length,box.width,box.height].join(' × ')+' cm']),
@@ -158,12 +158,13 @@
         } else if (command !== 'import_drafts') {
             invalidate();
             const keys = command === 'transfer_route' ? ['origin','destination']
-                : command === 'transfer_invoices' ? ['origin','partner','date_from','date_to']
-                : ['origin','destination','handover','payment','contact','address','partner','date_from','date_to'];
+                : command === 'transfer_invoices' ? ['origin','partner','document_type','date_from','date_to']
+                : ['origin','destination','handover','payment','contact','address','partner','document_type','date_from','date_to'];
             for (const key of keys) {
                 if (!field(key).reportValidity()) return;
                 data[key] = field(key).value;
             }
+            if (command === 'transfer_invoices') invoices([]);
             if (command === 'transfer_preview') {
                 data.documents = selected().map(node => node.value);
                 if (!data.documents.length) { result.textContent = t.empty; return; }

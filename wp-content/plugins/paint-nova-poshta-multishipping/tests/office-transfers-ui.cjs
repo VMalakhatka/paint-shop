@@ -11,7 +11,7 @@ const path = require('node:path');
         for (const width of [1280,390]) {
             const page = await browser.newPage({viewport:{width,height:900}});
             page.setDefaultTimeout(4000);
-            let creates = 0, imports = 0;
+            let creates = 0, imports = 0, expectedType = 'EXPENSE';
             const errors = [];
             page.on('pageerror',e => errors.push(e.message));
             await page.route('**/*',async route => {
@@ -26,14 +26,18 @@ const path = require('node:path');
                 const data = new URLSearchParams(req.postData());
                 assert.equal(data.get('nonce'),'test');
                 const reply = body => route.fulfill({json:{success:true,data:body}});
+                if (['transfer_invoices','transfer_preview'].includes(data.get('command'))) {
+                    assert.equal(data.get('document_type'),expectedType);
+                }
+                const numbers=expectedType==='ACCOUNT'?['A1','A2']:['F1','F2'];
                 switch (data.get('command')) {
                     case 'transfer_route': return reply({company:'Test',addresses:{a:'Store'},contacts:{c:'Person'}});
                     case 'transfer_partners': return reply({items:[]});
-                    case 'transfer_invoices': return reply({items:[1,2].map(n => ({id:n,number:'F'+n,amount:'12.30',source_info:'<script>'}))});
+                    case 'transfer_invoices': return reply({items:[1,2].map(n => ({id:n,number:numbers[n-1],amount:'12.30',source_info:'<script>'}))});
                     case 'transfer_preview':
                         assert.deepEqual(data.getAll('documents[]'),['1','2']);
                         assert.equal(data.get('boxes[1][weight]'),'2');
-                        return reply({from:'A',to:'B',recipient:{name:'Fixture'},boxes:[],numbers:['F1','F2'],total:'24.60',
+                        return reply({from:'A',to:'B',recipient:{name:'Fixture'},boxes:[],numbers,document_type:expectedType,total:'24.60',
                             declared:25,enabled:true,token:'preview',service:'DoorsDoors',estimate:100});
                     case 'transfer_create':
                         creates++;
@@ -56,6 +60,7 @@ const path = require('node:path');
             await field('address').selectOption('a');
             await field('contact').selectOption('c');
             await field('partner').fill('TEST');
+            assert.equal(await field('document_type').inputValue(),'EXPENSE');
             await button('transfer_invoices').click();
             for (const i of [0,1]) await page.locator('#pnpm-transfer-items input').nth(i).check();
             assert.match(await page.textContent('#pnpm-transfer-total'),/24\.60/);
@@ -64,6 +69,22 @@ const path = require('node:path');
             assert.ok(await fields.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Transfer fields fit viewport');
             await button('transfer_preview').click();
             await page.check('#pnpm-transfer-agree');
+            assert.match(await page.textContent('#pnpm-transfer-review'),/F1, F2/);
+            expectedType='ACCOUNT';
+            await field('document_type').selectOption('ACCOUNT');
+            assert.equal(await page.locator('#pnpm-transfer-items input').count(),0);
+            assert.equal(await page.textContent('#pnpm-transfer-total'),'');
+            assert.ok(await page.locator('#pnpm-transfer-review').isHidden());
+            assert.ok(await button('transfer_create').isDisabled());
+            assert.equal(await field('address').inputValue(),'a');
+            assert.equal(await field('contact').inputValue(),'c');
+            assert.equal(await field('weight').nth(1).inputValue(),'2');
+            await button('transfer_invoices').click();
+            for (const i of [0,1]) await page.locator('#pnpm-transfer-items input').nth(i).check();
+            assert.match(await page.textContent('#pnpm-transfer-items'),/A1/);
+            await button('transfer_preview').click();
+            await page.check('#pnpm-transfer-agree');
+            assert.match(await page.textContent('#pnpm-transfer-review'),/Рахунок.*A1, A2/);
             await field('width').first().fill('3');
             assert.ok(await button('transfer_create').isDisabled());
             assert.equal(creates,0);

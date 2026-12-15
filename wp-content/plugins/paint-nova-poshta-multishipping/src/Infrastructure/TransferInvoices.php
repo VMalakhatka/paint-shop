@@ -6,16 +6,26 @@ defined('ABSPATH') || exit;
 
 final class TransferInvoices
 {
+    /** Older transfer forms only supported EXPENSE. Customer dispatches always use ACCOUNT. */
+    public static function type(array $input): string
+    {
+        $type=$input['document_type'] ?? 'EXPENSE';
+        if (!in_array($type,['EXPENSE','ACCOUNT'],true)) throw new \InvalidArgumentException('Invalid document selection.');
+        if ($type==='ACCOUNT' && !CourierStorage::accountsReady()) throw new \RuntimeException('Initialize courier storage before continuing.');
+        return $type;
+    }
+
     /** Filter at the physical origin, including every accounting warehouse assigned to it. */
-    public function listing(array $input,bool $accounts=false): array
+    public function listing(array $input,bool $customer=false): array
     {
         Service::authorize();
+        $type=$customer?'ACCOUNT':self::type($input);
         $origin=(int)($input['origin'] ?? 0);
         $warehouses=array_keys(FolioWarehouseLocations::byWarehouse(),$origin,true);
         if (!$origin || !isset(BusinessDirectory::locations()[$origin]) || !$warehouses) {
             throw new \RuntimeException(__('Check Folio warehouse assignments for the dispatch location.','paint-nova-poshta-multishipping'));
         }
-        $query=['type'=>$accounts?'ACCOUNT':'EXPENSE','warehouses'=>implode(',',$warehouses),'date_from'=>$input['date_from'] ?? '',
+        $query=['type'=>$type,'warehouses'=>implode(',',$warehouses),'date_from'=>$input['date_from'] ?? '',
             'date_to'=>$input['date_to'] ?? '','cursor'=>''];
         $partner=Record::text($input['partner'] ?? '',32);
         $catalog=new Catalog();
@@ -23,7 +33,7 @@ final class TransferInvoices
         for ($i=0;$i<10;$i++) {
             $page=$catalog->documents($query,['partner_code'=>$partner]);
             foreach ($page['items'] as $row) {
-                if (!$accounts && !preg_match('/^\s*\*?\s*перем[еі]щ/iu',$row['operation'])) continue;
+                if (!$customer && !preg_match('/^\s*\*?\s*перем[еі]щ/iu',$row['operation'])) continue;
                 if (isset($items[$row['id']])) self::fail();
                 $items[$row['id']]=$row;
             }
@@ -35,7 +45,7 @@ final class TransferInvoices
 
     private static function fail(): never
     {
-        throw new \RuntimeException(__('Select 1–20 current transfer invoices with positive amounts from the dispatch location.','paint-nova-poshta-multishipping'));
+        throw new \RuntimeException(__('Select 1–20 current transfer documents of one type with positive amounts from the dispatch location.','paint-nova-poshta-multishipping'));
     }
 
     public static function checkAvailable(array $ids,bool $accounts=false): void
@@ -54,27 +64,38 @@ final class TransferInvoices
 
     public function verified(array $input): array
     {
+        Service::authorize();
+        $type=self::type($input);
         $ids=$input['documents'] ?? [];
-        if (!is_array($ids) || !$ids || count($ids)>20) self::fail();
+        if (!is_array($ids) || !array_is_list($ids) || !$ids || count($ids)>20) self::fail();
         foreach ($ids as $id) if (!is_string($id) || !preg_match('/^[1-9]\d{0,9}$/D',$id)) self::fail();
         if (count(array_unique($ids))!==count($ids)) self::fail();
         sort($ids,SORT_NUMERIC);
-        self::checkAvailable($ids);
+        self::checkAvailable($ids,$type==='ACCOUNT');
         $rows=array_column($this->listing($input),null,'id');
         $documents=[];
         $total=0;
         $folio=new Folio();
+        $basisIds=[];
         foreach ($ids as $id) {
             if (!isset($rows[$id])) self::fail();
             $row=$rows[$id];
-            $doc=$folio->preview(['type'=>'EXPENSE','role'=>'other','verification'=>'api','document_id'=>$id]+$row,
+            $doc=$folio->preview(['type'=>$type,'role'=>'other','verification'=>'api','document_id'=>$id]+$row,
                 ['partner_code'=>$row['partner'],'direction'=>'internal']);
             $amount=$doc['values']['document_amount'];
             if ($amount===null || $amount!==DocumentValues::money($row['amount']) || (float)$amount<=0) self::fail();
+            if ($type==='ACCOUNT' && ($doc['api_snapshot']['accounted'] ?? null)===false) self::fail();
+            // The account may have moved to the archive. A match is a duplicate check only,
+            // never a request to add a second document or a sale to an internal transfer.
+            if ($type==='EXPENSE' && CourierStorage::accountsReady()) {
+                $basis=$folio->matchedBasisAccount($doc);
+                if ($basis) $basisIds[]=$basis['id'];
+            }
             $total+=(int)str_replace('.','',$amount);
             $doc['transfer']=array_intersect_key($row,array_flip(['operation','source_info','additional_info']));
             $documents[]=$doc;
         }
+        if ($basisIds) self::checkAvailable(array_unique($basisIds),true);
         return ['documents'=>$documents,'total'=>number_format($total/100,2,'.',''),'declared'=>intdiv($total+99,100)];
     }
 }

@@ -31,7 +31,7 @@ them. A mapping change hides the old book. Back up these keys with user data.
 Removing an entry does not change any shipment snapshot. Local JSON exports
 contain personal data and no tokens. Never commit them.
 
-## Cabinet TTNs and internal store transfers (0.12.0)
+## Cabinet TTNs and internal store transfers (0.15.0)
 
 In WooCommerce → Nova Poshta courier queue, an administrator installs or upgrades
 courier storage to v2 or later. This adds the InnoDB invoice reservation table
@@ -45,11 +45,20 @@ apply. The upgrade keeps earlier pickups and enrollment.
   posted documents cannot enter through this import. Registry observations retain
   manager metadata. Preview and confirmation recheck the selected imports.
 - **Create a store transfer** uses registered contacts and addresses for the
-  business in the recipient role. Select 1–20 Folio transfer expense invoices
-  from the origin, review all boxes and confirm a single TTN. The declared value
-  rounds the invoice total up to the next whole UAH. Sender pays. A branch
+  business in the recipient role. Select 1–20 complete transfer documents of
+  one type from the origin. EXPENSE is the legacy default. Schema v3 also
+  supports ACCOUNT. Both require a transfer operation. Switching type clears
+  the document selection and preview, retaining the route and boxes. Confirm
+  the receiving store using the source and additional information.
+  The declared value rounds the sum up to the next whole UAH. Sender pays. A branch
   handover uses `WarehouseDoors`. A courier handover uses `DoorsDoors` and joins
   the queue. No Woo order, COD, payment, stock or Folio mutation is created.
+- Store transfers remain internal with role `other`. Account transfers claim
+  `pnpm_courier_account_documents` with `customer_id=0`, sharing the unique
+  account ID with customer sales. Expenses still have separate reservations.
+  A verified expense basis is checked against existing account IDs. If Folio
+  cannot establish a match, check shipment history manually. Attach later
+  expenses to an existing TTN in the registry.
 - Transfer history contains TTN and label PDFs. An uncertain result keeps its
   invoice reservations. If only registry persistence failed, use the local link
   repair action. It cannot issue another TTN.

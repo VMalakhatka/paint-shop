@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Nova Poshta Multishipping plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.14.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3396,15 +3396,15 @@ msgid "Invoice"
 msgstr ""
 
 #: src/Admin/TransferPanel.php
-msgid "No transfer invoices found. Check the partner and dates."
+msgid "No transfer documents found. Check the type, partner and dates."
 msgstr ""
 
 #: src/Admin/TransferPanel.php
-msgid "Selected invoices"
+msgid "Selected documents"
 msgstr ""
 
 #: src/Admin/TransferPanel.php
-msgid "Invoice total, UAH"
+msgid "Selected document total, UAH"
 msgstr ""
 
 #: src/Admin/TransferPanel.php
@@ -3440,7 +3440,7 @@ msgid "Nova Poshta drafts refreshed"
 msgstr ""
 
 #: src/Admin/TransferPanel.php
-msgid "Select an address, contact and invoices."
+msgid "Select an address, contact and transfer documents."
 msgstr ""
 
 #: src/Admin/CourierPage.php src/Admin/TransferPanel.php
@@ -3468,7 +3468,7 @@ msgid "Delivery to your own store address. The sender pays. No WooCommerce order
 msgstr ""
 
 #: src/Admin/TransferPanel.php
-msgid "Select the receiving address and contact together. The declared value is the invoice total rounded up to whole hryvnias."
+msgid "Check the receiving address and contact. The declared value is the document total rounded up to whole hryvnias."
 msgstr ""
 
 #: src/Admin/TransferPanel.php
@@ -3500,11 +3500,11 @@ msgid "Receiving contact"
 msgstr ""
 
 #: src/Admin/TransferPanel.php
-msgid "Folio transfer invoices"
+msgid "Folio transfer documents"
 msgstr ""
 
 #: src/Admin/TransferPanel.php
-msgid "Load transfer invoices"
+msgid "Choose accounts if expense documents are not ready. Select up to 20 transfer documents of one type for this store. If a TTN already exists, link the later expense in the registry."
 msgstr ""
 
 #: src/Admin/TransferPanel.php
@@ -3516,7 +3516,7 @@ msgid "Review transfer"
 msgstr ""
 
 #: src/Admin/TransferPanel.php
-msgid "I checked the addresses, contact, invoices, value and boxes. Create one real TTN."
+msgid "I checked the addresses, contact, transfer documents, value and boxes. Create one real TTN."
 msgstr ""
 
 #: src/Admin/TransferPanel.php
@@ -3556,7 +3556,7 @@ msgid "Too many documents. Shorten the date range."
 msgstr ""
 
 #: src/Infrastructure/TransferInvoices.php
-msgid "Select 1–20 current transfer invoices with positive amounts from the dispatch location."
+msgid "Select 1–20 current transfer documents of one type with positive amounts from the dispatch location."
 msgstr ""
 
 #: src/Infrastructure/TransferInvoices.php
@@ -3568,7 +3568,7 @@ msgid "Check the business, city, address and contact in the Nova Poshta director
 msgstr ""
 
 #: src/Infrastructure/StoreTransfer.php
-msgid "Check the route, invoices, payment and packed boxes. Request a fresh transfer preview."
+msgid "Check the route, documents, payment and packed boxes. Request a fresh transfer preview."
 msgstr ""
 
 #: src/Infrastructure/CabinetDrafts.php

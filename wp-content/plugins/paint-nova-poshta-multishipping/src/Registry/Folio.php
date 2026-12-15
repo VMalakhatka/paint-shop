@@ -71,6 +71,13 @@ final class Folio
         return $doc;
     }
 
+    /** Read a verified EXPENSE reference without changing the role or creating a link. */
+    public function matchedBasisAccount(array $doc): ?array
+    {
+        if ($doc['type']!=='EXPENSE' || $doc['verification']!=='api') return null;
+        return $this->basisAccount($doc)['related_account'] ?? null;
+    }
+
     private function basisAccount(array $doc): array
     {
         $doc['basis']=$doc['api_snapshot']['basis']??'';
