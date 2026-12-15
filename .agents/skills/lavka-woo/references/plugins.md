@@ -124,6 +124,13 @@ MU-плагины загружаются автоматически и не ви
 - GeneratePress + child theme — тема.
 - Loco Translate — UI-переводы, но исходные `.po/.mo` собственного плагина должны жить в Git.
 - WP Mail SMTP/MailPoet/EmailKit — почта; не путать transactional Woo emails с маркетинговыми.
+- XML Rank Math на kreul.com.ua (проверено 15.12.2026). Владелец исключения
+  `Я_НЕИСП` — `paint-shop-ux/inc/archive-sitemap.php`. Сверять обе выборки
+  `post_count/where` и `get_posts/where` до пагинации, ID термина для категории
+  и `term_taxonomy_id` для связи с товаром. Проверять XML с прогретым кешем
+  и после переноса товара. Скрытие с витрины не является признаком архива.
+  Отдельно проверять фактические robots в HTML и HTTP. См. раздел «Архив в XML
+  Rank Math» в `docs/OPERATIONS_RUNBOOK.md`.
 - Rank Math, Smush, WP All Import и import/export plugins — менять только через их публичные hooks/API.
 
 Не патчить сторонний plugin в `wp-content/plugins` без доказанной невозможности extension hook и явного решения пользователя: обновление сотрёт правку.
