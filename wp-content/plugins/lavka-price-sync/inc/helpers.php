@@ -150,7 +150,7 @@ function lps_get_skus_slice(int $offset, int $limit): array {
         LIMIT %d OFFSET %d
     ", $limit, $offset);
     $rows = $wpdb->get_col($sql) ?: [];
-    return array_values(array_filter(array_map('strval',$rows)));
+    return array_map('strval', $rows); // SQL excludes empty strings, not the SKU "0".
 }
 
 

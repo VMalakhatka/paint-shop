@@ -32,15 +32,15 @@ function lps_build_price_map_from_option(): array {
  * Тело запроса: { skus: [...], priceMap: { role => "NAME_KONTR" } }
  * Ответ: { items: [ { sku, price, prices: { role => value } }, ... ] }
  */
-function lps_java_fetch_prices_multi(array $skus): array {
+function lps_java_fetch_prices_multi(array $skus, ?array $priceMap = null): array {
     $o = lps_get_options();
-    $priceMap = lps_build_price_map_from_option();
+    $priceMap ??= lps_build_price_map_from_option();
     if (!$priceMap) {
         return ['ok'=>false, 'error'=>'empty_price_map'];
     }
 
     $payload = [
-        'skus'     => array_values(array_filter(array_map('strval', $skus))),
+        'skus'     => array_values(array_filter(array_map('strval', $skus), 'strlen')),
         'priceMap' => $priceMap,
     ];
 
@@ -87,17 +87,32 @@ function lps_java_fetch_prices_multi(array $skus): array {
  *  - розничная: обновляем _regular_price и _price
  *  - ролевые:   _wpc_price_role_<role>
  */
-function lps_apply_prices_multi(array $items, bool $dry = false): array {
+function lps_apply_prices_multi(array $items, bool $dry = false, ?callable $guard = null): array {
+    global $wpdb;
+    $nextCheck = 0;
+    $write = static function ($pid, $key, $price) use ($guard) {
+        if (update_post_meta($pid, $key, $price) !== false || !$guard) return;
+        // WordPress also returns false when replaying an already applied price.
+        $stored = get_post_meta($pid, $key, true);
+        if (!is_numeric($stored) || (float)$stored !== $price) {
+            throw new LPS_Price_Job_Error('META_WRITE_FAILED');
+        }
+    };
     $updatedRetail = 0;
     $updatedRoles  = 0;
     $notFound      = 0;
     $details       = [];
 
     foreach ($items as $row) {
+        if ($guard && microtime(true) >= $nextCheck) {
+            $guard();
+            $nextCheck = microtime(true) + 1;
+        }
         $sku = (string)($row['sku'] ?? '');
         if ($sku==='') continue;
 
         $pid = lps_find_product_id_by_sku($sku);
+        if ($guard && $wpdb->last_error) throw new LPS_Price_Job_Error('SKU_LOOKUP_FAILED');
         if (!$pid) {
             $notFound++;
             $details[] = ['sku'=>$sku, 'found'=>false];
@@ -110,8 +125,8 @@ function lps_apply_prices_multi(array $items, bool $dry = false): array {
         if (is_numeric($row['retail'] ?? null)) {
             $ret = (float)$row['retail'];
             if (!$dry) {
-                update_post_meta($pid, '_regular_price', $ret);
-                update_post_meta($pid, '_price',         $ret);
+                $write($pid, '_regular_price', $ret);
+                $write($pid, '_price', $ret);
             }
             $updatedRetail++;
             $change['retail'] = $ret;
@@ -125,20 +140,16 @@ function lps_apply_prices_multi(array $items, bool $dry = false): array {
             if (!$dry) {
                 // ===== transient-замок на post_id+meta_key (защита от параллельной записи) =====
                 $lock_key = 'lps_lock_' . md5($pid . '|' . $meta_key);
-                // если уже кто-то пишет — пропустим/подождём кратко (здесь просто пропуск)
                 if (get_transient($lock_key)) {
-                    // Можно: sleep(1) и попробовать ещё раз, но обычно хватит пропуска.
+                    if ($guard) throw new LPS_Price_Job_Error('ROLE_PRICE_BUSY');
                     continue;
                 }
                 set_transient($lock_key, 1, 10); // TTL 10 сек достаточно для одной записи
-
-                // гарантированно одинарная запись:
-                // 1) если запись есть — обновит; 2) если нет — создаст ровно одну
-                update_post_meta($pid, $meta_key, (float)$price);
-
-                // снимаем замок
-                delete_transient($lock_key);
-                // ===== конец замка =====
+                try {
+                    $write($pid, $meta_key, (float)$price);
+                } finally {
+                    delete_transient($lock_key);
+                }
             }
             $updatedRoles++;
             $change['roles'][] = ['role'=>$role, 'price'=>(float)$price];

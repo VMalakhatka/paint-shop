@@ -1,5 +1,11 @@
 # Операции и регламенты
 
+Scheduled retail/role prices (`lavka-price-sync` 0.7.1, 2026-12-15): inspect
+`lps_price_sync_job`, its job-specific `lps_price_sync_continue` event and
+`sample_json.progress.confirmed`. Never reconstruct the frozen SKU cursor from
+legacy log totals. See “Автоматическое продолжение обмена продажных цен” in
+`docs/OPERATIONS_RUNBOOK.md`. This is independent of accounting prices.
+
 Scheduled full stock (`lavka-sync` 0.2.2, 2026-12-13): `inc/full-stock-job.php`
 resumes through `lavka_full_stock_continue` with the shared lease and a fresh Java
 quantity query for a frozen SKU page. Never reconstruct a cursor from log counts

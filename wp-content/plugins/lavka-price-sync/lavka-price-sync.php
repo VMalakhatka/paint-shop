@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Price Sync
  * Description: Sync role-based prices from Java service to WooCommerce (meta: _wpc_price_role_<role>).
- * Version: 0.7.0
+ * Version: 0.7.1
  * Text Domain: lavka-price-sync
  * Domain Path: /languages
  */
@@ -40,6 +40,7 @@ register_activation_hook(__FILE__, function () {
 });
 register_deactivation_hook(__FILE__, function () {
     if (function_exists('lps_cron_clear_all')) lps_cron_clear_all();
+    wp_unschedule_hook(LPS_PRICE_TICK);
     if (function_exists('lps_accounting_prices_native_clear_schedules')) lps_accounting_prices_native_clear_schedules();
 });
 
