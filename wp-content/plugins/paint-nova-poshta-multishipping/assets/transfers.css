@@ -21,3 +21,10 @@
 #pnpm-transfer-history section { scroll-margin-top:50px; border-top:1px solid #ddd; margin-top:12px; }
 #pnpm-transfer-history section:target { padding:8px 12px; background:#edfaef; }
 #pnpm-transfer-history .button { margin-bottom:6px; }
+#pnpm-accounts .pnpm-draft-bar { margin:12px 0 16px; padding:12px 14px; background:#f0f6fc; border-left:4px solid #2271b1; }
+#pnpm-accounts .pnpm-draft-bar p { margin:4px 0 0; }
+#pnpm-accounts #pnpm-drafts { flex:1 1 270px; min-width:0; max-width:100%; }
+#pnpm-accounts .pnpm-draft-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+#pnpm-accounts .pnpm-draft-actions .button { white-space:normal; }
+#pnpm-accounts .pnpm-saved { color:#006b36; }
+#pnpm-accounts .pnpm-error { color:#b32d2e; }

@@ -175,6 +175,8 @@ final class StoreTransfer
             if ($customer!== (($cache['input']['kind'] ?? '')==='customer')) self::fail();
             $plan=$this->compile($cache['input']);
             if ($cache['expires']<time() || !hash_equals($cache['hash'],self::fingerprint($plan))) self::fail();
+            $hasDraft=$customer && !empty($cache['input']['draft']);
+            if ($hasDraft) AccountDrafts::check($cache['input']);
             $id=$this->claim($plan,$token);
             delete_transient('pnpm_transfer_'.$token);
             if ($customer) {
@@ -202,6 +204,10 @@ final class StoreTransfer
             if ($wpdb->update($wpdb->prefix.'pnpm_shipments',['status'=>'np_created','np_ref'=>$created['Ref'],
                 'ttn_number'=>$created['IntDocNumber'],'response_snapshot'=>wp_json_encode($created),'updated_at'=>gmdate('Y-m-d H:i:s')],
                 ['id'=>$id,'status'=>'np_creating'])!==1) CourierStorage::fail();
+            // Never report a failed shipment when only draft cleanup failed.
+            if ($hasDraft) {
+                try { AccountDrafts::complete($cache['input']); } catch (\Throwable $e) { /* Invoice claims still prevent a duplicate. */ }
+            }
             $registry=0;
             try { $registry=$this->register($id); } catch (\Throwable $e) { /* Local-only repair is available in history. */ }
             return ['id'=>$id,'ttn'=>$created['IntDocNumber'],'registry'=>$registry];

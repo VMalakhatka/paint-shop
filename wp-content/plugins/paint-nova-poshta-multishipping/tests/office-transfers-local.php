@@ -3,7 +3,7 @@
 if (!defined('WP_CLI') || !WP_CLI || wp_get_environment_type()!=='local'
     || !defined('PNPM_NOVA_POSHTA_API_KEY') || PNPM_NOVA_POSHTA_API_KEY!=='synthetic-test-key'
     || function_exists('lps_java_get') || function_exists('pc_folio_documents_java_get')) throw new RuntimeException('Run with only WooCommerce and PNPM on the intercepted local test site.');
-use Paint\NovaPoshta\Infrastructure\{ApiClient,ApiRequestThrottle,CourierPickup,CourierStorage,CourierQueue,StoreTransfer,TransferInvoices,ShipmentLifecycle};
+use Paint\NovaPoshta\Infrastructure\{AccountDrafts,ApiClient,ApiRequestThrottle,CourierPickup,CourierStorage,CourierQueue,StoreTransfer,TransferInvoices,ShipmentLifecycle};
 use Paint\NovaPoshta\Registry\{Schema,Store,PackageFacts};
 use Paint\NovaPoshta\Admin\{CourierPage,TransferPanel,AccountPanel};
 
@@ -116,6 +116,7 @@ $input=['origin'=>$from,'destination'=>$to,'address'=>$ref[8],'contact'=>$ref[9]
     'boxes'=>[['weight'=>'1.5','length'=>20,'height'=>12,'width'=>10],['weight'=>'2','length'=>30,'width'=>15,'height'=>10]]];
 $service=new StoreTransfer($api);
 $courier=new CourierPickup($api);
+$oldDispatchDrafts=get_option('pnpm_folio_dispatch_drafts',null);
 $oldRegistry=get_option('pnpm_registry_schema',null);
 $oldCourier=get_option('pnpm_courier_schema',null);
 $wpdb->prefix=$prefix.'ot_'.bin2hex(random_bytes(5)).'_';
@@ -123,6 +124,7 @@ $oldPrefix=$wpdb->prefix;
 $tokens=[];
 try {
     if ($wpdb->query("CREATE TABLE {$oldPrefix}pnpm_shipments LIKE {$prefix}pnpm_shipments")===false) throw new RuntimeException('Fixture table');
+    delete_option('pnpm_folio_dispatch_drafts');
     Schema::install();
     CourierStorage::install();
     $check(CourierStorage::transfersReady(),'Storage');
@@ -227,10 +229,46 @@ try {
     $check(count($book)===1 && !isset($book[0]['data']['numbers']),'Only recipient is remembered');
     $reject(fn()=>AccountPanel::request('account_book',['partner'=>'OTHER']+$sale),'Cannot read another partner book');
     $check(AccountPanel::request('account_remove',['key'=>$book[0]['ref']]+$sale)['items']===[],'Remove address');
-    $view=$service->preview($sale);
+    // No directory, tariff or Folio requests are needed to save partial work.
+    $lines="1) 1,5 кг, 20*10*12\n2) 2 кг, 30*15*10";
+    $post=['packages'=>$lines,'agreed'=>'1','token'=>'never-save','carrier'=>['ignored']]+$sale;
+    $saved=AccountPanel::request('account_draft_save',$post);
+    $bind=static fn($row)=>['draft'=>$row['ref'],'revision'=>(string)$row['revision']];
+    $initial=$bind($saved);
+    $opened=AccountPanel::request('account_draft_open',$initial);
+    $check($opened['data']['packages']===$lines && $opened['data']['numbers']===$sale['numbers'] &&
+        $opened['data']['point']===$ref[16] && !array_intersect(['boxes','agreed','token','carrier'],array_keys($opened['data'])),'Allowlisted fields and exact box lines');
+    $check(count(AccountDrafts::items($client))===1 && !AccountDrafts::items($client+1) && !isset(AccountDrafts::items(0)[0]['data']),'Only summaries and current customer');
+    $check(!isset(wp_load_alloptions()['pnpm_folio_dispatch_drafts']),'Drafts never autoload');
+    $reject(fn()=>AccountPanel::request('account_draft_open',['scope'=>(string)($client+1)]+$initial),'Other customer card');
+    $reject(fn()=>AccountPanel::request('account_draft_save',['partner'=>'OTHER']+$initial+$post),'Forged partner');
+    $reject(fn()=>AccountPanel::request('account_draft_save',['packages'=>str_repeat('x',4097)]+$post),'Package size');
+    $reject(fn()=>AccountPanel::request('account_draft_save',['packages'=>[]]+$post),'Package shape');
+    update_user_meta($client,'_folio_partner_short_name','CHANGED');
+    $check(AccountDrafts::items(0)===[],'Remapped draft hidden');
+    $reject(fn()=>AccountPanel::request('account_draft_open',$initial),'Remapped draft denied');
+    update_user_meta($client,'_folio_partner_short_name','TEST');
+    $partial=AccountPanel::request('account_draft_save',['customer'=>(string)$client,'partner'=>'TEST','packages'=>'2) unfinished']);
+    $check(count(AccountDrafts::items(0))===2,'Two drafts including incomplete input for same customer');
+    AccountPanel::request('account_draft_remove',$bind($partial));
+    $reject(fn()=>AccountPanel::request('account_draft_open',$bind($partial)),'Removed draft cannot reopen');
+    $reject(fn()=>AccountPanel::request('account_preview',['packages'=>'other']+$initial+$post),'Unreviewed changes');
+    $previous=$service->preview($initial+$post);
+    $tokens[]='pnpm_transfer_'.$previous['token'];
+    $edited=['MiddleName'=>'Тест']+$post;
+    $newVersion=AccountPanel::request('account_draft_save',$initial+$edited);
+    $check($newVersion['revision']===2 && $newVersion['ref']===$saved['ref'],'Same draft edited');
+    $reject(fn()=>AccountPanel::request('account_draft_save',$initial+$post),'Stale tab update');
+    $reject(fn()=>AccountPanel::request('account_draft_remove',$initial),'Stale tab deletion');
+    $reject(fn()=>$service->create($previous['token'],true),'Draft changed since preview');
+    $check(count($writes)===5 && !$wpdb->get_var("SELECT COUNT(*) FROM {$oldPrefix}pnpm_courier_account_documents"),'No reservations or carrier writes');
+    $final=$bind(AccountPanel::request('account_draft_save',$bind($newVersion)+$post));
+    $view=AccountPanel::request('account_preview',$final+$post);
     $reject(fn()=>$service->create($view['token']),'Cross-mode token');
     $check(count($writes)===5 && $view['payer']==='Recipient','Preview is read-only');
     $sent=$service->create($view['token'],true);
+    $check(!AccountDrafts::items(0),'Confirmed customer TTN retires its draft');
+    $reject(fn()=>AccountPanel::request('account_draft_save',$final+$post),'Stale tab cannot revive a completed draft');
     $check(count($writes)===7 && $writes[6]['PayerType']==='Recipient' && $writes[6]['ServiceType']==='DoorsWarehouse'
         && $writes[6]['Cost']===25 && $writes[6]['RecipientAddress']===$ref[16],'Sale to branch, exact value');
     $registry=$store->find($sent['registry']);
@@ -250,15 +288,22 @@ try {
     $_GET=$oldGet;
     $check(str_contains($card,$sent['ttn']) && str_contains($card,$sent2['ttn']) && str_contains($card,'pnpm-registry'),'TTNs on customer card');
     $mode='sale_bad';
-    $badToken=$service->preview(['numbers'=>'11004']+$sale)['token'];
+    $mismatch=['numbers'=>'11004']+$post;
+    $badDraft=$bind(AccountPanel::request('account_draft_save',$mismatch));
+    $badToken=$service->preview($badDraft+$mismatch)['token'];
     $reject(fn()=>$service->create($badToken,true),'Wrong phone from carrier');
     $check(count($writes)===11,'No TTN after identity mismatch');
+    $check(AccountPanel::request('account_draft_open',$badDraft)['data']['packages']===$lines,'Failed creation keeps draft');
+    $reject(fn()=>$service->preview($badDraft+$mismatch),'Draft does not bypass a shipment claim');
+    AccountPanel::request('account_draft_remove',$badDraft);
     ob_start(); (new CourierPage())->render(); $html=ob_get_clean();
     $check(str_contains($html,'pnpm-transfer-history') && !str_contains($html,'synthetic-test-key'),'History and safe HTML');
     if ($dir=getenv('PNPM_COURIER_FIXTURE_DIR')) {
         file_put_contents($dir.'/transfer.html','<!doctype html><meta charset="utf-8">'.$html.'<script>window.pnpmTransfer='.wp_json_encode(TransferPanel::labels()).'</script>');
     }
     $manager->allcaps=[];
+    $reject(fn()=>AccountPanel::request('account_draft_save',$post),'Draft write role gate');
+    $reject(fn()=>AccountDrafts::items(0),'Draft list role gate');
     $reject(fn()=>$service->row($created['id']),'Role gate');
     echo "Store transfers and draft import: $checks checks passed, synthetic requests only.\n";
 } finally {
@@ -272,7 +317,7 @@ try {
         if (str_starts_with($table,$oldPrefix.'pnpm_')) $wpdb->query("DROP TABLE $table");
     }
     $wpdb->prefix=$prefix;
-    foreach (['pnpm_courier_schema'=>$oldCourier,'pnpm_registry_schema'=>$oldRegistry] as $key=>$value) {
+    foreach (['pnpm_folio_dispatch_drafts'=>$oldDispatchDrafts,'pnpm_courier_schema'=>$oldCourier,'pnpm_registry_schema'=>$oldRegistry] as $key=>$value) {
         if ($value===null) delete_option($key); else update_option($key,$value,false);
     }
     $GLOBALS['current_user']=$oldUser;

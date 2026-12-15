@@ -322,10 +322,13 @@ sender/city/address/contact/phone; incomplete origins never merge. External TTNs
 are excluded. Display labels remain outside the frozen order fingerprint; the
 actual verified origin label and account fingerprint are stored with creation.
 
-NP 0.13.0 adds customer shipments from complete Folio ACCOUNTs (source
+NP 0.14.0 supports customer shipments from complete Folio ACCOUNTs (source
 folio_account, order_id 0), independent of Woo order preparation. Keep private
 address books scoped to the customer and current Folio code. Schema v3 adds
-account reservations alongside v2 transfer reservations. See the [operator
+account reservations alongside v2 transfer reservations. AccountDrafts keeps
+private shared preparations in the non-autoloaded pnpm_folio_dispatch_drafts
+option. Recheck the revision under the courier lock before claiming invoices.
+Retire a draft only after durable TTN creation or explicit removal. See the [operator
 guide](../../../../docs/MANAGER_CUSTOMER_GUIDE_UK.md#np-courier).
 
 CourierStorage explicitly installs the InnoDB tables for calls, members, events and reservations

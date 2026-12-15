@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Nova Poshta Multishipping plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.13.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.14.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3702,4 +3702,64 @@ msgid "Customer"
 msgstr ""
 
 msgid "Recipient or address verification failed before TTN creation. Check Nova Poshta and shipment history."
+msgstr ""
+
+msgid "Saved shipment drafts"
+msgstr ""
+
+msgid "Choose a draft"
+msgstr ""
+
+msgid "Open draft"
+msgstr ""
+
+msgid "New shipment"
+msgstr ""
+
+msgid "Delete draft"
+msgstr ""
+
+msgid "After selecting a customer, enter invoices or boxes to start autosaving. Shipment managers can reopen drafts on this site."
+msgstr ""
+
+msgid "Example: 8 kg, 40 × 30 × 22 cm"
+msgstr ""
+
+msgid "Saving preparation…"
+msgstr ""
+
+msgid "Preparation saved on the site."
+msgstr ""
+
+msgid "Unsaved changes."
+msgstr ""
+
+msgid "Preparation was not saved. Keep this page open and try again."
+msgstr ""
+
+msgid "Draft opened. Check the recipient, invoices and boxes before creating the TTN."
+msgstr ""
+
+msgid "Discard unsaved changes and replace the form?"
+msgstr ""
+
+msgid "Delete this draft from the site for all shipment managers?"
+msgstr ""
+
+msgid "Draft deleted."
+msgstr ""
+
+msgid "Select a customer before saving."
+msgstr ""
+
+msgid "Check the city and branch or street again. Your draft is still saved."
+msgstr ""
+
+msgid "Could not save the shipment drafts. Keep this page open and try again."
+msgstr ""
+
+msgid "This draft changed or was removed. Reopen it before continuing."
+msgstr ""
+
+msgid "There are 100 drafts. Delete an unused draft first."
 msgstr ""

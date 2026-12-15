@@ -14,6 +14,11 @@
     const values = names => Object.fromEntries(names.map(k => [k,field(k).value.trim()]));
     let book = [], token = '', expiry, debounce, busy = false;
 
+    const drafts = find('#pnpm-drafts'), draftStatus = find('#pnpm-draft-status');
+    const scope = panel.dataset.customer || '0';
+    const customerLink = scope !== '0';
+    const initialPartner = field('partner').value;
+    let active = '', revision = '', dirty = false, autoTimer, saving, editVersion = 0;
     async function request(command,data = {}) {
         const body = new URLSearchParams({action:'pnpm_courier',nonce:c.nonce,command});
         for (const [k,v] of Object.entries(data)) {
@@ -28,6 +33,135 @@
         return response.data;
     }
 
+    function draftMessage(message, error = false) {
+        for (const el of [draftStatus,find('#pnpm-draft-notice')]) {
+            el.textContent = message;
+            el.classList.toggle('pnpm-error',error);
+            el.classList.toggle('pnpm-saved',!error && (message===t.draftSaved || message===t.draftOpened));
+        }
+    }
+    function bindDraft(ref = '', version = '') {
+        active = ref;
+        revision = version;
+        drafts.value = active;
+        field('partner').readOnly = !!active || customerLink;
+        field('customer').disabled = !!active || customerLink;
+        find('[data-account="customers"]').disabled = !!active || customerLink;
+    }
+    function updateList(item) {
+        const option = new Option(item.label,item.ref);
+        option.dataset.revision = item.revision;
+        [...drafts.options].find(o=>o.value===item.ref)?.remove();
+        drafts.add(option,1);
+    }
+    function scheduleSave() {
+        clearTimeout(autoTimer);
+        if (!dirty || !field('customer').value || !(active || field('numbers').value.trim() || field('packages').value.trim())) return;
+        autoTimer=setTimeout(()=>{
+            if (!busy && !saving && dirty) saveDraft().catch(()=>{});
+        },1100);
+    }
+    function changed() {
+        editVersion++;
+        dirty=true;
+        draftMessage(t.draftDirty);
+        scheduleSave();
+    }
+    function draftData() {
+        return {...values(keys),packages:field('packages').value.trim(),scope,draft:active,revision};
+    }
+    async function saveDraft() {
+        if (!field('customer').value) throw new Error(t.draftSelectCustomer);
+        if (saving) await saving;
+        if (active && !dirty) return;
+        clearTimeout(autoTimer);
+        const snapshot=draftData(), at=editVersion;
+        draftMessage(t.draftSaving);
+        saving=(async()=>{
+            try {
+                const item=await request('account_draft_save',snapshot);
+                // Keep the manager's selection if they chose another draft during autosave.
+                const selected=drafts.value;
+                updateList(item);
+                if (field('customer').value!==snapshot.customer || field('partner').value.trim()!==snapshot.partner) return;
+                bindDraft(item.ref,item.revision);
+                if (selected && selected!==snapshot.draft) drafts.value=selected;
+                dirty=editVersion!==at;
+                draftMessage(dirty?t.draftDirty:t.draftSaved);
+            } catch (e) {
+                dirty=true;
+                const message=e.message && e.message!==c.failed && !(e instanceof TypeError || e instanceof SyntaxError) ? e.message : t.draftError;
+                draftMessage(message,true);
+                throw new Error(message);
+            } finally {
+                saving=null;
+                if (editVersion!==at) scheduleSave();
+            }
+        })();
+        await saving;
+    }
+    window.addEventListener('beforeunload',event=>{
+        if (!dirty && !saving) return;
+        event.preventDefault();
+        event.returnValue='';
+    });
+    function clearDraft() {
+        clearTimeout(autoTimer);
+        clearTimeout(debounce);
+        bindDraft();
+        dirty=false;
+        draftMessage('');
+        invoices.replaceChildren();
+        clearRecipient();
+        showBook([]);
+        select('customer',[]);
+        for (const name of settings) {
+            const el=field(name);
+            if (el.tagName==='SELECT') el.selectedIndex=0;
+            else el.value=el.defaultValue;
+        }
+        field('partner').value=initialPartner;
+        field('packages').value='';
+        count();
+    }
+    async function openDraft(key) {
+        if (!key) throw new Error(t.draftChoose);
+        if (dirty && !window.confirm(t.draftDiscard)) return;
+        const item=await request('account_draft_open',{draft:key,scope});
+        const data=item.data;
+        clearDraft();
+        updateList(item);
+        bindDraft(key,item.revision);
+        for (const k of [...settings,'packages']) field(k).value=data[k] || '';
+        count();
+        await customers(data.customer);
+        // Keep partial drafts intact, even if the carrier directory is unavailable.
+        for (const k of destination) field(k).value=data[k] || '';
+        find('#pnpm-account-door').hidden=field('delivery').value!=='address';
+        try {
+            if (data.city) await directory('city',data.city);
+            if (data.city && data.point) await directory('point',data.point);
+        } catch {
+            draftMessage(t.draftRestore,true);
+            return;
+        }
+        draftMessage(t.draftOpened);
+    }
+    async function draftCommand(cmd,key) {
+        if (cmd==='draft-save') return saveDraft();
+        if (cmd==='draft-open') return openDraft(key);
+        if (cmd==='draft-remove') {
+            if (!key) throw new Error(t.draftChoose);
+            const option=[...drafts.options].find(o=>o.value===key);
+            if (!option || !window.confirm(t.draftDelete+'\n'+option.text)) return;
+            await request('account_draft_remove',{draft:key,scope,revision:option.dataset.revision});
+            option.remove();
+            if (key!==active) {drafts.value=active;status.textContent=t.draftRemoved;return;}
+        } else if (dirty && !window.confirm(t.draftDiscard)) return;
+        clearDraft();
+        if (customerLink) await customers(scope);
+        if (cmd==='draft-remove') draftMessage(t.draftRemoved);
+    }
     function invalidate() {
         clearTimeout(expiry);
         token = '';
@@ -88,7 +222,7 @@
         select('customer',[]);
         const data = await request('account_customers',{...values(['partner']),customer:id});
         select('customer',data.items,id);
-        if (!field('customer').value) throw new Error(t.choose);
+        if (!field('customer').value || (id && field('customer').value!==id)) throw new Error(t.choose);
         await loadBook();
     }
     async function directory(name,preferred = '') {
@@ -125,24 +259,35 @@
     async function run(work) {
         if (busy) return;
         busy=fields.disabled=true;
+        clearTimeout(autoTimer);
         status.textContent=c.busy;
         try {
+            if (saving) await saving;
             await work();
             if (status.textContent===c.busy) status.textContent='';
         } catch (err) {
             status.textContent=err.message || c.failed;
-        } finally { busy=fields.disabled=false; }
+        } finally {
+            busy=fields.disabled=false;
+            if (dirty && !draftStatus.classList.contains('pnpm-error')) scheduleSave();
+        }
     }
 
     function edited(e) {
-        invalidate();
         const key=e.target.name;
+        if (!key) {
+            if (e.target===drafts) invalidate();
+            return;
+        }
+        if (key==='book') return;
+        invalidate();
         if (['origin','partner','customer','numbers','date_from','date_to'].includes(key)) invoices.replaceChildren();
         if (key==='partner') {select('customer',[]);showBook([]);clearRecipient();}
         if (key==='city_query') select('city',[]);
         if (['city_query','city','point_query','delivery'].includes(key)) select('point',[]);
         find('#pnpm-account-door').hidden=field('delivery').value!=='address';
         if (key==='packages') count();
+        if (key!=='partner' && key!=='customer') changed();
     }
     fields.addEventListener('input',edited);
     fields.addEventListener('change',edited);
@@ -164,12 +309,13 @@
     panel.addEventListener('click',e=>{
         const cmd=e.target.closest('[data-account]')?.dataset.account;
         if (!cmd || busy) return;
-        const submitted=token, confirmed=agree.checked;
+        const submitted=token, confirmed=agree.checked, selectedDraft=drafts.value;
         invalidate();
         run(async()=>{
+            if (cmd.startsWith('draft-')) return draftCommand(cmd,selectedDraft);
             if (cmd==='customers') return customers();
-            if (cmd==='cities') {select('point',[]);return directory('city');}
-            if (cmd==='points') return directory('point');
+            if (cmd==='cities') {select('point',[]);await directory('city');changed();return;}
+            if (cmd==='points') {await directory('point');changed();return;}
             if (cmd==='invoices') {
                 const p=await request('account_invoices',values([...settings,'customer']));
                 lines(invoices,[...p.items.map(r=>[r.number,r.date,t.warehouse,r.warehouse,r.amount+' UAH']),[t.amount,p.total,t.declared,p.declared]]);
@@ -177,10 +323,11 @@
             if (cmd==='use' || cmd==='remove') {
                 const item=book.find(x=>x.ref===field('book').value);
                 if (!item) throw new Error(t.choose);
-                if (cmd==='use') return restore(item.data);
+                if (cmd==='use') {await restore(item.data);changed();return;}
                 if (!window.confirm(t.confirmRemove)) return;
                 showBook((await request('account_remove',{...values(['customer','partner']),key:item.ref})).items);
                 clearRecipient();
+                changed();
                 status.textContent=t.saved;
             }
             if (cmd==='save') {
@@ -195,7 +342,11 @@
                 a.click();
                 setTimeout(()=>URL.revokeObjectURL(a.href),1000);
             }
-            if (cmd==='preview') preview(await request('account_preview',{...values(keys),boxes:boxes()}));
+            if (cmd==='preview') {
+                const packed=boxes();
+                await saveDraft();
+                preview(await request('account_preview',{...draftData(),boxes:packed}));
+            }
             if (cmd==='create' && submitted && confirmed) {
                 const done=await request('account_create',{token:submitted,agreed:'1'});
                 const url=new URL(location.href);
@@ -221,6 +372,8 @@
             if (data.version!==1 || !data.customer || !data.partner || [...keys,'packages'].some(k=>k in data && typeof data[k]!=='string')) throw new Error(t.invalid);
             invoices.replaceChildren();
             if (panel.dataset.customer && panel.dataset.customer!=='0' && panel.dataset.customer!==data.customer) throw new Error(t.invalid);
+            if ((dirty || active) && !window.confirm(t.draftDiscard)) return;
+            clearDraft();
             for (const k of [...settings,'packages']) field(k).value=data[k] || '';
             if (!data.origin && data.origin_name) {
                 const match=[...field('origin').options].filter(o=>o.text===data.origin_name);
@@ -229,7 +382,9 @@
             count();
             await customers(data.customer);
             await restore(data);
+            changed();
         });
     });
-    if (panel.dataset.customer && panel.dataset.customer!=='0') run(()=>customers(panel.dataset.customer));
+    bindDraft();
+    if (customerLink) run(()=>customers(scope));
 })();

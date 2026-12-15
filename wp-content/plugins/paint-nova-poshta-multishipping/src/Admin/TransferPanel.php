@@ -22,6 +22,13 @@ final class TransferPanel
             'saved'=>'Address book updated.','invalid'=>'Check the preparation file and all selected fields.',
             'noCod'=>'No COD','warehouse'=>'Folio warehouse code','customer'=>'Customer','date'=>'Document date',
             'empty'=>'Select an address, contact and invoices.',
+            'draftSaving'=>'Saving preparation…','draftSaved'=>'Preparation saved on the site.',
+            'draftDirty'=>'Unsaved changes.','draftError'=>'Preparation was not saved. Keep this page open and try again.',
+            'draftOpened'=>'Draft opened. Check the recipient, invoices and boxes before creating the TTN.',
+            'draftChoose'=>'Choose a draft','draftDiscard'=>'Discard unsaved changes and replace the form?',
+            'draftDelete'=>'Delete this draft from the site for all shipment managers?',
+            'draftRemoved'=>'Draft deleted.','draftSelectCustomer'=>'Select a customer before saving.',
+            'draftRestore'=>'Check the city and branch or street again. Your draft is still saved.',
         ]);
     }
 

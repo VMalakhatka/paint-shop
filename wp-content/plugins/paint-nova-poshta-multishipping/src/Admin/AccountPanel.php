@@ -1,6 +1,6 @@
 <?php
 namespace Paint\NovaPoshta\Admin;
-use Paint\NovaPoshta\Infrastructure\{AccountDispatch,ApiClient,BusinessDirectory,CourierStorage,ManagerPreparation,RecipientDirectory,StoreTransfer};
+use Paint\NovaPoshta\Infrastructure\{AccountDispatch,AccountDrafts,ApiClient,BusinessDirectory,CourierStorage,ManagerPreparation,RecipientDirectory,StoreTransfer};
 use Paint\NovaPoshta\Registry\Service;
 defined('ABSPATH') || exit;
 
@@ -61,6 +61,29 @@ final class AccountPanel
         }
         if ($cmd==='account_customers') return ['items'=>self::customers($input['partner'] ?? '',$input['customer'] ?? '')];
         if ($cmd==='account_create' && ($post['agreed'] ?? '')==='1') return (new StoreTransfer())->create((string)($post['token'] ?? ''),true);
+        $draft=$post['draft'] ?? '';
+        $revision=$post['revision'] ?? '';
+        $scope=$post['scope'] ?? '';
+        if (!is_string($draft) || !is_string($revision) || !is_string($scope) || ($scope!=='' && !ctype_digit($scope))) {
+            throw new \InvalidArgumentException('Invalid preparation request.');
+        }
+        if ($cmd==='account_draft_open') return AccountDrafts::open($draft,(int)$scope);
+        if ($cmd==='account_draft_remove') {
+            AccountDrafts::remove($draft,$revision,(int)$scope);
+            return ['removed'=>true];
+        }
+        if ($cmd==='account_draft_save' || ($cmd==='account_preview' && $draft!=='')) {
+            $raw=$post['packages'] ?? '';
+            if (!is_string($raw) || strlen($raw)>4096 || array_sum(array_map('strlen',$input))>4096
+                || !ctype_digit($input['customer'] ?? '') || ((int)$scope && (int)$scope!==(int)$input['customer'])) {
+                throw new \InvalidArgumentException('Invalid preparation request.');
+            }
+            $input['packages']=sanitize_textarea_field($raw);
+            if ($cmd==='account_draft_save') return AccountDrafts::save($draft,$revision,$input);
+            $input['draft']=$draft;
+            $input['revision']=$revision;
+            AccountDrafts::check($input);
+        }
         $partner=AccountDispatch::customer($input);
         $id=(int)$input['customer'];
         $key='_pnpm_folio_destinations_'.hash('sha256',$partner);
@@ -124,6 +147,22 @@ final class AccountPanel
         <summary><strong><?=self::e('Customer shipment by Folio invoices')?></strong></summary>
         <p><?=self::e('One customer, one dispatch location, up to 20 complete invoices. No Woo order, COD or automatic courier call.')?></p>
         <fieldset id="pnpm-account-fields">
+            <div class="pnpm-draft-bar">
+                <label for="pnpm-drafts"><strong><?=self::e('Saved shipment drafts')?></strong></label>
+                <div class="pnpm-fields">
+                    <select id="pnpm-drafts">
+                        <option value=""><?=self::e('Choose a draft')?></option>
+                        <?php foreach (AccountDrafts::items($id) as $draft): ?>
+                            <option value="<?=esc_attr($draft['ref'])?>" data-revision="<?=esc_attr($draft['revision'])?>"><?=esc_html($draft['label'])?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <button type="button" class="button" data-account="draft-open"><?=self::e('Open draft')?></button>
+                    <button type="button" class="button" data-account="draft-new"><?=self::e('New shipment')?></button>
+                    <button type="button" class="button-link-delete" data-account="draft-remove"><?=self::e('Delete draft')?></button>
+                </div>
+                <p><?=self::e('After selecting a customer, enter invoices or boxes to start autosaving. Shipment managers can reopen drafts on this site.')?></p>
+                <p id="pnpm-draft-notice" aria-hidden="true"></p>
+            </div>
             <div class="pnpm-fields">
                 <label><?=self::e('Folio partner code')?><input name="partner" value="<?=esc_attr($partner)?>" list="pnpm-account-partners" autocomplete="off"></label>
                 <datalist id="pnpm-account-partners"></datalist>
@@ -167,14 +206,18 @@ final class AccountPanel
             </div>
             <button type="button" class="button" data-account="save"><?=self::e('Save preferred address for this customer')?></button>
             <p><label><strong><?=self::e('Packed boxes')?></strong> · <?=self::e('One line per box. Weight in kg, length × width × height in cm.')?>
-            <textarea name="packages" rows="5" class="large-text" placeholder="1) 8 кг, 40*30*22&#10;2) 11,6 кг, 50*40*18"></textarea></label></p>
+            <textarea name="packages" rows="5" class="large-text" placeholder="<?=self::e('Example: 8 kg, 40 × 30 × 22 cm')?>"></textarea></label></p>
             <p id="pnpm-account-count"></p>
+            <div class="pnpm-draft-actions">
+                <button type="button" class="button" data-account="draft-save"><?=self::e('Save preparation')?></button>
+                <button type="button" class="button button-primary" data-account="preview"><?=self::e('Check shipment preview')?></button>
+                <span role="status" id="pnpm-draft-status"></span>
+            </div>
             <details><summary><?=self::e('Open a local preparation file')?></summary>
                 <p><?=self::e('A JSON file contains personal data. Store it privately and check all fields after opening.')?></p>
                 <input type="file" accept=".json,application/json" id="pnpm-account-file">
                 <button type="button" class="button" data-account="export"><?=self::e('Download preparation')?></button>
             </details>
-            <p><button type="button" class="button button-primary" data-account="preview"><?=self::e('Check shipment preview')?></button></p>
         </fieldset>
         <div id="pnpm-account-review" hidden>
             <div></div>

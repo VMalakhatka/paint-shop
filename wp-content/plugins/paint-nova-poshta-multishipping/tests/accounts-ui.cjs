@@ -11,12 +11,17 @@ const path=require('node:path');
         for (const width of [1280,390]) {
             const page=await browser.newPage({viewport:{width,height:900}});
             page.setDefaultTimeout(4500);
-            let creates=0, previews=0, book=[];
+            let creates=0, previews=0, book=[], stored=null, version=0, fail=false;
+            const css=fs.readFileSync(path.resolve(__dirname,'../assets/transfers.css'),'utf8');
             const errors=[];
             page.on('pageerror',e=>errors.push(e.message));
             await page.route('**/*',async r=>{
-                if (r.request().url()==='https://test.invalid/') return r.fulfill({contentType:'text/html',body:pageHtml+
+                if (r.request().url()==='https://test.invalid/') {
+                    const content=stored ? pageHtml.replace(/(<select id="pnpm-drafts">[\s\S]*?)(<\/select>)/,
+                        '$1<option value="key" data-revision="'+version+'">Saved</option>$2') : pageHtml;
+                    return r.fulfill({contentType:'text/html',body:content+'<style>'+css+'</style>'+
                     '<script>window.pnpmCourier={url:"/ajax",nonce:"test",busy:"Loading"};'+script+'</script>'});
+                }
                 if (r.request().url()!=='https://test.invalid/ajax') return r.abort();
                 const data=new URLSearchParams(r.request().postData());
                 const ok=body=>r.fulfill({json:{success:true,data:body}});
@@ -24,6 +29,20 @@ const path=require('node:path');
                 switch (data.get('command')) {
                     case 'account_customers': return items([{ref:'22',label:'Fixture client'}]);
                     case 'account_book': return items(book);
+                    case 'account_draft_save':
+                        if (fail) return r.fulfill({status:409,json:{success:false,data:{message:'Conflict'}}});
+                        assert.equal(data.get('draft'),stored?'key':'');
+                        assert.equal(data.get('revision'),stored?String(version):'');
+                        assert.equal(data.has('token') || data.has('agreed'),false);
+                        stored=Object.fromEntries(data);
+                        return ok({ref:'key',revision:++version,label:'Saved'});
+                    case 'account_draft_open':
+                        assert.equal(data.get('draft'),'key');
+                        return ok({ref:'key',revision:version,label:'Saved',data:stored});
+                    case 'account_draft_remove':
+                        assert.equal(data.get('revision'),String(version));
+                        stored=null;
+                        return ok({removed:true});
                     case 'account_save':
                         book=[{ref:'22-a',label:'Preferred',data:Object.fromEntries(data)}];
                         return items(book);
@@ -32,6 +51,8 @@ const path=require('node:path');
                     case 'account_invoices': return ok({items:[{number:'101',amount:'10.20'},{number:'102',amount:'10.10'}],total:'20.30',declared:21});
                     case 'account_preview':
                         previews++;
+                        assert.equal(data.get('draft'),'key');
+                        assert.equal(data.get('revision'),String(version));
                         assert.equal(data.get('boxes[0][weight]'),'11.6');
                         assert.equal(data.get('boxes[1][length]'),'40');
                         assert.equal(data.get('numbers'),'101,102');
@@ -56,10 +77,68 @@ const path=require('node:path');
             const draft={version:1,customer:'22',partner:'TEST',numbers:'101,102',origin,delivery:'address',handover:'doors',
                 payer:'Recipient',city_query:'Town',city:'city1',point_query:'Street',house:'2',flat:'6',
                 packages:'1) 11,6кг, 50*40*18\n2) 8 кг, 40×30×22'};
-            await panel.locator('#pnpm-account-file').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(draft))});
+            // Normal workflow starts on the site with no preparation file.
+            await field('partner').fill(draft.partner);
+            await click('customers');
+            await field('customer').locator('option[value="22"]').waitFor({state:'attached'});
+            await field('origin').selectOption(origin);
+            await field('numbers').fill(draft.numbers);
+            await field('delivery').selectOption('address');
+            await field('city_query').fill(draft.city_query);
+            await click('cities');
+            await field('point_query').fill(draft.point_query);
+            await click('points');
+            await field('house').fill(draft.house);
+            await field('flat').fill(draft.flat);
+            await field('packages').fill(draft.packages);
             await field('point').locator('option[value="street1"]').waitFor({state:'attached'});
             assert.equal(await field('point').inputValue(),'street1');
             assert.match(await panel.locator('#pnpm-account-count').textContent(),/19.6/);
+            const list=panel.locator('#pnpm-drafts');
+            await click('draft-save');
+            await list.locator('option[value="key"]').waitFor({state:'attached'});
+            assert.equal(stored.packages,draft.packages);
+            assert.equal(await list.inputValue(),'key');
+            const firstVersion=version;
+            await field('packages').fill(draft.packages+'\n3) 2 кг, 10×10×10\n4) 1 кг, 5×5×5');
+            await list.locator('option[data-revision="'+(firstVersion+1)+'"]').waitFor({state:'attached'});
+            assert.equal(stored.packages.split('\n').length,4);
+            await page.reload();
+            await panel.locator('summary').first().click();
+            assert.equal(await field('packages').inputValue(),'');
+            await list.selectOption('key');
+            await click('draft-open');
+            await field('point').locator('option[value="street1"]').waitFor({state:'attached'});
+            assert.equal(await field('packages').inputValue(),stored.packages);
+            assert.equal(await field('numbers').inputValue(),'101,102');
+            assert.equal(await field('flat').inputValue(),'6');
+            assert.equal(await field('payer').inputValue(),'Recipient');
+            assert.equal(await field('handover').inputValue(),'doors');
+            assert.equal(await field('customer').isDisabled(),true);
+            assert.equal(await panel.locator('#pnpm-account-review').isVisible(),false);
+            assert.equal(creates+previews,0);
+            fail=true;
+            await field('packages').fill(draft.packages);
+            await click('preview');
+            await panel.locator('#pnpm-draft-status').getByText('Conflict').waitFor();
+            assert.equal(await field('packages').inputValue(),draft.packages);
+            assert.equal(creates+previews,0);
+            fail=false;
+            await click('draft-save');
+            await list.locator('option[data-revision="'+(firstVersion+2)+'"]').waitFor({state:'attached'});
+            await click('draft-new');
+            assert.equal(await field('packages').inputValue(),'');
+            assert.equal(await field('customer').isDisabled(),false);
+            await list.selectOption('key');
+            await click('draft-open');
+            await field('point').locator('option[value="street1"]').waitFor({state:'attached'});
+            page.once('dialog',d=>d.accept());
+            await click('draft-remove');
+            await list.locator('option[value="key"]').waitFor({state:'detached'});
+            assert.equal(await field('packages').inputValue(),'');
+            assert.equal(stored,null);
+            await panel.locator('#pnpm-account-file').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(draft))});
+            await field('point').locator('option[value="street1"]').waitFor({state:'attached'});
             await click('invoices');
             await panel.locator('#pnpm-account-invoices').getByText(/20\.30/).waitFor();
             await click('save');

@@ -1,6 +1,6 @@
 # Paint Nova Poshta Multishipping
 
-## Customer shipments by Folio account (0.13.0)
+## Customer shipments by Folio account (0.14.0)
 
 The manager can start from a mapped customer or the courier queue. See the
 [operator guide](../../../docs/MANAGER_CUSTOMER_GUIDE_UK.md#np-courier).
@@ -10,6 +10,19 @@ shipment and customer IDs. This reservation is independent of EXPENSE IDs.
 Customer shipments use source folio_account and order_id 0. Only complete
 invoices for one physical location and one linked partner are supported.
 Registry and courier write controls still apply. No COD or automatic pickup.
+
+AccountDrafts stores up to 100 shared, unfinished preparations in the site option
+`pnpm_folio_dispatch_drafts` with autoload disabled. No schema upgrade from v3 is
+needed. Treat this option and backups as private customer data. A manager with both
+WooCommerce and shipment capabilities can save a draft, reopen it on another
+computer or delete it for all managers. Customer shortcuts filter the list.
+Changing a customer's Folio mapping hides the old drafts. The form autosaves once
+a mapped customer and invoices or boxes are present. It also offers manual save.
+Each draft has its own ID and revision. Saving does not reserve invoices, change
+the address book or contact the carrier. Reopen checks current address choices.
+Preview and confirmation are required again. Creation checks the revision under
+the courier lock before reserving invoices. Only a durable created TTN retires its
+draft. Verify shipment history on ambiguous results even when a draft remains.
 
 Preferred destinations are opt-in private user meta under
 _pnpm_folio_destinations_ followed by the SHA-256 of the current partner code.

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.13.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.14.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "POT-Creation-Date: 2026-08-24T18:51:18+00:00\n"
 "PO-Revision-Date: 2026-12-12 18:30+0000\n"
@@ -3469,7 +3469,7 @@ msgid "Customer shipments, store transfers and labels (latest 30)"
 msgstr "Відправлення клієнтам, переміщення й етикетки (останні 30)"
 
 msgid "Download preparation"
-msgstr "Завантажити файл підготовки"
+msgstr "Зберегти копію на комп’ютер"
 
 msgid "Find branch or street"
 msgstr "Знайти відділення або вулицю"
@@ -3499,7 +3499,7 @@ msgid "One line per box. Weight in kg, length × width × height in cm."
 msgstr "Один рядок на коробку. Вага в кг, довжина × ширина × висота в см."
 
 msgid "Open a local preparation file"
-msgstr "Відкрити файл підготовки з комп’ютера"
+msgstr "Файл підготовки (необов’язково)"
 
 msgid "Packed boxes"
 msgstr "Запаковані коробки"
@@ -3539,3 +3539,63 @@ msgstr "Клієнт"
 
 msgid "Recipient or address verification failed before TTN creation. Check Nova Poshta and shipment history."
 msgstr "Не вдалося перевірити одержувача або адресу. Запит на створення ТТН не надіслано. Перевірте кабінет НП й історію відправлень."
+
+msgid "Saved shipment drafts"
+msgstr "Збережені чернетки"
+
+msgid "Choose a draft"
+msgstr "Виберіть чернетку"
+
+msgid "Open draft"
+msgstr "Відкрити чернетку"
+
+msgid "New shipment"
+msgstr "Нове відправлення"
+
+msgid "Delete draft"
+msgstr "Видалити чернетку"
+
+msgid "After selecting a customer, enter invoices or boxes to start autosaving. Shipment managers can reopen drafts on this site."
+msgstr "Виберіть клієнта та введіть номери рахунків або дані коробок. Чернетка збережеться автоматично. Її зможуть відкрити менеджери з доступом до відправлень."
+
+msgid "Example: 8 kg, 40 × 30 × 22 cm"
+msgstr "Наприклад, 8 кг, 40 × 30 × 22 см"
+
+msgid "Saving preparation…"
+msgstr "Зберігаємо підготовку…"
+
+msgid "Preparation saved on the site."
+msgstr "Підготовку збережено на сайті."
+
+msgid "Unsaved changes."
+msgstr "Є незбережені зміни."
+
+msgid "Preparation was not saved. Keep this page open and try again."
+msgstr "Не вдалося зберегти підготовку. Залиште сторінку відкритою й повторіть спробу."
+
+msgid "Draft opened. Check the recipient, invoices and boxes before creating the TTN."
+msgstr "Чернетку відкрито. Перед створенням ТТН перевірте одержувача, рахунки та коробки."
+
+msgid "Discard unsaved changes and replace the form?"
+msgstr "Відкинути незбережені зміни й замінити дані у формі?"
+
+msgid "Delete this draft from the site for all shipment managers?"
+msgstr "Видалити цю чернетку із сайту для всіх менеджерів?"
+
+msgid "Draft deleted."
+msgstr "Чернетку видалено."
+
+msgid "Select a customer before saving."
+msgstr "Перед збереженням виберіть клієнта."
+
+msgid "Check the city and branch or street again. Your draft is still saved."
+msgstr "Перевірте місто й відділення або вулицю ще раз. Чернетка залишається на сайті."
+
+msgid "Could not save the shipment drafts. Keep this page open and try again."
+msgstr "Не вдалося зберегти чернетки. Залиште сторінку відкритою й повторіть спробу."
+
+msgid "This draft changed or was removed. Reopen it before continuing."
+msgstr "Чернетку змінено або видалено. Перед продовженням перевірте список і відкрийте актуальну версію."
+
+msgid "There are 100 drafts. Delete an unused draft first."
+msgstr "Уже є 100 чернеток. Спочатку видаліть непотрібну чернетку."
