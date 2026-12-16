@@ -1477,3 +1477,12 @@ msgstr "Якщо сторінки зі старим номером більше 
 
 msgid "If a product is hidden, its saved link opens a page saying that the product cannot be found. Send the SKU to your manager to ask about availability or a replacement."
 msgstr "Якщо товар приховано, за збереженим посиланням відкриється сторінка з повідомленням «Сторінку не знайдено». Надішліть артикул менеджеру, щоб уточнити наявність або підібрати заміну."
+
+msgid "If you request more than is available, check the quantity shown next to the product. Confirm the adjusted cart by selecting checkout again."
+msgstr "Якщо ви вказали більше, ніж є в наявності, перевірте кількість біля товару. Після коригування ще раз натисніть «Перейти до оформлення»."
+
+msgid "You can select checkout while the cart is updating. If all quantities are confirmed without adjustments, the checkout page opens automatically. You still confirm the order there."
+msgstr "Можете перейти до оформлення під час перерахунку кошика. Якщо всі кількості підтверджено без змін, сторінка оформлення відкриється автоматично. Там ви окремо підтвердите замовлення."
+
+msgid "Example of a quantity adjusted to available stock"
+msgstr "Приклад коригування кількості за залишком"

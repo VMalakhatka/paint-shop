@@ -21,6 +21,60 @@
         return match ? match[1] : '';
     }
     function permitted() { return ['granted', 'granted_v2'].includes(cookie()); }
+    // This optional store-only channel never calls send(), dataLayer or Google.
+    function supportAllowed() {
+        return cookie() === 'granted_v2' && /(?:^|;\s*)lca_support=allow1(?:;|$)/.test(document.cookie);
+    }
+    function clearFlow() {
+        storage.remove('lca_flow');
+        var field = document.querySelector('input[name="lca_flow"]');
+        if (field) field.remove();
+    }
+    function supportFlow(create) {
+        if (!c.journalNonce || !supportAllowed()) return '';
+        var raw = storage.get('lca_flow') || '';
+        var pair = raw.split('.');
+        var elapsed = Date.now() - Number(pair[1]);
+        if (!/^[a-f0-9]{32}$/.test(pair[0]) || !(elapsed >= 0 && elapsed < 1800000)) {
+            clearFlow();
+            if (!create || !window.crypto || !window.crypto.getRandomValues) return '';
+            pair[0] = Array.from(window.crypto.getRandomValues(new Uint8Array(16)),
+                function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+            storage.set('lca_flow', pair[0] + '.' + Date.now());
+        }
+        if (checkoutForm) {
+            var field = checkoutForm.querySelector('input[name="lca_flow"]');
+            if (!field) {
+                field = document.createElement('input');
+                field.type = 'hidden';
+                field.name = 'lca_flow';
+                checkoutForm.appendChild(field);
+            }
+            field.value = pair[0];
+        }
+        return pair[0];
+    }
+    function localIssue(code, cart) {
+        try {
+            var flow = supportFlow(true);
+            if (!flow) return;
+            var body = new URLSearchParams({action:'lca_issue', nonce:c.journalNonce, lca_flow:flow,
+                lca_device:/Mobi/i.test(navigator.userAgent) ? 'mobile' : (/iPad|Tablet/i.test(navigator.userAgent) ? 'tablet' : 'desktop'),
+                code:code});
+            if (cart) {
+                body.set('product_id', cart.product);
+                body.set('requested', cart.requested);
+                if (cart.accepted != null) body.set('accepted', cart.accepted);
+            }
+            fetch(c.url, {method:'POST', credentials:'same-origin', mode:'same-origin', keepalive:true,
+                referrerPolicy:'no-referrer', body:body}).catch(function () {});
+        } catch (_) { /* A missing diagnostic cannot interrupt shopping. */ }
+    }
+    function supportChoice(allowed) {
+        document.cookie = 'lca_support=' + (allowed ? 'allow1;Max-Age=15552000' : ';Max-Age=0') +
+            ';Path=/;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
+        if (!allowed) clearFlow();
+    }
     function referrer() {
         try { var url = new URL(document.referrer); return url.origin + '/'; } catch (_) { return ''; }
     }
@@ -263,9 +317,10 @@
         }
         flush();
     }
-    function choose(state) {
+    function choose(state, support) {
         granted = state === 'granted';
         document.cookie = 'lca_consent=' + (granted ? 'granted_v2' : 'denied') + ';Path=/;Max-Age=15552000;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
+        supportChoice(granted && support === true);
         var banner = document.querySelector('.lca-consent'); if (banner) banner.remove();
         if (granted) start();
         else {
@@ -294,9 +349,19 @@
         if (document.querySelector('.lca-consent')) return;
         var box = document.createElement('section'); box.className = 'lca-consent'; box.setAttribute('aria-label', c.labels.settings);
         var text = document.createElement('p'); text.textContent = c.labels.message; box.appendChild(text);
+        var option;
+        if (c.labels.support) {
+            var label = document.createElement('label');
+            label.className = 'lca-support';
+            option = document.createElement('input');
+            option.type = 'checkbox';
+            option.checked = supportAllowed();
+            label.append(option, document.createTextNode(c.labels.support));
+            box.appendChild(label);
+        }
         ['allow', 'deny'].forEach(function (label) {
             var button = document.createElement('button'); button.type = 'button'; button.textContent = c.labels[label];
-            button.addEventListener('click', function () { window['ga-disable-' + c.id] = label !== 'allow'; choose(label === 'allow' ? 'granted' : 'denied'); });
+            button.addEventListener('click', function () { window['ga-disable-' + c.id] = label !== 'allow'; choose(label === 'allow' ? 'granted' : 'denied', option && option.checked); });
             box.appendChild(button);
         });
         if (c.privacy) { var link = document.createElement('a'); link.href = c.privacy; link.textContent = c.labels.privacy; box.appendChild(link); }
@@ -305,6 +370,13 @@
     }
     window.lavkaAnalyticsConsent = choose;
     var checkoutForm = document.querySelector('form.checkout');
+    if (c.journalNonce) {
+        if (checkoutForm) supportFlow(false);
+        if (c.surface === 'cart') document.addEventListener('pc_cart_diagnostic', function (e) {
+            var d = e.detail;
+            if (d && Number.isSafeInteger(d.product) && d.product > 0) localIssue(d.code, d);
+        });
+    }
     var preferences = document.createElement('button'); preferences.type = 'button'; preferences.className = 'lca-preferences';
     preferences.textContent = c.labels.settings; preferences.addEventListener('click', function () {
         banner();
@@ -341,10 +413,13 @@
             function problem(code) {
                 if (!collecting() || !categories.includes(code) || problems.has(code)) return;
                 problems.add(code);
+                localIssue(code);
                 send('checkout_issue_' + code, {});
             }
             function attempt() {
                 if (!collecting() || attemptInTurn) return;
+                if (supportAllowed()) supportFlow(false);
+                else clearFlow();
                 attemptInTurn = true;
                 Promise.resolve().then(function () { attemptInTurn = false; });
                 send('checkout_submit', {});
@@ -385,6 +460,7 @@
                 if (!collecting() || !result || result.result !== 'success') return;
                 problems.forEach(function (code) { send('checkout_resumed_' + code, {}); });
                 problems.clear();
+                clearFlow();
                 send('checkout_accepted', {});
                 if (result.redirect && checkoutForm.querySelector('input[name="payment_method"]:checked')?.value === 'wayforpay')
                     send('checkout_card_continue', {});

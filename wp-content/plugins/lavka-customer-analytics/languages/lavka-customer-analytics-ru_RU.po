@@ -377,3 +377,84 @@ msgstr "Неудачные"
 
 msgid "Cancelled"
 msgstr "Отменённые"
+
+msgid "Optional: let the store link issues, SKUs and requested and accepted quantities to my account and order for 14 days. Only store administrators can see this log."
+msgstr "По желанию разрешаю магазину на 14 дней связать ошибки, артикулы, запрошенные и подтверждённые количества с моим аккаунтом и заказом. Журнал видят только администраторы магазина."
+
+msgid "The optional support log links cart adjustments and checkout problems to the product, quantities, device type, customer category, account if signed in and resulting order. Entries are visible to administrators for 14 days. This log stays in the store. A random reference in this tab links events for up to 30 minutes. Turn it off in Analytics preferences."
+msgstr "С отдельного разрешения журнал поддержки связывает изменения корзины и трудности при оформлении с товаром, количеством, типом устройства, категорией покупателя, аккаунтом после входа и заказом. Записи доступны администраторам 14 дней и хранятся только в магазине. Случайный код в этой вкладке связывает события в течение 30 минут. Разрешение можно отозвать в настройках аналитики."
+
+msgid "Customer issues"
+msgstr "Проблемы покупателей"
+
+msgid "The support journal is unavailable. Check analytics settings and the database upgrade."
+msgstr "Журнал поддержки недоступен. Проверьте настройки аналитики и обновление базы данных."
+
+msgid "Quantity adjusted"
+msgstr "Количество скорректировано"
+
+msgid "Cart change not confirmed"
+msgstr "Изменение корзины не подтверждено"
+
+msgid "Cart changed elsewhere or item missing"
+msgstr "Корзина изменилась или товар отсутствует"
+
+msgid "Cart recovered automatically"
+msgstr "Корзина восстановлена автоматически"
+
+msgid "Cart updated after manual retry"
+msgstr "Корзина обновлена после повторной попытки покупателя"
+
+msgid "Check fields"
+msgstr "Проверка полей"
+
+msgid "Technical issue"
+msgstr "Техническая ошибка"
+
+msgid "Quantity or availability"
+msgstr "Количество или наличие"
+
+msgid "Recovery"
+msgstr "Восстановление"
+
+msgid "Needs review"
+msgstr "Требует проверки"
+
+msgid "Last 14 days with separate permission. Each row is an event. An order means it was created, regardless of payment. An unconfirmed result does not mean the shopper left."
+msgstr "События за последние 14 дней с отдельного согласия. Каждая строка соответствует одному событию. Номер заказа подтверждает его создание. Оплату проверяйте отдельно. Отсутствие подтверждения не означает, что покупатель ушёл."
+
+msgid "Filter"
+msgstr "Применить фильтр"
+
+msgid "Date and time"
+msgstr "Дата и время"
+
+msgid "Shopper"
+msgstr "Покупатель"
+
+msgid "Event"
+msgstr "Событие"
+
+msgid "SKU"
+msgstr "Артикул"
+
+msgid "Requested → accepted"
+msgstr "Запрошено → подтверждено"
+
+msgid "Order outcome"
+msgstr "Результат оформления"
+
+msgid "No matching events recorded."
+msgstr "По этим условиям событий нет."
+
+msgid "Order created"
+msgstr "Заказ создан"
+
+msgid "No order confirmed"
+msgstr "Нет подтверждения заказа"
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Next"
+msgstr "Далее"

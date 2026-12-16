@@ -2,6 +2,26 @@
 
 Checked locally: 2026-10-07. Production not deployed by this task.
 
+## Quantity adjustments and checkout handoff
+
+Checked offline on 2026-12-16. Run `node scripts/test-cart-recovery.cjs` and
+`node scripts/test-cart-allocation-update.cjs` with Playwright, Chrome, WP_JQUERY
+and WP_WOO_CART pointing to the project Woo cart.js. Both cover 390 and 1280 px.
+
+- Enter 25 with 20 available. Confirm that the line explains both quantities,
+  the input and subtotal reflect the accepted amount and a second capped edit
+  does not send an unnecessary cart update.
+- Select checkout while one or more updates are pending. The cart opens the same
+  checkout link once after the queue drains with confirmed quantities. This
+  navigation never submits checkout. Verify with a delayed reply and a replaced
+  totals fragment.
+- A stock adjustment, notice, error, another edit or leaving the page cancels
+  the pending navigation. Confirm the manual retry preserves edits without
+  unexpectedly opening checkout. A renewed token can resume the original intent.
+- Check the optional [support log](CUSTOMER_ANALYTICS.md) independently. Cart
+  behavior must be identical without analytics. The help image is an offline
+  example. Verify real allocation and translations after deployment.
+
 ## Evidence And Scope
 
 The customer video shows a desktop browser: narrow price columns initially,

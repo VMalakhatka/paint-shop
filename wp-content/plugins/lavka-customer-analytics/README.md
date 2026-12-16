@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.4.1. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.5.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -14,13 +14,37 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
 
+## Store-only support journal
+
+Version 0.5.0 adds WooCommerce → Customer issues for administrators. First non-AJAX
+admin access with enabled analytics provisions the per-site lca_issues table.
+The optional checkbox requires both granted_v2 and lca_support=allow1. The usual
+analytics permission alone never starts the journal. Withdrawal stops collection.
+Client reports are hints. Only Woo's checkout_order_created hook can add an order
+marker. The order must belong to the current shopper and be an original checkout
+order. Confirmation here does not measure payment.
+
+The local issue action uses a nonce, a Woo session and bounded numeric fields.
+Up to 40 rows per account or guest session per 30 minutes are allowed for incident
+requests. The UI can send a separate nonblocking request on an exception or recovery.
+No support request is needed for routine successful changes. A random same-tab
+reference is combined with the server-side actor using an HMAC. The browser does
+not supply customer or order IDs. The admin view associates events with orders
+within the same flow, with a 15-second delivery allowance. Display expires at 14 days.
+The existing daily wp_scheduled_delete hook removes expired rows. Keep cleanup in
+mind on rollback. See the [runbook](../../../docs/CUSTOMER_ANALYTICS.md).
+
+Offline tests use `php wp-content/plugins/lavka-customer-analytics/tests/issues.php`
+with PDO SQLite and `node wp-content/plugins/lavka-customer-analytics/tests/issues.cjs`
+with Playwright and WP_JQUERY. No production data is used.
+
 ## Configuration and lifecycle
 
 `lca_settings` option: `enabled` (strict true/1, default false), `measurement_id`
 (valid GA4 stream ID, default empty), `debug` (default false), `notice_page_id`
 (environment-specific published analytics notice; otherwise existing privacy URL).
 No API secret needed
-for browser events. No database migration or scheduled job. Activation alone is inert.
+for browser events. The optional local journal has a versioned admin migration and uses the existing WordPress daily cleanup hook. Activation with analytics disabled remains inert.
 Deploy manifest policy `manual`: uploading files does not activate or enable collection.
 
 With explicit enablement, a runtime option filter disables **only Rank Math's GA

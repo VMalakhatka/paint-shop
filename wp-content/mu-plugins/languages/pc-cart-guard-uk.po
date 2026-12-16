@@ -73,3 +73,13 @@ msgstr "Кошик змінився. Занотуйте введені змін�
 
 msgid "Check the highlighted item before checking out."
 msgstr "Перед оформленням перевірте товар із повідомленням про помилку."
+
+#, php-format
+msgid "You entered %1$d. Available quantity for this item: %2$d. Please check the new quantity."
+msgstr "Ви вказали %1$d шт. Доступно %2$d шт. Перевірте нову кількість."
+
+msgid "The quantity changed. Check the highlighted items and the total, then proceed to checkout."
+msgstr "Кількість змінилася. Перевірте виділені товари й суму та перейдіть до оформлення."
+
+msgid "Updating the cart… Checkout will open automatically."
+msgstr "Оновлюємо кошик… Сторінка оформлення відкриється автоматично."

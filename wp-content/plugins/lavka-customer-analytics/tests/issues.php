@@ -1,0 +1,118 @@
+<?php
+/** No installed site. Exercise the real support handlers, SQL and table renderer in memory. */
+define('ABSPATH', __DIR__);
+define('DAY_IN_SECONDS', 86400);
+define('ARRAY_A', 'ARRAY_A');
+require dirname(__DIR__).'/checkout-report.php';
+require dirname(__DIR__).'/issues.php';
+class Lavka_Customer_Analytics {
+    static bool $staff=false;
+    static function enabled(){return true;}
+    static function staff(){return self::$staff;}
+    static function segment(){return 'retail';}
+}
+class WC_Order {
+    function get_created_via(){return 'checkout';}
+    function get_id(){return 123;}
+    function get_customer_id(){return 27;}
+    function get_meta($k){return $GLOBALS['child'] ?? '';}
+    function get_order_number(){return 123;}
+    function get_status(){return 'processing';}
+    function get_edit_order_url(){return '/test-order';}
+}
+class DB {
+    public $prefix='test_', $last_error='', $db;
+    function __construct() {
+        $this->db=new PDO('sqlite::memory:');
+        $this->db->exec("CREATE TABLE test_lca_issues (id INTEGER PRIMARY KEY,occurred INTEGER,flow_key TEXT,user_id INTEGER,
+            segment TEXT,device TEXT,code TEXT,product_id INTEGER DEFAULT 0,requested INTEGER DEFAULT -1,
+            accepted INTEGER DEFAULT -1,order_id INTEGER DEFAULT 0)");
+    }
+    function prepare($sql,...$params) {
+        return preg_replace_callback('/%[ds]/',function($m)use(&$params){
+            $p=array_shift($params);return $m[0]==='%d'?(int)$p:$this->db->quote($p);
+        },$sql);
+    }
+    function get_var($sql){return $this->db->query($sql)->fetchColumn();}
+    function get_results($sql,$mode){return $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);}
+    function query($sql){return $this->db->exec($sql);}
+    function insert($table,$row){
+        $q=$this->db->prepare("INSERT INTO $table (".implode(',',array_keys($row)).') VALUES ('.implode(',',array_fill(0,count($row),'?')).')');
+        $q->execute(array_values($row));
+    }
+}
+$wpdb=new DB();
+$account=27;
+$admin=true;
+function WC(){return (object)['session'=>new class {
+    function has_session(){return true;}
+    function get_customer_id(){return 'fixture';}
+}];}
+function get_current_user_id(){return $GLOBALS['account'];}
+function current_user_can($cap){return $GLOBALS['admin'];}
+function get_option($k){return '1';}
+function get_post_type($id){return 'product';}
+function wp_salt($k){return 'test';}
+function check_ajax_referer($action,$key){if ($action!=='lca_issue'||$key!=='nonce') throw new Exception('nonce');}
+function wp_send_json_success(){throw new RuntimeException('200');}
+function wp_send_json_error($data,$status){throw new RuntimeException((string)$status);}
+function wp_die($message){throw new RuntimeException('blocked');}
+function wp_date($fmt,$time){return gmdate($fmt,$time);}
+function get_userdata($id){return (object)['display_name'=>'<tester>'];}
+function get_post_meta(...$args){return '<test-sku>';}
+function wc_get_order($id){return new WC_Order();}
+function wc_get_order_status_name($s){return $s;}
+function admin_url($s){return $s;}
+function esc_url($s){return $s;}
+function esc_attr($s){return esc_html($s);}
+function esc_html($s){return htmlspecialchars($s);}
+function __($s,$d){return $s;}
+function esc_html__($s,$d){return esc_html($s);}
+function esc_html_e($s,$d){echo esc_html($s);}
+function selected(...$args){}
+function check($ok,$msg){if (!$ok) throw new Exception($msg);}
+function postIssue($status) {
+    try {Lavka_Shopper_Issues::receive();}catch(RuntimeException $e){check($e->getMessage()==(string)$status,'response '.$status);return;}
+    throw new Exception('No response');
+}
+function report(){
+    ob_start();
+    Lavka_Shopper_Issues::screen();
+    return ob_get_clean();
+}
+$_POST=['lca_flow'=>str_repeat('a',32),'lca_device'=>'desktop','code'=>'adjusted','requested'=>'25','accepted'=>'20',
+    'product_id'=>'42','order_id'=>'987','user_id'=>'999','extra'=>'private'];
+$_COOKIE=['lca_consent'=>'granted_v2'];
+postIssue(400);
+$_COOKIE['lca_support']='allow1';
+Lavka_Customer_Analytics::$staff=true;postIssue(400);Lavka_Customer_Analytics::$staff=false;
+postIssue(200);
+$r=$wpdb->get_results('SELECT * FROM test_lca_issues',ARRAY_A)[0];
+check($r['user_id']===27 && $r['order_id']===0 && !str_contains(json_encode($r),'private'),'untrusted fields');
+check(!Lavka_Shopper_Issues::fields(['code'=>'order']),'no browser orders');
+check(!Lavka_Shopper_Issues::fields(['code'=>'adjusted','requested'=>'abc']+$_POST),'strict numbers');
+check(str_contains(report(),'25 → 20') && str_contains(report(),'No order confirmed'),'adjustment');
+$child=1;Lavka_Shopper_Issues::created(new WC_Order());$child=0;
+$account=0;$_POST['code']='terms';postIssue(200);
+$account=27;
+check(!str_contains(report(),'#123'),'split and guest isolated');
+Lavka_Shopper_Issues::created(new WC_Order());
+$_POST['code']='connection';postIssue(200);
+$html=report();
+check(substr_count($html,'#123')===2 && substr_count($html,'No order confirmed')===1,'correlation or late arrival');
+check(str_contains($html,'&lt;tester&gt;') && str_contains($html,'&lt;test-sku&gt;'),'escaping');
+$_GET['segment']='wholesale';check(str_contains(report(),'No matching events recorded.'),'segment');
+$_GET=[];
+$admin=false;
+try { Lavka_Shopper_Issues::screen();throw new Exception('capability'); }catch(RuntimeException $e){check($e->getMessage()==='blocked','access');}
+$admin=true;
+for ($i=0; $i<37; $i++) {
+    $_POST['lca_flow']=str_pad(dechex($i),32,'0',STR_PAD_LEFT);
+    postIssue(200);
+}
+postIssue(429);
+$wpdb->query('UPDATE test_lca_issues SET occurred=0');
+check(str_contains(report(),'No matching events recorded.'),'age visibility');
+Lavka_Shopper_Issues::prune();
+check(!$wpdb->get_var('SELECT COUNT(*) FROM test_lca_issues'),'purge');
+echo "Support storage, consent, correlation, renderer and retention passed\n";

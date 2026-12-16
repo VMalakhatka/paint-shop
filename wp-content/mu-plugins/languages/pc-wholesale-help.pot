@@ -1448,3 +1448,12 @@ msgstr ""
 
 msgid "If a product is hidden, its saved link opens a page saying that the product cannot be found. Send the SKU to your manager to ask about availability or a replacement."
 msgstr ""
+
+msgid "If you request more than is available, check the quantity shown next to the product. Confirm the adjusted cart by selecting checkout again."
+msgstr ""
+
+msgid "You can select checkout while the cart is updating. If all quantities are confirmed without adjustments, the checkout page opens automatically. You still confirm the order there."
+msgstr ""
+
+msgid "Example of a quantity adjusted to available stock"
+msgstr ""

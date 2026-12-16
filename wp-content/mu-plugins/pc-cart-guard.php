@@ -354,6 +354,8 @@ function pc_cartguard_update_item() {
     $cart->set_session();
 
     $updated_item = $cart->get_cart_item($cart_item_key);
+    // Allocation hooks may have lowered the quantity again during calculate_totals().
+    $target_qty = (int) ($updated_item['quantity'] ?? 0);
     $item_data_html = $updated_item ? pc_cartguard_item_data_html($updated_item) : '';
 
     ob_start();
@@ -467,6 +469,7 @@ add_action('wp_enqueue_scripts', function () {
       .slu-stock-mini .is-preferred{font-weight:600}
       .slu-stock-mini .slu-nb{display:inline-flex;gap:.25em;white-space:nowrap}
       .cart_item.pc-cart-item-updating .product-subtotal{opacity:.6}
+      .pc-cart-adjustment{display:block;color:#743410;background:#fff3dc;border-left:3px solid #bc650f;padding:6px 9px;margin:.45rem 0 0;font-size:14px;line-height:1.45;max-width:23em;overflow-wrap:anywhere;text-align:left}
       .pc-cart-problem,.pc-cart-wait{display:block;margin:.5rem 0;color:#83321d;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
       .pc-cart-problem button{display:block;margin-top:.4rem;padding:8px 12px;min-height:44px;max-width:100%;white-space:normal}
       .pc-cart-unsaved .wc-proceed-to-checkout .checkout-button{opacity:.65;cursor:wait}
@@ -484,6 +487,9 @@ add_action('wp_enqueue_scripts', function () {
         'window.pcCartGuardUpdate = ' . wp_json_encode([
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce'   => wp_create_nonce('pc_cart_update_item'),
+            'adjusted' => __('You entered %1$d. Available quantity for this item: %2$d. Please check the new quantity.', 'pc-cart-guard'),
+            'review' => __('The quantity changed. Check the highlighted items and the total, then proceed to checkout.', 'pc-cart-guard'),
+            'continuing' => __('Updating the cart… Checkout will open automatically.', 'pc-cart-guard'),
             'updating' => __('Updating cart…', 'pc-cart-guard'),
             'failed' => __('We could not confirm the change. Check the quantity and try again. The total may be out of date.', 'pc-cart-guard'),
             'retry' => __('Recalculate cart', 'pc-cart-guard'),
@@ -503,6 +509,52 @@ jQuery(function($){
   var running = null;
   var timers = Object.create(null);
   var failed = null;
+  var proceed = null, review = false;
+  function diagnose(code, $input, requested, accepted){
+    document.dispatchEvent(new CustomEvent('pc_cart_diagnostic', {detail:{
+      code:code, product:Number($input.attr('data-product-id')), requested:requested, accepted:accepted
+    }}));
+  }
+
+  function adjust($input, requested, accepted){
+    var $row = $input.closest('.cart_item');
+    var $note = $row.find('.pc-cart-adjustment');
+    if (!$note.length) {
+      var $name = $row.find('.product-name').first();
+      $note = $('<span class="pc-cart-adjustment" role="status"></span>')
+        .appendTo($name.length ? $name : $input.parent());
+    }
+    $note.text((config.adjusted || '').replace('%1$d', requested).replace('%2$d', accepted));
+    $input.data('pcWanted',requested);
+    proceed = null;
+    review = true;
+  }
+
+  function reportAdjustment($input, accepted){
+    var wanted = $input.data('pcWanted');
+    if (wanted != null && wanted !== accepted) {
+      diagnose('adjusted', $input, wanted, accepted);
+      $input.removeData('pcWanted');
+    }
+  }
+
+  // Only resume a standard link to the current checkout after every write settled.
+  function resume(){
+    if (!proceed || review || unsettled()) return;
+    var target = proceed;
+    proceed = null;
+    var link = document.querySelector('.wc-proceed-to-checkout a.checkout-button');
+    if (!link || link.href !== target || link.origin !== location.origin ||
+        link.matches('.disabled,[aria-disabled="true"]') || document.hidden ||
+        document.querySelector('.woocommerce-error,.pc-cart-problem') ||
+        !document.querySelector('.woocommerce-cart-form .cart_item')) return;
+    if ($('.woocommerce-cart-form').find(QTY_SEL).filter(function(){
+      return this.value === '' || Number(this.value) !== confirmedQty($(this));
+    }).length) return;
+    location.assign(target);
+  }
+  window.addEventListener('pagehide', function(){ proceed = null; });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) proceed = null; });
 
   function unsettled(){
     return !!(running || failed || Object.keys(timers).length || Object.keys(pending).length);
@@ -513,12 +565,12 @@ jQuery(function($){
     $('body').toggleClass('pc-cart-unsaved', busy);
     var $checkout = $('.wc-proceed-to-checkout');
     var $wait = $checkout.find('.pc-cart-wait');
-    if (!busy) {
+    if (!busy && !review) {
       $wait.remove();
-      $checkout.removeData('pcWaiting');
-    } else if (failed || $checkout.data('pcWaiting')) {
+      resume();
+    } else if (failed || proceed || review) {
       if (!$wait.length) $wait = $('<span class="pc-cart-wait" role="status"></span>').prependTo($checkout);
-      var text = failed ? config.unsaved : config.updating;
+      var text = failed ? config.unsaved : review ? config.review : config.continuing;
       if ($wait.text() !== text) $wait.text(text);
     }
   }
@@ -542,8 +594,12 @@ jQuery(function($){
     if (!isFinite(step) || step <= 0) step = 1;
     var n = parseFloat(String($inp.val() || '').trim().replace(',', '.'));
     if (!isFinite(n)) n = min;
+    var requested = n;
     n = Math.max(min, Math.min(max, n));
     n = Math.floor(n / step) * step;
+    // A positive edit must never turn into a delete because of a pack size.
+    if (requested > 0 && n === 0) n = max >= step ? step : confirmedQty($inp);
+    if (n !== requested && requested > 0) adjust($inp, requested, n);
     $inp.val(n);
     return n;
   }
@@ -587,6 +643,8 @@ jQuery(function($){
   // Stop the queue on an unknown result. A full Woo form POST could otherwise
   // replay every edit, including later quantities from other rows.
   function pause(job, changed, notices){
+    proceed = null;
+    diagnose(changed ? 'changed' : 'cart_failed', job.input, job.input.data('pcWanted') ?? job.quantity, null);
     var $row = job.input.closest('.cart_item');
     if ($row.length && job.input[0].isConnected) {
       failed = job;
@@ -603,6 +661,7 @@ jQuery(function($){
             cancelQueued(job.key);
             $box.remove();
             failed = null;
+            job.manual = true;
             job.quantity = clamp($input);
             startUpdate(job);
           }).appendTo($box);
@@ -660,6 +719,7 @@ jQuery(function($){
       var $input = job.input;
       cancelQueued(job.key);
       if (!$input[0].isConnected || $input.val() === '' || clamp($input) === confirmedQty($input)) {
+        if ($input[0].isConnected && $input.val() !== '') reportAdjustment($input, confirmedQty($input));
         finishNext();
         return;
       }
@@ -693,7 +753,19 @@ jQuery(function($){
       }
       if (!$input[0].isConnected) { finishNext(); return; }
       showNotices(data.notices_html);
+      // A warehouse rule may have changed another row. Keep the buyer on this page.
+      if (typeof data.notices_html === 'string' && data.notices_html.trim()) proceed = null;
+      if (retried || job.manual) diagnose(job.manual ? 'manual' : 'recovered', $input, job.quantity, data.quantity);
+      var latest = !pending[key] && !timers[key] && $input.val() !== '';
+      if (data.quantity !== job.quantity) {
+        proceed = null;
+        review = true;
+        if (latest || !data.quantity) adjust($input, $input.data('pcWanted') ?? job.quantity, data.quantity);
+        else diagnose('adjusted', $input, job.quantity, data.quantity);
+      }
+      if (latest || !data.quantity) reportAdjustment($input, data.quantity);
       if (data.cart_empty){
+        proceed = null;
         window.location.reload();
         return;
       }
@@ -738,6 +810,7 @@ jQuery(function($){
     cancelQueued(key);
     var sameRow = running && running.key === key;
     if (quantity === (sameRow ? running.quantity : confirmedQty($input)) || !key || (failed && failed.key === key)) {
+      if (!sameRow && !failed && quantity === confirmedQty($input)) reportAdjustment($input, quantity);
       checkoutState();
       return;
     }
@@ -751,8 +824,13 @@ jQuery(function($){
     checkoutState();
   }
 
-  $(document).on('input change', QTY_SEL, function(){
+  $(document).on('input change', QTY_SEL, function(e){
     var $input = $(this);
+    if (e.type === 'input' || (Number($input.val()) !== confirmedQty($input) && !$input.data('pcWanted'))) {
+      proceed = null;
+      $input.removeData('pcWanted').closest('.cart_item').find('.pc-cart-adjustment').remove();
+      review = !!document.querySelector('.pc-cart-adjustment');
+    }
     if ($input.val() === '') {
       cancelQueued(itemKey($input));
       checkoutState();
@@ -783,10 +861,16 @@ jQuery(function($){
 
   document.addEventListener('click', function(event){
     if (!event.target.closest) return;
+    if (!unsettled() && event.target.closest('.wc-proceed-to-checkout .checkout-button')) proceed = null;
     if (unsettled() && event.target.closest('.wc-proceed-to-checkout .checkout-button, .woocommerce-cart-form [type="submit"]')) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      $('.wc-proceed-to-checkout').data('pcWaiting', true);
+      var linkToCheckout = event.target.closest('.wc-proceed-to-checkout a.checkout-button');
+      if (linkToCheckout && !review && !failed && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+          !event.altKey && (!linkToCheckout.target || linkToCheckout.target === '_self') &&
+          linkToCheckout.origin === location.origin && !linkToCheckout.matches('.disabled,[aria-disabled="true"]')) {
+        proceed = linkToCheckout.href;
+      }
       checkoutState();
       if (failed) failed.input.trigger('focus');
       return;
@@ -799,6 +883,7 @@ jQuery(function($){
     event.preventDefault();
     event.stopImmediatePropagation();
     if ($input.prop('readOnly')) return;
+    proceed = null;
     $input.val(0);
     queueUpdate($input, 0, 0);
   }, true);
@@ -828,6 +913,7 @@ jQuery(function($){
   var triggerUpdate = pcDebounce(requestClassicUpdate, 120);
 
   $(document).on('change click', LOC_SEL, function(){
+    proceed = null;
     // чуть подождём, чтобы плагин успел записать куку/сессию локации
     console.log('location/mode change -> update');
     triggerUpdate();
@@ -909,6 +995,7 @@ add_filter('woocommerce_cart_item_quantity', function ($product_quantity, $cart_
          . '<input type="number" class="input-text qty text pc-cart-qty" '
          . 'name="'.esc_attr($name).'" value="'.esc_attr($current).'" '
          . 'min="0" max="'.esc_attr($max).'" step="'.esc_attr($step).'" '
+         . 'data-product-id="'.esc_attr($product->get_id()).'" '
          . 'data-allowed="'.esc_attr($max).'" data-current-qty="'.esc_attr($current).'" '
          . 'data-cart-item-key="'.esc_attr($cart_item_key).'" />'
          . '</div>';

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.5
+ * Version: 1.2.6
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -387,6 +387,9 @@ function pc_wholesale_help_render_endpoint(): void {
             <div class="pc-help-section__heading"><span>04</span><div><h2><?php esc_html_e('Check the cart', 'pc-wholesale-help'); ?></h2><p><?php esc_html_e('For every item, check the product, SKU, price, quantity, subtotal and the “Allocation” line.', 'pc-wholesale-help'); ?></p></div></div>
             <p><?php esc_html_e('The cart uses the full page width. On a phone, each item shows its photo and full name, with price, quantity and subtotal underneath. Change the quantity in its field or use the cross to remove an item.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('Changing a quantity or removing an item updates only that row and the cart totals. While the request is running, the cart shows “Updating cart…”; wait for it to finish instead of repeating the action.', 'pc-wholesale-help'); ?></p>
+            <p><?php esc_html_e('You can select checkout while the cart is updating. If all quantities are confirmed without adjustments, the checkout page opens automatically. You still confirm the order there.', 'pc-wholesale-help'); ?></p>
+            <p><?php esc_html_e('If you request more than is available, check the quantity shown next to the product. Confirm the adjusted cart by selecting checkout again.', 'pc-wholesale-help'); ?></p>
+            <?php pc_wholesale_help_image('cart-adjustment.png', __('Example of a quantity adjusted to available stock', 'pc-wholesale-help'), __('Example of a quantity adjusted to available stock', 'pc-wholesale-help')); ?>
             <p><?php esc_html_e('If the cart cannot confirm a change, your entry stays in the field. Check the quantity and select “Recalculate cart”. If asked to reload, note your changes first. Check the updated total before proceeding to checkout.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('Leaving the quantity field blank restores the previous quantity. Enter zero or use the cross to remove a product.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('The allocation row also updates for the confirmed quantity, including products split between Kyiv and Odesa.', 'pc-wholesale-help'); ?></p>

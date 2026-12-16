@@ -1,0 +1,104 @@
+<?php
+/** Restricted support view, no customer data is embedded on the storefront. */
+defined('ABSPATH') || exit;
+$segments = [
+    'all'=>__('All shoppers', 'lavka-customer-analytics'),
+    'retail'=>__('Retail and guests', 'lavka-customer-analytics'),
+    'wholesale'=>__('Wholesale, partners and schools', 'lavka-customer-analytics'),
+];
+$devices = [
+    'desktop'=>__('Computer', 'lavka-customer-analytics'),
+    'mobile'=>__('Phone', 'lavka-customer-analytics'),
+    'tablet'=>__('Tablet', 'lavka-customer-analytics'),
+];
+$issues = [
+    'terms'=>__('Store terms', 'lavka-customer-analytics'),
+    'contact'=>__('Contact details', 'lavka-customer-analytics'),
+    'address'=>__('Address fields', 'lavka-customer-analytics'),
+    'city'=>__('Nova Poshta city', 'lavka-customer-analytics'),
+    'point'=>__('Nova Poshta branch or locker', 'lavka-customer-analytics'),
+    'directory'=>__('Nova Poshta directory failed to load', 'lavka-customer-analytics'),
+    'shipping'=>__('Shipping method or quote', 'lavka-customer-analytics'),
+    'payment'=>__('Payment method unavailable', 'lavka-customer-analytics'),
+    'connection'=>__('Checkout request failed', 'lavka-customer-analytics'),
+    'other'=>__('Unclassified checkout error', 'lavka-customer-analytics'),
+];
+$issues += [
+    'adjusted'=>__('Quantity adjusted', 'lavka-customer-analytics'),
+    'cart_failed'=>__('Cart change not confirmed', 'lavka-customer-analytics'),
+    'changed'=>__('Cart changed elsewhere or item missing', 'lavka-customer-analytics'),
+    'recovered'=>__('Cart recovered automatically', 'lavka-customer-analytics'),
+    'manual'=>__('Cart updated after manual retry', 'lavka-customer-analytics'),
+];
+$groups = [
+    'input'=>__('Check fields', 'lavka-customer-analytics'),
+    'technical'=>__('Technical issue', 'lavka-customer-analytics'),
+    'stock'=>__('Quantity or availability', 'lavka-customer-analytics'),
+    'repair'=>__('Recovery', 'lavka-customer-analytics'),
+    'check'=>__('Needs review', 'lavka-customer-analytics'),
+];
+$url = admin_url('admin.php?page=lca-issues');
+?>
+<div class="wrap">
+<h1><?php esc_html_e('Customer issues', 'lavka-customer-analytics'); ?></h1>
+<p><?php esc_html_e('Last 14 days with separate permission. Each row is an event. An order means it was created, regardless of payment. An unconfirmed result does not mean the shopper left.', 'lavka-customer-analytics'); ?></p>
+<form action="<?php echo esc_url(admin_url('admin.php')); ?>" method="get">
+<input type="hidden" name="page" value="lca-issues">
+<label><?php esc_html_e('Customer category', 'lavka-customer-analytics'); ?>
+<select name="segment"><?php foreach ($segments as $key=>$name): ?>
+<option value="<?php echo esc_attr($key); ?>" <?php selected($segment, $key); ?>><?php echo esc_html($name); ?></option>
+<?php endforeach; ?></select></label>
+<button class="button"><?php esc_html_e('Filter', 'lavka-customer-analytics'); ?></button>
+</form>
+<div tabindex="0" style="overflow:auto;margin-top:1em">
+<table class="widefat striped" style="min-width:820px">
+<thead><tr>
+<th><?php esc_html_e('Date and time', 'lavka-customer-analytics'); ?></th>
+<th><?php esc_html_e('Shopper', 'lavka-customer-analytics'); ?></th>
+<th><?php esc_html_e('Event', 'lavka-customer-analytics'); ?></th>
+<th><?php esc_html_e('SKU', 'lavka-customer-analytics'); ?></th>
+<th><?php esc_html_e('Requested → accepted', 'lavka-customer-analytics'); ?></th>
+<th><?php esc_html_e('Order outcome', 'lavka-customer-analytics'); ?></th>
+</tr></thead>
+<tbody>
+<?php if (!$rows): ?>
+<tr><td colspan="6"><?php esc_html_e('No matching events recorded.', 'lavka-customer-analytics'); ?></td></tr>
+<?php endif; ?>
+<?php foreach ($rows as $row):
+    $id = (int) $row['user_id'];
+    $user = $id && current_user_can('list_users') ? get_userdata($id) : false;
+    $code = $row['code'];
+    $group = match ($code) {
+        'contact','address','terms','city','point'=>'input',
+        'directory','connection'=>'technical',
+        'changed','adjusted'=>'stock',
+        'manual','recovered'=>'repair',
+        default=>'check',
+    };
+    $product = (int) $row['product_id'];
+    $sku = $product ? get_post_meta($product, '_sku', true) : '';
+    $order = $row['linked'] && current_user_can('edit_shop_orders') ? wc_get_order((int) $row['linked']) : false;
+    if ($order && (int) $order->get_customer_id() !== $id) $order = false;
+?>
+<tr>
+<td><?php echo esc_html(wp_date('d.m.Y H:i:s', (int) $row['occurred'])); ?><br><code><?php echo esc_html(substr($row['flow_key'], -8)); ?></code></td>
+<td><strong><?php echo esc_html($user ? $user->display_name : ($id ? '#' . $id : __('Guest', 'lavka-customer-analytics'))); ?></strong><br>
+<?php echo esc_html(($segments[$row['segment']] ?? '—') . ' · ' . ($devices[$row['device']] ?? '—')); ?></td>
+<td><strong><?php echo esc_html($issues[$code] ?? $issues['other']); ?></strong><br><?php echo esc_html($groups[$group]); ?></td>
+<td><?php echo esc_html($product ? ($sku ?: '#' . $product) : '—'); ?></td>
+<td><?php echo esc_html((int)$row['requested'] < 0 ? '—' : (int)$row['requested'] . ' → ' . ((int)$row['accepted'] < 0 ? '?' : (int)$row['accepted'])); ?></td>
+<td><?php if ($order): ?>
+<a href="<?php echo esc_url($order->get_edit_order_url()); ?>"><?php echo esc_html('#' . $order->get_order_number()); ?></a>
+<br><?php echo esc_html(wc_get_order_status_name($order->get_status())); ?>
+<?php else: ?>
+<?php echo esc_html($row['linked'] ? __('Order created', 'lavka-customer-analytics') : __('No order confirmed', 'lavka-customer-analytics')); ?>
+<?php endif; ?></td></tr>
+<?php endforeach; ?>
+</tbody></table>
+</div>
+<p>
+<?php foreach ([-1=>__('Previous', 'lavka-customer-analytics'), 1=>__('Next', 'lavka-customer-analytics')] as $step=>$text):
+    if ($step < 0 ? $page <= 1 : !$more) continue; ?>
+<a class="button" href="<?php echo esc_url(add_query_arg(['segment'=>$segment,'paged'=>$page+$step], $url)); ?>"><?php echo esc_html($text); ?></a>
+<?php endforeach; ?>
+</p></div>

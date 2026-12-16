@@ -10,7 +10,7 @@ const css = php.match(/\$css = '([\s\S]*?)';/)[1];
 const wc = process.env.WP_WOO_CART || path.join(root, 'wp-content/plugins/woocommerce/assets/js/frontend/cart.js');
 const row = id => `<tr class="cart_item"><td class="product-remove"><a href="#remove">×</a></td>
 <td class="product-name">Product ${id}</td><td class="product-quantity"><div class="quantity">
-<input type="number" class="qty pc-cart-qty" name="cart[${id}][qty]" data-cart-item-key="${id}" value="1" min="0" max="20"></div></td>
+<input type="number" class="qty pc-cart-qty" name="cart[${id}][qty]" data-product-id="${id==='a'?42:43}" data-cart-item-key="${id}" value="1" min="0" max="20"></div></td>
 <td class="product-subtotal">10</td></tr>`;
 const totals = '<div class="cart_totals"><div class="wc-proceed-to-checkout"><a href="#checkout" class="checkout-button">Checkout</a></div></div>';
 const html = `<!doctype html><meta name="viewport" content="width=device-width"><body class="woocommerce-cart">
@@ -47,6 +47,12 @@ async function scenario(browser, width) {
   await page.addScriptTag({path:process.env.WP_JQUERY || path.join(root,'wp-includes/js/jquery/jquery.min.js')});
   await page.evaluate(() => {
     window.pcCartGuardUpdate = {ajaxUrl:'/ajax',nonce:'old',updating:'Updating',retry:'Recalculate',failed:'Check quantity',changed:'Reload',unsaved:'Check item'};
+    window.signals = [];
+    document.addEventListener('pc_cart_diagnostic', e => window.signals.push(e.detail));
+    Object.assign(window.pcCartGuardUpdate, {
+      continuing:'Updating, please wait…', review:'Check the adjusted quantity',
+      adjusted:'You entered %1$d. Available: %2$d.'
+    });
     window.wc_cart_params = {wc_ajax_url:'/?wc-ajax=%%endpoint%%'};
     window.forms = 0;
     document.addEventListener('submit',e=>{window.forms++;e.preventDefault();},true);
@@ -80,6 +86,10 @@ async function scenario(browser, width) {
   assert.deepEqual(calls.slice(2),[[update,'a','5','next'],[update,'b','4','next']]);
   assert.equal(await a.inputValue(),'5');
   assert.equal(await page.locator('.product-subtotal').first().textContent(),'50');
+
+  await page.waitForURL('https://cart.test/#checkout');
+  assert.equal(await page.evaluate(()=>window.signals[0].code),'recovered');
+  await page.evaluate(()=>history.replaceState(null,'','/'));
 
   // A second denial must stop, including on blur/Enter or a second checkout click.
   responses.push(deny,fresh('last'),deny);
@@ -138,6 +148,69 @@ async function scenario(browser, width) {
   await edit(a,'15'); release(fresh('undo'));
   await idle();
   assert.deepEqual(calls.slice(undoStart),[[update,'a','12','last'],[refresh,'a','15',undefined]]);
+
+  // A pre-flight stock cap is visible and cancels automatic navigation.
+  const signals = () => page.evaluate(()=>window.signals);
+  let hold;
+  responses.push(new Promise(resolve=>{hold=resolve;}));
+  await edit(a,'25');
+  await page.waitForFunction(()=>window.jQuery.active === 1);
+  const warning = page.locator('.pc-cart-adjustment');
+  assert.match(await warning.innerText(), /25.+20/);
+  assert.equal(await a.inputValue(),'20');
+  await checkout.click();
+  hold([200,{success:true,data:{cart_item_key:'a',quantity:20,allowed_max:20,totals_html:totals}}]);
+  await idle();
+  assert.equal(await page.evaluate(()=>location.hash),'');
+  assert.deepEqual((await signals()).at(-1),{code:'adjusted',product:42,requested:25,accepted:20});
+  assert.equal(await page.locator('.pc-cart-wait').innerText(),'Check the adjusted quantity');
+  // No AJAX is necessary for a cap equal to the last saved quantity.
+  const beforeCap = calls.length;
+  await edit(a,'27'); await idle();
+  assert.equal(calls.length,beforeCap);
+  assert.equal((await signals()).at(-1).requested,27);
+  assert.match(await warning.innerText(), /27.+20/);
+  assert.ok((await signals()).some(s=>s.code==='cart_failed' && s.accepted===null));
+  assert.ok((await signals()).some(s=>s.code==='manual'));
+
+  // A server-side cap can also arrive after checkout was clicked.
+  responses.push(new Promise(resolve=>{hold=resolve;}));
+  await edit(a,'19');
+  await page.waitForFunction(()=>window.jQuery.active === 1);
+  assert.equal(await warning.count(),0);
+  await checkout.click();
+  assert.match(await page.locator('.pc-cart-wait').innerText(),/please wait/);
+  hold([200,{success:true,data:{cart_item_key:'a',quantity:18,allowed_max:18,totals_html:totals}}]);
+  await idle();
+  assert.equal(await page.evaluate(()=>location.hash),'');
+  assert.match(await warning.innerText(),/19.+18/);
+  assert.deepEqual((await signals()).at(-1),{code:'adjusted',product:42,requested:19,accepted:18});
+  await edit(a,'15'); await idle();
+  assert.equal(await warning.count(),0);
+
+  // A new edit cancels the old intent. A failed write must never resume on manual retry.
+  responses.push(new Promise(resolve=>{hold=resolve;}));
+  await edit(a,'14'); await page.waitForFunction(()=>window.jQuery.active === 1);
+  await checkout.click(); await edit(a,'15');
+  hold([200,{success:true,data:{cart_item_key:'a',quantity:14,allowed_max:18,totals_html:totals}}]);
+  await idle();
+  assert.equal(await page.evaluate(()=>location.hash),'');
+  responses.push(new Promise(resolve=>{hold=resolve;}));
+  await edit(a,'16'); await page.waitForFunction(()=>window.jQuery.active === 1);
+  await checkout.click(); hold([503,'unavailable']); await failed();
+  await edit(a,'15'); await retry.click(); await idle();
+  assert.equal(await page.evaluate(()=>location.hash),'');
+
+  // A notice about another warehouse line must be read before continuing.
+  responses.push(new Promise(resolve=>{hold=resolve;}));
+  await edit(a,'14'); await page.waitForFunction(()=>window.jQuery.active === 1);
+  await checkout.click();
+  hold([200,{success:true,data:{cart_item_key:'a',quantity:14,allowed_max:18,
+    totals_html:totals,notices_html:'Check the other line'}}]);
+  await idle();
+  assert.equal(await page.evaluate(()=>location.hash),'');
+  assert.match(await page.locator('.woocommerce-notices-wrapper').innerText(),/other line/);
+  await edit(a,'15'); await idle();
 
   // Removal must remain an absolute zero after a denied update.
   responses.push(deny,fresh('renewed'));

@@ -378,3 +378,84 @@ msgstr ""
 
 msgid "Cancelled"
 msgstr ""
+
+msgid "Optional: let the store link issues, SKUs and requested and accepted quantities to my account and order for 14 days. Only store administrators can see this log."
+msgstr ""
+
+msgid "The optional support log links cart adjustments and checkout problems to the product, quantities, device type, customer category, account if signed in and resulting order. Entries are visible to administrators for 14 days. This log stays in the store. A random reference in this tab links events for up to 30 minutes. Turn it off in Analytics preferences."
+msgstr ""
+
+msgid "Customer issues"
+msgstr ""
+
+msgid "The support journal is unavailable. Check analytics settings and the database upgrade."
+msgstr ""
+
+msgid "Quantity adjusted"
+msgstr ""
+
+msgid "Cart change not confirmed"
+msgstr ""
+
+msgid "Cart changed elsewhere or item missing"
+msgstr ""
+
+msgid "Cart recovered automatically"
+msgstr ""
+
+msgid "Cart updated after manual retry"
+msgstr ""
+
+msgid "Check fields"
+msgstr ""
+
+msgid "Technical issue"
+msgstr ""
+
+msgid "Quantity or availability"
+msgstr ""
+
+msgid "Recovery"
+msgstr ""
+
+msgid "Needs review"
+msgstr ""
+
+msgid "Last 14 days with separate permission. Each row is an event. An order means it was created, regardless of payment. An unconfirmed result does not mean the shopper left."
+msgstr ""
+
+msgid "Filter"
+msgstr ""
+
+msgid "Date and time"
+msgstr ""
+
+msgid "Shopper"
+msgstr ""
+
+msgid "Event"
+msgstr ""
+
+msgid "SKU"
+msgstr ""
+
+msgid "Requested → accepted"
+msgstr ""
+
+msgid "Order outcome"
+msgstr ""
+
+msgid "No matching events recorded."
+msgstr ""
+
+msgid "Order created"
+msgstr ""
+
+msgid "No order confirmed"
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Next"
+msgstr ""

@@ -67,3 +67,13 @@ msgstr ""
 
 msgid "Check the highlighted item before checking out."
 msgstr ""
+
+#, php-format
+msgid "You entered %1$d. Available quantity for this item: %2$d. Please check the new quantity."
+msgstr ""
+
+msgid "The quantity changed. Check the highlighted items and the total, then proceed to checkout."
+msgstr ""
+
+msgid "Updating the cart… Checkout will open automatically."
+msgstr ""

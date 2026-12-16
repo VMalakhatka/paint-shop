@@ -377,3 +377,84 @@ msgstr "Невдалі"
 
 msgid "Cancelled"
 msgstr "Скасовані"
+
+msgid "Optional: let the store link issues, SKUs and requested and accepted quantities to my account and order for 14 days. Only store administrators can see this log."
+msgstr "За бажанням дозволяю магазину на 14 днів пов’язати помилки, артикули, запитані та підтверджені кількості з моїм акаунтом і замовленням. Журнал бачать лише адміністратори магазину."
+
+msgid "The optional support log links cart adjustments and checkout problems to the product, quantities, device type, customer category, account if signed in and resulting order. Entries are visible to administrators for 14 days. This log stays in the store. A random reference in this tab links events for up to 30 minutes. Turn it off in Analytics preferences."
+msgstr "За окремим дозволом журнал підтримки пов’язує коригування кошика й труднощі під час оформлення з товаром, кількістю, типом пристрою, категорією покупця, акаунтом після входу й замовленням. Записи доступні адміністраторам протягом 14 днів і зберігаються лише в магазині. Випадковий код у цій вкладці пов’язує події протягом 30 хвилин. Дозвіл можна відкликати в налаштуваннях аналітики."
+
+msgid "Customer issues"
+msgstr "Проблеми покупців"
+
+msgid "The support journal is unavailable. Check analytics settings and the database upgrade."
+msgstr "Журнал підтримки недоступний. Перевірте налаштування аналітики та оновлення бази даних."
+
+msgid "Quantity adjusted"
+msgstr "Кількість скориговано"
+
+msgid "Cart change not confirmed"
+msgstr "Зміну кошика не підтверджено"
+
+msgid "Cart changed elsewhere or item missing"
+msgstr "Кошик змінився або товар відсутній"
+
+msgid "Cart recovered automatically"
+msgstr "Кошик відновлено автоматично"
+
+msgid "Cart updated after manual retry"
+msgstr "Кошик оновлено після повторної спроби покупця"
+
+msgid "Check fields"
+msgstr "Перевірка полів"
+
+msgid "Technical issue"
+msgstr "Технічна помилка"
+
+msgid "Quantity or availability"
+msgstr "Кількість або наявність"
+
+msgid "Recovery"
+msgstr "Відновлення"
+
+msgid "Needs review"
+msgstr "Потребує перевірки"
+
+msgid "Last 14 days with separate permission. Each row is an event. An order means it was created, regardless of payment. An unconfirmed result does not mean the shopper left."
+msgstr "Події за останні 14 днів за окремою згодою. Кожен рядок відповідає одній події. Номер замовлення підтверджує його створення. Оплату перевіряйте окремо. Відсутність підтвердження не означає, що покупець пішов."
+
+msgid "Filter"
+msgstr "Застосувати фільтр"
+
+msgid "Date and time"
+msgstr "Дата й час"
+
+msgid "Shopper"
+msgstr "Покупець"
+
+msgid "Event"
+msgstr "Подія"
+
+msgid "SKU"
+msgstr "Артикул"
+
+msgid "Requested → accepted"
+msgstr "Запитано → підтверджено"
+
+msgid "Order outcome"
+msgstr "Результат оформлення"
+
+msgid "No matching events recorded."
+msgstr "За цими умовами подій немає."
+
+msgid "Order created"
+msgstr "Замовлення створено"
+
+msgid "No order confirmed"
+msgstr "Немає підтвердження замовлення"
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Next"
+msgstr "Далі"

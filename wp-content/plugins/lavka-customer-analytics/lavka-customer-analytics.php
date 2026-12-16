@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.4.2
+ * Version: 0.5.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.4.2';
+    const VERSION = '0.5.0';
     const QUEUE = 'lca_event_queue';
 
     public static function settings(): array {
@@ -272,6 +272,10 @@ final class Lavka_Customer_Analytics {
                 'message' => __('Allow analytics for shopping, speed, errors and repeated clicks? The store can also group orders by customer category. Refusal does not affect your order.', 'lavka-customer-analytics'),
                 'allow' => __('Allow analytics', 'lavka-customer-analytics'), 'deny' => __('Refuse analytics', 'lavka-customer-analytics'),
                 'settings' => __('Analytics preferences', 'lavka-customer-analytics'), 'privacy' => __('Privacy policy', 'lavka-customer-analytics')]];
+        if (Lavka_Shopper_Issues::ready()) {
+            $config['labels']['support'] = __('Optional: let the store link issues, SKUs and requested and accepted quantities to my account and order for 14 days. Only store administrators can see this log.', 'lavka-customer-analytics');
+            if (!$receipt && (is_cart() || is_checkout())) $config['journalNonce'] = wp_create_nonce('lca_issue');
+        }
         wp_enqueue_script('lca-storefront', plugins_url('assets/storefront.js', __FILE__), ['jquery'], self::VERSION, true);
         wp_add_inline_script('lca-storefront', 'window.lavkaAnalyticsConfig=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';', 'before');
         wp_enqueue_style('lca-consent', plugins_url('assets/consent.css', __FILE__), [], self::VERSION);
@@ -305,7 +309,8 @@ final class Lavka_Customer_Analytics {
         return $html . '<h2>' . esc_html__('Store diagnostics', 'lavka-customer-analytics') . '</h2><p>'
             . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
             . ' ' . esc_html__('This includes attempts to press the order button while the total is updating. No tap coordinates are recorded.', 'lavka-customer-analytics') . '</p><p>'
-            . esc_html__('For these measurements the browser stores step times in this tab for up to 30 minutes of use. GA4 receives only time ranges and predefined event types. Some clicks may be counted as having no visible response. The store saves a category with new orders. Use Analytics preferences to withdraw consent.', 'lavka-customer-analytics') . '</p>';
+            . esc_html__('For these measurements the browser stores step times in this tab for up to 30 minutes of use. GA4 receives only time ranges and predefined event types. Some clicks may be counted as having no visible response. The store saves a category with new orders. Use Analytics preferences to withdraw consent.', 'lavka-customer-analytics') . '</p><p>'
+            . esc_html__('The optional support log links cart adjustments and checkout problems to the product, quantities, device type, customer category, account if signed in and resulting order. Entries are visible to administrators for 14 days. This log stays in the store. A random reference in this tab links events for up to 30 minutes. Turn it off in Analytics preferences.', 'lavka-customer-analytics') . '</p>';
     }
 
     public static function help(): void {
@@ -315,10 +320,13 @@ final class Lavka_Customer_Analytics {
         echo '</p><p>' . esc_html__('With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
             . ' ' . esc_html__('This includes attempts to press the order button while the total is updating. No tap coordinates are recorded.', 'lavka-customer-analytics');
+        echo '</p><p>' . esc_html__('The optional support log links cart adjustments and checkout problems to the product, quantities, device type, customer category, account if signed in and resulting order. Entries are visible to administrators for 14 days. This log stays in the store. A random reference in this tab links events for up to 30 minutes. Turn it off in Analytics preferences.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('Use Analytics preferences on the storefront to change your choice. The customer account, balances, documents and payment forms are excluded from this analytics module.', 'lavka-customer-analytics') . '</p></section>';
     }
 }
 require_once __DIR__ . '/checkout-report.php';
+require_once __DIR__ . '/issues.php';
+Lavka_Shopper_Issues::boot();
 Lavka_Customer_Analytics::boot();
 add_action('woocommerce_after_checkout_validation', [Lavka_Checkout_Report::class, 'tag_errors'], PHP_INT_MAX, 2);
 add_action('admin_menu', [Lavka_Checkout_Report::class, 'menu']);
