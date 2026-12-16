@@ -124,13 +124,15 @@ MU-плагины загружаются автоматически и не ви
 - GeneratePress + child theme — тема.
 - Loco Translate — UI-переводы, но исходные `.po/.mo` собственного плагина должны жить в Git.
 - WP Mail SMTP/MailPoet/EmailKit — почта; не путать transactional Woo emails с маркетинговыми.
-- XML Rank Math на kreul.com.ua (проверено 15.12.2026). Владелец исключения
-  `Я_НЕИСП` — `paint-shop-ux/inc/archive-sitemap.php`. Сверять обе выборки
+- XML и robots архива на kreul.com.ua (16.12.2026) ведёт
+  `paint-shop-ux/inc/archive-sitemap.php`. Для `Я_НЕИСП` и её потомков сверять
   `post_count/where` и `get_posts/where` до пагинации, ID термина для категории
-  и `term_taxonomy_id` для связи с товаром. Проверять XML с прогретым кешем
-  и после переноса товара. Скрытие с витрины не является признаком архива.
-  Отдельно проверять фактические robots в HTML и HTTP. См. раздел «Архив в XML
-  Rank Math» в `docs/OPERATIONS_RUNBOOK.md`.
+  и `term_taxonomy_id` для связи с товаром. После обновления Rank Math проверить
+  срабатывание разового фильтра `query` на помеченном SELECT товарной карты
+  и порядок `p.post_modified DESC, p.ID DESC` до LIMIT. Сопоставить уникальные
+  URL с выборкой и проверить `noindex` в HTML вместе с HTTP-заголовками до и
+  после переноса товара. Скрытие с витрины само по себе архивом не считается.
+  См. раздел «Архив в XML Rank Math» в `docs/OPERATIONS_RUNBOOK.md`.
 - Rank Math, Smush, WP All Import и import/export plugins — менять только через их публичные hooks/API.
 
 Не патчить сторонний plugin в `wp-content/plugins` без доказанной невозможности extension hook и явного решения пользователя: обновление сотрёт правку.
