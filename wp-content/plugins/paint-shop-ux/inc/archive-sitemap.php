@@ -39,12 +39,23 @@ final class PSU_Archive_Sitemap {
     /** The count and paged query must exclude the same rows before LIMIT/OFFSET. */
     public static function products($where, $type) {
         if ($type !== 'product') return $where;
-        $branch = self::branch();
-        if (!$branch) return $where;
         global $wpdb;
-        $ids = implode(',', $branch['relations']);
-        return $where . " AND NOT EXISTS (SELECT 1 FROM {$wpdb->term_relationships} AS psu_archive
-            WHERE psu_archive.object_id = p.ID AND psu_archive.term_taxonomy_id IN ($ids))";
+        $branch = self::branch();
+        if ($branch) {
+            $ids = implode(',', $branch['relations']);
+            $where .= " AND NOT EXISTS (SELECT 1 FROM {$wpdb->term_relationships} AS psu_archive
+                WHERE psu_archive.object_id = p.ID AND psu_archive.term_taxonomy_id IN ($ids))";
+        }
+        $flags = PSU_Hidden_Products::flags();
+        if ($flags) {
+            // Require both relations on the same product. Keep search-only and catalog-only products.
+            [$catalog, $search] = $flags;
+            $where .= " AND NOT EXISTS (SELECT 1 FROM {$wpdb->term_relationships} AS psu_catalog
+                JOIN {$wpdb->term_relationships} AS psu_search ON psu_search.object_id = psu_catalog.object_id
+                WHERE psu_catalog.object_id = p.ID AND psu_catalog.term_taxonomy_id = $catalog
+                AND psu_search.term_taxonomy_id = $search)";
+        }
+        return $where;
     }
 
     /**
@@ -70,6 +81,7 @@ final class PSU_Archive_Sitemap {
 
     /** Use the main object, never the loop product on a related-product card. */
     private static function archive_page(): bool {
+        if (PSU_Hidden_Products::blocked()) return true;
         if (is_admin() || is_404() || (!is_singular('product') && !is_tax('product_cat'))) return false;
         $id = (int) get_queried_object_id();
         if (!$id) return false;
@@ -105,16 +117,25 @@ final class PSU_Archive_Sitemap {
         if (!$query->is_main_query() || !in_array($query->get('sitemap'), ['1', 1, 'product', 'product_cat'], true)
             || !function_exists('rank_math') || !\RankMath\Helper::is_module_active('sitemap')) return;
         $branch = self::branch();
-        if (!$branch) return;
+        $flags = PSU_Hidden_Products::flags();
+        if (!$branch && !$flags) return;
+        if ($branch) {
+            // Scope category exclusions to this XML request and preserve manual settings.
+            $excluded = wp_parse_id_list(\RankMath\Helper::get_settings('sitemap.exclude_terms'));
+            $ids = array_unique(array_merge($excluded, $branch['ids']));
+            rank_math()->settings->set('sitemap', 'exclude_terms', implode(',', $ids));
+        }
 
-        // Only change the in-memory XML request. Keep exclusions configured by the operator.
-        $excluded = wp_parse_id_list(\RankMath\Helper::get_settings('sitemap.exclude_terms'));
-        $ids = array_unique(array_merge($excluded, $branch['ids']));
-        rank_math()->settings->set('sitemap', 'exclude_terms', implode(',', $ids));
-
-        // Cached XML can outlive a deployment. Drop these three caches once per branch change.
-        $version = '2-' . md5(wp_json_encode($branch));
+        $version = '3-' . md5(wp_json_encode([$branch, $flags]));
         if (get_option(self::VERSION_KEY) === $version || !\RankMath\Sitemap\Sitemap::is_cache_enabled()) return;
+
+        // Rank Math may lose the index entry from its registry while the XML file survives.
+        // Restore only this site's exact index key so targeted invalidation can remove it.
+        $index = 'rank_math_' . md5('1_1_' . home_url()) . '.xml';
+        $cache = \RankMath\Sitemap\Cache::class;
+        if (($cache::cached_files()[$index] ?? null) !== '1' && is_file($cache::get_cache_directory() . $index)) {
+            $cache::cached_files($index, '1');
+        }
         foreach (['product', 'product_cat', '1'] as $type) {
             \RankMath\Sitemap\Cache::invalidate_storage($type);
         }
@@ -123,9 +144,18 @@ final class PSU_Archive_Sitemap {
 
     /** A relationship-only edit need not update the product's modified time. */
     public static function membership($object_id, $tt_ids, $taxonomy): void {
-        if ($taxonomy !== 'product_cat') return;
-        $branch = self::branch();
-        if ($branch && array_intersect((array) $tt_ids, $branch['relations'])) {
+        if ($taxonomy === 'product_visibility') {
+            $relevant = PSU_Hidden_Products::flags();
+        } elseif ($taxonomy === 'product_cat') {
+            $relevant = self::branch()['relations'] ?? [];
+        } else {
+            return;
+        }
+        if (array_intersect((array) $tt_ids, $relevant)) {
+            // wp_remove_object_terms() skips set_object_terms on a legacy visibility restore.
+            if ($taxonomy === 'product_visibility' && class_exists('PSU_Category_Menu')) {
+                PSU_Category_Menu::invalidate([], 'product_cat');
+            }
             // Rank Math's cache watcher is not loaded on CLI/REST imports.
             // Invalidate once per batch. A concurrent reader may rewarm XML mid-import.
             $site = get_current_blog_id();

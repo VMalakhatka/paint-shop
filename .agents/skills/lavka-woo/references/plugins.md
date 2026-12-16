@@ -124,15 +124,13 @@ MU-плагины загружаются автоматически и не ви
 - GeneratePress + child theme — тема.
 - Loco Translate — UI-переводы, но исходные `.po/.mo` собственного плагина должны жить в Git.
 - WP Mail SMTP/MailPoet/EmailKit — почта; не путать transactional Woo emails с маркетинговыми.
-- XML и robots архива на kreul.com.ua (16.12.2026) ведёт
-  `paint-shop-ux/inc/archive-sitemap.php`. Для `Я_НЕИСП` и её потомков сверять
-  `post_count/where` и `get_posts/where` до пагинации, ID термина для категории
-  и `term_taxonomy_id` для связи с товаром. После обновления Rank Math проверить
-  срабатывание разового фильтра `query` на помеченном SELECT товарной карты
-  и порядок `p.post_modified DESC, p.ID DESC` до LIMIT. Сопоставить уникальные
-  URL с выборкой и проверить `noindex` в HTML вместе с HTTP-заголовками до и
-  после переноса товара. Скрытие с витрины само по себе архивом не считается.
-  См. раздел «Архив в XML Rank Math» в `docs/OPERATIONS_RUNBOOK.md`.
+- Публичные карточки и XML (16.12.2026). В Paint Shop UX 1.9.11 проверять
+  `inc/hidden-products.php` (оба термина видимости, публичная 404) и
+  `inc/archive-sitemap.php` (исключения в `post_count/where` и `get_posts/where`
+  до LIMIT, порядок `p.post_modified DESC, p.ID DESC`, кеш и robots).
+  Для SQL использовать `term_taxonomy_id`. После обновления Rank Math проверить
+  срабатывание разового фильтра `query` на помеченном SELECT. Переходы показа
+  из ФОЛИО и проверка SKU описаны в `operations.md` в разделе полной синхронизации.
 - Rank Math, Smush, WP All Import и import/export plugins — менять только через их публичные hooks/API.
 
 Не патчить сторонний plugin в `wp-content/plugins` без доказанной невозможности extension hook и явного решения пользователя: обновление сотрёт правку.

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.1\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.5\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "POT-Creation-Date: 2026-09-04T11:01:07+00:00\n"
 "PO-Revision-Date: 2026-09-03 00:00+0000\n"
@@ -1473,3 +1473,6 @@ msgstr "Если корзина не подтвердила изменение, 
 #: pc-wholesale-help.php:326
 msgid "If an old page number no longer exists, the catalogue may open the first page of the same category or brand. If a product link no longer works, search by name or SKU on the error page or open the catalogue."
 msgstr "Если страницы со старым номером больше нет, каталог может открыть первую страницу той же категории или бренда. Если ссылка на товар не работает, найдите его по названию или артикулу на странице ошибки либо откройте каталог."
+
+msgid "If a product is hidden, its saved link opens a page saying that the product cannot be found. Send the SKU to your manager to ask about availability or a replacement."
+msgstr "Если товар скрыт, по сохранённой ссылке откроется страница с сообщением «Страница не найдена». Отправьте артикул менеджеру, чтобы уточнить наличие или подобрать замену."

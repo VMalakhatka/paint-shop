@@ -1445,3 +1445,6 @@ msgstr ""
 #: pc-wholesale-help.php:326
 msgid "If an old page number no longer exists, the catalogue may open the first page of the same category or brand. If a product link no longer works, search by name or SKU on the error page or open the catalogue."
 msgstr ""
+
+msgid "If a product is hidden, its saved link opens a page saying that the product cannot be found. Send the SKU to your manager to ask about availability or a replacement."
+msgstr ""

@@ -13,6 +13,8 @@ namespace RankMath\Sitemap {
     }
     class Cache {
         public static $cleared = [];
+        public static function cached_files() { return []; }
+        public static function get_cache_directory() { return __DIR__ . '/'; }
         public static function invalidate_storage($type) { self::$cleared[] = $type; }
     }
 }
@@ -23,6 +25,11 @@ namespace {
     $site = 1;
     $settings = ['sitemap.exclude_terms' => '30,31'];
     $hooks = $options = [];
+    function home_url() { return 'https://example.invalid'; }
+    function taxonomy_exists($tax) { return $tax === 'product_visibility'; }
+    function wc_get_product_visibility_term_ids() {
+        return ['exclude-from-catalog' => 51, 'exclude-from-search' => 52, 'outofstock' => 53];
+    }
     function get_current_blog_id() { return $GLOBALS['site']; }
     function add_filter($hook, $callback, $priority = 10, $args = 1) {
         $GLOBALS['hooks'][$hook][$priority] = [$callback, $args];
@@ -66,6 +73,7 @@ namespace {
         public function is_main_query() { return $this->main; }
     }
 
+    require dirname(__DIR__) . '/inc/hidden-products.php';
     require dirname(__DIR__) . '/inc/archive-sitemap.php';
     $prepare = $hooks['parse_query'][0][0];
     $where = $hooks['rank_math/sitemap/post_count/where'][20][0];
@@ -75,6 +83,16 @@ namespace {
     $sql = $where(' AND original', 'product');
     expect(str_starts_with($sql, ' AND original AND NOT EXISTS') && str_contains($sql, 'prefix_term_relationships')
         && str_contains($sql, 'object_id = p.ID') && str_contains($sql, 'IN (80,85)'), 'Uses relationship IDs');
+    expect(str_contains($sql, 'psu_catalog.term_taxonomy_id = 51')
+        && str_contains($sql, 'psu_search.term_taxonomy_id = 52')
+        && str_contains($sql, 'psu_search.object_id = psu_catalog.object_id')
+        && !str_contains($sql, '53'), 'Both exclusions on same product, regardless of stock');
+    $fallback = $hooks['wp_sitemaps_posts_query_args'][20][0];
+    $base = ['tax_query' => [['taxonomy' => 'product_cat', 'terms' => [9]]]];
+    $tax = $fallback($base, 'product')['tax_query'];
+    expect($tax['relation'] === 'AND' && $tax[0] === $base['tax_query'] && $tax[1]['relation'] === 'OR'
+        && $tax[1][0]['operator'] === 'NOT IN' && $tax[1][1]['operator'] === 'NOT IN'
+        && $fallback($base, 'page') === $base, 'Core fallback preserves other filters and partial visibility');
     expect($where('old', 'page') === 'old', 'Pages unchanged');
     expect($mark('', 'page') === '' && empty($hooks['query']), 'Only product XML needs stable ordering');
     $start = "SELECT DISTINCT p.ID FROM prefix_posts as p WHERE p.post_type = 'product'";
@@ -133,6 +151,18 @@ namespace {
     foreach (['1', 'product', 'product_cat'] as $query->type) $prepare($query);
     expect($settings['sitemap.exclude_terms'] === '30,31,7,8', 'Term IDs merged with manual exclusions');
     expect(Cache::$cleared === ['product', 'product_cat', '1'], 'Old XML invalidated only once');
+    $site = 5;
+    $prepare($query);
+    $hooks['added_term_relationship'][10][0](12, 53, 'product_visibility');
+    expect(!empty($options), 'Stock alone does not affect XML');
+    $hooks['added_term_relationship'][10][0](12, 51, 'product_visibility');
+    expect(!$options, 'Rebuild on visibility restriction');
+    $site = 6;
+    $prepare($query);
+    $hooks['deleted_term_relationships'][10][0](12, [51, 52], 'product_visibility');
+    expect(!$options, 'Rebuild on visibility restore');
+    $site = 1;
+    $prepare($query);
     $hooks['added_term_relationship'][10][0](12, 85, 'product_brand');
     $hooks['deleted_term_relationships'][10][0](12, [99], 'product_cat');
     expect(!empty($options), 'Unrelated changes keep cache');
@@ -143,7 +173,8 @@ namespace {
     $hooks['shutdown'][10][0]();
     expect(!$options, 'Invalidate concurrent rebuild at end of batch');
     foreach ([2, 3] as $site) {
-        expect($where('old', 'product') === 'old', 'Missing or unrelated root');
+        $sql = $where('old', 'product');
+        expect(!str_contains($sql, 'psu_archive') && str_contains($sql, 'psu_catalog'), 'Visibility independent of archive');
         expect($rank($normal) === $normal, 'Missing or unrelated root leaves robots alone');
     }
     $site = 4;
