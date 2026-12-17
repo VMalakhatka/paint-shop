@@ -44,6 +44,7 @@
 | Собрать, запустить, диагностировать или развернуть Java container | [JAVA_DOCKER_RUNTIME.md](JAVA_DOCKER_RUNTIME.md) |
 | Инвентаризировать OVH, DNS, compute/vRack или Object Storage | [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) + [BOOTSTRAP_AND_RECOVERY.md](BOOTSTRAP_AND_RECOVERY.md) |
 | Выбрать skill Codex | [SKILLS_CATALOG.md](SKILLS_CATALOG.md) |
+| Проверить дубли, расходящиеся экраны и производительность | [Ревизия кода: находки, план и критерии приёмки](CODE_AUDIT_PLAN.md) |
 | Понять, что обязано обновляться вместе с изменением | [DOCUMENTATION_POLICY.md](DOCUMENTATION_POLICY.md) |
 | Увидеть неподтверждённые места и риски | [KNOWN_GAPS.md](KNOWN_GAPS.md) |
 | Мастеру: вести расписание МК, статьи и заявки | [WORKSHOPS_GUIDE_RU.md](WORKSHOPS_GUIDE_RU.md) |

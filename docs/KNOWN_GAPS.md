@@ -136,6 +136,10 @@ preview/apply/live-write, кому приходит incident notification и к�
 
 ## P2 — качество и изменение системы
 
+Карта дублей и границы объединения: [первичная ревизия собственного кода](CODE_AUDIT_PLAN.md).
+Особенно проверить отказ добавления 101-й ветки, соотношение кодов и подписей
+в отчётах и повторные запросы завершённых заданий. Исправления не выпускались.
+
 - WordPress и Java-репозитории уже имеют versioned changed-path documentation gates.
   Осталось добавить secret-pattern scanner, сделать оба checks обязательными для
   protected branches и автоматизировать cross-repository проверку, когда Java diff

@@ -13,6 +13,7 @@ production approval или документацию внешнего серви�
 | Skill | Когда использовать | Не использовать вместо |
 |---|---|---|
 | `$lavka-woo` | Любой код, настройка, deploy, диагностика или операция `paint.local`/KREUL | чистой логики ФОЛИО, provider/server operations |
+| [`$lavka-code-audit`](../.agents/skills/lavka-code-audit/SKILL.md) | [Межмодульная ревизия](CODE_AUDIT_PLAN.md): дубли, расхождения UI и правил, измерение нагрузки, план объединения | разрешения на рефакторинг, удаления, изменения данных или деплой |
 | `$lavka-project-documentation` | структура, создание, ревизия, актуализация и автоматический контроль документации Lavka/KREUL | владельца фактического поведения кода или разрешения production-операции |
 | `$folio-access-catalog` | офлайн-разбор MDB ФОЛИО: SQL, макросы, зависимости и подготовка спецификации; [реестр](FOLIO_MDB_CATALOG.md) | исполнения запросов, живой БД и реализации сайта |
 | `$work-with-folio-mssql` | Paint_Ua/Paint_Rus, SQL Server 2000, таблицы/процедуры ФОЛИО, Java DAO | обычного WordPress/MariaDB SQL |
@@ -30,7 +31,7 @@ production approval или документацию внешнего серви�
 | `$personal-skill-router` | запрос одновременно затрагивает две и более подсистемы выше | простого запроса с одним владельцем |
 | `$skill-creator` | создать или существенно обновить сам skill | обычной проектной документации |
 
-Проектные `lavka-woo` и `lavka-project-documentation` хранятся рядом с WordPress-кодом
+Проектные `lavka-woo`, `lavka-code-audit` и `lavka-project-documentation` хранятся рядом с WordPress-кодом
 и версионируются вместе с ним. `work-with-folio-mssql` хранится рядом с
 Java/Folio-кодом. Остальные skills — персональные и подключаются по предметной
 области.

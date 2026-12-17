@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ревизия кода Lavka"
+  short_description: "Проверка дублей и расхождений в коде Lavka"
+  default_prompt: "Используй $lavka-code-audit для проверки повторяющейся логики и составления плана без изменения приложения."
