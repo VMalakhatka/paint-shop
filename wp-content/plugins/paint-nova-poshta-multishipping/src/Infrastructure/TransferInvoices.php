@@ -6,23 +6,27 @@ defined('ABSPATH') || exit;
 
 final class TransferInvoices
 {
-    /** Older transfer forms only supported EXPENSE. Customer dispatches always use ACCOUNT. */
-    public static function type(array $input): string
+    /** Older transfer forms only supported EXPENSE. Older customer forms only supported ACCOUNT. */
+    public static function type(array $input,bool $customer=false): string
     {
-        $type=$input['document_type'] ?? 'EXPENSE';
+        $type=$input['document_type'] ?? ($customer?'ACCOUNT':'EXPENSE');
         if (!in_array($type,['EXPENSE','ACCOUNT'],true)) throw new \InvalidArgumentException('Invalid document selection.');
         if ($type==='ACCOUNT' && !CourierStorage::accountsReady()) throw new \RuntimeException('Initialize courier storage before continuing.');
         return $type;
     }
 
     /** Filter at the physical origin, including every accounting warehouse assigned to it. */
-    public function listing(array $input,bool $customer=false): array
+    public function listing(array $input,bool $customer=false,bool $browse=false): array
     {
         Service::authorize();
-        $type=$customer?'ACCOUNT':self::type($input);
+        $type=self::type($input,$customer);
+        $locations=BusinessDirectory::locations();
+        $map=FolioWarehouseLocations::byWarehouse();
         $origin=(int)($input['origin'] ?? 0);
-        $warehouses=array_keys(FolioWarehouseLocations::byWarehouse(),$origin,true);
-        if (!$origin || !isset(BusinessDirectory::locations()[$origin]) || !$warehouses) {
+        // Only a customer catalogue may span multiple physical dispatch locations.
+        $all=$customer && $browse && ($input['origin'] ?? '')==='';
+        $warehouses=array_keys(array_filter($map,static fn($id)=>$id && isset($locations[$id]) && ($all || $id===$origin)));
+        if (!$warehouses) {
             throw new \RuntimeException(__('Check Folio warehouse assignments for the dispatch location.','paint-nova-poshta-multishipping'));
         }
         $query=['type'=>$type,'warehouses'=>implode(',',$warehouses),'date_from'=>$input['date_from'] ?? '',
@@ -34,6 +38,10 @@ final class TransferInvoices
             $page=$catalog->documents($query,['partner_code'=>$partner]);
             foreach ($page['items'] as $row) {
                 if (!$customer && !preg_match('/^\s*\*?\s*перем[еі]щ/iu',$row['operation'])) continue;
+                if ($customer) {
+                    $row['origin']=(string)$map[$row['warehouse']];
+                    $row['location']=$locations[$row['origin']]['name'];
+                }
                 if (isset($items[$row['id']])) self::fail();
                 $items[$row['id']]=$row;
             }
@@ -48,18 +56,30 @@ final class TransferInvoices
         throw new \RuntimeException(__('Select 1–20 current transfer documents of one type with positive amounts from the dispatch location.','paint-nova-poshta-multishipping'));
     }
 
-    public static function checkAvailable(array $ids,bool $accounts=false): void
+    /** Both the picker and the final locked reservation consult the same exclusions. */
+    public static function used(array $ids,bool $accounts,bool $asBasis=false): array
     {
+        if (!$ids) return [];
         global $wpdb;
         $table=$accounts?'account_documents':'transfer_documents';
         $type=$accounts?'ACCOUNT':'EXPENSE';
-        $list=implode(',',array_map('absint',$ids));
-        $exists=$wpdb->get_var("SELECT document_id FROM {$wpdb->prefix}pnpm_courier_{$table} WHERE document_id IN ($list) LIMIT 1");
+        $numbers=array_map('absint',$ids);
+        $list=implode(',',$numbers);
+        $quoted=implode("','",$numbers);
+        // An expense reserves its basis against dispatch by account, not against other distinct expenses.
+        $directOnly=$accounts && $asBasis ? " AND NOT EXISTS (
+            SELECT 1 FROM {$wpdb->prefix}pnpm_courier_transfer_documents e WHERE e.shipment_id=d.shipment_id)" : '';
+        $used=$wpdb->get_col("SELECT d.document_id FROM {$wpdb->prefix}pnpm_courier_{$table} d WHERE d.document_id IN ($list)$directOnly
+            UNION ALL SELECT document_id FROM {$wpdb->prefix}pnpm_registry_links
+            WHERE active=1 AND document_type='$type' AND document_id IN ('$quoted')");
         if ($wpdb->last_error) CourierStorage::fail();
-        $linked=$wpdb->get_var("SELECT id FROM {$wpdb->prefix}pnpm_registry_links WHERE active=1 AND document_type='$type' AND document_id IN ('".implode("','",array_map('absint',$ids))."') LIMIT 1");
-        if ($wpdb->last_error) CourierStorage::fail();
-        if (($exists || $linked) && $accounts) throw new \RuntimeException(__('An invoice has already been used. Check the registry and shipment history.','paint-nova-poshta-multishipping'));
-        if ($exists || $linked) throw new \RuntimeException(__('An invoice already belongs to a shipment. Check the registry and transfer history.','paint-nova-poshta-multishipping'));
+        return array_fill_keys($used,true);
+    }
+
+    public static function checkAvailable(array $ids,bool $accounts=false,bool $asBasis=false): void
+    {
+        if (!self::used($ids,$accounts,$asBasis)) return;
+        throw new \RuntimeException(__('A document is already linked or reserved. Check the registry and shipment history.','paint-nova-poshta-multishipping'));
     }
 
     public function verified(array $input): array

@@ -31,7 +31,7 @@ directory, order and split checks. Run `node tests/address-book-ui.cjs` with
 Playwright, Chrome and local WordPress core available for offline browser checks.
 See [customer help](../../../docs/WHOLESALE_CUSTOMER_GUIDE_UK.md#np-address-book).
 
-## Customer shipments by Folio account (0.14.0)
+## Customer shipments by Folio documents (0.18.0)
 
 The manager can start from a mapped customer or the courier queue. See the
 [operator guide](../../../docs/MANAGER_CUSTOMER_GUIDE_UK.md#np-courier).
@@ -39,7 +39,12 @@ Administrator setup explicitly installs schema v3. It retains v1/v2 data and
 adds InnoDB table pnpm_courier_account_documents linking active ACCOUNT IDs to
 shipment and customer IDs. This reservation is independent of EXPENSE IDs.
 Customer shipments use source folio_account and order_id 0. Only complete
-invoices for one physical location and one linked partner are supported.
+documents for one physical location and one linked partner are supported.
+Customer dispatches reserve up to 20 ACCOUNT IDs in the account table or
+EXPENSE IDs in the existing transfer table, with separate namespaces.
+The original source name is retained for history, grouping, labels and repair.
+See the [selection contract](../../../docs/api/NOVA_POSHTA_SHIPMENT_CONTRACT.md).
+The customer ID in the shipment snapshot identifies both paths on the customer card.
 Registry and courier write controls still apply. No COD or automatic pickup.
 
 AccountDrafts stores up to 100 shared, unfinished preparations in the site option
@@ -48,11 +53,11 @@ needed. Treat this option and backups as private customer data. A manager with b
 WooCommerce and shipment capabilities can save a draft, reopen it on another
 computer or delete it for all managers. Customer shortcuts filter the list.
 Changing a customer's Folio mapping hides the old drafts. The form autosaves once
-a mapped customer and invoices or boxes are present. It also offers manual save.
-Each draft has its own ID and revision. Saving does not reserve invoices, change
+a mapped customer and documents or boxes are present. It also offers manual save.
+Each draft has its own ID and revision. Saving does not reserve documents, change
 the address book or contact the carrier. Reopen checks current address choices.
 Preview and confirmation are required again. Creation checks the revision under
-the courier lock before reserving invoices. Only a durable created TTN retires its
+the courier lock before reserving documents. Only a durable created TTN retires its
 draft. Verify shipment history on ambiguous results even when a draft remains.
 
 Legacy manager-only dispatch destinations are opt-in private user meta under

@@ -19,15 +19,47 @@ final class AccountDispatch
         return $partner;
     }
 
-    /** Printed base numbers are convenient, but two matches must never pick the first one. */
-    public static function invoices(array $input): array
+    public static function catalogue(array $input): array
     {
-        $partner=self::customer($input);
-        $numbers=preg_split('/[\s,;]+/u',trim($input['numbers'] ?? ''),-1,PREG_SPLIT_NO_EMPTY);
-        if (!$numbers || count($numbers)>20 || count(array_unique($numbers))!==count($numbers)) self::badNumbers();
-        $items=(new TransferInvoices())->listing($input,true);
-        $docs=[];
-        $total=0;
+        self::customer($input);
+        $items=(new TransferInvoices())->listing($input,true,true);
+        $used=TransferInvoices::used(array_column($items,'id'),TransferInvoices::type($input,true)==='ACCOUNT');
+        foreach ($items as &$row) {
+            $row['used']=isset($used[$row['id']]);
+            $row['amount']=DocumentValues::money($row['amount']);
+            unset($row['partner'],$row['partner_name']);
+        }
+        unset($row);
+        usort($items,static fn($a,$b)=>[$b['date'],$b['id']]<=>[$a['date'],$a['id']]);
+        return $items;
+    }
+
+    /** Pin list selections to IDs. Old drafts and manual entry still use printed numbers. */
+    private static function selection(array $input,array $items): array
+    {
+        $ids=$input['document_ids'] ?? '';
+        $text=trim($input['numbers'] ?? '');
+        if ($ids!=='') {
+            if (!is_string($ids) || !preg_match('/^[1-9]\d{0,9}(?:,[1-9]\d{0,9}){0,19}$/D',$ids)) self::badNumbers();
+            $index=array_column($items,null,'id');
+            $chosen=[];
+            foreach (explode(',',$ids) as $id) {
+                if (!isset($index[$id]) || isset($chosen[$id])) self::badNumbers();
+                $chosen[$id]=$index[$id];
+            }
+            if (implode(', ',array_column($chosen,'number'))!==$text) self::badNumbers();
+            return $chosen;
+        }
+        $numbers=[];
+        $printed=array_column($items,'number');
+        foreach (preg_split('/[,;]+/u',$text,-1,PREG_SPLIT_NO_EMPTY) as $part) {
+            $part=trim($part);
+            // A suffix can itself contain spaces. Preserve exact matches before legacy whitespace splitting.
+            if (in_array($part,$printed,true)) $numbers[]=$part;
+            else array_push($numbers,...preg_split('/\s+/u',$part,-1,PREG_SPLIT_NO_EMPTY));
+        }
+        if (!$numbers || count($numbers)>20) self::badNumbers();
+        $chosen=[];
         foreach ($numbers as $number) {
             $matches=array_filter($items,static function($row) use ($number) {
                 if ($row['number']===$number) return true;
@@ -35,23 +67,44 @@ final class AccountDispatch
             });
             if (count($matches)!==1) self::badNumbers();
             $item=reset($matches);
-            $id=$item['id'];
-            if (isset($docs[$id])) self::badNumbers();
-            $doc=(new Folio())->preview(['type'=>'ACCOUNT','role'=>'sale_account','verification'=>'api','document_id'=>$id]+$item,
+            if (isset($chosen[$item['id']])) self::badNumbers();
+            $chosen[$item['id']]=$item;
+        }
+        return $chosen;
+    }
+
+    public static function invoices(array $input): array
+    {
+        $partner=self::customer($input);
+        $type=TransferInvoices::type($input,true);
+        $accounts=$type==='ACCOUNT';
+        $chosen=self::selection($input,(new TransferInvoices())->listing($input,true));
+        TransferInvoices::checkAvailable(array_keys($chosen),$accounts);
+        $docs=[];
+        $total=0;
+        $folio=new Folio();
+        foreach ($chosen as $item) {
+            $doc=$folio->preview(['type'=>$type,'role'=>$accounts?'sale_account':'sale_expense',
+                'verification'=>'api','document_id'=>$item['id']]+$item,
                 ['partner_code'=>$partner,'direction'=>'outgoing']);
             $amount=$doc['values']['document_amount'];
             if ($amount===null || $amount!==DocumentValues::money($item['amount']) || (float)$amount<=0
                 || ($doc['api_snapshot']['accounted'] ?? null)===false) self::badNumbers();
             $total+=(int)str_replace('.','',$amount);
-            $docs[$id]=$doc;
+            // Matching an account is a duplicate check, not consent to attach another document.
+            if (isset($doc['related_account'])) {
+                $doc['dispatch_basis_id']=$doc['related_account']['id'];
+                unset($doc['related_account']);
+            }
+            $docs[]=$doc;
         }
-        TransferInvoices::checkAvailable(array_keys($docs),true);
-        return ['documents'=>array_values($docs),'total'=>number_format($total/100,2,'.',''),'declared'=>intdiv($total+99,100)];
+        TransferInvoices::checkAvailable(array_column($docs,'dispatch_basis_id'),true,true);
+        return ['documents'=>$docs,'total'=>number_format($total/100,2,'.',''),'declared'=>intdiv($total+99,100)];
     }
 
     private static function badNumbers(): never
     {
-        throw new \RuntimeException(__('Check 1–20 unique invoice numbers, customer, dates and dispatch location. Include the suffix if the number is ambiguous.','paint-nova-poshta-multishipping'));
+        throw new \RuntimeException(__('Select 1–20 current documents of one type for this customer and dispatch location. Check dates, numbers and suffixes.','paint-nova-poshta-multishipping'));
     }
 
     private static function badAddress(): never

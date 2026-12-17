@@ -9,7 +9,8 @@
     const review = find('#pnpm-account-review'), agree = find('#pnpm-account-agree');
     const create = find('[data-account="create"]'), invoices = find('#pnpm-account-invoices');
     const destination = ['LastName','FirstName','MiddleName','phone','delivery','city_query','point_query','house','flat','note'];
-    const settings = ['partner','origin','handover','payer','numbers','date_from','date_to'];
+    const filters = ['partner','customer','origin','document_type','date_from','date_to'];
+    const settings = ['partner','origin','handover','payer','numbers','document_type','document_ids','date_from','date_to'];
     const dispatch = find('.pnpm-dispatch');
     const keys = [...settings,'dispatch_ref','customer',...destination,'city','point'];
     const values = names => Object.fromEntries(names.map(k => [k,field(k).value.trim()]));
@@ -113,7 +114,7 @@
         if (shared) shared.replaceChildren();
         dirty=false;
         draftMessage('');
-        invoices.replaceChildren();
+        resetCatalogue();
         clearRecipient();
         select('customer',[]);
         showBook([]);
@@ -123,6 +124,7 @@
             else el.value=el.defaultValue;
         }
         field('partner').value=initialPartner;
+        setSelection();
         dispatch.restore?.();
         field('packages').value='';
         restoreBoxes();
@@ -135,7 +137,7 @@
         clearDraft();
         updateList(item);
         bindDraft(key,item.revision);
-        for (const k of [...settings,'packages']) field(k).value=data[k] || '';
+        restoreSettings(data);
         dispatch.restore?.(data.dispatch_ref);
         restoreBoxes();
         await customers(data.customer);
@@ -330,9 +332,14 @@
         clearRecipient();
         select('customer',[]);
         showBook([]);
+        resetCatalogue();
         const data = await request('account_customers',{...values(['partner']),customer:id});
         select('customer',data.items,id);
-        if (!field('customer').value || (id && field('customer').value!==id)) throw new Error(t.choose);
+        if (!field('customer').value || (id && field('customer').value!==id)) {
+            docMessage(t.docCustomer,true);
+            throw new Error(t.choose);
+        }
+        queueCatalogue();
         await loadBook();
     }
     async function directory(name,preferred = '') {
@@ -370,10 +377,115 @@
         }
         changed();
     });
+    // The list is a convenience only. The server verifies IDs, prices and reservations again.
+    const docTable=find('#pnpm-doc-table'), docBody=docTable.querySelector('tbody');
+    const docStatus=find('#pnpm-doc-status'), docTotal=find('#pnpm-doc-total');
+    const docIds=field('document_ids'), numbers=field('numbers'), clearDocs=find('[data-account="clear-documents"]');
+    const selectedIds=()=>docIds.value ? docIds.value.split(',') : [];
+    let catalogueTimer, generation=0, choices=[];
+    function docMessage(message='', error=false) {
+        docStatus.textContent=message;
+        docStatus.classList.toggle('pnpm-error',error);
+    }
+    function resetCatalogue() {
+        clearTimeout(catalogueTimer);
+        generation++;
+        docBody.replaceChildren();
+        choices=[];
+        docTable.hidden=true;
+        docTotal.textContent='';
+        docMessage();
+        invoices.replaceChildren();
+    }
+    function setSelection(ids='',text='') {
+        docIds.value=ids;
+        numbers.value=text;
+        numbers.readOnly=!!ids;
+        clearDocs.hidden=!ids;
+        invoices.replaceChildren();
+    }
+    function restoreSettings(data) {
+        for (const k of [...settings,'packages']) field(k).value=data[k] || '';
+        field('document_type').value=data.document_type || 'ACCOUNT';
+        setSelection(data.document_ids,data.numbers);
+    }
+    function drawSelection() {
+        const ids=selectedIds(), origin=field('origin').value;
+        const picked=ids.map(id=>choices.find(row=>row.id===id));
+        const stale=picked.some(row=>!row || row.blocked || row.origin!==origin) ||
+            (ids.length>0 && picked.map(row=>row.number).join(', ')!==numbers.value);
+        let cents=0;
+        for (const row of choices) {
+            const checked=ids.includes(row.id);
+            const reason=row.blocked || (origin && row.origin!==origin ? t.docOther :
+                (!checked && ids.length>=20 ? t.docLimit : ''));
+            row.box.checked=checked;
+            row.box.disabled=!!reason || stale;
+            row.note.textContent=reason;
+            row.box.closest('tr').classList.toggle('pnpm-picked',checked);
+            if (checked && !stale) cents+=Math.round(Number(row.amount)*100);
+        }
+        docTotal.textContent=!ids.length || stale ? '' :
+            [t.selected+' '+ids.length+' / 20', t.amount+' '+(cents/100).toFixed(2), t.declared+' '+Math.ceil(cents/100)].join(' · ');
+        docMessage(stale?t.docReload:choices.length?'':t.docNone,stale);
+    }
+    function renderCatalogue(items) {
+        const fragment=document.createDocumentFragment();
+        const headers=[...docTable.querySelectorAll('th')].map(th=>th.textContent);
+        choices=items.map(item=>{
+            const tr=document.createElement('tr');
+            const label=document.createElement('label'), box=document.createElement('input'), note=document.createElement('small');
+            box.type='checkbox';
+            box.value=item.id;
+            label.append(box,document.createTextNode(item.number));
+            tr.insertCell().append(label,note);
+            for (const value of [item.date,item.location+' · '+item.warehouse,item.amount,item.operation,item.source_info,item.additional_info,item.id]) {
+                const cell=tr.insertCell();
+                cell.dataset.label=headers[cell.cellIndex];
+                cell.textContent=value || '—';
+                if (!value) cell.classList.add('pnpm-doc-empty');
+            }
+            fragment.append(tr);
+            const blocked=item.used?t.docUsed:!(Number(item.amount)>0)?t.docBlocked:'';
+            return {...item,box,note,blocked};
+        });
+        docBody.replaceChildren(fragment);
+        docTable.hidden=!items.length;
+        drawSelection();
+    }
+    docBody.addEventListener('change',event=>{
+        if (!event.target.matches('input[type=checkbox]') || busy) return;
+        const picked=choices.filter(row=>row.box.checked);
+        if (!field('origin').value && picked.length) {
+            field('origin').value=picked[0].origin;
+            dispatch.restore?.();
+        }
+        invalidate();
+        setSelection(picked.map(row=>row.id).join(','),picked.map(row=>row.number).join(', '));
+        drawSelection();
+        changed();
+    });
+    function queueCatalogue(delay=0) {
+        resetCatalogue();
+        if (!field('customer').value) {docMessage(t.docCustomer);return;}
+        const params=values(filters), version=generation;
+        const span=(Date.parse(params.date_to)-Date.parse(params.date_from))/86400000;
+        if (!Number.isFinite(span) || span<0 || span>365) {docMessage(t.docPeriod,true);return;}
+        docMessage(t.docLoading);
+        catalogueTimer=setTimeout(async()=>{
+            try {
+                const data=await request('account_documents',params);
+                if (version===generation) renderCatalogue(data.items);
+            } catch (e) {
+                if (version===generation) docMessage(e.message || c.failed,true);
+            }
+        },delay);
+    }
+
     function preview(p) {
         const to = p.recipient;
         lines(review.querySelector('div'),[
-            [field('customer').selectedOptions[0].text,field('partner').value,p.numbers.join(', ')],
+            [field('customer').selectedOptions[0].text,field('partner').value,p.document_type==='EXPENSE'?t.expense:t.account,p.numbers.join(', ')],
             ...(p.invoices||[]).map(r=>[r.number,r.date,t.warehouse,r.warehouse,r.amount+' UAH']),
             [p.from,p.sender,p.phone,p.pickup,p.service],
             [to.name,to.phone,to.city_label,to.address],
@@ -413,8 +525,15 @@
         }
         if (key==='book') return;
         invalidate();
-        if (['origin','partner','customer','numbers','date_from','date_to'].includes(key)) invoices.replaceChildren();
+        if (key==='numbers') {
+            invoices.replaceChildren();
+            if (choices.length) drawSelection();
+        }
         if (key==='partner') {select('customer',[]);showBook([]);clearRecipient();}
+        if (filters.includes(key)) {
+            if (docIds.value || ['partner','customer','document_type'].includes(key)) setSelection();
+            queueCatalogue(key.startsWith('date_') ? 500 : 150);
+        }
         if (key==='city_query') select('city',[]);
         if (['city_query','city','point_query','delivery'].includes(key)) select('point',[]);
         find('#pnpm-account-door').hidden=field('delivery').value!=='address';
@@ -443,14 +562,30 @@
         if (!cmd || busy) return;
         const submitted=token, confirmed=agree.checked, selectedDraft=drafts.value;
         invalidate();
+        if (cmd==='documents') return queueCatalogue();
+        if (cmd==='clear-documents') {
+            setSelection();
+            if (choices.length) drawSelection();
+            else queueCatalogue();
+            changed();
+            return;
+        }
         run(async()=>{
             if (cmd.startsWith('draft-')) return draftCommand(cmd,selectedDraft);
-            if (cmd==='customers') return customers();
+            if (cmd==='customers') {
+                if (docIds.value) setSelection();
+                return customers();
+            }
             if (cmd==='cities') {select('point',[]);await directory('city');changed();return;}
             if (cmd==='points') {await directory('point');changed();return;}
             if (cmd==='invoices') {
-                const p=await request('account_invoices',values([...settings,'customer']));
-                lines(invoices,[...p.items.map(r=>[r.number,r.date,t.warehouse,r.warehouse,r.amount+' UAH']),[t.amount,p.total,t.declared,p.declared]]);
+                try {
+                    const p=await request('account_invoices',values([...settings,'customer']));
+                    lines(invoices,[...p.items.map(r=>[r.number,r.date,t.warehouse,r.warehouse,r.amount+' UAH']),[t.amount,p.total,t.declared,p.declared]]);
+                } catch (err) {
+                    invoices.replaceChildren();
+                    docMessage(err.message || c.failed,true);
+                }
             }
             if (cmd==='use' || cmd==='remove') {
                 const item=book.find(x=>x.ref===field('book').value);
@@ -506,7 +641,7 @@
             if (panel.dataset.customer && panel.dataset.customer!=='0' && panel.dataset.customer!==data.customer) throw new Error(t.invalid);
             if ((dirty || active) && !window.confirm(t.draftDiscard)) return;
             clearDraft();
-            for (const k of [...settings,'packages']) field(k).value=data[k] || '';
+            restoreSettings(data);
             if (!data.origin && data.origin_name) {
                 const match=[...field('origin').options].filter(o=>o.text===data.origin_name);
                 if (match.length===1) field('origin').value=match[0].value;

@@ -145,6 +145,9 @@ final class StoreTransfer
             // Registry direction depends on the route. The reservation key depends on the Folio type.
             $accounts=$plan['documents'][0]['type']==='ACCOUNT';
             TransferInvoices::checkAvailable($ids,$accounts);
+            $bases=$customer && !$accounts ? array_unique(array_column($plan['documents'],'dispatch_basis_id')) : [];
+            TransferInvoices::checkAvailable($bases,true,true);
+            $newBases=array_diff($bases,array_keys(TransferInvoices::used($bases,true)));
             $now=gmdate('Y-m-d H:i:s');
             if ($wpdb->insert($wpdb->prefix.'pnpm_shipments',[
                 'shipment_uuid'=>wp_generate_uuid4(),'order_id'=>0,'location_id'=>$plan['origin'],'source'=>$customer?'folio_account':'store_transfer',
@@ -158,6 +161,11 @@ final class StoreTransfer
                 if ($accounts) $claim['customer_id']=$plan['customer'] ?? 0;
                 $table=$accounts?'pnpm_courier_account_documents':'pnpm_courier_transfer_documents';
                 if ($wpdb->insert($wpdb->prefix.$table,$claim)!==1) CourierStorage::fail();
+            }
+            // Reserve a verified basis once, without attaching it to the registry or adding its value.
+            foreach ($newBases as $basis) {
+                if ($wpdb->insert($wpdb->prefix.'pnpm_courier_account_documents',[
+                    'shipment_id'=>$id,'document_id'=>$basis,'customer_id'=>$plan['customer']])!==1) CourierStorage::fail();
             }
             CourierStorage::event(0,$customer?'account_claimed':'transfer_claimed',['shipment_id'=>$id,'document_type'=>$plan['documents'][0]['type'],'documents'=>$ids]);
             return $id;

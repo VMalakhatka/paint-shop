@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.17.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.18.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "POT-Creation-Date: 2026-08-24T18:51:18+00:00\n"
-"PO-Revision-Date: 2026-12-17 10:38+0000\n"
+"PO-Revision-Date: 2026-12-17 15:10+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Ukrainian\n"
 "Language: uk\n"
@@ -3817,3 +3817,79 @@ msgstr "Редагувати коробки в окремих полях"
 #: src/Admin/TransferPanel.php
 msgid "Enter the weight and all three dimensions for box"
 msgstr "Вкажіть вагу й усі три розміри коробки"
+
+#: src/Admin/AccountPanel.php src/Admin/CourierPage.php
+msgid "Customer shipment by Folio documents"
+msgstr "Відправлення клієнту за документами ФОЛІО"
+
+#: src/Checkout/AddressBook.php
+msgid "For a courier TTN, use customer shipment by Folio documents."
+msgstr "Для кур’єрської ТТН скористайтеся відправленням клієнту за документами ФОЛІО."
+
+#: src/Admin/AccountPanel.php
+msgid "Select up to 20 accounts or expense documents for one customer and one dispatch location. No Woo order, COD or automatic courier call."
+msgstr "Виберіть до 20 рахунків або видаткових накладних одного клієнта з одного місця відправлення. Без замовлення Woo, післяплати й автоматичного виклику кур’єра."
+
+#: src/Admin/AccountPanel.php
+msgid "Select documents or enter boxes to start autosaving. Shipment managers can reopen drafts on this site."
+msgstr "Позначте документи або введіть дані коробок для автозбереження. Чернетку зможуть відкрити менеджери з доступом до відправлень."
+
+#: src/Admin/AccountPanel.php
+msgid "Folio shipment documents"
+msgstr "Документи ФОЛІО для відправлення"
+
+#: src/Admin/AccountPanel.php
+msgid "Select complete documents of one type. If the dispatch location is empty, the first selection sets it."
+msgstr "Позначайте документи одного типу, за якими товар зібрано повністю. Якщо склад не вибрано, його визначить перший позначений документ."
+
+#: src/Admin/AccountPanel.php
+msgid "Document numbers separated by commas"
+msgstr "Номери документів через кому"
+
+#: src/Admin/AccountPanel.php
+msgid "Clear selection"
+msgstr "Очистити вибір"
+
+#: src/Admin/AccountPanel.php
+msgid "Verify documents and full value"
+msgstr "Перевірити документи й повну оцінку"
+
+#: src/Admin/TransferPanel.php
+msgid "Loading Folio documents…"
+msgstr "Завантажуємо документи ФОЛІО…"
+
+#: src/Admin/TransferPanel.php
+msgid "No documents found. Check the type, dates and dispatch location."
+msgstr "Документів не знайдено. Перевірте тип, дати й склад відправлення."
+
+#: src/Admin/TransferPanel.php
+msgid "Already linked or reserved"
+msgstr "Уже прив’язано або зарезервовано"
+
+#: src/Admin/TransferPanel.php
+msgid "Check document amount"
+msgstr "Перевірте суму документа"
+
+#: src/Admin/TransferPanel.php
+msgid "Different dispatch location"
+msgstr "Інше місце відправлення"
+
+#: src/Admin/TransferPanel.php src/Admin/RegistryPage.php
+msgid "Select up to 20 documents."
+msgstr "Виберіть до 20 документів."
+
+#: src/Admin/TransferPanel.php
+msgid "Some selected documents are no longer available. Clear the selection and check the list again."
+msgstr "Деякі вибрані документи змінилися або недоступні. Очистьте вибір і перевірте список ще раз."
+
+#: src/Admin/TransferPanel.php
+msgid "Draft opened. Check the recipient, documents and boxes before creating the TTN."
+msgstr "Чернетку відкрито. Перед створенням ТТН перевірте одержувача, документи й коробки."
+
+#: src/Infrastructure/AccountDispatch.php
+msgid "Select 1–20 current documents of one type for this customer and dispatch location. Check dates, numbers and suffixes."
+msgstr "Виберіть від 1 до 20 чинних документів одного типу для цього клієнта й місця відправлення. Перевірте дати, номери та суфікси."
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "A document is already linked or reserved. Check the registry and shipment history."
+msgstr "Документ уже прив’язано або зарезервовано. Перевірте реєстр та історію відправлень."

@@ -144,7 +144,7 @@ final class CourierPage
                 $order=$row['source']==='store_api' ? wc_get_order((int)$row['order_id']) : false;
                 $source=match ($row['source']) {
                     'store_transfer'=>self::e('Store transfer'),
-                    'folio_account'=>self::e('Customer shipment by Folio invoices'),
+                    'folio_account'=>self::e('Customer shipment by Folio documents'),
                     'np_cabinet'=>self::e('Nova Poshta account'),
                     default=>self::e('Order unavailable.')
                 };

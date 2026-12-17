@@ -548,11 +548,11 @@ msgid "Select Download file, or verify the customer profile address and select S
 msgstr ""
 
 #: inc/ManagerHelp.php
-msgid "For a complete shipment by Folio invoices, open the customer shipment shortcut or the Nova Poshta courier queue. Select a customer and dispatch location, enter invoice numbers separated by commas and verify the full value. Choose a saved recipient or select a branch or street. Save a preferred address explicitly. For drop-off, choose the sender branch for this TTN. You can save several branches without changing the warehouse default. Enter weight in kg and length, width and height in cm for each packed box. Copy identical boxes or paste the list. Review and confirm one TTN. The registry links all selected invoices. Print labels from shipment history. Select the numbered TTNs separately for a shared pickup."
+msgid "Open customer shipment by Folio documents from the customer card or Nova Poshta courier queue. Choose accounts or expense documents and set the dates. Select up to 20 complete documents of one type. The first selection sets the dispatch location if empty. Check the full value. Choose a saved recipient or select a branch or street. Save a preferred address explicitly. For drop-off, choose the sender branch for this TTN. You can save several branches without changing the warehouse default. Enter weight in kg and length, width and height in cm for each packed box. Copy identical boxes or paste the list. Review and confirm one TTN. The registry links all selected documents. Print labels from shipment history. Select the numbered TTNs separately for a shared pickup."
 msgstr ""
 
 #: inc/ManagerHelp.php
-msgid "To continue later, select Save preparation and wait for confirmation. The site also autosaves invoices and boxes after you select a customer. In Saved shipment drafts, choose the invoices and select Open draft. Check the shipment again before creating a TTN. Use New shipment for another dispatch. A local file is optional."
+msgid "To continue later, select Save preparation and wait for confirmation. The site also autosaves documents and boxes after you select a customer. In Saved shipment drafts, choose the documents and select Open draft. Check the shipment again before creating a TTN. Use New shipment for another dispatch. A local file is optional."
 msgstr ""
 
 #: inc/ManagerHelp.php
@@ -562,5 +562,5 @@ msgstr ""
 msgid "Choose the store in Nova Poshta delivery addresses when creating or importing a draft, or before creating orders. Check the recipient, phone and destination. Changes to the shared book are visible to the customer. Each warehouse order keeps the selected delivery details."
 msgstr ""
 
-msgid "To change the recipient in shipment preparation, choose an address, check the details and save preparation again. Check the shipment with Nova Poshta before creating the TTN. In dispatch by Folio invoices click Use this address. Private dispatch addresses remain manager-only."
+msgid "To change the recipient in shipment preparation, choose an address, check the details and save preparation again. Check the shipment with Nova Poshta before creating the TTN. In dispatch by Folio documents click Use this address. Private dispatch addresses remain manager-only."
 msgstr ""

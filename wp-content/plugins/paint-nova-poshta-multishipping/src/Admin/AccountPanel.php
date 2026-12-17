@@ -15,21 +15,21 @@ final class AccountPanel
         if (!ManagerPreparation::allowed() || ($_GET['page'] ?? '')!=='pcoe-customers') return;
         $id=absint($_GET['customer_id'] ?? 0);
         if (!$id || !get_user_meta($id,'_folio_partner_short_name',true)) return;
-        echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page=pnpm-courier&customer_id='.$id.'#pnpm-accounts')).'">'.self::e('Customer shipment by Folio invoices').'</a></p>';
+        echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page=pnpm-courier&customer_id='.$id.'#pnpm-accounts')).'">'.self::e('Customer shipment by Folio documents').'</a></p>';
         if (!CourierStorage::accountsReady()) return;
         global $wpdb;
         $rows=$wpdb->get_results($wpdb->prepare("SELECT s.ttn_number,s.request_snapshot,s.response_snapshot
             FROM {$wpdb->prefix}pnpm_shipments s
-            WHERE s.source='folio_account' AND s.status='np_created' AND s.id IN
-                (SELECT shipment_id FROM {$wpdb->prefix}pnpm_courier_account_documents WHERE customer_id=%d)
-            ORDER BY s.id DESC LIMIT 5",$id),ARRAY_A);
+            WHERE s.source='folio_account' AND s.status='np_created'
+                AND JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(s.request_snapshot),s.request_snapshot,'{}'),'$.customer'))=%s
+            ORDER BY s.id DESC LIMIT 5",(string)$id),ARRAY_A);
         foreach ($rows as $row) {
             $plan=json_decode($row['request_snapshot'],true);
             if ((int)($plan['customer'] ?? 0)!==$id || ($plan['documents'][0]['partner'] ?? '')!==get_user_meta($id,'_folio_partner_short_name',true)) continue;
             $result=json_decode($row['response_snapshot'],true);
             $number=esc_html($row['ttn_number']);
             if (!empty($result['registry_id'])) $number='<a href="'.esc_url(admin_url('admin.php?page=pnpm-registry&id='.(int)$result['registry_id'])).'">'.$number.'</a>';
-            echo '<p>'.self::e('TTN').' '.$number.' · '.esc_html(implode(', ',array_column($plan['documents'],'number')).' · '.$plan['to']).'</p>';
+            echo '<p>'.self::e('TTN').' '.$number.' · '.TransferPanel::documentLabel($plan).' · '.esc_html($plan['to']).'</p>';
         }
     }
 
@@ -53,10 +53,10 @@ final class AccountPanel
     {
         Service::authorize();
         if (!CourierStorage::accountsReady()) throw new \RuntimeException('Initialize courier storage before continuing.');
-        $fields=array_merge(self::ADDRESS,['numbers','origin','payer','customer','partner','date_from','date_to','handover','dispatch_ref']);
+        $fields=array_merge(self::ADDRESS,['numbers','document_type','document_ids','origin','payer','customer','partner','date_from','date_to','handover','dispatch_ref']);
         $input=array_intersect_key($post,array_flip($fields));
         foreach ($input as $k=>$v) {
-            if (!is_string($v) || strlen($v)>1024) throw new \InvalidArgumentException('Invalid preparation request.');
+            if (!is_string($v) || strlen($v)>($k==='numbers'?4096:1024)) throw new \InvalidArgumentException('Invalid preparation request.');
             $input[$k]=sanitize_text_field($v);
         }
         if ($cmd==='account_customers') return ['items'=>self::customers($input['partner'] ?? '',$input['customer'] ?? '')];
@@ -95,6 +95,7 @@ final class AccountPanel
             return ['items'=>$items];
         }
         if ($cmd==='account_points') return ['items'=>$service->points($input)];
+        if ($cmd==='account_documents') return ['items'=>AccountDispatch::catalogue($input)];
         if ($cmd==='account_invoices') {
             $verified=AccountDispatch::invoices($input);
             $items=[];
@@ -149,8 +150,8 @@ final class AccountPanel
         $today=current_time('Y-m-d');
         ?>
         <details id="pnpm-accounts" <?= $partner!==''?'open':'' ?> data-customer="<?=esc_attr($id)?>">
-        <summary><strong><?=self::e('Customer shipment by Folio invoices')?></strong></summary>
-        <p><?=self::e('One customer, one dispatch location, up to 20 complete invoices. No Woo order, COD or automatic courier call.')?></p>
+        <summary><strong><?=self::e('Customer shipment by Folio documents')?></strong></summary>
+        <p><?=self::e('Select up to 20 accounts or expense documents for one customer and one dispatch location. No Woo order, COD or automatic courier call.')?></p>
         <fieldset id="pnpm-account-fields">
             <div class="pnpm-draft-bar">
                 <label for="pnpm-drafts"><strong><?=self::e('Saved shipment drafts')?></strong></label>
@@ -165,13 +166,13 @@ final class AccountPanel
                     <button type="button" class="button" data-account="draft-new"><?=self::e('New shipment')?></button>
                     <button type="button" class="button-link-delete" data-account="draft-remove"><?=self::e('Delete draft')?></button>
                 </div>
-                <p><?=self::e('After selecting a customer, enter invoices or boxes to start autosaving. Shipment managers can reopen drafts on this site.')?></p>
+                <p><?=self::e('Select documents or enter boxes to start autosaving. Shipment managers can reopen drafts on this site.')?></p>
                 <p id="pnpm-draft-notice" aria-hidden="true"></p>
             </div>
             <div class="pnpm-fields">
                 <label><?=self::e('Folio partner code')?><input name="partner" value="<?=esc_attr($partner)?>" list="pnpm-account-partners" autocomplete="off"></label>
                 <datalist id="pnpm-account-partners"></datalist>
-                <button type="button" class="button" data-account="customers"><?=self::e('Find customers')?></button>
+                <button type="button" class="button" data-account="customers" <?= $partner!==''?'hidden':'' ?>><?=self::e('Find customers')?></button>
                 <label><?=self::e('Customer')?><select name="customer"></select></label>
                 <label><?=self::e('Dispatch location')?><select name="origin"><option value="">—</option>
                 <?php foreach (BusinessDirectory::locations() as $key=>$row): ?><option value="<?=esc_attr($key)?>"><?=esc_html($row['name'])?></option><?php endforeach;?>
@@ -179,12 +180,37 @@ final class AccountPanel
                 <label><?=self::e('Handover')?><select name="handover"><option value="doors"><?=self::e('Courier pickup')?></option><option value="branch"><?=self::e('Hand over at a branch')?></option></select></label>
             </div>
             <?php DispatchPointPicker::render(); ?>
-            <div class="pnpm-fields">
-                <?php self::field('numbers','Invoice numbers separated by commas');
-                self::field('date_from','From date',(new \DateTimeImmutable($today))->modify('-180 days')->format('Y-m-d'),'date');
-                self::field('date_to','To date',$today,'date'); ?>
-                <button type="button" class="button" data-account="invoices"><?=self::e('Verify invoices and full value')?></button>
-            </div>
+            <section class="pnpm-doc-picker" aria-labelledby="pnpm-doc-title">
+                <h3 id="pnpm-doc-title"><?=self::e('Folio shipment documents')?></h3>
+                <div class="pnpm-fields">
+                    <label><?=self::e('Document type')?><select name="document_type">
+                        <option value="ACCOUNT"><?=self::e('Account')?></option>
+                        <option value="EXPENSE"><?=self::e('Expense document')?></option>
+                    </select></label>
+                    <?php self::field('date_from','From date',(new \DateTimeImmutable($today))->modify('-180 days')->format('Y-m-d'),'date');
+                    self::field('date_to','To date',$today,'date'); ?>
+                    <button type="button" class="button" data-account="documents"><?=self::e('Load documents')?></button>
+                </div>
+                <p><?=self::e('Select complete documents of one type. If the dispatch location is empty, the first selection sets it.')?></p>
+                <p id="pnpm-doc-status" role="status"></p>
+                <div class="pnpm-scroll">
+                    <table id="pnpm-doc-table" class="widefat striped" hidden>
+                        <thead><tr>
+                        <?php foreach (['Document number','Document date','Dispatch location','Amount, UAH','Operation type','Source information','Additional information','Internal ID'] as $heading): ?>
+                            <th scope="col"><?=self::e($heading)?></th>
+                        <?php endforeach; ?>
+                        </tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p id="pnpm-doc-total" aria-live="polite"></p>
+                <input type="hidden" name="document_ids" value="">
+                <div class="pnpm-fields">
+                    <?php self::field('numbers','Document numbers separated by commas'); ?>
+                    <button type="button" class="button-link" data-account="clear-documents" hidden><?=self::e('Clear selection')?></button>
+                    <button type="button" class="button" data-account="invoices"><?=self::e('Verify documents and full value')?></button>
+                </div>
+            </section>
             <div id="pnpm-account-invoices" aria-live="polite"></div>
             <h3><?=self::e('Recipient')?></h3>
             <div id="pnpm-account-book"></div>

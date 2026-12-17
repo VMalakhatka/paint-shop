@@ -65,7 +65,12 @@ const np = '<div id="pnpm-checkout-fields"><input id="pnpm_city_ref"><input id="
                     window.pnpmCourier={url:t.url,nonce:'fixture',busy:'Wait',failed:'Error'};
                     window.pnpmTransfer={draftDirty:'Changed'};
                     main.innerHTML='<section id="pnpm-accounts" data-customer="8"><fieldset id="pnpm-account-fields">'+
-                        ['partner','numbers','LastName','FirstName','MiddleName','phone','city_query','point_query','house','flat','note','packages']
+                        '<div class="pnpm-dispatch"><input name="dispatch_ref"></div>'+
+                        '<select name="document_type"><option>ACCOUNT</option></select><input name="document_ids">'+
+                        '<input name="date_from" value="2026-10-01"><input name="date_to" value="2026-10-02">'+
+                        '<div id="pnpm-doc-status"></div><div id="pnpm-doc-total"></div>'+
+                        '<table id="pnpm-doc-table"><tbody></tbody></table><button data-account="clear-documents"></button>'+
+                        ['partner','origin','payer','handover','numbers','LastName','FirstName','MiddleName','phone','city_query','point_query','house','flat','note','packages']
                             .map(key=>'<input name="'+key+'">').join('')+
                         '<div class="pnpm-pack"><template id="pnpm-pack-row"><div><strong></strong><input>'+
                         '<button data-pack="copy"></button><button data-pack="remove"></button></div></template>'+

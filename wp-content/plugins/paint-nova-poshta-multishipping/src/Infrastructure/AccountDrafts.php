@@ -27,7 +27,9 @@ final class AccountDrafts
     {
         $data = $row['data'];
         $label = implode(' · ', array_filter([
-            $data['partner'].' #'.$data['customer'], $data['numbers'] ?? '', $data['city_query'] ?? '',
+            $data['partner'].' #'.$data['customer'],
+            ($data['document_type'] ?? '')==='EXPENSE' ? __('Expense document','paint-nova-poshta-multishipping') : '',
+            $data['numbers'] ?? '', $data['city_query'] ?? '',
             wp_date('d.m.Y H:i', $row['time']),
         ]));
         return ['ref'=>$key, 'label'=>$label, 'revision'=>$row['revision']];
@@ -104,8 +106,8 @@ final class AccountDrafts
     public static function check(array $input): void
     {
         $data = self::current(self::read(), $input['draft'], $input['revision']);
-        foreach ($data as $field=>$value) {
-            if (($input[$field] ?? '') !== $value) self::conflict();
+        foreach ($data+['document_type'=>'ACCOUNT','document_ids'=>''] as $field=>$value) {
+            if (($input[$field] ?? ($field==='document_type'?'ACCOUNT':'')) !== $value) self::conflict();
         }
     }
 

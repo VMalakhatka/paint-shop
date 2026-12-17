@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Nova Poshta Multishipping plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.17.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.18.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3980,4 +3980,80 @@ msgstr ""
 
 #: src/Admin/TransferPanel.php
 msgid "Enter the weight and all three dimensions for box"
+msgstr ""
+
+#: src/Admin/AccountPanel.php src/Admin/CourierPage.php
+msgid "Customer shipment by Folio documents"
+msgstr ""
+
+#: src/Checkout/AddressBook.php
+msgid "For a courier TTN, use customer shipment by Folio documents."
+msgstr ""
+
+#: src/Admin/AccountPanel.php
+msgid "Select up to 20 accounts or expense documents for one customer and one dispatch location. No Woo order, COD or automatic courier call."
+msgstr ""
+
+#: src/Admin/AccountPanel.php
+msgid "Select documents or enter boxes to start autosaving. Shipment managers can reopen drafts on this site."
+msgstr ""
+
+#: src/Admin/AccountPanel.php
+msgid "Folio shipment documents"
+msgstr ""
+
+#: src/Admin/AccountPanel.php
+msgid "Select complete documents of one type. If the dispatch location is empty, the first selection sets it."
+msgstr ""
+
+#: src/Admin/AccountPanel.php
+msgid "Document numbers separated by commas"
+msgstr ""
+
+#: src/Admin/AccountPanel.php
+msgid "Clear selection"
+msgstr ""
+
+#: src/Admin/AccountPanel.php
+msgid "Verify documents and full value"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Loading Folio documents…"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "No documents found. Check the type, dates and dispatch location."
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Already linked or reserved"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Check document amount"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Different dispatch location"
+msgstr ""
+
+#: src/Admin/TransferPanel.php src/Admin/RegistryPage.php
+msgid "Select up to 20 documents."
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Some selected documents are no longer available. Clear the selection and check the list again."
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Draft opened. Check the recipient, documents and boxes before creating the TTN."
+msgstr ""
+
+#: src/Infrastructure/AccountDispatch.php
+msgid "Select 1–20 current documents of one type for this customer and dispatch location. Check dates, numbers and suffixes."
+msgstr ""
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "A document is already linked or reserved. Check the registry and shipment history."
 msgstr ""

@@ -10,9 +10,9 @@ use Paint\NovaPoshta\Admin\{CourierPage,TransferPanel,AccountPanel};
 if (!function_exists('lps_java_get')) {
     function lps_java_get($path,$options) {
         parse_str(parse_url($path,PHP_URL_QUERY),$query);
-        if ($query['warehouses']!=='1,7' || $query['partnerShortName']!=='TEST') throw new RuntimeException('Incorrect origin');
+        if (!in_array($query['warehouses'],['1,7','1,7,5','5,1,7','5'],true) || $query['partnerShortName']!=='TEST') throw new RuntimeException('Incorrect origin');
         $GLOBALS['listedType']=$query['types'];
-        $rows=array_values($GLOBALS['testInvoices']);
+        $rows=array_values(array_filter($GLOBALS['testInvoices'],static fn($r)=>in_array((string)$r['warehouseId'],explode(',',$query['warehouses']),true)));
         $data=['ok'=>true,'partner'=>['shortName'=>'TEST'],'documents'=>empty($query['cursor'])?array_slice($rows,0,1):array_slice($rows,1),
             'hasMore'=>empty($query['cursor']),'nextCursor'=>'more'];
         return ['response'=>['code'=>200],'body'=>wp_json_encode($data)];
@@ -266,6 +266,24 @@ try {
     $check(get_option('pnpm_location_mappings')[$from]['handover_warehouse_ref']===$ref[4],'No default changed');
     $list=AccountPanel::request('account_invoices',$sale);
     $check($list['total']==='24.60' && $list['declared']===25 && count($list['items'])===2,'Exact match with suffix and rounding after addition');
+    // No origin required to browse. First choice binds one physical location for the TTN.
+    $GLOBALS['testInvoices'][9]=['documentId'=>9,'warehouseId'=>5,'documentNumber'=>'11999']+$GLOBALS['testInvoices'][1];
+    $browse=['origin'=>'','document_type'=>'ACCOUNT']+$sale;
+    $choices=AccountPanel::request('account_documents',$browse)['items'];
+    $check(count($choices)===7 && $choices[0]['origin']===(string)$to && $choices[0]['id']==='9'
+        && end($choices)['origin']===(string)$from && !end($choices)['used'],'Mapped locations and newest ID first');
+    $check(count(AccountPanel::request('account_documents',$sale)['items'])===6,'Filter one physical origin');
+    $reject(fn()=>AccountPanel::request('account_documents',['partner'=>'OTHER']+$browse),'Forged customer catalogue');
+    $reject(fn()=>AccountPanel::request('account_documents',['document_type'=>'RECEIPT']+$browse),'Bad customer document type');
+    $reject(fn()=>AccountPanel::request('account_documents',['date_from'=>'2020-01-01']+$browse),'Overlong period');
+    $picked=['document_type'=>'ACCOUNT','document_ids'=>'2,1','numbers'=>'11002/коп, 11001/коп']+$sale;
+    $check(AccountPanel::request('account_invoices',$picked)['total']==='24.60','Two selected IDs from one physical location');
+    $reject(fn()=>AccountPanel::request('account_invoices',['document_ids'=>'1,1','numbers'=>'11001/коп, 11001/коп']+$sale),'Duplicate selection IDs');
+    $reject(fn()=>AccountPanel::request('account_invoices',['document_ids'=>'9,1','numbers'=>'11999/коп, 11001/коп']+$sale),'Cross-location selection');
+    $reject(fn()=>AccountPanel::request('account_invoices',['document_ids'=>'6,1']+$picked),'Stale numbers');
+    $reject(fn()=>AccountPanel::request('account_invoices',['origin'=>'']+$picked),'Cannot ship without origin');
+    $reject(fn()=>AccountPanel::request('account_invoices',['document_ids'=>'2,1,']+$picked),'Invalid ID list');
+    unset($GLOBALS['testInvoices'][9]);
     $customers=AccountPanel::request('account_customers',$sale)['items'];
     $check($customers[0]['ref']===(string)$client,'Direct customer shortcut');
     $book=AccountPanel::request('account_save',$sale)['items'];
@@ -416,6 +434,54 @@ try {
     $check($confirmed['status']==='documents_added' && count($writes)===14 && $writes[12]['ContactSenderRef']===$ref[20]
         && count($writes[13]['LinkedDocuments'])===3,'One pickup request with the current reference and all three TTNs');
     $check(json_decode($service->row($sent['id'])['sender_snapshot'],true)['contact_ref']===$ref[3],'Historical sender not rewritten');
+    // Customer expenses use the expense reservation namespace, even with overlapping ACCOUNT IDs.
+    $mode='sale';
+    $used=array_column(AccountPanel::request('account_documents',$sale)['items'],'used','id');
+    $check($used[1] && $used[2] && $used[7] && !$used[6],'Used accounts identified including store transfers');
+    foreach ([5,6] as $i) {
+        $GLOBALS['testInvoices'][$i]['documentType']='EXPENSE';
+        $GLOBALS['testInvoices'][$i]['documentNumber']='E'.(string)$i;
+        $GLOBALS['testInvoices'][$i]['documentNumberSuffix']=' Site A';
+        $GLOBALS['testInvoices'][$i]['operationKind']='Sale';
+    }
+    $expenses=['document_type'=>'EXPENSE','document_ids'=>'6,5','numbers'=>'E6 Site A, E5 Site A','handover'=>'branch']+$sale;
+    $exRows=AccountPanel::request('account_documents',$expenses)['items'];
+    $check(count($exRows)===2 && !$exRows[1]['used'] && $exRows[1]['operation']==='Sale','Customer expense picker includes sales and keeps distinct IDs');
+    $GLOBALS['transferBasis']=['ok'=>true,'status'=>'MATCHED','partnerShortName'=>'TEST','expenseId'=>5,'basis'=>'',
+        'account'=>['partnerShortName'=>'TEST','documentType'=>'ACCOUNT','documentId'=>1,'documentDate'=>$today,
+            'documentNumber'=>'11001','documentNumberSuffix'=>'/коп','source'=>'ARCHIVE_LEDGER','warehouseId'=>1]];
+    $reject(fn()=>AccountPanel::request('account_invoices',$expenses),'Do not send expenses after the related invoice was shipped');
+    $GLOBALS['transferBasis']['account']['documentId']=9000;
+    $check(AccountPanel::request('account_invoices',['document_ids'=>'']+$expenses)['total']==='24.60','Manual numbers with spaces in suffixes');
+    $exDraft=$bind(AccountPanel::request('account_draft_save',$expenses));
+    $exOpen=AccountPanel::request('account_draft_open',$exDraft)['data'];
+    $check($exOpen['document_type']==='EXPENSE' && $exOpen['document_ids']==='6,5','Expense draft keeps type and IDs');
+    $reject(fn()=>AccountPanel::request('account_preview',['document_type'=>'ACCOUNT']+$exDraft+$expenses),'Draft cannot switch type');
+    $exView=AccountPanel::request('account_preview',$exDraft+$expenses);
+    $check($exView['total']==='24.60' && $exView['declared']===25 && $exView['document_type']==='EXPENSE' && count($writes)===14,'Expense preview only');
+    $GLOBALS['testInvoices'][5]['totalAmount']='91.00';
+    $reject(fn()=>$service->create($exView['token'],true),'Expense amount changed before create');
+    $GLOBALS['testInvoices'][5]['totalAmount']='12.30';
+    $exSale=$service->create($exView['token'],true);
+    $check(count($writes)===16 && $writes[15]['Cost']===25 && $writes[15]['ServiceType']==='WarehouseWarehouse','Single TTN for multiple expenses');
+    $exReg=$store->find($exSale['registry']);
+    $check($exReg['direction']==='outgoing' && $exReg['purpose']==='sale' && (int)$exReg['revision']===4
+        && (int)$wpdb->get_var("SELECT COUNT(*) FROM {$oldPrefix}pnpm_registry_links WHERE registry_id=".(int)$exSale['registry']." AND role='sale_expense' AND active=1")===2,
+        'Only selected sale expenses, no implicit basis links');
+    $check((int)$wpdb->get_var("SELECT COUNT(*) FROM {$oldPrefix}pnpm_courier_transfer_documents WHERE shipment_id=".(int)$exSale['id'])===2,'Expense claim per document');
+    $reject(fn()=>AccountPanel::request('account_preview',$expenses),'No repeated shipment by expense');
+    $reject(fn()=>TransferInvoices::checkAvailable([9000],true),'Cannot ship by the account after dispatching its expense');
+    $check(!TransferInvoices::used([9000],true,true),'A different expense may have the same basis');
+    $GLOBALS['testInvoices'][9000]=['documentId'=>9000,'documentNumber'=>'11900']+$GLOBALS['testInvoices'][1];
+    $accountRows=AccountPanel::request('account_documents',$sale)['items'];
+    $check(array_column($accountRows,'used','id')[9000],'The matched account is disabled in the list');
+    unset($GLOBALS['testInvoices'][9000]);
+    $check(AccountPanel::request('account_documents',$expenses)['items'][0]['used'],'Claimed expenses flagged');
+    $_GET=['page'=>'pcoe-customers','customer_id'=>$client];
+    ob_start(); AccountPanel::link(); $card=ob_get_clean();
+    $_GET=$oldGet;
+    $check(str_contains($card,$exSale['ttn']) && str_contains($card,$sent['ttn']),'Customer shortcut includes both types');
+    unset($GLOBALS['transferBasis']);
     ob_start(); (new CourierPage())->render(); $html=ob_get_clean();
     $check(str_contains($html,'pnpm-transfer-history') && !str_contains($html,'synthetic-test-key'),'History and safe HTML');
     if ($dir=getenv('PNPM_COURIER_FIXTURE_DIR')) {
@@ -423,6 +489,7 @@ try {
     }
     $manager->allcaps=[];
     $reject(fn()=>$dispatch->request('remember',$from,$ref[13],1),'Shortcut role gate');
+    $reject(fn()=>AccountPanel::request('account_documents',$expenses),'Customer list role gate');
     $reject(fn()=>AccountPanel::request('account_draft_save',$post),'Draft write role gate');
     $reject(fn()=>AccountDrafts::items(0),'Draft list role gate');
     $reject(fn()=>$service->row($created['id']),'Role gate');

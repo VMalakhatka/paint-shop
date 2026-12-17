@@ -30,7 +30,7 @@ final class AddressBook
             'url'=>admin_url('admin-ajax.php'), 'directory'=>wp_create_nonce('pnpm_checkout_directory'),
             'streetHint'=>__('Select the street from the directory and complete the building and apartment before preview.', 'paint-nova-poshta-multishipping'),
             'lockerHint'=>__('For a parcel locker, use shipment preparation in the Woo order.', 'paint-nova-poshta-multishipping'),
-            'doorHint'=>__('For a courier TTN, use customer shipment by Folio invoices.', 'paint-nova-poshta-multishipping'),
+            'doorHint'=>__('For a courier TTN, use customer shipment by Folio documents.', 'paint-nova-poshta-multishipping'),
             'stale'=>__('Delivery addresses changed. Reload the page and check the recipient.', 'paint-nova-poshta-multishipping'),
             'title'=>__('Nova Poshta delivery addresses', 'paint-nova-poshta-multishipping'),
             'prefer'=>__('Make default', 'paint-nova-poshta-multishipping'),

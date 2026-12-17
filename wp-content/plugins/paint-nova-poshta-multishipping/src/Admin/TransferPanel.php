@@ -11,6 +11,15 @@ final class TransferPanel
     public static function labels(): array
     {
         return array_map([RegistryPage::class,'t'],[
+            'docLoading'=>'Loading Folio documents…',
+            'docNone'=>'No documents found. Check the type, dates and dispatch location.',
+            'docCustomer'=>'Choose a customer linked to this Folio partner.',
+            'docUsed'=>'Already linked or reserved',
+            'docBlocked'=>'Check document amount',
+            'docOther'=>'Different dispatch location',
+            'docLimit'=>'Select up to 20 documents.',
+            'docReload'=>'Some selected documents are no longer available. Clear the selection and check the list again.',
+            'docPeriod'=>'Select a valid period of up to 366 days.',
             'added'=>'Added','updated'=>'Updated','skipped'=>'Skipped','weight'=>'Weight, kg','places'=>'Places','kg'=>'kg',
             'none'=>'No transfer documents found. Check the type, partner and dates.','selected'=>'Selected documents','amount'=>'Selected document total, UAH',
             'account'=>'Account','expense'=>'Expense document',
@@ -29,7 +38,7 @@ final class TransferPanel
             'empty'=>'Select an address, contact and transfer documents.',
             'draftSaving'=>'Saving preparation…','draftSaved'=>'Preparation saved on the site.',
             'draftDirty'=>'Unsaved changes.','draftError'=>'Preparation was not saved. Keep this page open and try again.',
-            'draftOpened'=>'Draft opened. Check the recipient, invoices and boxes before creating the TTN.',
+            'draftOpened'=>'Draft opened. Check the recipient, documents and boxes before creating the TTN.',
             'draftChoose'=>'Choose a draft','draftDiscard'=>'Discard unsaved changes and replace the form?',
             'draftDelete'=>'Delete this draft from the site for all shipment managers?',
             'draftRemoved'=>'Draft deleted.','draftSelectCustomer'=>'Select a customer before saving.',

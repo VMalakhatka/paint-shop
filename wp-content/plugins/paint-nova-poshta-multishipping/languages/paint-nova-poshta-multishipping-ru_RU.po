@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.17.0\n"
-"PO-Revision-Date: 2026-12-17 10:38+0000\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.18.0\n"
+"PO-Revision-Date: 2026-12-17 15:10+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Russian\n"
 "MIME-Version: 1.0\n"
@@ -3117,3 +3117,79 @@ msgstr "Редактировать коробки в отдельных поля
 #: src/Admin/TransferPanel.php
 msgid "Enter the weight and all three dimensions for box"
 msgstr "Укажите вес и все три размера коробки"
+
+#: src/Admin/AccountPanel.php src/Admin/CourierPage.php
+msgid "Customer shipment by Folio documents"
+msgstr "Отправка клиенту по документам ФОЛІО"
+
+#: src/Checkout/AddressBook.php
+msgid "For a courier TTN, use customer shipment by Folio documents."
+msgstr "Для курьерской ТТН используйте отправку клиенту по документам ФОЛІО."
+
+#: src/Admin/AccountPanel.php
+msgid "Select up to 20 accounts or expense documents for one customer and one dispatch location. No Woo order, COD or automatic courier call."
+msgstr "Выберите до 20 счетов или расходных накладных одного клиента из одного места отправки. Без заказа Woo, наложенного платежа и автоматического вызова курьера."
+
+#: src/Admin/AccountPanel.php
+msgid "Select documents or enter boxes to start autosaving. Shipment managers can reopen drafts on this site."
+msgstr "Отметьте документы или введите данные коробок для автосохранения. Черновик смогут открыть менеджеры с доступом к отправлениям."
+
+#: src/Admin/AccountPanel.php
+msgid "Folio shipment documents"
+msgstr "Документы ФОЛІО для отправки"
+
+#: src/Admin/AccountPanel.php
+msgid "Select complete documents of one type. If the dispatch location is empty, the first selection sets it."
+msgstr "Отмечайте документы одного типа, по которым товар собран полностью. Если склад не выбран, его определит первый отмеченный документ."
+
+#: src/Admin/AccountPanel.php
+msgid "Document numbers separated by commas"
+msgstr "Номера документов через запятую"
+
+#: src/Admin/AccountPanel.php
+msgid "Clear selection"
+msgstr "Очистить выбор"
+
+#: src/Admin/AccountPanel.php
+msgid "Verify documents and full value"
+msgstr "Проверить документы и полную оценку"
+
+#: src/Admin/TransferPanel.php
+msgid "Loading Folio documents…"
+msgstr "Загружаем документы ФОЛІО…"
+
+#: src/Admin/TransferPanel.php
+msgid "No documents found. Check the type, dates and dispatch location."
+msgstr "Документы не найдены. Проверьте тип, даты и склад отправки."
+
+#: src/Admin/TransferPanel.php
+msgid "Already linked or reserved"
+msgstr "Уже связан или зарезервирован"
+
+#: src/Admin/TransferPanel.php
+msgid "Check document amount"
+msgstr "Проверьте сумму документа"
+
+#: src/Admin/TransferPanel.php
+msgid "Different dispatch location"
+msgstr "Другое место отправки"
+
+#: src/Admin/TransferPanel.php src/Admin/RegistryPage.php
+msgid "Select up to 20 documents."
+msgstr "Выберите до 20 документов."
+
+#: src/Admin/TransferPanel.php
+msgid "Some selected documents are no longer available. Clear the selection and check the list again."
+msgstr "Некоторые выбранные документы изменились или недоступны. Очистите выбор и проверьте список ещё раз."
+
+#: src/Admin/TransferPanel.php
+msgid "Draft opened. Check the recipient, documents and boxes before creating the TTN."
+msgstr "Черновик открыт. Перед созданием ТТН проверьте получателя, документы и коробки."
+
+#: src/Infrastructure/AccountDispatch.php
+msgid "Select 1–20 current documents of one type for this customer and dispatch location. Check dates, numbers and suffixes."
+msgstr "Выберите от 1 до 20 действующих документов одного типа для этого клиента и места отправки. Проверьте даты, номера и суффиксы."
+
+#: src/Infrastructure/TransferInvoices.php
+msgid "A document is already linked or reserved. Check the registry and shipment history."
+msgstr "Документ уже связан или зарезервирован. Проверьте реестр и историю отправок."

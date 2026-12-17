@@ -14,14 +14,16 @@ const path=require('node:path');
         for (const width of [1280,390]) {
             const page=await browser.newPage({viewport:{width,height:900}});
             page.setDefaultTimeout(4500);
-            let creates=0, previews=0, book=[], stored=null, version=0, fail=false;
+            let direct=false, oldCatalogue, releaseOld, creates=0, previews=0, book=[], stored=null, version=0, fail=false;
             const css=fs.readFileSync(path.resolve(__dirname,'../assets/dispatch-points.css'),'utf8')+fs.readFileSync(path.resolve(__dirname,'../assets/transfers.css'),'utf8');
             const errors=[];
             page.on('pageerror',e=>errors.push(e.message));
             await page.route('**/*',async r=>{
                 if (r.request().url()==='https://test.invalid/') {
-                    const content=stored ? pageHtml.replace(/(<select id="pnpm-drafts">[\s\S]*?)(<\/select>)/,
+                    let content=stored ? pageHtml.replace(/(<select id="pnpm-drafts">[\s\S]*?)(<\/select>)/,
                         '$1<option value="key" data-revision="'+version+'">Saved</option>$2') : pageHtml;
+                    if (direct) content=content.replace('data-customer="0"','data-customer="22"')
+                        .replace('name="partner" value=""','name="partner" value="TEST"');
                     return r.fulfill({contentType:'text/html',body:content+'<style>'+css+'</style>'+
                     '<script>window.pnpmDispatch='+JSON.stringify(config)+';'+
                     'document.querySelectorAll("#pnpm-accounts [name=origin] option").forEach(o=>{if(o.value)pnpmDispatch.locations[o.value]=['+
@@ -41,6 +43,19 @@ const path=require('node:path');
                     case 'lookup': return ok(alternate);
                     case 'account_customers': return items([{ref:'22',label:'Fixture client'}]);
                     case 'account_book': return items(book);
+                    case 'account_documents': {
+                        assert.equal(data.get('customer'),'22');
+                        assert.equal(data.get('partner'),'TEST');
+                        const base={location:'Depot',date:'2026-01-02',warehouse:'1',amount:'10.20',origin};
+                        const prefix=data.get('document_type')==='EXPENSE'?'E':'A';
+                        if (oldCatalogue) {oldCatalogue=false;await new Promise(resolve=>{releaseOld=resolve;});}
+                        return items([
+                            {...base,id:'11',number:prefix+'101 Site',source_info:'<b>literal</b>'},
+                            {...base,id:'12',number:prefix+'102',warehouse:'7',amount:'10.10'},
+                            {...base,id:'13',number:prefix+'103',used:true},
+                            {...base,id:'14',number:prefix+'104',origin:'other',location:'Other'},
+                        ]);
+                    }
                     case 'account_draft_save':
                         if (fail) return r.fulfill({status:409,json:{success:false,data:{message:'Conflict'}}});
                         assert.equal(data.get('draft'),stored?'key':'');
@@ -93,6 +108,47 @@ const path=require('node:path');
             await field('partner').fill(draft.partner);
             await click('customers');
             await field('customer').locator('option[value="22"]').waitFor({state:'attached'});
+            const docs=panel.locator('#pnpm-doc-table'), doc=id=>docs.locator('input[value="'+id+'"]');
+            await docs.getByText('A101 Site').waitFor();
+            assert.equal(await field('origin').inputValue(),'');
+            assert.ok(await doc(13).isDisabled());
+            assert.equal(await docs.locator('b').count(),0);
+            await doc(11).check();
+            assert.equal(await field('origin').inputValue(),origin);
+            assert.ok(await doc(14).isDisabled());
+            await doc(12).check();
+            assert.equal(await field('document_ids').inputValue(),'11,12');
+            assert.equal(await field('numbers').inputValue(),'A101 Site, A102');
+            assert.ok(await field('numbers').evaluate(el=>el.readOnly));
+            assert.match(await panel.locator('#pnpm-doc-total').textContent(),/2 \/ 20.*20\.30.*21/);
+            await field('document_type').selectOption('EXPENSE');
+            await docs.getByText('E101 Site').waitFor();
+            assert.equal(await field('numbers').inputValue(),'');
+            await doc(11).check();
+            await doc(12).check();
+            await click('draft-save');
+            await panel.locator('#pnpm-drafts option[value="key"]').waitFor({state:'attached'});
+            assert.equal(stored.document_ids,'11,12');
+            assert.equal(stored.document_type,'EXPENSE');
+            await click('draft-new');
+            assert.ok(await field('numbers').isEditable());
+            await panel.locator('#pnpm-drafts').selectOption('key');
+            await click('draft-open');
+            await docs.getByText('E101 Site').waitFor();
+            assert.ok(await doc(11).isChecked() && await doc(12).isChecked());
+            await click('clear-documents');
+            assert.ok(await field('numbers').isEditable());
+            await doc(11).check();
+            await field('date_from').fill('2010-01-01');
+            await panel.locator('#pnpm-doc-status').getByText(/366/).waitFor();
+            assert.equal(await field('document_ids').inputValue(),'');
+            page.once('dialog',d=>d.accept());
+            await click('draft-remove');
+            await panel.locator('#pnpm-drafts option[value="key"]').waitFor({state:'detached'});
+            assert.equal(stored,null);
+            await field('partner').fill(draft.partner);
+            await click('customers');
+            await docs.getByText('A101 Site').waitFor();
             await field('origin').selectOption(origin);
             const pick=panel.locator('.pnpm-dispatch'), pack=key=>panel.locator('[data-pack="'+key+'"]').first().click();
             const packages=panel.locator('.pnpm-pack-row');
@@ -210,9 +266,26 @@ const path=require('node:path');
             await paste(draft.packages);
             await click('preview');
             await agree.check();
-            await click('create');
+            // The navigation following a successful shipment opens another customer form.
+            direct=true;
+            oldCatalogue=true;
+            await Promise.all([
+                page.waitForRequest(req=>req.postData()?.includes('command=account_documents')),
+                click('create'),
+            ]);
             await page.waitForURL(/#pnpm-transfer-9/);
             assert.equal(creates,1);
+            if (await field('customer').isHidden()) await panel.locator('summary').first().click();
+            assert.ok(await field('customer').isDisabled());
+            await field('document_type').selectOption('EXPENSE');
+            await docs.getByText('E101 Site').waitFor();
+            releaseOld();
+            await doc(11).check();
+            assert.equal(await field('numbers').inputValue(),'E101 Site');
+            const picker=panel.locator('.pnpm-doc-picker');
+            if (process.env.PNPM_COURIER_FIXTURE_DIR) await picker.screenshot({path:path.join(process.env.PNPM_COURIER_FIXTURE_DIR,'picker-'+width+'.png')});
+            const size=await picker.evaluate(el=>[el.clientWidth,el.scrollWidth]);
+            assert.ok(size[1]<=size[0]+1,'Document picker overflow at '+width+': '+size);
             assert.deepEqual(errors,[]);
             await page.close();
         }
