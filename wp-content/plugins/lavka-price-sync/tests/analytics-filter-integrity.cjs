@@ -18,6 +18,10 @@ const movementFilters = {operationKinds:{mode:'EXCLUDE', values:['Wholesale']}};
 const period = {mode:'ROLLING_DAYS', days:30};
 const values = Array.from({length:501}, (_, i) => String(i).padStart(4, '0'));
 const warehouses = [{id:5, name:'A'}, {id:7, name:'B'}];
+const productFields = ['groups','groupLevel1','groupLevel2','groupLevel3','groupLevel4','groupLevel5',
+    'groupLevel6','departments','productTypes','units','currentSuppliers','supplierStates'];
+const movementFields = ['operationKinds','movementClasses','demandModes','documentTypes','stockDirections',
+    'paymentTerms','customerSegments','counterparties','organizationTypes'];
 const editor = readFileSync(path.join(__dirname, '../assets/analytics-conditions.js'), 'utf8');
 
 function resolvePeriod(input, date) {
@@ -47,6 +51,10 @@ async function openPage(t, screen, width, mode) {
     }
     if (mode === 'oversized') {
         scenario.profile.movementFilters = {operationKinds:{mode:'EXCLUDE', values}};
+    }
+    if (mode === 'fields') {
+        scenario.profile.productFilters.skus = {mode:'EXCLUDE', values:['0012','0']};
+        scenario.profile.productFilters.barcodes = {mode:'INCLUDE', values:['0000123456789']};
     }
     const page = await browser.newPage({viewport:{width, height:900}});
     page.setDefaultTimeout(5000);
@@ -80,6 +88,21 @@ async function openPage(t, screen, width, mode) {
                 features:mode === 'old' ? {} : {groupHierarchy},
                 filters:{skus:{supported:true}, operationKinds:{supported:true}},
                 dictionaries:{operationKinds:[{code:'Wholesale'}]}};
+            if (mode === 'fields') {
+                for (const key of [...productFields,...movementFields,'barcodes','brands','salesManagerCodes']) {
+                    data.filters[key] = {supported:true};
+                }
+                data.filters.departments.modes = ['ANY','EXCLUDE'];
+                data.dictionaries.productGroups = [{code:'G01'}];
+                data.dictionaries.currentSuppliers = [
+                    {code:'0007', value:'ignored', id:8, name:'A < B & C', count:1234},
+                    {value:'01', id:2, label:'Second', count:0}, {id:0}, {name:'No identifier'}
+                ];
+                if (JSON.parse(fields.get('payloadJson')).warehouseIds.includes(7)) {
+                    data.filters.units.supported = false;
+                    data.filters.barcodes.supported = false;
+                }
+            }
         } else if (op === 'revisions') {
             data = {items:[]};
         } else if (op === 'v4_query') {
@@ -121,6 +144,88 @@ async function openPage(t, screen, width, mode) {
 
 for (const screen of ['pa','as']) for (const width of [1440,390]) {
     const name = screen + ' ' + width;
+    test(name + ' dictionary cards preserve screen contracts across refresh and reset', async t => {
+        const {page, submit, sent, scope} = await openPage(t, screen, width, 'fields');
+        await page.addStyleTag({path:path.join(__dirname, '../assets/analytics-conditions.css')});
+        const report = screen === 'pa';
+        const prefix = 'lps-' + screen, attr = report ? 'data-lps-selection' : 'data-lps-as-selection';
+        const card = key => page.locator('[' + attr + '="' + key + '"]');
+        const keys = section => page.locator('#' + prefix + '-' + section + '-filter-grid [' + attr + ']')
+            .evaluateAll((nodes, attr) => nodes.map(n => n.getAttribute(attr)), attr);
+        const ready = () => page.waitForSelector('#' + prefix + '-warehouses:enabled');
+        const order = report ? ['currentSuppliers',...productFields.filter(k => k !== 'currentSuppliers')] : productFields;
+        assert.deepEqual(await keys('product'), ['skus','barcodes',...order]);
+        assert.deepEqual(await keys('movement'), movementFields);
+        assert(await card('groups').isHidden());
+        assert.equal(await card('groups').locator('option').first().getAttribute('value'), 'G01');
+        assert.deepEqual(await card('departments').locator('select:not([multiple]) option')
+            .evaluateAll(nodes => nodes.map(n => n.value)), ['ANY','EXCLUDE']);
+        const supplier = card('currentSuppliers');
+        const options = supplier.locator('select[multiple] option');
+        assert.deepEqual(await options.evaluateAll(nodes => nodes.map(n => n.value)), ['0007','01','0','Vendor']);
+        assert.equal(await options.first().textContent(), report ? 'A < B & C (1,234)' : 'A < B & C (1234)');
+        assert.equal(await options.nth(1).textContent(), 'Second (0)');
+        assert.equal(await supplier.locator('[data-unavailable="true"]:checked').getAttribute('value'), 'Vendor');
+        assert.equal(await card('skus').locator('textarea').inputValue(), '0012\n0');
+        assert.equal(await card('barcodes').locator('textarea').inputValue(), '0000123456789');
+        await supplier.evaluate(node => { node.closest('details').open = true; });
+        await supplier.locator('select[multiple]').selectOption(['0007','0']);
+        await supplier.locator('[data-add-condition]').click();
+        await scope.selectOption(['5','7']);
+        await ready();
+        assert.equal(await card('units').count(), 0);
+        assert(await card('barcodes').isHidden());
+        assert.equal(await card('skus').locator('[data-add-condition]').count(), 1);
+        await scope.selectOption(['5']);
+        await ready();
+        assert.deepEqual(await keys('product'), ['skus','barcodes',...order]);
+        assert.equal(await card('barcodes').locator('textarea').inputValue(), '0000123456789');
+        await submit.click();
+        await ready();
+        assert.deepEqual(sent[0].productFilters, {search:'OLD',groupBranches,
+            skus:{mode:'EXCLUDE',values:['0012','0']},barcodes:{mode:'INCLUDE',values:['0000123456789']},
+            currentSuppliers:{mode:'INCLUDE',values:['Vendor','0007','0']}});
+        assert.deepEqual(sent[0].movementFilters, movementFilters);
+        await page.click(report ? '#lps-pa-reset' : '#lps-as-new');
+        assert.equal(await page.locator('.lps-condition').count(), 0);
+        assert.equal(await card('skus').locator('textarea').inputValue(), '');
+        assert(await card('skus').locator('textarea').isDisabled());
+    });
+
+    test(name + ' a late dictionary response cannot replace the latest warehouse selection', async t => {
+        const {page, scope, submit, sent} = await openPage(t, screen, width, 'fields');
+        // Hold the first response after parsing, then change scope while the control is busy.
+        await page.evaluate(() => {
+            const fetch = window.fetch;
+            window.fetch = async (...args) => {
+                window.fetch = fetch;
+                const response = await fetch(...args);
+                const data = await response.json();
+                response.json = () => new Promise(resolve => {
+                    window.releaseOld = () => resolve(data);
+                });
+                return response;
+            };
+        });
+        await scope.selectOption(['5','7']);
+        await page.waitForFunction(() => !!window.releaseOld);
+        await scope.evaluate(node => {
+            node.value = '5';
+            node.dispatchEvent(new Event('change', {bubbles:true}));
+        });
+        await page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+        await page.evaluate(() => window.releaseOld());
+        const attr = screen === 'pa' ? 'data-lps-selection' : 'data-lps-as-selection';
+        assert.equal(await page.locator('[' + attr + '="units"]').count(), 1);
+        assert.equal(await page.locator('[' + attr + '="barcodes"]').evaluate(node => node.hidden), false);
+        await submit.click();
+        await page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+        const context = screen === 'pa' ? sent[0] : sent[0].context;
+        assert.deepEqual(context.warehouseIds, [5]);
+        assert.deepEqual(sent[0].productFilters.groupBranches, groupBranches);
+        assert.deepEqual(sent[0].movementFilters, movementFilters);
+    });
+
     test(name + ' only a confirmed card change affects the form', async t => {
         const {page, form, submit, sent} = await openPage(t, screen, width, 'normal');
         const ready = () => page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
