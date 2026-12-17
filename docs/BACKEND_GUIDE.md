@@ -147,10 +147,11 @@ runbook: 2026-08-29.
 
 ## Что в проекте считается бэкендом
 
-Аналитика покупателей сайта: consent-gated browser GA4 и Woo checkout/order metadata
-принадлежат `lavka-customer-analytics`; это не товарная аналитика ФОЛИО.
-Конфигурация, события, split/payment semantics, анонимный read-only отчёт и незавершённый
-production выпуск: [CUSTOMER_ANALYTICS.md](CUSTOMER_ANALYTICS.md).
+Плагин `lavka-customer-analytics` ведёт агрегированные показатели витрины в GA4
+по согласию и читает статусы исходных заказов через Woo CRUD. Локальный журнал
+`lca_issues` требует дополнительного согласия. Его записи остаются в магазине.
+Правила связи с заказами, статусы выпуска, очистка и откат описаны в
+[инструкции по аналитике покупателей](CUSTOMER_ANALYTICS.md).
 
 ```text
 Browser / Woo admin

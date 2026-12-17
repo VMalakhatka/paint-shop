@@ -68,12 +68,21 @@ const root = path.resolve(__dirname, '..');
                     jQuery(document).trigger('ajaxComplete',[xhr,{url,data}]);
                 };
                 for (let i=0;i<5;i++) request('/ajax','action=pc_cart_update_item&secret=sensitive');
+                request('/ajax','action=pc_cart_update_item',403);
+                request('/ajax','action=pc_cart_refresh_nonce');
+                for (const code of ['recovered','recovered','cart_failed','manual','changed','private','adjusted']) {
+                    document.dispatchEvent(new CustomEvent('pc_cart_diagnostic',
+                        {detail:{code,product:981724,requested:387,accepted:302,note:'sensitive'}}));
+                }
                 request('/?wc-ajax=update_order_review','',0,'abort');
                 request('/?wc-ajax=update_order_review','',500);
                 request('/?wc-ajax=update_order_review','');
             });
             got=await names();
             assert.equal(got.filter(n=>n==='ux_cart_fast').length,3);
+            assert.deepEqual(got.filter(n=>n.startsWith('ux_cart_') && n!=='ux_cart_fast'),
+                ['ux_cart_watch','ux_cart_failed','ux_cart_retry','ux_cart_auto','ux_cart_unconfirmed','ux_cart_manual','ux_cart_reload']);
+            assert(!/981724|requested|accepted|sensitive|ux_private/.test(JSON.stringify(await metrics())));
             for (const signal of ['item_add_fast','review_failed','review_fast','empty_filtered']) assert(got.includes('ux_'+signal),signal);
             await visit('checkout',[{name:'view_search_results',params:{search_empty:false}},{name:'begin_checkout',params:{items:[{item_id:'SAMPLE'}],currency:'UAH',value:55}}]);
             await page.evaluate(() => jQuery(document.body).trigger('psu_review_blocked').trigger('psu_review_blocked'));
@@ -94,6 +103,12 @@ const root = path.resolve(__dirname, '..');
             await fault();
             assert.equal(await page.evaluate(()=>sessionStorage.getItem('lca_ux_clock')),null);
             assert.deepEqual(await names(),stopped);
+            await visit('cart');
+            await page.evaluate(()=>window.lavkaAnalyticsConsent('granted'));
+            await page.evaluate(()=>window.lavkaAnalyticsConsent('denied'));
+            const paused=await names();
+            await page.evaluate(()=>document.dispatchEvent(new CustomEvent('pc_cart_diagnostic',{detail:{code:'manual'}})));
+            assert.deepEqual(await names(),paused);
             await visit('other'); await fault(); assert.deepEqual(await names(),[]);
             await page.evaluate(() => window.lavkaAnalyticsConsent('granted'));
             await visit('checkout',[],{receipt:true}); await fault(); assert.deepEqual(await names(),[]);

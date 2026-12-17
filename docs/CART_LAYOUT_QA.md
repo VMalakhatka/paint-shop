@@ -2,6 +2,36 @@
 
 Checked locally: 2026-10-07. Production not deployed by this task.
 
+## Large wholesale cart and analytics preferences
+
+Checked offline 2026-12-17. Run `php scripts/tests/wholesale-cart.php` and
+`node scripts/test-wholesale-cart.cjs` with PHP, Playwright, Chrome, WP_JQUERY
+and WP_WOO_CART. The PHP fixture runs the real allocation, row metadata and cart
+update callbacks with an in-memory wholesale role and Woo adapters. The browser
+uses those responses and the store scripts. No customer account, real prices,
+database, shipping quote, payment or order submission is involved.
+
+- 120 products across three warehouses. Verify the default and selected-first
+  plans for 720 units, including 30 products unavailable at the first warehouse.
+- Hold the first reply. Change rows 1, 60, 119 and 120, then select checkout once.
+  Expect four serialized updates, 120 rows, 721 units, one checkout transition.
+- At 320, 390, 768 and 1280 px test the center and both sides of checkout at
+  four scroll positions before and after the totals fragment changes. The
+  support checkbox starts clear. No analytics request occurs without consent.
+- Confirm the same layout after deployment with the active theme and a permitted
+  wholesale account. The synthetic timing is not a production benchmark.
+
+### Single warehouse diagnostic
+
+Run `php scripts/tests/wholesale-cart.php --check-single` separately. On
+2026-12-17 this probe returned 1 for 30 of 120 synthetic rows. The selected
+warehouse had zero units, so the allocation plan was empty. The cart cap
+fell back to eight units across other warehouses. This probe compares the
+per-line limits before enforcing them. It does not show that checkout or
+shipping would accept the quantity. Review the customer flow before changing
+this fallback. Applying a cap of zero directly triggers line removal in
+`pc_cartguard_enforce_limits()`.
+
 ## Quantity adjustments and checkout handoff
 
 Checked offline on 2026-12-16. Run `node scripts/test-cart-recovery.cjs` and

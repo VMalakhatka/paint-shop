@@ -8,8 +8,6 @@ msgstr ""
 "Last-Translator: Project maintainers\n"
 "Language-Team: Lavka\n"
 
-msgid "Allow usage analytics to help improve product selection and checkout? You can refuse without affecting your order."
-msgstr ""
 msgid "Allow analytics"
 msgstr ""
 
@@ -280,7 +278,7 @@ msgstr ""
 msgid "JS errors on other pages"
 msgstr ""
 
-msgid "Cart recalculation failed"
+msgid "Cart request error (including recovered requests)"
 msgstr ""
 
 msgid "Checkout recalculation failed"
@@ -458,4 +456,43 @@ msgid "Previous"
 msgstr ""
 
 msgid "Next"
+msgstr ""
+
+msgid "Cart updates and recovery"
+msgstr ""
+
+msgid "Pages with a quantity update request"
+msgstr ""
+
+msgid "Temporary error · automatic retry started"
+msgstr ""
+
+msgid "Automatic retry succeeded"
+msgstr ""
+
+msgid "Update unconfirmed · manual retry offered"
+msgstr ""
+
+msgid "Manual retry succeeded"
+msgstr ""
+
+msgid "Update stopped · reload required"
+msgstr ""
+
+msgid "GA4 counts each outcome once per cart page. One page can have several outcomes. Do not add or subtract these rows. A dash means no coverage. A failed request does not prove that the shopper left. See order statuses below."
+msgstr ""
+
+msgid "Orders with status Failed"
+msgstr ""
+
+msgid "Orders with status Cancelled"
+msgstr ""
+
+msgid "The current WooCommerce status can change. A cancellation does not identify who cancelled the order. Unsubmitted carts have no order status."
+msgstr ""
+
+msgid "In the cart, Analytics preferences appear below the cart. At checkout, they appear below the form. You can continue without making a choice."
+msgstr ""
+
+msgid "With your consent, the store can count automatic and manual recovery after cart update errors. These measurements do not include the support log details."
 msgstr ""

@@ -5,5 +5,9 @@
 
 .lca-consent .lca-support{display:flex;align-items:flex-start;gap:10px;font-size:14px;cursor:pointer;margin:8px 0 12px}
 .lca-consent .lca-support input{flex:0 0 20px;width:20px;height:20px;margin:1px 0 0}
-/* Keep both consent controls in document flow after classic checkout, outside Woo fragments. */
-form.checkout ~ .lca-consent, form.checkout ~ .lca-preferences { position: static; display: block; max-height: none; overflow: visible; margin: 12px 0; }
+/* Neither control should float over cart/checkout actions, including during AJAX. */
+.lca-consent.lca-inline, .lca-preferences.lca-inline {
+    position: static; display: block; clear: both; z-index: auto;
+    max-height: none; overflow: visible; margin: 12px 0; overflow-wrap: anywhere;
+}
+.lca-preferences.lca-inline { max-width: 100%; min-height: 44px; font-size: 14px; }

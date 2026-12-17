@@ -221,7 +221,12 @@
             var key = /[?&]wc-ajax=update_order_review(?:&|$)/.test(url) ? 'review' :
                 /(?:^|&)action=(?:pc_cart_update_item|pc_cart_adjust)(?:&|$)/.test(action) ||
                 (page === 'cart' && /(?:^|&)update_cart=/.test(action)) ? 'cart' : '';
-            if (key && counts[key] < 3 && allowed()) requests.set(xhr, {key:key, start:performance.now()});
+            // The timing sample is capped. Later errors still matter on a large order.
+            if (key && allowed()) requests.set(xhr, {key:key, start:performance.now()});
+            if (page === 'cart') {
+                if (/(?:^|&)action=pc_cart_update_item(?:&|$)/.test(action)) once('cart_watch');
+                if (/(?:^|&)action=pc_cart_refresh_nonce(?:&|$)/.test(action)) once('cart_retry');
+            }
             if (/[?&]wc-ajax=checkout(?:&|$)/.test(url)) responded('checkout');
             if (/[?&]wc-ajax=add_to_cart(?:&|$)/.test(url) || /(?:^|&)action=pc_bulk_add_to_cart(?:&|$)/.test(action)) responded('add');
         }
@@ -229,13 +234,24 @@
             var req = requests.get(xhr);
             if (!req) return;
             requests.delete(xhr);
-            if (!allowed() || xhr.statusText === 'abort' || counts[req.key] >= 3) return;
+            if (!allowed() || xhr.statusText === 'abort') return;
             if (xhr.status < 200 || xhr.status >= 300 || xhr.responseJSON?.success === false || xhr.responseJSON?.result === 'failure') {
                 once(req.key + '_failed'); return;
             }
+            if (counts[req.key] >= 3) return;
             counts[req.key]++;
             bucket(req.key, performance.now() - req.start, 1000, 3000);
         }
+        // Only fixed outcome names enter GA4, never the local support payload.
+        function cartOutcome(e) {
+            switch (e.detail && e.detail.code) {
+                case 'recovered': once('cart_auto'); break;
+                case 'manual': once('cart_manual'); break;
+                case 'cart_failed': once('cart_unconfirmed'); break;
+                case 'changed': once('cart_reload'); break;
+            }
+        }
+        if (page === 'cart') document.addEventListener('pc_cart_diagnostic', cartOutcome);
         if ($) {
             $(document).on('ajaxSend.lcaUX', ajaxStart).on('ajaxComplete.lcaUX', ajaxEnd);
             $(document.body).on('psu_terms_blocked.lcaUX checkout_error.lcaUX', function () { responded('checkout'); })
@@ -250,6 +266,7 @@
             window.removeEventListener('unhandledrejection', fault);
             window.removeEventListener('pagehide', reset);
             document.removeEventListener('click', click, true);
+            document.removeEventListener('pc_cart_diagnostic', cartOutcome);
             if ($) { $(document).off('.lcaUX'); $(document.body).off('.lcaUX'); }
         }};
     }
@@ -365,11 +382,15 @@
             box.appendChild(button);
         });
         if (c.privacy) { var link = document.createElement('a'); link.href = c.privacy; link.textContent = c.labels.privacy; box.appendChild(link); }
-        if (checkoutForm) preferences.after(box);
-        else document.body.appendChild(box);
+        if (inlineConsent) {
+            box.classList.add('lca-inline');
+            preferences.after(box);
+        } else document.body.appendChild(box);
     }
     window.lavkaAnalyticsConsent = choose;
     var checkoutForm = document.querySelector('form.checkout');
+    var inlineConsent = checkoutForm || c.surface === 'cart' || c.surface === 'checkout' ||
+        document.body.classList.contains('woocommerce-cart');
     if (c.journalNonce) {
         if (checkoutForm) supportFlow(false);
         if (c.surface === 'cart') document.addEventListener('pc_cart_diagnostic', function (e) {
@@ -380,10 +401,22 @@
     var preferences = document.createElement('button'); preferences.type = 'button'; preferences.className = 'lca-preferences';
     preferences.textContent = c.labels.settings; preferences.addEventListener('click', function () {
         banner();
-        if (checkoutForm) document.querySelector('.lca-consent button').focus();
+        if (inlineConsent) {
+            var box = document.querySelector('.lca-consent');
+            (box.querySelector('input') || box.querySelector('button')).focus();
+        }
     });
-    if (checkoutForm) checkoutForm.after(preferences);
-    else document.body.appendChild(preferences);
+    if (inlineConsent) {
+        preferences.classList.add('lca-inline');
+        // Outside Woo forms, totals and fragments replaced by AJAX, even on an empty cart.
+        if (checkoutForm) checkoutForm.after(preferences);
+        else {
+            var cart = document.querySelector('.woocommerce-cart-form, .cart-empty, .wc-block-cart');
+            var wrapper = cart && cart.closest('.woocommerce');
+            if (wrapper) wrapper.after(preferences);
+            else (document.querySelector('main') || document.body).appendChild(preferences);
+        }
+    } else document.body.appendChild(preferences);
     if (permitted()) { granted = true; start(); } else if (!cookie()) { banner(); }
     document.addEventListener('click', function (e) {
         var link = e.target.closest('li.product a.woocommerce-LoopProduct-link,.pc-qo-title a');

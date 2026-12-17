@@ -22,7 +22,7 @@ $signalLabels = [
     'js_cart'=>__('JS errors in cart', 'lavka-customer-analytics'),
     'js_checkout'=>__('JS errors at checkout', 'lavka-customer-analytics'),
     'js_other'=>__('JS errors on other pages', 'lavka-customer-analytics'),
-    'cart_failed'=>__('Cart recalculation failed', 'lavka-customer-analytics'),
+    'cart_failed'=>__('Cart request error (including recovered requests)', 'lavka-customer-analytics'),
     'review_failed'=>__('Checkout recalculation failed', 'lavka-customer-analytics'),
     'empty_filtered'=>__('Empty search with filters', 'lavka-customer-analytics'),
     'empty_plain'=>__('Empty search without filters', 'lavka-customer-analytics'),
@@ -34,6 +34,14 @@ $signalLabels = [
     'quiet_checkout'=>__('No response observed after submit click', 'lavka-customer-analytics'),
     'quiet_search'=>__('No response observed after search click', 'lavka-customer-analytics'),
     'blocked_checkout'=>__('Order button pressed while updating the total', 'lavka-customer-analytics'),
+];
+$cartLabels = [
+    'cart_watch'=>__('Pages with a quantity update request', 'lavka-customer-analytics'),
+    'cart_retry'=>__('Temporary error · automatic retry started', 'lavka-customer-analytics'),
+    'cart_auto'=>__('Automatic retry succeeded', 'lavka-customer-analytics'),
+    'cart_unconfirmed'=>__('Update unconfirmed · manual retry offered', 'lavka-customer-analytics'),
+    'cart_manual'=>__('Manual retry succeeded', 'lavka-customer-analytics'),
+    'cart_reload'=>__('Update stopped · reload required', 'lavka-customer-analytics'),
 ];
 $timerLabels = [
     'load'=>__('Page load · <2 / 2–<4 / ≥4 s', 'lavka-customer-analytics'),
@@ -95,7 +103,7 @@ $table = static function (string $title, string $note, array $rows) use ($header
 $ratio = static function (int $a, int $b): string {
     return $b > 0 ? $a . ' (' . number_format_i18n(100 * $a / $b, 1) . '%)' : (string) $a;
 };
-$signals = $timings = $activity = $funnel = $diagnostics = $recovery = $orders = [];
+$cartOutcomes = $signals = $timings = $activity = $funnel = $diagnostics = $recovery = $orders = [];
 foreach ($report as $period) {
     foreach ($devices as $device=>$unused) {
         $previous = 0;
@@ -114,6 +122,9 @@ foreach ($report as $period) {
         $hasUX = (bool) preg_grep('/^ux_/', array_keys($events));
         foreach ($signalLabels as $key=>$label) {
             $signals[$label][] = $hasUX ? ($events['ux_' . $key] ?? 0) : '—';
+        }
+        foreach ($cartLabels as $key=>$label) {
+            $cartOutcomes[$label][] = $events['ux_' . $key] ?? (!empty($events['ux_cart_watch']) ? 0 : '—');
         }
         foreach ($timerLabels as $key=>$label) {
             $values = [];
@@ -139,6 +150,8 @@ foreach ($report as $period) {
         }
         $woo = $period['orders'][$device] ?? [];
         $orders[__('Orders created', 'lavka-customer-analytics')][] = $woo['created'] ?? 0;
+        $orders[__('Orders with status Failed', 'lavka-customer-analytics')][] = $woo['failed'] ?? 0;
+        $orders[__('Orders with status Cancelled', 'lavka-customer-analytics')][] = $woo['cancelled'] ?? 0;
         $orders[__('WayForPay orders', 'lavka-customer-analytics')][] = $woo['card'] ?? 0;
         $orders[__('Signed WayForPay confirmations', 'lavka-customer-analytics')][] = $ratio($woo['verified'] ?? 0, $woo['card'] ?? 0);
     }
@@ -263,12 +276,15 @@ $table(__('Product to purchase', 'lavka-customer-analytics'),
 $table(__('Catalog and cart activity', 'lavka-customer-analytics'),
     __('GA4 events include repeated actions. Lists are sent in batches of up to 200 items. Device categories in GA4 and WooCommerce can differ.', 'lavka-customer-analytics'), $activity);
 $table(__('Storefront diagnostics', 'lavka-customer-analytics'), __('New signals require updated consent. Counts refer to pages, once per type on each page. A rapid repeat is within one second. No observed response within three seconds is a signal to investigate, not proof of failure.', 'lavka-customer-analytics'), $signals);
+$table(__('Cart updates and recovery', 'lavka-customer-analytics'),
+    __('GA4 counts each outcome once per cart page. One page can have several outcomes. Do not add or subtract these rows. A dash means no coverage. A failed request does not prove that the shopper left. See order statuses below.', 'lavka-customer-analytics'), $cartOutcomes);
 $table(__('Speed and time between steps', 'lavka-customer-analytics'), __('Three counts per cell, from shortest to longest. Page load ends at the load event. Up to three successful recalculations per type per page. Steps must occur in the same tab and segment within 30 minutes. Times include shopper pauses.', 'lavka-customer-analytics'), $timings);
 $table(__('Checkout activity', 'lavka-customer-analytics'),
     __('Event counts include repeat attempts. A dash means unavailable data or no detailed coverage observed. A card redirect is the next step offered by the shop.', 'lavka-customer-analytics'), $diagnostics);
 $table(__('What interrupted checkout', 'lavka-customer-analytics'),
     __('Each cell shows checkouts with this problem / checkouts subsequently accepted on the same page. Each cause counts once until success or reload. A checkout can have several causes. Events are dated when observed.', 'lavka-customer-analytics'), $recovery);
 $table(__('Orders and card payments', 'lavka-customer-analytics'),
-    __('WooCommerce checkout orders with analytics consent and a known device, by creation date. Warehouse children are excluded. The percentage uses card orders. A signed confirmation is counted even when the buyer closes the bank page.', 'lavka-customer-analytics'), $orders);
+    __('WooCommerce checkout orders with analytics consent and a known device, by creation date. Warehouse children are excluded. The percentage uses card orders. A signed confirmation is counted even when the buyer closes the bank page.', 'lavka-customer-analytics')
+    . ' ' . __('The current WooCommerce status can change. A cancellation does not identify who cancelled the order. Unsubmitted carts have no order status.', 'lavka-customer-analytics'), $orders);
 ?>
 </div>

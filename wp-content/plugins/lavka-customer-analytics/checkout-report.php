@@ -8,6 +8,7 @@ final class Lavka_Checkout_Report {
     const ACTIVITY = ['view_item_list', 'select_item', 'view_item', 'view_search_results', 'catalog_filter', 'add_to_cart', 'remove_from_cart', 'view_cart', 'begin_checkout'];
     const SEGMENTS = ['all', 'retail', 'wholesale'];
     const KINDS = ['guest','member','partner','opt','opt_osn','schule','other'];
+    const CART_SIGNALS = ['cart_watch','cart_retry','cart_auto','cart_unconfirmed','cart_manual','cart_reload'];
     const TIMERS = ['load','cart','review','item_add','add_checkout','checkout_done'];
     const SIGNALS = ['js_item','js_catalog','js_cart','js_checkout','js_other','cart_failed','review_failed',
         'empty_filtered','empty_plain','search_recovered','repeat_add','repeat_checkout','repeat_search',
@@ -51,7 +52,7 @@ final class Lavka_Checkout_Report {
         $stream = (string) ($config['stream_id'] ?? $config['view_id'] ?? '');
         $out = ['funnel'=>null, 'events'=>null, 'limited'=>false];
         if (!ctype_digit($property) || !ctype_digit($stream) || !class_exists('RankMath\\Google\\Api')) return $out;
-        $key = 'lca_funnel_v4_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
+        $key = 'lca_funnel_v5_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
         $cached = get_transient($key);
         if (is_array($cached)) return $cached;
         $api = \RankMath\Google\Api::get();
@@ -86,7 +87,7 @@ final class Lavka_Checkout_Report {
             $names[] = 'checkout_issue_' . $issue;
             $names[] = 'checkout_resumed_' . $issue;
         }
-        foreach (self::SIGNALS as $signal) $names[] = 'ux_' . $signal;
+        foreach (array_merge(self::SIGNALS, self::CART_SIGNALS) as $signal) $names[] = 'ux_' . $signal;
         foreach (self::TIMERS as $timer) {
             foreach (['fast','mid','slow'] as $band) $names[] = 'ux_' . $timer . '_' . $band;
         }
@@ -153,7 +154,8 @@ final class Lavka_Checkout_Report {
                     $totals['groups'][$group] = ($totals['groups'][$group] ?? 0) + 1;
                 }
                 if (!in_array($device, self::DEVICES, true)) continue;
-                $totals[$device] ??= ['created'=>0, 'card'=>0, 'verified'=>0];
+                $totals[$device] ??= ['created'=>0, 'card'=>0, 'verified'=>0, 'failed'=>0, 'cancelled'=>0];
+                if (in_array($status, ['failed','cancelled'], true)) ++$totals[$device][$status];
                 ++$totals[$device]['created'];
                 if ($order->get_payment_method() !== 'wayforpay') continue;
                 ++$totals[$device]['card'];

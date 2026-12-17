@@ -165,6 +165,7 @@ function get_the_ID() { return $GLOBALS['notice_id']; }
 function esc_html__($s,$domain) { return $s; }
 function esc_html_e($s,$domain) { echo $s; }
 ob_start(); Lavka_Customer_Analytics::help(); $help = ob_get_clean();
+check(str_contains($help, 'id="analytics-preferences"') && str_contains($help, 'appear below the cart'), 'Inline consent help');
 check(str_contains($help, 'Customer roles and manager groups stay in the store.'), 'Customer help matches expanded notice');
 $admin=false; $notice_id=76;
 check(Lavka_Customer_Analytics::notice('Original')==='Original','Other pages unchanged');

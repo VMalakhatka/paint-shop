@@ -279,8 +279,8 @@ msgstr "Ошибки JS при оформлении"
 msgid "JS errors on other pages"
 msgstr "Ошибки JS на других страницах"
 
-msgid "Cart recalculation failed"
-msgstr "Сбой пересчёта корзины"
+msgid "Cart request error (including recovered requests)"
+msgstr "Ошибка запроса корзины, включая восстановленные запросы"
 
 msgid "Checkout recalculation failed"
 msgstr "Сбой пересчёта заказа"
@@ -458,3 +458,42 @@ msgstr "Назад"
 
 msgid "Next"
 msgstr "Далее"
+
+msgid "Cart updates and recovery"
+msgstr "Обновление и восстановление корзины"
+
+msgid "Pages with a quantity update request"
+msgstr "Страницы с запросом на изменение количества"
+
+msgid "Temporary error · automatic retry started"
+msgstr "Временная ошибка · началось автоматическое восстановление"
+
+msgid "Automatic retry succeeded"
+msgstr "Автоматическое восстановление успешно"
+
+msgid "Update unconfirmed · manual retry offered"
+msgstr "Изменение не подтверждено · предложено повторить вручную"
+
+msgid "Manual retry succeeded"
+msgstr "Повторная попытка вручную успешна"
+
+msgid "Update stopped · reload required"
+msgstr "Обновление остановлено · нужно перезагрузить страницу"
+
+msgid "GA4 counts each outcome once per cart page. One page can have several outcomes. Do not add or subtract these rows. A dash means no coverage. A failed request does not prove that the shopper left. See order statuses below."
+msgstr "GA4 учитывает каждый результат один раз на странице корзины. На одной странице возможны разные результаты. Не складывайте и не вычитайте эти строки. Прочерк означает отсутствие данных. Ошибка запроса не доказывает уход покупателя. Статусы заказов приведены ниже."
+
+msgid "Orders with status Failed"
+msgstr "Неудавшиеся заказы по статусу WooCommerce"
+
+msgid "Orders with status Cancelled"
+msgstr "Отменённые заказы по статусу WooCommerce"
+
+msgid "The current WooCommerce status can change. A cancellation does not identify who cancelled the order. Unsubmitted carts have no order status."
+msgstr "Текущий статус WooCommerce может измениться. Статус отмены не указывает, кто отменил заказ. У корзин без созданного заказа нет статуса заказа."
+
+msgid "In the cart, Analytics preferences appear below the cart. At checkout, they appear below the form. You can continue without making a choice."
+msgstr "В корзине «Настройки аналитики» находятся под корзиной, а при оформлении — под формой. Вы можете продолжить без выбора."
+
+msgid "With your consent, the store can count automatic and manual recovery after cart update errors. These measurements do not include the support log details."
+msgstr "С вашего согласия магазин может учитывать автоматическое и ручное восстановление после ошибок обновления корзины. Эти измерения не содержат данных журнала поддержки."

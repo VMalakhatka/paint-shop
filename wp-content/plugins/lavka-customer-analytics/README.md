@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.5.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.5.1. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,19 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Cart and device report (0.5.1)
+
+Cart and checkout consent controls use normal document flow outside forms and
+replaceable totals. Catalog behavior stays unchanged. Test with
+`node scripts/test-wholesale-cart.cjs` from the repository root. See
+[cart QA](../../../docs/CART_LAYOUT_QA.md) for the offline fixtures.
+
+The device report reads fixed cart signals using its existing GA4 event query
+and a new cache namespace. A page may both encounter an error and recover.
+Only event names, never the contents of the support event, are used for these
+counts. A separate WooCommerce breakdown counts failed and cancelled checkout
+roots by known device and consented segment. No additional schema is required.
 
 ## Store-only support journal
 

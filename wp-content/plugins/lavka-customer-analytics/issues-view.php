@@ -70,7 +70,7 @@ $url = admin_url('admin.php?page=lca-issues');
     $code = $row['code'];
     $group = match ($code) {
         'contact','address','terms','city','point'=>'input',
-        'directory','connection'=>'technical',
+        'directory','connection','cart_failed'=>'technical',
         'changed','adjusted'=>'stock',
         'manual','recovered'=>'repair',
         default=>'check',
