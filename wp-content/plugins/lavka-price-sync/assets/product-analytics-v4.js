@@ -7,17 +7,6 @@
     const root = document.getElementById('lps-product-analytics');
     if (!root || root.dataset.analyticsSchema !== '4') return;
 
-    const productSelections = [
-        'currentSuppliers', 'groups', 'groupLevel1', 'groupLevel2', 'groupLevel3', 'groupLevel4',
-        'groupLevel5', 'groupLevel6', 'departments', 'productTypes', 'units',
-        'supplierStates'
-    ];
-    const movementSelections = [
-        'operationKinds', 'movementClasses', 'demandModes', 'documentTypes',
-        'stockDirections', 'paymentTerms', 'customerSegments', 'counterparties',
-        'organizationTypes'
-    ];
-    const dictionaryKeys = { groups: 'productGroups' };
     const state = {
         sourceDatabase: 'Paint_Ua',
         warehouseIds: [],
@@ -46,13 +35,21 @@
     const availabilityEditor = window.LPS_AVAILABILITY(root, globalWarehouseGroups, warehouseSelect);
     const sourceInput = el('lps-pa-source');
     const form = el('lps-pa-v4-filters');
-    const productFilterGrid = el('lps-pa-product-filter-grid');
-    const movementFilterGrid = el('lps-pa-movement-filter-grid');
     const scenarioSelect = el('lps-pa-scenario-select');
     // Branch exclusions are not represented by the individual form controls.
     let conditions;
     try {
-        conditions = window.LPS_CONDITIONS(root, 'lps-pa', i18n.filterLabels || {});
+        conditions = window.LPS_CONDITIONS.withFields(root, 'lps-pa', {
+            labels: i18n.filterLabels,
+            supplierFirst: true,
+            formatCount: number,
+            modes: {
+                ANY: label('any', 'Do not apply this condition'),
+                INCLUDE: label('include', 'Include selected values'),
+                EXCLUDE: label('exclude', 'Exclude selected values')
+            },
+            unavailable: label('scenarioSavedUnavailableValue', 'Saved value is not available in the current snapshot')
+        });
     } catch (error) {
         form.addEventListener('submit', event => event.preventDefault());
         form.querySelectorAll('input, select, textarea, button').forEach(node => { node.disabled = true; });
@@ -239,62 +236,9 @@
         }
     }
 
-    function capability(name) {
-        return state.capabilities && state.capabilities.filters ? state.capabilities.filters[name] : null;
-    }
-
-    function dictionary(name) {
-        if (!state.capabilities || !state.capabilities.dictionaries) return [];
-        return state.capabilities.dictionaries[dictionaryKeys[name] || name] || [];
-    }
-
-    function modeOptions(modes) {
-        const allowed = Array.isArray(modes) && modes.length ? modes : ['ANY', 'INCLUDE', 'EXCLUDE'];
-        const labels = {
-            ANY: label('any', 'Do not apply this condition'),
-            INCLUDE: label('include', 'Include selected values'),
-            EXCLUDE: label('exclude', 'Exclude selected values')
-        };
-        return allowed.map((mode) => '<option value="' + escapeHtml(mode) + '">' + escapeHtml(labels[mode] || mode) + '</option>').join('');
-    }
-
-    function renderDictionaryFilter(name, section) {
-        const cap = capability(name);
-        if (!cap || !cap.supported) return '';
-        const options = dictionary(name).map((item) => {
-            const value = item.code == null ? (item.value == null ? item.id : item.value) : item.code;
-            if (value == null) return '';
-            const caption = (item.name || item.label || value) + (item.count == null ? '' : ' (' + number(item.count) + ')');
-            return '<option value="' + escapeHtml(value) + '">' + escapeHtml(caption) + '</option>';
-        }).join('');
-        const caption = (i18n.filterLabels && i18n.filterLabels[name]) || name;
-        return '<div class="lps-pa-selection" data-lps-selection="' + escapeHtml(name) + '" data-lps-section="' + section + '">' +
-            '<label><span>' + escapeHtml(caption) + '</span><select class="lps-pa-values" multiple size="6">' + options + '</select></label>' +
-            '<select class="lps-pa-mode">' + modeOptions(cap.modes) + '</select></div>';
-    }
-
     function renderCapabilityWarnings() {
         const warnings = (state.capabilities && state.capabilities.warnings) || [];
         renderWarnings(el('lps-pa-capability-warnings'), warnings, 'capabilities');
-    }
-
-    function renderFilters() {
-        productFilterGrid.querySelectorAll('.lps-pa-selection').forEach((node) => node.remove());
-        movementFilterGrid.innerHTML = '';
-        productFilterGrid.querySelectorAll('.lps-pa-text-selection').forEach((node) => {
-            const cap = capability(node.dataset.lpsSelection);
-            node.hidden = !cap || !cap.supported;
-        });
-        productSelections.forEach((name) => productFilterGrid.insertAdjacentHTML('beforeend', renderDictionaryFilter(name, 'product')));
-        movementSelections.forEach((name) => movementFilterGrid.insertAdjacentHTML('beforeend', renderDictionaryFilter(name, 'movement')));
-        root.querySelectorAll('.lps-pa-selection, .lps-pa-text-selection').forEach((container) => {
-            const mode = container.querySelector('.lps-pa-mode');
-            const values = container.querySelector('.lps-pa-values, textarea');
-            const sync = () => { if (values) values.disabled = !mode || mode.value === 'ANY'; };
-            if (mode) mode.addEventListener('change', sync);
-            sync();
-        });
-        conditions.refresh(state.capabilities);
     }
 
     function renderSnapshotContext() {
@@ -327,7 +271,7 @@
             availabilityEditor.refresh();
             renderSnapshotContext();
             renderCapabilityWarnings();
-            renderFilters();
+            conditions.refresh(state.capabilities);
             if (Number(data.analyticsSchemaVersion) < 4 || !data.compatibleGeneration) {
                 setMessage(label('schemaV4Required', 'Analytics schema v4 is required.'), 'warning');
                 return;
@@ -893,12 +837,9 @@
     }
 
     function resetSelections(preserveScenario) {
-        conditions.clear();
+        if (!preserveScenario) conditions.clear();
         state.reportPeriod = null;
         el('lps-pa-search').value = '';
-        root.querySelectorAll('.lps-pa-mode').forEach((node) => { node.value = 'ANY'; node.dispatchEvent(new Event('change')); });
-        root.querySelectorAll('.lps-pa-values').forEach((node) => Array.from(node.options).forEach((option) => { option.selected = false; }));
-        root.querySelectorAll('.lps-pa-text-selection textarea').forEach((node) => { node.value = ''; });
         el('lps-pa-abc-basis').value = 'GROSS_PROFIT';
         el('lps-pa-one-off').value = 'AUTO';
         el('lps-pa-include-returns').checked = true;
@@ -915,29 +856,6 @@
         }
         el('lps-pa-scenario-status').textContent = '';
         el('lps-pa-scenario-status').classList.remove('is-modified');
-    }
-
-    function setSelection(section, name, selection) {
-        if (!selection || typeof selection !== 'object') return;
-        const container = root.querySelector('[data-lps-section="' + section + '"][data-lps-selection="' + name + '"]');
-        if (!container) return;
-        const mode = container.querySelector('.lps-pa-mode');
-        if (mode) mode.value = ['INCLUDE', 'EXCLUDE'].includes(selection.mode) ? selection.mode : 'ANY';
-        const values = Array.isArray(selection.values) ? selection.values.map(String) : [];
-        const select = container.querySelector('.lps-pa-values');
-        const textarea = container.querySelector('textarea');
-        if (select) {
-            const existing = new Set(Array.from(select.options).map((option) => option.value));
-            values.forEach((value) => {
-                if (existing.has(value)) return;
-                const option = new Option(value + ' · ' + label('scenarioSavedUnavailableValue', 'Saved value is not available in the current snapshot'), value);
-                option.dataset.unavailable = 'true';
-                select.appendChild(option);
-            });
-            Array.from(select.options).forEach((option) => { option.selected = values.includes(option.value); });
-        }
-        if (textarea) textarea.value = values.join('\n');
-        if (mode) mode.dispatchEvent(new Event('change'));
     }
 
     function normalizeScenarioProfile(scenario) {
@@ -975,8 +893,6 @@
         const productFilters = profile.productFilters || {};
         const movementFilters = profile.movementFilters || {};
         el('lps-pa-search').value = productFilters.search || '';
-        Object.entries(productFilters).forEach((entry) => { if (entry[0] !== 'search') setSelection('product', entry[0], entry[1]); });
-        Object.entries(movementFilters).forEach((entry) => setSelection('movement', entry[0], entry[1]));
         conditions.apply(productFilters, movementFilters);
         if (profile.period) {
             if (profile.period.mode === 'ROLLING_DAYS' && state.serverDate) {

@@ -4,7 +4,17 @@
     const t = key => text[key] || key;
     const copy = value => JSON.parse(JSON.stringify(value));
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
-    window.LPS_CONDITIONS = function (root, prefix, labels, treeMount, onReplaceGroups) {
+    // The v4 screens expose a subset of the fields accepted by the backend.
+    const productFields = [
+        'groups', 'groupLevel1', 'groupLevel2', 'groupLevel3', 'groupLevel4',
+        'groupLevel5', 'groupLevel6', 'departments', 'productTypes', 'units',
+        'currentSuppliers', 'supplierStates'
+    ];
+    const movementFields = [
+        'operationKinds', 'movementClasses', 'demandModes', 'documentTypes',
+        'stockDirections', 'paymentTerms', 'customerSegments', 'counterparties', 'organizationTypes'
+    ];
+    function createEditor(root, prefix, labels, {treeMount, onReplaceGroups, fields}) {
         const as = prefix === 'lps-as', selectionAttr = as ? 'data-lps-as-selection' : 'data-lps-selection';
         const sectionAttr = as ? 'data-lps-as-section' : 'data-lps-section';
         const grid = root.querySelector('#' + prefix + '-product-filter-grid');
@@ -28,6 +38,72 @@
         const sectionOf = card => card.getAttribute(sectionAttr);
         const control = (card, name) => card.querySelector('.' + prefix + '-' + name);
         const changed = () => box.dispatchEvent(new Event('change', {bubbles:true}));
+
+        function dictionaryCard(name, section, capabilities) {
+            const capability = capabilities?.filters?.[name];
+            if (!capability?.supported) return '';
+            const key = name === 'groups' ? 'productGroups' : name;
+            const items = capabilities.dictionaries?.[key] || [];
+            const options = items.map(item => {
+                const value = item.code ?? item.value ?? item.id;
+                if (value == null) return '';
+                const count = item.count == null ? '' : ' (' + fields.formatCount(item.count) + ')';
+                return '<option value="' + esc(value) + '">' + esc((item.name || item.label || value) + count) + '</option>';
+            }).join('');
+            const modes = Array.isArray(capability.modes) && capability.modes.length
+                ? capability.modes : ['ANY', 'INCLUDE', 'EXCLUDE'];
+            const choices = modes.map(mode => '<option value="' + esc(mode) + '">' +
+                esc(fields.modes[mode] || mode) + '</option>').join('');
+            return '<div class="' + prefix + '-selection" ' + selectionAttr + '="' + name + '" ' + sectionAttr + '="' + section + '">' +
+                '<label><span>' + esc(labels[name] || name) + '</span><select class="' + prefix + '-values" multiple size="6">' +
+                options + '</select></label><select class="' + prefix + '-mode">' + choices + '</select></div>';
+        }
+
+        function renderFields(capabilities) {
+            // SKU and GTIN are persistent PHP controls. Rebuild only the dictionaries.
+            grid.querySelectorAll('.' + prefix + '-selection:not(.' + prefix + '-text-selection)').forEach(card => card.remove());
+            grid.querySelectorAll('.' + prefix + '-text-selection').forEach(card => {
+                card.hidden = !capabilities?.filters?.[nameOf(card)]?.supported;
+            });
+            const products = fields.supplierFirst
+                ? ['currentSuppliers', ...productFields.filter(key => key !== 'currentSuppliers')]
+                : productFields;
+            grid.insertAdjacentHTML('beforeend', products.map(key => dictionaryCard(key, 'product', capabilities)).join(''));
+            const movements = root.querySelector('#' + prefix + '-movement-filter-grid');
+            movements.innerHTML = movementFields.map(key => dictionaryCard(key, 'movement', capabilities)).join('');
+        }
+
+        function syncMode(card) {
+            const mode = control(card, 'mode');
+            const input = control(card, 'values') || card.querySelector('textarea');
+            if (input) input.disabled = !mode || mode.value === 'ANY';
+        }
+
+        function writeCard(card, selection) {
+            const mode = control(card, 'mode');
+            if (mode) mode.value = ['INCLUDE', 'EXCLUDE'].includes(selection?.mode) ? selection.mode : 'ANY';
+            const values = new Set(Array.isArray(selection?.values) ? selection.values.map(String) : []);
+            const select = control(card, 'values');
+            const area = card.querySelector('textarea');
+            if (select && !values.size) {
+                select.selectedIndex = -1;
+            } else if (select) {
+                const missing = new Set(values);
+                for (const option of select.options) {
+                    const selected = values.has(option.value);
+                    if (option.selected !== selected) option.selected = selected;
+                    missing.delete(option.value);
+                }
+                for (const value of missing) {
+                    const caption = fields ? value + ' · ' + fields.unavailable : value;
+                    const option = new Option(caption, value, false, true);
+                    option.dataset.unavailable = 'true';
+                    select.add(option);
+                }
+            }
+            if (area) area.value = [...values].join('\n');
+            syncMode(card);
+        }
         function selectionError() {
             for (const section of Object.values(filters)) {
                 for (const [key, selection] of Object.entries(section)) {
@@ -46,18 +122,12 @@
         function editCard(section, key) {
             const card = cards().find(c=>sectionOf(c)===section && nameOf(c)===key);
             if (!card) return;
-            const selected = filters[section][key];
             editing.add(section + ':' + key);
             card.hidden = false;
             card.closest('details').open = true;
-            const values = control(card,'values'), mode = control(card,'mode'), area = card.querySelector('textarea');
-            if (mode) { mode.value=selected.mode; mode.dispatchEvent(new Event('change')); }
-            if (values) {
-                selected.values.forEach(v=>{if (![...values.options].some(o=>o.value===v)) values.add(new Option(v,v));});
-                [...values.options].forEach(o=>{o.selected=selected.values.includes(o.value);});
-            }
-            if (area) area.value=selected.values.join('\n');
-            card.scrollIntoView({block:'center'}); (values || area || mode)?.focus();
+            writeCard(card, filters[section][key]);
+            card.scrollIntoView({block:'center'});
+            (control(card, 'values') || card.querySelector('textarea') || control(card, 'mode'))?.focus();
         }
         function summary() {
             if (supported) warning.textContent = '';
@@ -93,9 +163,7 @@
             cards().filter(card => sectionOf(card) === 'product' && isGroup(nameOf(card))).forEach(card => {
                 card.hidden = true;
                 card.querySelector('.lps-value-warning')?.replaceChildren();
-                const mode = control(card, 'mode'), values = control(card, 'values');
-                if (mode) mode.value = 'ANY';
-                if (values) values.selectedIndex = -1;
+                writeCard(card, null);
             });
             if (path) filters.product.groupBranches = [{mode:'INCLUDE', path:[...path]}];
             if (!path) {
@@ -150,6 +218,7 @@
             render(roots,target);
         }
         function refresh(capabilities) {
+            if (fields) renderFields(capabilities);
             const feature=capabilities?.features?.groupHierarchy;
             supported=feature?.supported===true && feature.version===1;
             paths=supported && Array.isArray(feature.paths)?feature.paths:[];
@@ -158,13 +227,18 @@
             cards().forEach(card=>{
                 if (isGroup(nameOf(card))) card.hidden=true;
                 if (card.hidden) card.querySelector('.lps-value-warning')?.replaceChildren();
+                syncMode(card);
                 if (card.querySelector('[data-add-condition]')) return;
+                // A card holds a draft until Add confirms a different selection.
+                card.addEventListener('input', event => event.stopPropagation());
+                card.addEventListener('change', event => event.stopPropagation());
                 const button=document.createElement('button');button.type='button';button.className='button';button.dataset.addCondition='true';button.textContent=t('add');
                 const pending=document.createElement('small');pending.textContent=t('pending');
                 const rejected = document.createElement('div');
                 rejected.className = 'lps-value-warning';
                 rejected.setAttribute('role', 'alert');
                 control(card, 'mode')?.addEventListener('change', event => {
+                    syncMode(card);
                     if (event.target.value === 'ANY') rejected.textContent = '';
                 });
                 button.addEventListener('click',()=>{
@@ -177,7 +251,14 @@
                         rejected.scrollIntoView({block:'nearest'});
                         return;
                     }
-                    filters[section][key]=selection;editing.delete(id);summary();changed();
+                    editing.delete(id);
+                    if (previous?.mode === selection.mode && previous.values.length === selection.values.length) {
+                        const values = new Set(previous.values);
+                        if (selection.values.every(value => values.has(value))) return;
+                    }
+                    filters[section][key] = selection;
+                    summary();
+                    changed();
                 });card.append(button,pending,rejected);
             });summary();tree();
         }
@@ -196,6 +277,7 @@
                     if (Array.isArray(selection?.values)) selection.values = distinct(selection.values);
                 }
             }
+            if (fields) cards().forEach(card => writeCard(card, filters[sectionOf(card)][nameOf(card)]));
             // Safely migrate a contiguous, single-value INCLUDE path; keep every other legacy condition intact.
             const keys=Object.keys(filters.product).filter(k=>/^groupLevel[1-6]$/.test(k)).sort();
             if(supported && !filters.product.groupBranches?.length && keys.length && keys.every((k,i)=>k==='groupLevel'+(i+1) && filters.product[k].mode==='INCLUDE' && filters.product[k].values.length===1)) {
@@ -232,5 +314,11 @@
             if(filters.product.groupBranches?.length && !supported) throw new Error(t('unavailable'));
             const result=copy(filters[section]); if(result.groupBranches && !result.groupBranches.length) delete result.groupBranches;return result;
         },clear:()=>apply({},{}),set:(section,key,value)=>{filters[section][key]=copy(value);summary();changed();}};
-    };
+    }
+
+    // Tree-only views and existing markup keep the original entry point.
+    window.LPS_CONDITIONS = (root, prefix, labels, treeMount, onReplaceGroups) =>
+        createEditor(root, prefix, labels, {treeMount, onReplaceGroups});
+    window.LPS_CONDITIONS.withFields = (root, prefix, fields) =>
+        createEditor(root, prefix, fields.labels || {}, {fields});
 }());

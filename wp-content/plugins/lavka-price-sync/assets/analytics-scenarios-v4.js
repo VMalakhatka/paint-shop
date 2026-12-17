@@ -7,17 +7,6 @@
     const root = document.getElementById('lps-analytics-scenarios');
     if (!root || root.dataset.analyticsSchema !== '4') return;
 
-    const productSelections = [
-        'groups', 'groupLevel1', 'groupLevel2', 'groupLevel3', 'groupLevel4',
-        'groupLevel5', 'groupLevel6', 'departments', 'productTypes', 'units',
-        'currentSuppliers', 'supplierStates'
-    ];
-    const movementSelections = [
-        'operationKinds', 'movementClasses', 'demandModes', 'documentTypes',
-        'stockDirections', 'paymentTerms', 'customerSegments', 'counterparties',
-        'organizationTypes'
-    ];
-    const dictionaryKeys = { groups: 'productGroups' };
     const state = {
         scenarios: [],
         warehouses: [],
@@ -35,7 +24,17 @@
     // Branch exclusions are not represented by the individual form controls.
     let conditions;
     try {
-        conditions = window.LPS_CONDITIONS(root, 'lps-as', analyticsI18n.filterLabels || {});
+        conditions = window.LPS_CONDITIONS.withFields(root, 'lps-as', {
+            labels: analyticsI18n.filterLabels,
+            supplierFirst: false,
+            formatCount: String,
+            modes: {
+                ANY: i18n.any || 'Any',
+                INCLUDE: i18n.include || 'Include',
+                EXCLUDE: i18n.exclude || 'Exclude'
+            },
+            unavailable: label('savedUnavailableValue', 'Saved value is not available in the current snapshot')
+        });
     } catch (error) {
         form.addEventListener('submit', event => event.preventDefault());
         form.querySelectorAll('input, select, textarea, button').forEach(node => { node.disabled = true; });
@@ -150,61 +149,13 @@
         list.querySelectorAll('[data-scenario-id]').forEach((button) => button.addEventListener('click', () => selectScenario(Number(button.dataset.scenarioId))));
     }
 
-    function capability(name) { return state.capabilities && state.capabilities.filters ? state.capabilities.filters[name] : null; }
-    function dictionary(name) { return state.capabilities && state.capabilities.dictionaries ? (state.capabilities.dictionaries[dictionaryKeys[name] || name] || []) : []; }
-
-    function modeOptions(modes) {
-        const captions = { ANY: i18n.any || 'Any', INCLUDE: i18n.include || 'Include', EXCLUDE: i18n.exclude || 'Exclude' };
-        return (Array.isArray(modes) && modes.length ? modes : ['ANY', 'INCLUDE', 'EXCLUDE'])
-            .map((mode) => '<option value="' + escapeHtml(mode) + '">' + escapeHtml(captions[mode] || mode) + '</option>').join('');
-    }
-
-    function renderDictionaryFilter(name, section) {
-        const cap = capability(name);
-        if (!cap || !cap.supported) return '';
-        const caption = (analyticsI18n.filterLabels && analyticsI18n.filterLabels[name]) || name;
-        const options = dictionary(name).map((item) => {
-            const value = item.code == null ? (item.value == null ? item.id : item.value) : item.code;
-            if (value == null) return '';
-            return '<option value="' + escapeHtml(value) + '">' + escapeHtml((item.name || item.label || value) + (item.count == null ? '' : ' (' + item.count + ')')) + '</option>';
-        }).join('');
-        return '<div class="lps-as-selection" data-lps-as-selection="' + escapeHtml(name) + '" data-lps-as-section="' + section + '">' +
-            '<label><span>' + escapeHtml(caption) + '</span><select class="lps-as-values" multiple size="6">' + options + '</select></label>' +
-            '<select class="lps-as-mode">' + modeOptions(cap.modes) + '</select></div>';
-    }
-
-    function bindSelectionModes() {
-        root.querySelectorAll('.lps-as-selection').forEach((container) => {
-            const mode = container.querySelector('.lps-as-mode');
-            const values = container.querySelector('.lps-as-values, textarea');
-            const sync = () => { if (values) values.disabled = !mode || mode.value === 'ANY'; };
-            if (mode) mode.addEventListener('change', sync);
-            sync();
-        });
-    }
-
-    function renderFilters() {
-        const productGrid = el('lps-as-product-filter-grid');
-        const movementGrid = el('lps-as-movement-filter-grid');
-        productGrid.querySelectorAll('.lps-as-selection:not(.lps-as-text-selection)').forEach((node) => node.remove());
-        productGrid.querySelectorAll('.lps-as-text-selection').forEach((node) => {
-            const cap = capability(node.dataset.lpsAsSelection);
-            node.hidden = !cap || !cap.supported;
-        });
-        movementGrid.innerHTML = '';
-        productSelections.forEach((name) => productGrid.insertAdjacentHTML('beforeend', renderDictionaryFilter(name, 'product')));
-        movementSelections.forEach((name) => movementGrid.insertAdjacentHTML('beforeend', renderDictionaryFilter(name, 'movement')));
-        bindSelectionModes();
-        conditions.refresh(state.capabilities);
-    }
-
     async function loadCapabilities() {
         const requestId = ++state.capabilitiesRequestId;
         const warehouseIds = selectedWarehouseIds();
         if (!warehouseIds.length) {
             state.capabilities = null;
             state.compatible = null;
-            renderFilters();
+            conditions.refresh(state.capabilities);
             el('lps-as-scope-meta').textContent = i18n.selectWarehouses || 'Select warehouses.';
             setBusy(false);
             return;
@@ -218,7 +169,7 @@
             if (requestId !== state.capabilitiesRequestId) return;
             state.capabilities = data;
             state.compatible = Number(data.analyticsSchemaVersion) >= 4 && data.compatibleGeneration === true;
-            renderFilters();
+            conditions.refresh(state.capabilities);
             const snapshots = (data.warehouses || []).map((item) => item.name + ' · v' + (item.analyticsSchemaVersion || '—') + ' · ' + (item.asOf || item.status || '')).join('; ');
             el('lps-as-scope-meta').textContent = snapshots;
             if (!state.compatible) {
@@ -338,36 +289,6 @@
         }).join('');
     }
 
-    function clearSelections() {
-        conditions.clear();
-        el('lps-as-search').value = '';
-        root.querySelectorAll('.lps-as-mode').forEach((node) => { node.value = 'ANY'; node.dispatchEvent(new Event('change')); });
-        root.querySelectorAll('.lps-as-values').forEach((node) => Array.from(node.options).forEach((option) => { option.selected = false; }));
-        root.querySelectorAll('.lps-as-text-selection textarea').forEach((node) => { node.value = ''; });
-    }
-
-    function setSelection(section, name, selection) {
-        const container = root.querySelector('[data-lps-as-section="' + section + '"][data-lps-as-selection="' + name + '"]');
-        if (!container || !selection) return;
-        const mode = container.querySelector('.lps-as-mode');
-        const values = Array.isArray(selection.values) ? selection.values.map(String) : [];
-        if (mode) mode.value = ['INCLUDE', 'EXCLUDE'].includes(selection.mode) ? selection.mode : 'ANY';
-        const select = container.querySelector('.lps-as-values');
-        const textarea = container.querySelector('textarea');
-        if (select) {
-            const existing = new Set(Array.from(select.options).map((option) => option.value));
-            values.forEach((value) => {
-                if (existing.has(value)) return;
-                const option = new Option(value + ' · ' + label('savedUnavailableValue', 'Saved value is not available in the current snapshot'), value);
-                option.dataset.unavailable = 'true';
-                select.appendChild(option);
-            });
-            Array.from(select.options).forEach((option) => { option.selected = values.includes(option.value); });
-        }
-        if (textarea) textarea.value = values.join('\n');
-        if (mode) mode.dispatchEvent(new Event('change'));
-    }
-
     function legacyProfile(profile) {
         const products = profile.products || {};
         const movements = profile.movements || {};
@@ -387,12 +308,9 @@
     }
 
     function applyProfileFields(profile) {
-        clearSelections();
         const normalized = Number(profile.schemaVersion || 1) >= 4 ? profile : legacyProfile(profile);
         const productFilters = normalized.productFilters || {};
         el('lps-as-search').value = productFilters.search || '';
-        Object.entries(productFilters).forEach((entry) => { if (entry[0] !== 'search') setSelection('product', entry[0], entry[1]); });
-        Object.entries(normalized.movementFilters || {}).forEach((entry) => setSelection('movement', entry[0], entry[1]));
         conditions.apply(productFilters, normalized.movementFilters || {});
         if (normalized.period) {
             el('lps-as-period-mode').value = normalized.period.mode === 'ROLLING_DAYS' ? 'ROLLING_DAYS' : 'FIXED';
@@ -445,10 +363,11 @@
         updatePeriodFields();
         el('lps-as-editor-meta').textContent = i18n.newScenario || 'New scenario';
         el('lps-as-revisions').hidden = true;
-        clearSelections();
+        conditions.clear();
+        el('lps-as-search').value = '';
         applyPurchasePlanning(null);
         availabilityEditor.apply(null);
-        renderFilters();
+        conditions.refresh(state.capabilities);
         el('lps-as-scope-meta').textContent = i18n.selectWarehouses || 'Select warehouses.';
         renderList();
         setBusy(false);
