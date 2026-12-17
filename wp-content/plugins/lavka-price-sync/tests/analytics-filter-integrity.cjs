@@ -32,6 +32,11 @@ async function openPage(t, screen, width, mode) {
         profile:{schemaVersion:4, context:{warehouseIds:[5]}, period, movementFilters,
             productFilters:{search:'OLD', groupBranches, currentSuppliers}}
     };
+    if (mode === 'empty') {
+        // PHP encodes empty filter maps as [] after clearing the last condition.
+        scenario.profile.productFilters = [];
+        scenario.profile.movementFilters = [];
+    }
     const page = await browser.newPage({viewport:{width, height:900}});
     page.setDefaultTimeout(5000);
     const errors = [], sent = [];
@@ -60,7 +65,8 @@ async function openPage(t, screen, width, mode) {
             }
             const groupHierarchy = {supported:true, version:1, paths:[['Paint','Sets'], ['Paper','Sets']]};
             data = {warehouses, compatibleGeneration:true, analyticsSchemaVersion:7,
-                features:mode === 'old' ? {} : {groupHierarchy}, filters:{}, dictionaries:{}};
+                features:mode === 'old' ? {} : {groupHierarchy},
+                filters:{operationKinds:{supported:true}}, dictionaries:{operationKinds:[{code:'Wholesale'}]}};
         } else if (op === 'revisions') {
             data = {items:[]};
         } else if (op === 'v4_query') {
@@ -96,6 +102,56 @@ async function openPage(t, screen, width, mode) {
 
 for (const screen of ['pa','as']) for (const width of [1440,390]) {
     const name = screen + ' ' + width;
+    test(name + ' product search follows the field while keeping exclusions', async t => {
+        const {page, submit, search, sent} = await openPage(t, screen, width, 'normal');
+        const ready = () => page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+        assert.equal(await search.inputValue(), 'OLD');
+        for (const value of [null, '', ' NEW ', '   ', '0']) {
+            // First submit the unmodified scenario, then edit only the product search.
+            if (value !== null) await search.fill(value);
+            const term = value === null ? 'OLD' : value.trim();
+            const expected = {groupBranches, currentSuppliers};
+            if (term) expected.search = term;
+            const count = sent.length;
+            await submit.click();
+            await ready();
+            assert.equal(sent.length, count + 1);
+            const request = sent.at(-1);
+            assert.deepEqual(request.productFilters, expected);
+            assert.deepEqual(request.movementFilters, movementFilters);
+            if (value === null) assert.deepEqual(request.period, period);
+            if (screen === 'pa') {
+                for (const format of ['csv', 'xlsx']) {
+                    await page.locator('[data-lps-pa-export="' + format + '"][data-lps-pa-export-tab="products"]').click();
+                    const exported = await page.evaluate(() => window.exportsSent.shift());
+                    assert.deepEqual(exported.productFilters, expected);
+                    assert.deepEqual(exported.movementFilters, movementFilters);
+                }
+            } else {
+                await page.click('#lps-as-new');
+                await page.click('[data-scenario-id="4"]');
+                await ready();
+                assert.equal(await search.inputValue(), term);
+                assert.match(await page.locator('.lps-condition-set').textContent(), /Paint → Sets/);
+            }
+        }
+    });
+
+    test(name + ' empty PHP profile accepts new search and exclusions', async t => {
+        const {page, submit, search, sent} = await openPage(t, screen, width, 'empty');
+        await search.fill('0');
+        await page.locator('.lps-group-tree summary').filter({hasText:'Paint'}).locator('[data-branch-action="EXCLUDE"]').click();
+        const grid = page.locator('#lps-' + screen + '-movement-filter-grid');
+        await grid.evaluate(node => { node.closest('details').open = true; });
+        await grid.locator('.lps-' + screen + '-mode').selectOption('EXCLUDE');
+        await grid.locator('.lps-' + screen + '-values').selectOption('Wholesale');
+        await grid.locator('[data-add-condition]').click();
+        await submit.click();
+        await page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+        assert.deepEqual(sent[0].productFilters, {search:'0', groupBranches:[{mode:'EXCLUDE', path:['Paint']}]});
+        assert.deepEqual(sent[0].movementFilters, movementFilters);
+    });
+
     test(name + ' missing editor cannot submit partial filters', async t => {
         const {page, form, submit, message, sent} = await openPage(t, screen, width, 'missing');
         assert(await submit.isDisabled());

@@ -13,8 +13,11 @@ function sanitize_key($v){return strtolower(preg_replace('/[^a-zA-Z0-9_-]/','',(
 function rest_sanitize_boolean($v){return (bool)$v;}
 function lps_purchase_profile($v){return $v;}
 function lps_analytics_stock_only_ids($v,$ids){return [];}
+function lps_transit_configuration(){return [];}
+function lps_availability_profile($input){return [];}
 require __DIR__.'/../inc/analytics-period.php';
 require __DIR__.'/../inc/analytics-scenarios.php';
+require __DIR__.'/../inc/product-analytics.php';
 lps_analytics_conditions_enqueue();
 $limit = $GLOBALS['LPS_CONDITIONS_I18N']['branchLimit'] ?? '';
 $paths = array_map(fn($i) => ['mode'=>'INCLUDE', 'path'=>["G$i"]], range(1, 101));
@@ -33,7 +36,20 @@ $profile=['schemaVersion'=>4,'context'=>['warehouseIds'=>[7]],'period'=>['mode'=
 $saved=lps_analytics_scenario_sanitize_profile($profile);
 if($saved['productFilters']['groupBranches']!==$branches)throw new RuntimeException('Scenario dropped branch paths');
 if(lps_analytics_scenario_sanitize_profile(json_decode(json_encode($saved),true))!==$saved)throw new RuntimeException('Roundtrip changed scenario');
+foreach ([null, '', '   ', '0', ' NEW '] as $term) {
+    $input = $profile;
+    if ($term !== null) $input['productFilters']['search'] = $term;
+    $expected = $saved['productFilters'];
+    if (trim((string)$term) !== '') $expected['search'] = trim($term);
+    ksort($expected);
+    $scenario = lps_analytics_scenario_sanitize_profile($input);
+    $query = lps_product_analytics_v4_sanitize_query($input + $input['context'] + ['sourceDatabase'=>'Paint_Ua']);
+    foreach ([$scenario['productFilters'], $query['productFilters']] as $filters) {
+        ksort($filters);
+        if ($filters !== $expected) throw new RuntimeException('Unexpected filters after saving or building a report');
+    }
+}
 foreach([[['mode'=>'ANY','path'=>['A']]],[['mode'=>'INCLUDE','path'=>[]]],[['mode'=>'EXCLUDE','path'=>['A','']]],array_fill(0,101,['mode'=>'INCLUDE','path'=>['A']])] as $invalid){
  try{lps_analytics_group_branches($invalid);throw new RuntimeException('Accepted invalid branches');}catch(InvalidArgumentException $e){}
 }
-echo "PASS: branch validation and saved scenario roundtrip\n";
+echo "PASS: branch validation, saved scenario roundtrip and product search in scenarios and queries\n";

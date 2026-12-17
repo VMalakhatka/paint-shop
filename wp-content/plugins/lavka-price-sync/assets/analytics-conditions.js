@@ -154,7 +154,10 @@
         }
         function apply(product, movement) {
             editing.clear();
-            filters={product:copy(product || {}),movement:copy(movement || {})};
+            // PHP encodes empty maps as []. Named filters on arrays would disappear in JSON.
+            filters = copy({product: {...product}, movement: {...movement}});
+            // Both forms read product search from their own field, including an explicit clear.
+            delete filters.product.search;
             // Safely migrate a contiguous, single-value INCLUDE path; keep every other legacy condition intact.
             const keys=Object.keys(filters.product).filter(k=>/^groupLevel[1-6]$/.test(k)).sort();
             if(supported && !filters.product.groupBranches?.length && keys.length && keys.every((k,i)=>k==='groupLevel'+(i+1) && filters.product[k].mode==='INCLUDE' && filters.product[k].values.length===1)) {
