@@ -3,6 +3,10 @@ if (PHP_SAPI !== 'cli') exit;
 define('ABSPATH',__DIR__);
 function add_action(...$a) {}
 function __($s,$d=''){return $s;}
+function wp_enqueue_script(...$args) {}
+function wp_enqueue_style(...$args) {}
+function plugins_url($path, $plugin) { return $path; }
+function wp_localize_script($handle, $name, $messages) { $GLOBALS[$name] = $messages; }
 function absint($v){return abs((int)$v);}
 function sanitize_text_field($v){return trim(strip_tags((string)$v));}
 function sanitize_key($v){return strtolower(preg_replace('/[^a-zA-Z0-9_-]/','',(string)$v));}
@@ -11,6 +15,19 @@ function lps_purchase_profile($v){return $v;}
 function lps_analytics_stock_only_ids($v,$ids){return [];}
 require __DIR__.'/../inc/analytics-period.php';
 require __DIR__.'/../inc/analytics-scenarios.php';
+lps_analytics_conditions_enqueue();
+$limit = $GLOBALS['LPS_CONDITIONS_I18N']['branchLimit'] ?? '';
+$paths = array_map(fn($i) => ['mode'=>'INCLUDE', 'path'=>["G$i"]], range(1, 101));
+foreach ([99, 100] as $count) {
+    $valid = array_slice($paths, 0, $count);
+    if (lps_analytics_group_branches($valid) !== $valid) throw new RuntimeException('Valid branches changed');
+}
+try {
+    lps_analytics_group_branches($paths);
+    throw new RuntimeException('Accepted 101 branches');
+} catch (InvalidArgumentException $e) {
+    if (!$limit || $e->getMessage() !== $limit) throw new RuntimeException('Editor and server limit warnings differ');
+}
 $branches=[['mode'=>'INCLUDE','path'=>['Textile','Opaque']],['mode'=>'EXCLUDE','path'=>['Textile','Opaque','Kreul']]];
 $profile=['schemaVersion'=>4,'context'=>['warehouseIds'=>[7]],'period'=>['mode'=>'FIXED','from'=>'2026-01-01','to'=>'2026-10-17'],'productFilters'=>['groupBranches'=>$branches,'currentSuppliers'=>['mode'=>'INCLUDE','values'=>['Kreul']]]];
 $saved=lps_analytics_scenario_sanitize_profile($profile);

@@ -26,6 +26,7 @@ function lps_analytics_conditions_enqueue(): void {
         'noExtraBranches' => __('No additional branches selected.', 'lavka-price-sync'),
         'only' => __('Only this branch', 'lavka-price-sync'),
         'resetGroups' => __('Clear group filters', 'lavka-price-sync'),
+        'branchLimit' => __('Use at most 100 valid group branches.', 'lavka-price-sync'),
         'groupHelp' => __('Only this branch replaces all group filters with this group and its subgroups. The supplier, period, warehouses and other filters stay the same.', 'lavka-price-sync'),
         'include' => __('Include branch', 'lavka-price-sync'), 'exclude' => __('Exclude branch', 'lavka-price-sync'),
         'included' => __('Included condition', 'lavka-price-sync'), 'excluded' => __('Excluded condition', 'lavka-price-sync'),

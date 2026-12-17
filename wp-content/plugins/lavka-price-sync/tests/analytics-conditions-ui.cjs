@@ -36,8 +36,10 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),ass
   await page.evaluate(saved=>{editor.clear();editor.apply(saved.product,saved.movement)},saved);
   assert.deepEqual(await page.evaluate(()=>editor.read('product')),saved.product,'save/open roundtrip');
   await page.evaluate(()=>editor.refresh({}));
+  assert.equal(await page.locator('.lps-tree-warning').textContent(),'unavailable');
   assert(await page.evaluate(()=>{try{editor.read('product');return false}catch(e){return true}}),'old Java must not silently drop branches');
   await page.evaluate(()=>editor.refresh(cap));
+  assert.equal(await page.locator('.lps-tree-warning').textContent(),'');
   await page.evaluate(()=>editor.apply({groupLevel1:{mode:'INCLUDE',values:['Textile','Paper']}},{}));
   assert(await page.locator(`[${data}-selection="groupLevel1"]`).isHidden(),'legacy filters stay in the summary');
   await page.locator('.lps-condition').filter({hasText:'groupLevel1: Textile'}).getByRole('button',{name:'edit',exact:true}).click();

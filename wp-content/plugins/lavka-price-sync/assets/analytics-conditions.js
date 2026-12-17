@@ -11,10 +11,11 @@
         const box = document.createElement('section'); box.className = 'lps-conditions'; box.id = prefix + '-selected-conditions';
         box.innerHTML = '<div class="lps-condition-tools"><h2>' + esc(t('title')) + '</h2>' +
             '<button type="button" class="button" data-clear-groups>' + esc(t('resetGroups')) + '</button></div><p>' + esc(t('rule')) + '</p><div class="lps-condition-set" aria-live="polite"></div>' +
-            '<h3>' + esc(t('tree')) + '</h3><p>' + esc(t('groupHelp')) + '</p><p class="lps-tree-warning"></p><label>' + esc(t('search')) +
+            '<h3>' + esc(t('tree')) + '</h3><p>' + esc(t('groupHelp')) + '</p><p class="lps-tree-warning" role="alert"></p><label>' + esc(t('search')) +
             '<input type="search" class="lps-tree-search"></label><div class="lps-group-tree"></div>';
         if (treeMount) treeMount.append(box);
         else grid.closest('details').before(box);
+        const warning = box.querySelector('.lps-tree-warning');
         let filters = {product:{}, movement:{}}, paths = [], supported = false;
         const editing = new Set();
         const cards = () => [...root.querySelectorAll('[' + selectionAttr + ']')];
@@ -45,6 +46,7 @@
             card.scrollIntoView({block:'center'}); (values || area || mode)?.focus();
         }
         function summary() {
+            if (supported) warning.textContent = '';
             const set = box.querySelector('.lps-condition-set'); set.replaceChildren();
             function row(caption, mode, remove, edit, toggle) {
                 const node = document.createElement('div'); node.className='lps-condition ' + mode.toLowerCase();
@@ -92,11 +94,19 @@
         function addBranch(path, mode) {
             if (!supported || !path.at(-1)) return;
             if (mode === 'ONLY') return replaceGroups(path);
-            const branches=filters.product.groupBranches || (filters.product.groupBranches=[]);
-            const existing=branches.find(b=>JSON.stringify(b.path)===JSON.stringify(path));
-            if (existing) existing.mode=mode;
-            else if(branches.length<100) branches.push({mode,path:[...path]});
-            summary();changed();
+            const branches = filters.product.groupBranches || (filters.product.groupBranches = []);
+            const existing = branches.find(b => JSON.stringify(b.path) === JSON.stringify(path));
+            if (existing) {
+                existing.mode = mode;
+            } else if (branches.length >= 100) {
+                warning.textContent = t('branchLimit');
+                warning.scrollIntoView({block:'nearest'});
+                return;
+            } else {
+                branches.push({mode, path:[...path]});
+            }
+            summary();
+            changed();
         }
         function tree() {
             const target=box.querySelector('.lps-group-tree'); target.replaceChildren();
@@ -127,7 +137,7 @@
             const feature=capabilities?.features?.groupHierarchy;
             supported=feature?.supported===true && feature.version===1;
             paths=supported && Array.isArray(feature.paths)?feature.paths:[];
-            box.querySelector('.lps-tree-warning').textContent=supported?'':t('unavailable');
+            if (!supported) warning.textContent = t('unavailable');
             box.querySelector('.lps-tree-search').disabled=!supported;
             cards().forEach(card=>{
                 if (isGroup(nameOf(card))) card.hidden=true;

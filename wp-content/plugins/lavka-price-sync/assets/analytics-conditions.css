@@ -10,6 +10,7 @@
 .lps-condition {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;border-left:4px solid #2271b1;background:#f0f6fc}
 .lps-condition.exclude {border-color:#b32d2e;background:#fcf0f1}
 .lps-condition>span {flex:1;min-width:200px;overflow-wrap:anywhere}
+.lps-tree-warning:not(:empty) {border-left:4px solid #dba617;background:#fcf9e8;padding:10px;scroll-margin-top:60px}
 .lps-tree-search {display:block;width:min(100%,600px);margin:8px 0}
 .lps-group-tree {max-height:440px;overflow:auto;border-top:1px solid #ddd}
 .lps-group-tree summary {padding:6px;cursor:pointer}
