@@ -1486,3 +1486,9 @@ msgstr "Можете перейти до оформлення під час пе
 
 msgid "Example of a quantity adjusted to available stock"
 msgstr "Приклад коригування кількості за залишком"
+
+msgid "In “Only selected location” mode, if an item is out of stock at that warehouse, the cart keeps its last confirmed quantity and includes it in the total. The quantity field is locked. Use “Show first unavailable item” below the total. Choose “Change warehouse” or remove the highlighted item with ×. Once all items are available, check the quantities and total before checkout."
+msgstr "У режимі «Лише обраний склад» товар із нульовим залишком залишається в кошику. Остання підтверджена кількість входить до суми, а поле кількості заблоковане. Під підсумком натисніть «Показати перший недоступний товар». Виберіть «Змінити склад» або видаліть виділений товар кнопкою ×. Коли всі товари будуть доступні, перевірте кількість і суму перед оформленням."
+
+msgid "Example of a saved item with no stock at the selected warehouse"
+msgstr "Приклад збереженої позиції без залишку на обраному складі"

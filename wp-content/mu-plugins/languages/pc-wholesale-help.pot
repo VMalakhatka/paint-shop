@@ -1457,3 +1457,9 @@ msgstr ""
 
 msgid "Example of a quantity adjusted to available stock"
 msgstr ""
+
+msgid "In “Only selected location” mode, if an item is out of stock at that warehouse, the cart keeps its last confirmed quantity and includes it in the total. The quantity field is locked. Use “Show first unavailable item” below the total. Choose “Change warehouse” or remove the highlighted item with ×. Once all items are available, check the quantities and total before checkout."
+msgstr ""
+
+msgid "Example of a saved item with no stock at the selected warehouse"
+msgstr ""

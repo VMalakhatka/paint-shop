@@ -1485,3 +1485,9 @@ msgstr "Можно перейти к оформлению во время пер
 
 msgid "Example of a quantity adjusted to available stock"
 msgstr "Пример корректировки количества по остатку"
+
+msgid "In “Only selected location” mode, if an item is out of stock at that warehouse, the cart keeps its last confirmed quantity and includes it in the total. The quantity field is locked. Use “Show first unavailable item” below the total. Choose “Change warehouse” or remove the highlighted item with ×. Once all items are available, check the quantities and total before checkout."
+msgstr "В режиме «Только выбранный склад» товар с нулевым остатком остаётся в корзине. Последнее подтверждённое количество входит в сумму, а поле количества заблокировано. Под итогом нажмите «Показать первый недоступный товар». Выберите «Сменить склад» или удалите выделенный товар кнопкой ×. Когда все товары будут доступны, проверьте количество и сумму перед оформлением."
+
+msgid "Example of a saved item with no stock at the selected warehouse"
+msgstr "Пример сохранённой позиции без остатка на выбранном складе"

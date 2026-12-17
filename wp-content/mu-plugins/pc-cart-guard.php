@@ -73,6 +73,8 @@ function pc_cartguard_render_plan_html(WC_Product $product, int $qty, array $ite
         }
     }
 
+    if (pc_cartguard_single_warehouse()) return '';
+
     // === ФОЛБЕК: если калькулятора нет/вернул пусто — оставляем прежнее поведение ===
     $loc_title = '';
     if (function_exists('pc_build_stock_view')) {
@@ -92,12 +94,31 @@ function pc_cartguard_render_plan_html(WC_Product $product, int $qty, array $ite
 
 /* ================== CORE LIMITS ================== */
 
+/** Retail also uses single mode but pins each line to its original store. */
+function pc_cartguard_single_warehouse(): ?array {
+    if (!function_exists('pc_alloc_allows_multiple_locations') || !pc_alloc_allows_multiple_locations()) return null;
+    $pref = pc_get_alloc_pref();
+    return $pref['mode'] === 'single' ? $pref : null;
+}
+
+function pc_cartguard_single_stock(WC_Product $product, array $pref): int {
+    $plan = pc_build_alloc_plan($product, PHP_INT_MAX, $pref);
+    return max(0, (int) ($plan[$pref['term_id']] ?? 0));
+}
+
 function pc_cartguard_get_allowed_qty_for_cart(WC_Product $product, int $current_cart_qty, array $item = [], string $item_key = ''): int {
     if (function_exists('pc_alloc_allows_multiple_locations') && !pc_alloc_allows_multiple_locations()) {
         // Zero at the pinned store is final; never fall back to another warehouse.
         return pc_retail_available_qty($product, pc_retail_cart_location($item), $item_key);
     }
-    $maxQty = 0; 
+    // An empty plan is authoritative in wholesale single mode, including a missing store.
+    $pref = pc_cartguard_single_warehouse();
+    if ($pref) {
+        $stock = pc_cartguard_single_stock($product, $pref);
+        $limit = (int) $product->get_max_purchase_quantity();
+        return $limit > 0 ? min($stock, $limit) : $stock;
+    }
+    $maxQty = 0;
     $src    = 'none';
 
     // 1) Пытаемся взять лимит через калькулятор плана (учтёт режим single/auto)
@@ -155,17 +176,10 @@ function pc_cartguard_enforce_limits() {
     $cart = WC()->cart;
     if (!$cart || empty($cart->get_cart())) { pc_cg_log('enforce: no cart or empty'); return; }
 
+    // A missing retail store must not empty an existing cart.
+    if (!pc_alloc_allows_multiple_locations() && pc_get_alloc_pref()['term_id'] <= 0) return;
     $running = true;
-
-    // FAILSAFE: режим "только выбранный склад", но склад ещё не выбран — не трогаем корзину
-    if (function_exists('pc_get_alloc_pref')) {
-        $pref = pc_get_alloc_pref();
-        if (($pref['mode'] ?? 'auto') === 'single' && (int)($pref['term_id'] ?? 0) <= 0) {
-            pc_cg_log('enforce: skip (single mode but no term selected)');
-            $running = false;
-            return;
-        }
-    }
+    $single = pc_cartguard_single_warehouse();
 
     $changed_any = false;
     foreach ($cart->get_cart() as $key => $item) {
@@ -179,6 +193,11 @@ function pc_cartguard_enforce_limits() {
         $allowed_max = pc_cartguard_get_allowed_qty_for_cart($product, $current_qty, $item, (string) $key);
 
         if ($allowed_max <= 0) {
+            if ($single) {
+                // Preserve the saved quantity, but discard a previous multi-store plan.
+                $cart->cart_contents[$key]['pc_alloc_plan'] = [];
+                continue;
+            }
             // удаляем позицию ТИХО, а сообщение — как notice (не error)
             $cart->remove_cart_item($key);
             wc_add_notice(
@@ -212,6 +231,61 @@ function pc_cartguard_enforce_limits() {
 }
 add_action('woocommerce_cart_loaded_from_session', 'pc_cartguard_enforce_limits', 10);
 add_action('woocommerce_before_calculate_totals', 'pc_cartguard_enforce_limits', 20);
+
+/* ================== WHOLESALE SINGLE WAREHOUSE ================== */
+
+function pc_cartguard_unavailable(array $item, ?array $pref = null): bool {
+    $pref ??= pc_cartguard_single_warehouse();
+    $product = $item['data'] ?? null;
+    return $pref && $product instanceof WC_Product && pc_cartguard_single_stock($product, $pref) === 0;
+}
+
+function pc_cartguard_blocked_keys(): array {
+    $pref = pc_cartguard_single_warehouse();
+    if (!$pref || !WC()->cart) return [];
+    return array_keys(array_filter(WC()->cart->get_cart(), static fn ($item) => pc_cartguard_unavailable($item, $pref)));
+}
+
+function pc_cartguard_stock_message(): string {
+    return __('Unavailable at this warehouse. Quantity saved. Choose another warehouse or remove the item with ×.', 'pc-cart-guard');
+}
+
+function pc_cartguard_stock_notice(array $item, string $key): void {
+    if (!pc_cartguard_unavailable($item)) return;
+    echo '<span class="pc-cart-stock-warning" id="pc-stock-' . esc_attr($key) . '" tabindex="-1">'
+        . esc_html(pc_cartguard_stock_message()) . '</span>';
+}
+add_action('woocommerce_after_cart_item_name', 'pc_cartguard_stock_notice', 10, 2);
+
+function pc_cartguard_stock_summary(): void {
+    $keys = pc_cartguard_blocked_keys();
+    if (!$keys) return;
+    remove_action('woocommerce_proceed_to_checkout', 'woocommerce_button_proceed_to_checkout', 20);
+    remove_action('woocommerce_proceed_to_checkout', 'wc_get_pay_buttons', 10);
+    echo '<div class="pc-cart-stock-summary" role="status" data-pc-blocked="' . esc_attr(implode(' ', $keys)) . '">'
+        . esc_html(sprintf(__('Unavailable items included in the total: %d. Choose another warehouse or remove these items before checkout.', 'pc-cart-guard'), count($keys)))
+        . '<a href="#pc-stock-' . esc_attr($keys[0]) . '">' . esc_html(__('Show first unavailable item', 'pc-cart-guard')) . '</a>'
+        . '<a href="#pc-slu-location">' . esc_html(__('Change warehouse', 'pc-cart-guard')) . '</a>';
+    if (function_exists('pc_wholesale_help_url')) {
+        echo '<a href="' . esc_url(pc_wholesale_help_url('cart-warehouse')) . '">' . esc_html(__('How to resolve this', 'pc-cart-guard')) . '</a>';
+    }
+    echo '</div>';
+}
+add_action('woocommerce_proceed_to_checkout', 'pc_cartguard_stock_summary', 5);
+
+// Protect native form posts too. A deliberate removal is always possible.
+add_filter('woocommerce_update_cart_validation', function ($valid, $key, $item, $qty) {
+    return $valid && !($qty > 0 && pc_cartguard_unavailable($item));
+}, 30, 4);
+
+function pc_cartguard_check_warehouse(): void {
+    // The cart itself has live, per-row feedback. Avoid a stale session notice there.
+    if (is_cart() && !is_checkout() && !defined('WOOCOMMERCE_CHECKOUT')) return;
+    if (!pc_cartguard_blocked_keys()) return;
+    $message = __('Some items are unavailable at the selected warehouse. Go back to your cart and choose another warehouse or remove the highlighted items.', 'pc-cart-guard');
+    if (!wc_has_notice($message, 'error')) wc_add_notice($message, 'error');
+}
+add_action('woocommerce_check_cart_items', 'pc_cartguard_check_warehouse', 20);
 
 /* ================== AJAX ADJUST (optional) ================== */
 
@@ -313,7 +387,9 @@ function pc_cartguard_update_item() {
     $cart_item_key = isset($_POST['cart_item_key'])
         ? sanitize_text_field(wp_unslash($_POST['cart_item_key']))
         : '';
-    $requested_qty = isset($_POST['quantity']) ? max(0, (int) $_POST['quantity']) : -1;
+    // A blank, negative or malformed edit is not consent to remove the item.
+    $raw_qty = $_POST['quantity'] ?? null;
+    $requested_qty = is_scalar($raw_qty) && ctype_digit((string) $raw_qty) ? (int) $raw_qty : -1;
     $cart_item = $cart_item_key !== '' ? $cart->get_cart_item($cart_item_key) : [];
     $product = $cart_item['data'] ?? null;
 
@@ -325,7 +401,8 @@ function pc_cartguard_update_item() {
     $target_qty = $requested_qty;
     $allowed_max = pc_cartguard_get_allowed_qty_for_cart($product, $old_qty, $cart_item, $cart_item_key);
 
-    if ($target_qty > $allowed_max) {
+    $blocked = $target_qty > 0 && $allowed_max === 0 && pc_cartguard_single_warehouse();
+    if (!$blocked && $target_qty > $allowed_max) {
         $target_qty = $allowed_max;
         wc_add_notice(
             sprintf(__('Quantity for “%1$s” adjusted to %2$d per stock availability.', 'pc-cart-guard'), $product->get_name(), $allowed_max),
@@ -333,7 +410,10 @@ function pc_cartguard_update_item() {
         );
     }
 
-    if ($target_qty > 0) {
+    if ($blocked) {
+        // The last confirmed quantity survives a stale positive edit.
+        $cart->calculate_totals();
+    } elseif ($target_qty > 0) {
         $valid = apply_filters('woocommerce_update_cart_validation', true, $cart_item_key, $cart_item, $target_qty);
         if (!$valid) {
             ob_start();
@@ -373,6 +453,7 @@ function pc_cartguard_update_item() {
     wp_send_json_success([
         'cart_item_key' => $cart_item_key,
         'quantity'      => $target_qty,
+        'warehouse_unavailable' => $blocked,
         'allowed_max'   => $allowed_max,
         'subtotal_html' => $subtotal_html,
         'item_data_html' => $item_data_html,
@@ -419,6 +500,9 @@ function pc_cart_adjust_qty() {
 
     $allowed_max = pc_cartguard_get_allowed_qty_for_cart($product, $current_qty, $matched_item, (string) $item_key);
     $target = $current_qty + $delta;
+    if ($target !== 0 && $allowed_max === 0 && pc_cartguard_single_warehouse()) {
+        wp_send_json_error(['msg' => pc_cartguard_stock_message()], 409);
+    }
     if ($target < 0)              $target = 0;
     if ($target > $allowed_max)   $target = $allowed_max;
 
@@ -469,6 +553,9 @@ add_action('wp_enqueue_scripts', function () {
       .slu-stock-mini .is-preferred{font-weight:600}
       .slu-stock-mini .slu-nb{display:inline-flex;gap:.25em;white-space:nowrap}
       .cart_item.pc-cart-item-updating .product-subtotal{opacity:.6}
+      .pc-cart-stock-warning,.pc-cart-stock-summary{display:block;color:#852d14;background:#fff2df;border-left:4px solid #c3491a;padding:8px 10px;margin:.45rem 0;font-size:14px;line-height:1.45;text-align:left;overflow-wrap:anywhere;scroll-margin-top:9rem}
+      .pc-cart-stock-summary a{display:block;color:inherit;text-decoration:underline;padding:.45rem 0;font-weight:600}
+      .woocommerce-cart table.cart input.pc-cart-qty[data-pc-unavailable]{color:#742916;background:#fff2df;opacity:1;-webkit-text-fill-color:currentColor}
       .pc-cart-adjustment{display:block;color:#743410;background:#fff3dc;border-left:3px solid #bc650f;padding:6px 9px;margin:.45rem 0 0;font-size:14px;line-height:1.45;max-width:23em;overflow-wrap:anywhere;text-align:left}
       .pc-cart-problem,.pc-cart-wait{display:block;margin:.5rem 0;color:#83321d;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
       .pc-cart-problem button{display:block;margin-top:.4rem;padding:8px 12px;min-height:44px;max-width:100%;white-space:normal}
@@ -494,6 +581,7 @@ add_action('wp_enqueue_scripts', function () {
             'failed' => __('We could not confirm the change. Check the quantity and try again. The total may be out of date.', 'pc-cart-guard'),
             'retry' => __('Recalculate cart', 'pc-cart-guard'),
             'changed' => __('Your cart has changed. Reload the page and check the quantities before checking out.', 'pc-cart-guard'),
+            'warehouse' => pc_cartguard_stock_message(),
             'unsaved' => __('Check the highlighted item before checking out.', 'pc-cart-guard'),
         ]) . ';',
         'before'
@@ -546,7 +634,7 @@ jQuery(function($){
     var link = document.querySelector('.wc-proceed-to-checkout a.checkout-button');
     if (!link || link.href !== target || link.origin !== location.origin ||
         link.matches('.disabled,[aria-disabled="true"]') || document.hidden ||
-        document.querySelector('.woocommerce-error,.pc-cart-problem') ||
+        document.querySelector('.woocommerce-error,.pc-cart-problem,.pc-cart-stock-summary') ||
         !document.querySelector('.woocommerce-cart-form .cart_item')) return;
     if ($('.woocommerce-cart-form').find(QTY_SEL).filter(function(){
       return this.value === '' || Number(this.value) !== confirmedQty($(this));
@@ -585,7 +673,32 @@ jQuery(function($){
     delete pending[key];
   }
 
+  // A partial update can discover zero stock even on a different row.
+  function syncUnavailable(){
+    var summary = document.querySelector('.pc-cart-stock-summary');
+    if (!summary) return;
+    proceed = null;
+    var keys = new Set(summary.dataset.pcBlocked.split(' '));
+    $('.woocommerce-cart-form .pc-cart-qty').each(function(){
+      var $input = $(this), key = itemKey($input);
+      if (!keys.has(key) || this.disabled) return;
+      var $row = $input.closest('.cart_item');
+      // Keep an explicit removal queued, even if the previous write was in flight.
+      if (this.value !== '0') {
+        cancelQueued(key);
+        $input.val(confirmedQty($input));
+      }
+      $input.prop('disabled', true).removeData('pcWanted')
+        .attr({'max':0, 'data-allowed':0, 'data-pc-unavailable':1, 'aria-describedby':'pc-stock-'+key});
+      $row.find('.pc-cart-adjustment').remove();
+      $('<span class="pc-cart-stock-warning" tabindex="-1"></span>').attr('id','pc-stock-'+key)
+        .text(config.warehouse).appendTo($row.find('.product-name').first());
+    });
+    review = !!document.querySelector('.pc-cart-adjustment');
+  }
+
   function clamp($inp){
+    if ($inp.is('[data-pc-unavailable]')) return $inp.val() === '0' ? 0 : confirmedQty($inp);
     var max  = parseFloat($inp.attr('max'));
     var min  = parseFloat($inp.attr('min'));
     var step = parseFloat($inp.attr('step'));
@@ -755,15 +868,16 @@ jQuery(function($){
       showNotices(data.notices_html);
       // A warehouse rule may have changed another row. Keep the buyer on this page.
       if (typeof data.notices_html === 'string' && data.notices_html.trim()) proceed = null;
-      if (retried || job.manual) diagnose(job.manual ? 'manual' : 'recovered', $input, job.quantity, data.quantity);
+      if (data.warehouse_unavailable) proceed = null;
+      else if (retried || job.manual) diagnose(job.manual ? 'manual' : 'recovered', $input, job.quantity, data.quantity);
       var latest = !pending[key] && !timers[key] && $input.val() !== '';
-      if (data.quantity !== job.quantity) {
+      if (!data.warehouse_unavailable && data.quantity !== job.quantity) {
         proceed = null;
         review = true;
         if (latest || !data.quantity) adjust($input, $input.data('pcWanted') ?? job.quantity, data.quantity);
         else diagnose('adjusted', $input, job.quantity, data.quantity);
       }
-      if (latest || !data.quantity) reportAdjustment($input, data.quantity);
+      if (!data.warehouse_unavailable && (latest || !data.quantity)) reportAdjustment($input, data.quantity);
       if (data.cart_empty){
         proceed = null;
         window.location.reload();
@@ -861,6 +975,13 @@ jQuery(function($){
 
   document.addEventListener('click', function(event){
     if (!event.target.closest) return;
+    if (event.target.closest('.wc-proceed-to-checkout .checkout-button') && document.querySelector('.pc-cart-stock-summary')) {
+      proceed = null;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      document.querySelector('.pc-cart-stock-summary a').focus();
+      return;
+    }
     if (!unsettled() && event.target.closest('.wc-proceed-to-checkout .checkout-button')) proceed = null;
     if (unsettled() && event.target.closest('.wc-proceed-to-checkout .checkout-button, .woocommerce-cart-form [type="submit"]')) {
       event.preventDefault();
@@ -889,11 +1010,14 @@ jQuery(function($){
   }, true);
 
   $(document.body).on('updated_wc_div wc_fragments_refreshed', function(){
+    syncUnavailable();
     if (failed && !failed.input[0].isConnected) { failed = null; processNext(); }
     checkoutState();
     $(QTY_SEL).each(function(){ if (this.value !== '') clamp($(this)); });
   });
   $(QTY_SEL).each(function(){ clamp($(this)); });
+
+  $(document).on('change', '#pc-slu-mode,#pc-slu-location', function(){ proceed = null; });
 
   // === Принудительный апдейт корзины при смене ЛОКАЦИИ/РЕЖИМА списания
   var LOC_SEL = [
@@ -993,6 +1117,8 @@ add_filter('woocommerce_cart_item_quantity', function ($product_quantity, $cart_
 
     return '<div class="quantity">'
          . '<input type="number" class="input-text qty text pc-cart-qty" '
+         . ($max === 0 && pc_cartguard_single_warehouse()
+            ? 'disabled data-pc-unavailable="1" aria-describedby="pc-stock-' . esc_attr($cart_item_key) . '" ' : '')
          . 'name="'.esc_attr($name).'" value="'.esc_attr($current).'" '
          . 'min="0" max="'.esc_attr($max).'" step="'.esc_attr($step).'" '
          . 'data-product-id="'.esc_attr($product->get_id()).'" '

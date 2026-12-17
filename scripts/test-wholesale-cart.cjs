@@ -8,31 +8,49 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '..');
 const fixture = JSON.parse(execFileSync('php', [path.join(__dirname,'tests/wholesale-cart.php'),'--json'], {encoding:'utf8'}));
 const guard = fs.readFileSync(path.join(root,'wp-content/mu-plugins/pc-cart-guard.php'),'utf8');
+const switcher = fs.readFileSync(path.join(root,'wp-content/plugins/paint-core/inc/header-allocation-switcher.php'),'utf8')
+    .match(/<script>([\s\S]*?)<\/script>/)[1]
+    .replace('<?php echo wp_json_encode($nonce); ?>','"test"')
+    .replace('<?php echo wp_json_encode($ajax_u); ?>','"/pref"')
+    .replace('<?php echo wp_json_encode($multiple); ?>','true');
 const plugin = path.join(root,'wp-content/plugins/lavka-customer-analytics');
 const html = `<!doctype html><meta name="viewport" content="width=device-width">
 <style>.checkout-button{display:block;padding:18px}body{margin:12px}footer{min-height:100vh}</style>
 <body class="woocommerce-cart"><main><div class="woocommerce">
-<form class="woocommerce-cart-form" method="post"><table class="cart"><tbody>${fixture.rows}</tbody></table>
+<form class="woocommerce-cart-form" action="/update" method="post"><table class="cart woocommerce-cart-form__contents"><tbody>${fixture.rows}</tbody></table>
 <button type="submit" name="update_cart">Update</button></form>
 <div class="cart-collaterals">${fixture.totals}</div></div></main><footer></footer></body>`;
 async function test(browser, width) {
     const page = await browser.newPage({viewport:{width,height:844}});
     page.setDefaultTimeout(7500);
     const errors=[], calls=[], unexpected=[];
-    let release;
+    const requests=[];
+    let selected=33, release;
     const gate = new Promise(resolve=>{ release=resolve; });
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',async route=>{
         const req=route.request();
         if (req.url()==='https://cart.test/' && req.method()==='GET') return route.fulfill({contentType:'text/html',body:html});
         const data=Object.fromEntries(new URLSearchParams(req.postData()));
+        if (req.url()==='https://cart.test/pref') {
+            if (data.action==='pc_set_alloc_pref') selected=Number(data.term_id);
+            requests.push([data.action,selected,data.mode]);
+            return route.fulfill({json:{success:true}});
+        }
+        if (req.url()==='https://cart.test/update') {
+            requests.push(['form',selected,data['cart[p8][qty]']]);
+            const next=selected===22 ? fixture.switched : fixture.single;
+            return route.fulfill({contentType:'text/html',body:html.replace(fixture.rows,next.rows).replace(fixture.totals,next.totals)});
+        }
         if (req.url()!=='https://cart.test/ajax' || data.action!=='pc_cart_update_item') {
             unexpected.push(req.url()); return route.abort();
         }
         const index=calls.length;
         calls.push([data.cart_item_key,Number(data.quantity)]);
         if(index===0) await gate;
-        return route.fulfill({json:{success:true,data:fixture.updates[index]}});
+        const replies=[...fixture.updates,fixture.single.stale,fixture.single.removed];
+        if (index===fixture.updates.length) await new Promise(resolve=>setTimeout(resolve,300));
+        return route.fulfill({json:{success:true,data:replies[index]}});
     });
     await page.goto('https://cart.test/');
     await page.addStyleTag({path:path.join(root,'wp-content/plugins/paint-shop-ux/assets/cart-layout.css')});
@@ -40,6 +58,8 @@ async function test(browser, width) {
     await page.addStyleTag({path:path.join(plugin,'assets/consent.css')});
     await page.addScriptTag({path:process.env.WP_JQUERY || path.join(root,'wp-includes/js/jquery/jquery.min.js')});
     await page.evaluate(()=>{
+        jQuery.fn.block=jQuery.fn.unblock=function(){return this;};
+        jQuery.scroll_to_notices=()=>{};
         window.wc_cart_params = {wc_ajax_url:'/?wc-ajax=%%endpoint%%'};
         window.pcCartGuardUpdate={ajaxUrl:'/ajax',nonce:'test',updating:'Updating',continuing:'Continuing'};
         window.lavkaAnalyticsConfig={surface:'cart',events:[],segment:'wholesale',id:'G-TEST1234',url:'/analytics',
@@ -92,10 +112,76 @@ async function test(browser, width) {
     }
     await verifyLayout();
     assert.equal(await page.evaluate(()=>location.hash),'#checkout');
+    await page.evaluate(message=>{
+        window.pcCartGuardUpdate.warehouse=message;
+        history.replaceState(null,'','/');
+        document.querySelector('main').insertAdjacentHTML('afterbegin','<select id="pc-slu-mode"><option value="single">Лише обраний склад</option></select> <select id="pc-slu-location"><option value="33">ОПТ</option><option value="22">Одеса</option></select>');
+    },fixture.single.message);
+    await page.addScriptTag({content:switcher});
+    const refresh=async cart=>page.evaluate(({rows,totals})=>{
+        jQuery('.woocommerce-cart-form tbody').html(rows);
+        jQuery('.cart_totals').replaceWith(totals);
+        jQuery(document.body).trigger('updated_wc_div');
+    },cart);
+    const qty=page.locator('[data-cart-item-key="p8"]');
+    const warning=page.locator('#pc-stock-p8');
+    const summary=page.locator('.pc-cart-stock-summary');
+    const checkBlocked=async()=>{
+        assert.equal(await qty.inputValue(),'4');
+        assert.equal(await qty.isDisabled(),true);
+        assert.equal(await warning.count(),1);
+        assert.equal(await warning.innerText(),fixture.single.message);
+        assert.equal(await qty.getAttribute('aria-describedby'),'pc-stock-p8');
+        assert.equal(await checkout.count(),0);
+        assert.equal(await page.locator('.pc-cart-adjustment,.pc-cart-problem,.pc-cart-wait').count(),0);
+        assert.equal(await page.evaluate(()=>new FormData(document.querySelector('form')).has('cart[p8][qty]')),false);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    };
+    // A positive edit on a now stale cart cannot cause a deletion or a queued checkout.
+    await refresh(fixture.switched);
+    await qty.fill('3');
+    await qty.press('Enter');
+    await checkout.click();
+    await summary.waitFor();
+    await checkBlocked();
+    assert.equal(await page.evaluate(()=>location.hash),'');
+    assert.deepEqual(calls.slice(4),[['p8',3]]);
+    // A full Woo fragment also contains the warning when the page loads.
+    await refresh(fixture.single);
+    await checkBlocked();
+    if (width===768 && process.env.CART_HELP_SCREENSHOT) {
+        await page.addStyleTag({content:'main{font:16px/1.5 system-ui;color:#302a25;padding:16px}main table{border-collapse:collapse}main .product-remove a{display:block;color:#a52c17;font-size:23px;text-decoration:none;text-align:center}main td.product-quantity::before{content:"Кількість"}main td.product-subtotal::before{content:"Сума"}main output::before{content:"Разом, ₴ · "}main output{display:block;font-weight:600;margin:12px 0}main select{font:inherit;padding:5px 10px}main button[name=update_cart]{display:none}'});
+        const box=await page.locator('main').boundingBox();
+        const last=await summary.boundingBox();
+        await page.screenshot({clip:{...box,height:last.y+last.height-box.y+12},path:process.env.CART_HELP_SCREENSHOT});
+    }
+    await summary.locator('a[href="#pc-stock-p8"]').click();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'pc-stock-p8');
+    await summary.locator('a[href="#pc-slu-location"]').click();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'pc-slu-location');
+    await page.selectOption('#pc-slu-location','22');
+    await checkout.waitFor();
+    assert.equal(await qty.isEnabled(),true);
+    assert.equal(await qty.inputValue(),'4');
+    assert.equal(await warning.count(),0);
+    assert.equal(await checkout.count(),1);
+    await page.selectOption('#pc-slu-location','33');
+    await summary.waitFor();
+    await checkBlocked();
+    assert.deepEqual(requests,[
+        ['pc_set_alloc_pref',22,'single'],['pc_recalc_alloc_plans',22,undefined],['form',22,undefined],
+        ['pc_set_alloc_pref',33,'single'],['pc_recalc_alloc_plans',33,undefined],['form',33,'4']
+    ]);
+    await page.locator('tr:has([data-cart-item-key="p8"]) .product-remove a').click();
+    await checkout.waitFor();
+    assert.equal(await page.locator('.cart_item').count(),1);
+    assert.equal(await summary.count(),0);
+    assert.equal(await page.locator('.cart_totals output').innerText(),'10');
+    assert.deepEqual(calls.slice(4),[['p8',3],['p8',0]]);
     assert.deepEqual(unexpected,[]);
     assert.deepEqual(errors,[]);
     await page.close();
-    console.log(width+'px wholesale: 120 rows, 3 warehouses, four serialized edits, one checkout, no overlap or telemetry OK');
+    console.log(width+'px wholesale: 120 rows, 3 warehouses, four serialized edits, one checkout, no overlap or telemetry. Single: stale edit, links, warehouse switches and removal OK');
 }
 (async()=>{
     const browser=await chromium.launch({channel:'chrome',headless:true});

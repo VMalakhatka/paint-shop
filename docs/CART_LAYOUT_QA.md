@@ -21,16 +21,24 @@ database, shipping quote, payment or order submission is involved.
 - Confirm the same layout after deployment with the active theme and a permitted
   wholesale account. The synthetic timing is not a production benchmark.
 
-### Single warehouse diagnostic
+### Single warehouse
 
-Run `php scripts/tests/wholesale-cart.php --check-single` separately. On
-2026-12-17 this probe returned 1 for 30 of 120 synthetic rows. The selected
-warehouse had zero units, so the allocation plan was empty. The cart cap
-fell back to eight units across other warehouses. This probe compares the
-per-line limits before enforcing them. It does not show that checkout or
-shipping would accept the quantity. Review the customer flow before changing
-this fallback. Applying a cap of zero directly triggers line removal in
-`pc_cartguard_enforce_limits()`.
+Run `php scripts/tests/wholesale-cart.php --check-single` or the default suite.
+On 2026-12-17 the original cap disagreed with the stock plan for 30 of 120
+synthetic rows. The regression now expects zero mismatches after two passes.
+The 30 empty locations retain their last confirmed quantities and empty plans.
+A missing selection preserves all rows and blocks checkout. Positive stock
+still uses the existing quantity adjustment. Check native edits, stale AJAX
+edits, invalid quantities, quick-order deltas, the checkout error and removal
+of the first and last blocked rows. Retail keeps its pinned location.
+
+The browser suite uses the real warehouse switcher and Woo cart.js with
+in-memory HTML responses. At all four widths it checks a stock change during
+an edit with checkout queued, focus on the first warning and warehouse,
+one form POST per switch, disabled fields omitted, and removal via ×.
+Set `CART_HELP_SCREENSHOT` to an output PNG path to capture the Ukrainian
+illustration from synthetic rows at 768 px. The active theme, headers and
+logged-in session still need a post-deploy check.
 
 ## Quantity adjustments and checkout handoff
 

@@ -83,3 +83,22 @@ msgstr "Количество изменилось. Проверьте выдел
 
 msgid "Updating the cart… Checkout will open automatically."
 msgstr "Обновляем корзину… Страница оформления откроется автоматически."
+
+msgid "Unavailable at this warehouse. Quantity saved. Choose another warehouse or remove the item with ×."
+msgstr "На этом складе товара нет. Количество сохранено. Смените склад или удалите товар кнопкой ×."
+
+#, php-format
+msgid "Unavailable items included in the total: %d. Choose another warehouse or remove these items before checkout."
+msgstr "В сумму корзины входят недоступные товары (%d). Перед оформлением смените склад или удалите эти товары."
+
+msgid "Show first unavailable item"
+msgstr "Показать первый недоступный товар"
+
+msgid "Change warehouse"
+msgstr "Сменить склад"
+
+msgid "Some items are unavailable at the selected warehouse. Go back to your cart and choose another warehouse or remove the highlighted items."
+msgstr "На выбранном складе нет части товаров. Вернитесь в корзину и смените склад или удалите выделенные товары."
+
+msgid "How to resolve this"
+msgstr "Как продолжить оформление"

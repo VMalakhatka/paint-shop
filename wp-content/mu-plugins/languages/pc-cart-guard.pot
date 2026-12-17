@@ -77,3 +77,22 @@ msgstr ""
 
 msgid "Updating the cart… Checkout will open automatically."
 msgstr ""
+
+msgid "Unavailable at this warehouse. Quantity saved. Choose another warehouse or remove the item with ×."
+msgstr ""
+
+#, php-format
+msgid "Unavailable items included in the total: %d. Choose another warehouse or remove these items before checkout."
+msgstr ""
+
+msgid "Show first unavailable item"
+msgstr ""
+
+msgid "Change warehouse"
+msgstr ""
+
+msgid "Some items are unavailable at the selected warehouse. Go back to your cart and choose another warehouse or remove the highlighted items."
+msgstr ""
+
+msgid "How to resolve this"
+msgstr ""
