@@ -17,9 +17,7 @@
     function sync() {
         field.value = JSON.stringify(editor.read('product').groupBranches || []);
     }
-    // A search in the tree does not change the report until a branch is chosen.
-    form.addEventListener('change', event => {
-        if (event.target.matches('.lps-tree-search')) return;
+    form.addEventListener('change', () => {
         sync();
         const result = document.getElementById('lps-investment-result');
         if (result) result.hidden = true;

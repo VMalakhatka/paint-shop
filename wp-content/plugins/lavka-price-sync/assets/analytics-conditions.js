@@ -207,7 +207,12 @@
             summary();
         }
         const searchField = box.querySelector('.lps-tree-search');
-        searchField.addEventListener('input',tree);
+        // Searching only changes the visible nodes. The form receives changed() on selection.
+        searchField.addEventListener('input', event => {
+            event.stopPropagation();
+            tree();
+        });
+        searchField.addEventListener('change', event => event.stopPropagation());
         searchField.addEventListener('keydown', event => {
             if (event.key === 'Enter') event.preventDefault();
         });

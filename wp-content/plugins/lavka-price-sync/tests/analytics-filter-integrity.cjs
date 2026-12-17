@@ -20,6 +20,13 @@ const values = Array.from({length:501}, (_, i) => String(i).padStart(4, '0'));
 const warehouses = [{id:5, name:'A'}, {id:7, name:'B'}];
 const editor = readFileSync(path.join(__dirname, '../assets/analytics-conditions.js'), 'utf8');
 
+function resolvePeriod(input, date) {
+    const php = 'define("ABSPATH", __DIR__); require $argv[1]; ' +
+        'echo json_encode(lps_analytics_period_resolve(json_decode($argv[2], true), $argv[3]));';
+    return JSON.parse(execFileSync(process.env.PHP_BINARY || 'php', ['-r', php,
+        path.join(__dirname, '../inc/analytics-period.php'), JSON.stringify(input), date], {encoding:'utf8'}));
+}
+
 async function openPage(t, screen, width, mode) {
     const report = screen === 'pa';
     const file = report ? 'profit-comparison-ui.php' : 'warehouse-usage-ui.php';
@@ -78,6 +85,12 @@ async function openPage(t, screen, width, mode) {
         } else if (op === 'v4_query') {
             sent.push(JSON.parse(fields.get('payloadJson')));
             data = {ok:true, context:{warehouses}, totals:{metrics:{}}, rows:[]};
+            if (mode === 'midnight') {
+                const query = sent.at(-1);
+                data.resolvedPeriod = resolvePeriod(query.period, sent.length === 1 ? '2026-10-17' : '2026-10-18');
+                data.nextCursor = query.page.cursor ? null : 'page-2';
+                data.scenarioContext = {scenarioName:scenario.name, scenarioVersion:scenario.version, applicationMode:'SAVED'};
+            }
         } else if (op === 'save') {
             scenario.profile = JSON.parse(fields.get('profileJson'));
             sent.push(scenario.profile);
@@ -108,6 +121,66 @@ async function openPage(t, screen, width, mode) {
 
 for (const screen of ['pa','as']) for (const width of [1440,390]) {
     const name = screen + ' ' + width;
+    test(name + ' tree search only filters visible nodes until a branch is chosen', async t => {
+        const {page, form, submit, search, sent} = await openPage(t, screen, width, 'normal');
+        const field = page.locator('.lps-tree-search');
+        const roots = page.locator('.lps-group-tree > details');
+        await form.evaluate(node => {
+            window.edits = [];
+            for (const type of ['input','change']) node.addEventListener(type, e => window.edits.push(e.type));
+        });
+        await roots.first().locator('summary span').first().click();
+        await field.fill('Paper');
+        assert.equal(await roots.count(), 1);
+        assert.match(await roots.first().textContent(), /Paper/);
+        await field.press('Enter');
+        await field.blur();
+        await field.fill('');
+        await field.blur();
+        assert.equal(await roots.count(), 2);
+        assert.equal(await search.inputValue(), 'OLD');
+        assert.deepEqual(sent, []);
+        assert.deepEqual(await page.evaluate(() => window.edits), []);
+        await field.fill('Paper');
+        await roots.locator('[data-branch-action="INCLUDE"]').first().click();
+        assert.deepEqual(await page.evaluate(() => window.edits), ['change']);
+        if (screen === 'pa') assert(await page.locator('#lps-pa-scenario-status.is-modified').isVisible());
+        await submit.click();
+        await page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+        assert.deepEqual(sent[0].productFilters.groupBranches, [...groupBranches, {mode:'INCLUDE',path:['Paper']}]);
+        assert.deepEqual(sent[0].movementFilters, movementFilters);
+    });
+
+    if (screen === 'pa') test(name + ' tree search keeps the report dates but a fresh run rolls past midnight', async t => {
+        const {page, submit, exportButton, sent} = await openPage(t, screen, width, 'midnight');
+        const field = page.locator('.lps-tree-search');
+        const status = page.locator('#lps-pa-scenario-status');
+        const ready = () => page.waitForSelector('#lps-pa-warehouses:enabled');
+        await submit.click();
+        await ready();
+        assert.deepEqual(sent[0].period, period);
+        const originalStatus = await status.textContent();
+        const firstDates = {from:'2026-09-18', to:'2026-10-17'};
+        await field.fill('Paint');
+        assert.equal(await status.textContent(), originalStatus);
+        await field.blur();
+        assert.equal(await status.textContent(), originalStatus);
+        await exportButton.click();
+        const exported = await page.evaluate(() => window.exportsSent.at(-1));
+        assert.deepEqual(exported, {...sent[0], period:firstDates});
+        await page.click('#lps-pa-pagination [data-lps-page="next"]');
+        await ready();
+        assert.deepEqual(sent[1], {...sent[0], period:firstDates, page:{...sent[0].page, cursor:'page-2'}});
+        await field.fill('');
+        await field.blur();
+        assert.equal(await status.textContent(), originalStatus);
+        await submit.click();
+        await ready();
+        assert.deepEqual(sent[2], sent[0]);
+        assert.equal(await page.inputValue('#lps-pa-period-from'), '2026-09-19');
+        assert.equal(await page.inputValue('#lps-pa-period-to'), '2026-10-18');
+    });
+
     test(name + ' value limit checks the merged set and keeps the previous selection', async t => {
         const {page, submit, exportButton, message, sent} = await openPage(t, screen, width, 'normal');
         const filterMode = width === 390 ? 'INCLUDE' : 'EXCLUDE';
