@@ -1,0 +1,142 @@
+const assert = require('node:assert/strict');
+const {test, before, after} = require('node:test');
+const {execFileSync} = require('node:child_process');
+const {readFileSync} = require('node:fs');
+const path = require('node:path');
+const {chromium} = require('playwright');
+
+let browser;
+before(async () => {
+    browser = await chromium.launch({headless:true, executablePath:process.env.CHROME_BINARY ||
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
+});
+after(async () => browser?.close());
+
+const groupBranches = [{mode:'EXCLUDE', path:['Paint','Sets']}];
+const currentSuppliers = {mode:'INCLUDE', values:['Vendor']};
+const movementFilters = {operationKinds:{mode:'EXCLUDE', values:['Wholesale']}};
+const period = {mode:'ROLLING_DAYS', days:30};
+const warehouses = [{id:5, name:'A'}, {id:7, name:'B'}];
+const editor = readFileSync(path.join(__dirname, '../assets/analytics-conditions.js'), 'utf8');
+
+async function openPage(t, screen, width, mode) {
+    const report = screen === 'pa';
+    const file = report ? 'profit-comparison-ui.php' : 'warehouse-usage-ui.php';
+    let html = execFileSync(process.env.PHP_BINARY || 'php', [path.join(__dirname, file)], {encoding:'utf8'});
+    if (mode === 'missing') {
+        assert(html.includes(editor));
+        html = html.replace(editor, '');
+    }
+    const scenario = {
+        id:4, name:'Test', version:3, schemaVersion:4, status:'active', visibility:'shared', canEdit:true,
+        profile:{schemaVersion:4, context:{warehouseIds:[5]}, period, movementFilters,
+            productFilters:{search:'OLD', groupBranches, currentSuppliers}}
+    };
+    const page = await browser.newPage({viewport:{width, height:900}});
+    page.setDefaultTimeout(5000);
+    const errors = [], sent = [];
+    page.on('pageerror', e => errors.push(e.message));
+    t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
+    await page.addInitScript(() => {
+        window.LPS_CONDITIONS_I18N = {unavailable:'Tree unavailable'};
+        window.exportsSent = [];
+        HTMLFormElement.prototype.submit = function () {
+            window.exportsSent.push(JSON.parse(new FormData(this).get('payloadJson')));
+        };
+    });
+    let selecting = false;
+    await page.route('**/*', route => {
+        const request = route.request();
+        if (request.url() === 'https://fixture.local/report') return route.fulfill({contentType:'text/html', body:html});
+        if (request.url() !== 'https://fixture.local/api') return route.abort();
+        const fields = new URLSearchParams(request.postData()), op = fields.get('operation');
+        let data;
+        if (op === 'bootstrap' || op === 'v4_bootstrap') {
+            data = {warehouses, warehouseDirectoryReady:true, serverDate:'2026-10-17', scenarios:[scenario], items:[scenario]};
+        } else if (op === 'v4_capabilities') {
+            if (selecting && mode === 'failure') {
+                mode = 'normal';
+                return route.fulfill({status:503, json:{success:false, data:{message:'Offline'}}});
+            }
+            const groupHierarchy = {supported:true, version:1, paths:[['Paint','Sets'], ['Paper','Sets']]};
+            data = {warehouses, compatibleGeneration:true, analyticsSchemaVersion:7,
+                features:mode === 'old' ? {} : {groupHierarchy}, filters:{}, dictionaries:{}};
+        } else if (op === 'revisions') {
+            data = {items:[]};
+        } else if (op === 'v4_query') {
+            sent.push(JSON.parse(fields.get('payloadJson')));
+            data = {ok:true, context:{warehouses}, totals:{metrics:{}}, rows:[]};
+        } else if (op === 'save') {
+            scenario.profile = JSON.parse(fields.get('profileJson'));
+            sent.push(scenario.profile);
+            scenario.version++;
+            data = {items:[scenario], selectedId:scenario.id};
+        } else {
+            throw new Error('Unexpected request: ' + op);
+        }
+        return route.fulfill({json:{success:true, data}});
+    });
+    await page.goto('https://fixture.local/report');
+    const form = page.locator(report ? '#lps-pa-v4-filters' : '#lps-as-form');
+    const submit = page.locator(report ? '#lps-pa-build' : '#lps-as-save');
+    const search = page.locator('#lps-' + screen + '-search');
+    const message = page.locator('#lps-' + screen + '-message');
+    const scope = page.locator('#lps-' + screen + '-warehouses');
+    const exportButton = page.locator('[data-lps-pa-export="xlsx"]').first();
+    if (mode !== 'missing') {
+        await page.waitForSelector(report ? '#lps-pa-scenario-select:enabled option[value="4"]' :
+            '[data-scenario-id="4"]:enabled', {state:'attached'});
+        selecting = true;
+        if (report) await page.selectOption('#lps-pa-scenario-select', '4');
+        else await page.click('[data-scenario-id="4"]');
+        await page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+    }
+    return {page, form, submit, search, message, scope, exportButton, sent};
+}
+
+for (const screen of ['pa','as']) for (const width of [1440,390]) {
+    const name = screen + ' ' + width;
+    test(name + ' missing editor cannot submit partial filters', async t => {
+        const {page, form, submit, message, sent} = await openPage(t, screen, width, 'missing');
+        assert(await submit.isDisabled());
+        assert(await message.isVisible());
+        assert.match(await message.textContent(), /filter editor/i);
+        assert(await form.evaluate(f => !f.dispatchEvent(new Event('submit', {cancelable:true}))));
+        for (const button of await page.locator('[data-lps-pa-export]').all()) assert(await button.isDisabled());
+        assert.deepEqual(sent, []);
+        assert.deepEqual(await page.evaluate(() => window.exportsSent), []);
+    });
+
+    test(name + ' unsupported tree keeps exclusions and blocks requests', async t => {
+        const {page, submit, message, exportButton, sent} = await openPage(t, screen, width, 'old');
+        assert.match(await page.locator('.lps-condition-set').textContent(), /Paint → Sets/);
+        await submit.click();
+        assert.equal(await message.textContent(), 'Tree unavailable');
+        if (screen === 'pa') await exportButton.click();
+        assert.deepEqual(sent, []);
+        assert.deepEqual(await page.evaluate(() => window.exportsSent), []);
+    });
+
+    test(name + ' failed dictionary load then warehouse change preserves the pending profile', async t => {
+        const {page, scope, submit, search, message, exportButton, sent} = await openPage(t, screen, width, 'failure');
+        assert.equal(await message.textContent(), 'Offline');
+        if (screen === 'pa') {
+            await submit.click();
+            await exportButton.click();
+            assert.deepEqual(await page.evaluate(() => window.exportsSent), []);
+        } else {
+            assert(await submit.isDisabled());
+        }
+        assert.deepEqual(sent, []);
+        await scope.selectOption(['5','7']);
+        await page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+        if (screen === 'pa') assert(await page.locator('#lps-pa-scenario-status.is-modified').isVisible());
+        assert.equal(await search.inputValue(), 'OLD');
+        assert.match(await page.locator('.lps-condition-set').textContent(), /Paint → Sets/);
+        await submit.click();
+        await page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+        assert.deepEqual(sent[0].productFilters, {search:'OLD', groupBranches, currentSuppliers});
+        assert.deepEqual(sent[0].movementFilters, movementFilters);
+        assert.deepEqual((sent[0].context || sent[0]).warehouseIds, [5,7]);
+    });
+}

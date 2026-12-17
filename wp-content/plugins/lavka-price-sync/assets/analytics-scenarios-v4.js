@@ -32,7 +32,17 @@
     const el = (id) => document.getElementById(id);
     const warehouses = el('lps-as-warehouses');
     const form = el('lps-as-form');
-    const conditions = window.LPS_CONDITIONS?.(root, 'lps-as', analyticsI18n.filterLabels || {});
+    // Branch exclusions are not represented by the individual form controls.
+    let conditions;
+    try {
+        conditions = window.LPS_CONDITIONS(root, 'lps-as', analyticsI18n.filterLabels || {});
+    } catch (error) {
+        form.addEventListener('submit', event => event.preventDefault());
+        form.querySelectorAll('input, select, textarea, button').forEach(node => { node.disabled = true; });
+        root.querySelectorAll('#lps-as-new').forEach(node => { node.disabled = true; });
+        setMessage(label('filterEditorUnavailable', 'The filter editor could not load. Reload the page and check the selected conditions.'), 'error');
+        return;
+    }
     const availabilityEditor = window.LPS_AVAILABILITY(root, config.warehouseGroups || [], warehouses);
     ['availabilityPercent', 'stockoutPercent', 'availabilityStatus'].forEach((key) => {
         el('lps-as-sort-field').add(new Option(analyticsI18n[key] || key, key));
@@ -185,7 +195,7 @@
         productSelections.forEach((name) => productGrid.insertAdjacentHTML('beforeend', renderDictionaryFilter(name, 'product')));
         movementSelections.forEach((name) => movementGrid.insertAdjacentHTML('beforeend', renderDictionaryFilter(name, 'movement')));
         bindSelectionModes();
-        conditions?.refresh(state.capabilities);
+        conditions.refresh(state.capabilities);
     }
 
     async function loadCapabilities() {
@@ -231,31 +241,6 @@
         }
     }
 
-    function parseTextValues(text) {
-        return Array.from(new Set(String(text || '').split(/[\r\n;,|]+/).map((value) => value.trim()).filter(Boolean)));
-    }
-
-    function collectSelection(container) {
-        const mode = container.querySelector('.lps-as-mode');
-        const select = container.querySelector('.lps-as-values');
-        const textarea = container.querySelector('textarea');
-        const values = select ? Array.from(select.selectedOptions).map((option) => option.value) : parseTextValues(textarea ? textarea.value : '');
-        return { mode: mode && values.length ? mode.value : 'ANY', values: values };
-    }
-
-    function collectFilters(section) {
-        if (conditions) return conditions.read(section);
-        const result = {};
-        root.querySelectorAll('[data-lps-as-section="' + section + '"]').forEach((container) => {
-            const name = container.dataset.lpsAsSelection;
-            const cap = capability(name);
-            if (!cap || !cap.supported) return;
-            const selection = collectSelection(container);
-            if (selection.mode !== 'ANY' && selection.values.length) result[name] = selection;
-        });
-        return result;
-    }
-
     function updatePeriodFields() {
         const rolling = el('lps-as-period-mode').value === 'ROLLING_DAYS';
         const days = el('lps-as-period-days');
@@ -276,7 +261,7 @@
     }
 
     function buildProfile() {
-        const productFilters = collectFilters('product');
+        const productFilters = conditions.read('product');
         const search = el('lps-as-search').value.trim();
         if (search) productFilters.search = search;
         return {
@@ -286,7 +271,7 @@
                 ? { mode: 'ROLLING_DAYS', days: Number(el('lps-as-period-days').value) }
                 : { mode: 'FIXED', from: el('lps-as-period-from').value, to: el('lps-as-period-to').value },
             productFilters: productFilters,
-            movementFilters: collectFilters('movement'),
+            movementFilters: conditions.read('movement'),
             calculation: { oneOffSales: el('lps-as-one-off').value, abcBasis: el('lps-as-abc-basis').value, includeReturns: el('lps-as-include-returns').checked, availability: availabilityEditor.read(), stockOnlyWarehouseIds: state.stockOnlyWarehouseIds.filter((id) => selectedWarehouseIds().includes(id)) },
             page: { size: Number(el('lps-as-page-size').value || 50) },
             sort: [{ field: el('lps-as-sort-field').value, direction: el('lps-as-sort-direction').value }],
@@ -354,7 +339,7 @@
     }
 
     function clearSelections() {
-        conditions?.clear();
+        conditions.clear();
         el('lps-as-search').value = '';
         root.querySelectorAll('.lps-as-mode').forEach((node) => { node.value = 'ANY'; node.dispatchEvent(new Event('change')); });
         root.querySelectorAll('.lps-as-values').forEach((node) => Array.from(node.options).forEach((option) => { option.selected = false; }));
@@ -408,7 +393,7 @@
         el('lps-as-search').value = productFilters.search || '';
         Object.entries(productFilters).forEach((entry) => { if (entry[0] !== 'search') setSelection('product', entry[0], entry[1]); });
         Object.entries(normalized.movementFilters || {}).forEach((entry) => setSelection('movement', entry[0], entry[1]));
-        conditions?.apply(productFilters, normalized.movementFilters || {});
+        conditions.apply(productFilters, normalized.movementFilters || {});
         if (normalized.period) {
             el('lps-as-period-mode').value = normalized.period.mode === 'ROLLING_DAYS' ? 'ROLLING_DAYS' : 'FIXED';
             el('lps-as-period-days').value = String(normalized.period.days || 190);
@@ -496,6 +481,7 @@
 
     async function saveScenario(event) {
         event.preventDefault();
+        if (state.busy) return;
         if (!selectedWarehouseIds().length) { setMessage(i18n.selectWarehouses || 'Select warehouses.', 'error'); return; }
         if (state.compatible !== true) { setMessage(analyticsI18n.schemaV4Required || 'Analytics schema v4 is required.', 'error'); return; }
         setBusy(true);
@@ -556,7 +542,8 @@
         finally { setBusy(false); }
     }
 
-    warehouses.addEventListener('change', () => { state.pendingProfile = null; renderWarehouseUsage(); loadCapabilities(); });
+    // Keep an unapplied profile until the dictionaries have loaded successfully.
+    warehouses.addEventListener('change', () => { renderWarehouseUsage(); loadCapabilities(); });
     el('lps-as-period-mode').addEventListener('change', updatePeriodFields);
     el('lps-as-purchase-cold').addEventListener('change', syncColdPeriods);
     el('lps-as-period-days').addEventListener('input', updatePeriodFields);

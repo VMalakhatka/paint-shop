@@ -7250,3 +7250,7 @@ msgstr ""
 #: inc/monthly-investment.php
 msgid "Filters changed. Show the report again before exporting."
 msgstr ""
+
+#: inc/product-analytics.php
+msgid "The filter editor could not load. Reload the page and check the selected conditions."
+msgstr ""

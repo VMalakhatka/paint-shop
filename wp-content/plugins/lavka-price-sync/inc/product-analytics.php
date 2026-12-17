@@ -209,6 +209,7 @@ function lps_product_analytics_i18n(): array {
         'selectWarehouses' => __('Select one or more Folio warehouses.', 'lavka-price-sync'),
         'capabilitiesLoading' => __('Loading supported filters and dictionaries...', 'lavka-price-sync'),
         'capabilitiesFailed' => __('Supported analytics filters could not be loaded.', 'lavka-price-sync'),
+        'filterEditorUnavailable' => __('The filter editor could not load. Reload the page and check the selected conditions.', 'lavka-price-sync'),
         'queryRunning' => __('Building the report from active snapshots...', 'lavka-price-sync'),
         'unsupportedSource' => __('The source for this filter has not been confirmed yet.', 'lavka-price-sync'),
         'include' => __('Include selected values', 'lavka-price-sync'),

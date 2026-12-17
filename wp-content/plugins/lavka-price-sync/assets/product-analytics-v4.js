@@ -49,7 +49,17 @@
     const productFilterGrid = el('lps-pa-product-filter-grid');
     const movementFilterGrid = el('lps-pa-movement-filter-grid');
     const scenarioSelect = el('lps-pa-scenario-select');
-    const conditions = window.LPS_CONDITIONS?.(root, 'lps-pa', i18n.filterLabels || {});
+    // Branch exclusions are not represented by the individual form controls.
+    let conditions;
+    try {
+        conditions = window.LPS_CONDITIONS(root, 'lps-pa', i18n.filterLabels || {});
+    } catch (error) {
+        form.addEventListener('submit', event => event.preventDefault());
+        form.querySelectorAll('input, select, textarea, button').forEach(node => { node.disabled = true; });
+        root.querySelectorAll('#lps-pa-scenario-select, #lps-pa-reload, [data-lps-pa-export]').forEach(node => { node.disabled = true; });
+        setMessage(label('filterEditorUnavailable', 'The filter editor could not load. Reload the page and check the selected conditions.'), 'error');
+        return;
+    }
     const numberFormat = new Intl.NumberFormat(config.locale || undefined, { maximumFractionDigits: 2 });
     const moneyFormat = new Intl.NumberFormat(config.locale || undefined, {
         style: 'currency', currency: config.currency || 'UAH', maximumFractionDigits: 2
@@ -98,6 +108,7 @@
             if (button) button.disabled = busy;
         });
         if (scenarioSelect) scenarioSelect.disabled = busy;
+        root.querySelectorAll('[data-lps-pa-export]').forEach(button => { button.disabled = busy; });
         if (warehouseSelect) warehouseSelect.disabled = busy || !warehouseSelect.options.length;
         if (buildButton) {
             if (!buildButton.dataset.idleLabel) buildButton.dataset.idleLabel = buildButton.textContent;
@@ -283,7 +294,7 @@
             if (mode) mode.addEventListener('change', sync);
             sync();
         });
-        conditions?.refresh(state.capabilities);
+        conditions.refresh(state.capabilities);
     }
 
     function renderSnapshotContext() {
@@ -323,8 +334,11 @@
             }
             setMessage('', '');
             if (state.pendingScenario) {
+                // A manual warehouse change may have triggered this retry.
+                const wasModified = state.scenarioModified;
                 applyScenarioFields(state.pendingScenario);
                 state.pendingScenario = null;
+                if (wasModified) markScenarioModified();
             }
         } catch (error) {
             if (requestId !== state.capabilitiesRequestId) return;
@@ -333,33 +347,6 @@
         } finally {
             if (requestId === state.capabilitiesRequestId) setBusy(false);
         }
-    }
-
-    function parseTextValues(text) {
-        return Array.from(new Set(String(text || '').split(/[\r\n;,|]+/).map((value) => value.trim()).filter(Boolean)));
-    }
-
-    function collectSelection(container) {
-        const mode = container.querySelector('.lps-pa-mode');
-        const valuesNode = container.querySelector('.lps-pa-values');
-        const textarea = container.querySelector('textarea');
-        const selected = valuesNode
-            ? Array.from(valuesNode.selectedOptions).map((option) => option.value)
-            : parseTextValues(textarea ? textarea.value : '');
-        return { mode: mode && selected.length ? mode.value : 'ANY', values: selected };
-    }
-
-    function collectFilters(section) {
-        if (conditions) return conditions.read(section);
-        const output = {};
-        root.querySelectorAll('[data-lps-section="' + section + '"]').forEach((container) => {
-            const name = container.dataset.lpsSelection;
-            const cap = capability(name);
-            if (!cap || !cap.supported) return;
-            const selection = collectSelection(container);
-            if (selection.mode !== 'ANY' && selection.values.length) output[name] = selection;
-        });
-        return output;
     }
 
     function availabilitySupported() {
@@ -423,7 +410,7 @@
     }
 
     function currentRequest(cursor) {
-        const productFilters = collectFilters('product');
+        const productFilters = conditions.read('product');
         const search = el('lps-pa-search').value.trim();
         const scenario = state.scenarios.find((item) => String(item.id) === scenarioSelect.value);
         if (scenario && state.activeScenarioProfile && !state.scenarioModified) {
@@ -436,7 +423,7 @@
             scenario: scenario ? { id: Number(scenario.id), version: Number(scenario.version) } : null,
             period: { from: el('lps-pa-period-from').value, to: el('lps-pa-period-to').value },
             productFilters: productFilters,
-            movementFilters: collectFilters('movement'),
+            movementFilters: conditions.read('movement'),
             calculation: calculationPayload({
                 abcBasis: el('lps-pa-abc-basis').value,
                 stockOnlyWarehouseIds: state.activeScenarioProfile?.calculation?.stockOnlyWarehouseIds || [],
@@ -448,9 +435,26 @@
         };
     }
 
-    function exportReport(format, tab) {
-        if (!state.capabilities || !state.capabilities.compatibleGeneration) {
+    function readyForReport() {
+        if (state.busy) return false;
+        if (!state.capabilities || Number(state.capabilities.analyticsSchemaVersion) < 4 || !state.capabilities.compatibleGeneration) {
             setMessage(label('schemaV4Required', 'Analytics schema v4 is required.'), 'warning');
+            return false;
+        }
+        if (scenarioSelect.value && !state.activeScenarioProfile) {
+            setMessage(label('capabilitiesLoading', 'Loading supported filters and dictionaries...'), 'warning');
+            return false;
+        }
+        return true;
+    }
+
+    function exportReport(format, tab) {
+        if (!readyForReport()) return;
+        let request;
+        try {
+            request = currentRequest(null);
+        } catch (error) {
+            setMessage(errorMessage(error), 'error');
             return;
         }
         const exportForm = document.createElement('form');
@@ -458,7 +462,6 @@
         exportForm.action = config.exportUrl;
         exportForm.target = '_blank';
         exportForm.hidden = true;
-        const request = currentRequest(null);
         if (state.reportPeriod) request.period = Object.assign({}, state.reportPeriod);
         if (state.response && state.response.context && state.response.context.transit) request.transitConfigurationRevision = state.response.context.transit.configurationRevision;
         const fields = {
@@ -485,14 +488,7 @@
     }
 
     async function runQuery(cursor, fromHistory) {
-        if (!state.capabilities || Number(state.capabilities.analyticsSchemaVersion) < 4 || !state.capabilities.compatibleGeneration) {
-            setMessage(label('schemaV4Required', 'Analytics schema v4 is required.'), 'warning');
-            return;
-        }
-        if (scenarioSelect.value && !state.activeScenarioProfile && !state.scenarioModified) {
-            setMessage(label('capabilitiesLoading', 'Loading supported filters and dictionaries...'), 'warning');
-            return;
-        }
+        if (!readyForReport()) return;
         setBusy(true, label('queryRunning', 'Building report...'), 'query');
         state.reportRequest = null;
         try {
@@ -897,7 +893,7 @@
     }
 
     function resetSelections(preserveScenario) {
-        conditions?.clear();
+        conditions.clear();
         state.reportPeriod = null;
         el('lps-pa-search').value = '';
         root.querySelectorAll('.lps-pa-mode').forEach((node) => { node.value = 'ANY'; node.dispatchEvent(new Event('change')); });
@@ -981,7 +977,7 @@
         el('lps-pa-search').value = productFilters.search || '';
         Object.entries(productFilters).forEach((entry) => { if (entry[0] !== 'search') setSelection('product', entry[0], entry[1]); });
         Object.entries(movementFilters).forEach((entry) => setSelection('movement', entry[0], entry[1]));
-        conditions?.apply(productFilters, movementFilters);
+        conditions.apply(productFilters, movementFilters);
         if (profile.period) {
             if (profile.period.mode === 'ROLLING_DAYS' && state.serverDate) {
                 const start = new Date(state.serverDate + 'T00:00:00Z');
@@ -1034,6 +1030,7 @@
         const scenario = state.scenarios.find((item) => String(item.id) === scenarioSelect.value);
         if (!scenario) { resetSelections(); return; }
         const profile = normalizeScenarioProfile(scenario);
+        state.pendingScenario = profile;
         state.activeScenarioProfile = null;
         state.scenarioModified = false;
         el('lps-pa-scenario-status').textContent = label('capabilitiesLoading', 'Loading supported filters and dictionaries...') + ' ' + scenario.name;
@@ -1042,15 +1039,16 @@
         const available = Array.from(warehouseSelect.options).map((option) => Number(option.value));
         const requested = (context.warehouseIds || []).map(Number).filter((value) => available.includes(value));
         if (!requested.length) {
+            state.capabilities = null;
             setMessage(label('scenarioUnavailable', 'The scenario warehouses are not available.'), 'warning');
             return;
         }
         Array.from(warehouseSelect.options).forEach((option) => { option.selected = requested.includes(Number(option.value)); });
-        state.pendingScenario = profile;
         await loadCapabilities('scenario');
     }
 
-    warehouseSelect.addEventListener('change', () => { markScenarioModified(); state.pendingScenario = null; loadCapabilities(); });
+    // A failed first load still needs to apply the selected scenario on retry.
+    warehouseSelect.addEventListener('change', () => { markScenarioModified(); loadCapabilities(); });
     el('lps-pa-compare-add')?.addEventListener('click', addComparison);
     el('lps-pa-compare-export')?.addEventListener('click', exportComparison);
     el('lps-pa-one-off').addEventListener('change', () => setMessage(label('rebuildForProfit'), 'info'));

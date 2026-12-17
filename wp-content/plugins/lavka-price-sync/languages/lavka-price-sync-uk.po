@@ -7453,3 +7453,7 @@ msgstr "Відновити групи сценарію"
 #: inc/monthly-investment.php
 msgid "Filters changed. Show the report again before exporting."
 msgstr "Умови змінено. Перед експортом натисніть «Показати звіт»."
+
+#: inc/product-analytics.php
+msgid "The filter editor could not load. Reload the page and check the selected conditions."
+msgstr "Не вдалося завантажити редактор фільтрів. Оновіть сторінку та перевірте вибрані умови."
