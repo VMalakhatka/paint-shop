@@ -327,7 +327,11 @@ function lps_product_analytics_export(): void {
     }
     $payload = json_decode((string)wp_unslash($_POST['payloadJson'] ?? ''), true);
     if (!is_array($payload)) wp_die(esc_html__('The product-analytics request is invalid.', 'lavka-price-sync'), esc_html__('Export failed', 'lavka-price-sync'), ['response' => 400]);
-    $query = lps_product_analytics_v4_sanitize_query($payload);
+    try {
+        $query = lps_product_analytics_v4_sanitize_query($payload);
+    } catch (InvalidArgumentException $error) {
+        wp_die(esc_html($error->getMessage()), esc_html__('Export failed', 'lavka-price-sync'), ['response' => 400]);
+    }
     $export = lps_product_analytics_export_fetch_rows($query, $tab);
     if (is_wp_error($export)) wp_die(esc_html($export->get_error_message()), esc_html__('Export failed', 'lavka-price-sync'));
     $columns = lps_product_analytics_export_columns($tab);

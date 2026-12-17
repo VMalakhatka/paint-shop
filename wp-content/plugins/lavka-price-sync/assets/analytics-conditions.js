@@ -10,12 +10,17 @@
         const grid = root.querySelector('#' + prefix + '-product-filter-grid');
         const box = document.createElement('section'); box.className = 'lps-conditions'; box.id = prefix + '-selected-conditions';
         box.innerHTML = '<div class="lps-condition-tools"><h2>' + esc(t('title')) + '</h2>' +
-            '<button type="button" class="button" data-clear-groups>' + esc(t('resetGroups')) + '</button></div><p>' + esc(t('rule')) + '</p><div class="lps-condition-set" aria-live="polite"></div>' +
+            '<button type="button" class="button" data-clear-groups>' + esc(t('resetGroups')) + '</button></div><p>' + esc(t('rule')) + '</p>' +
+            '<div class="lps-value-warning" role="alert"></div><div class="lps-condition-set" aria-live="polite"></div>' +
             '<h3>' + esc(t('tree')) + '</h3><p>' + esc(t('groupHelp')) + '</p><p class="lps-tree-warning" role="alert"></p><label>' + esc(t('search')) +
             '<input type="search" class="lps-tree-search"></label><div class="lps-group-tree"></div>';
         if (treeMount) treeMount.append(box);
         else grid.closest('details').before(box);
         const warning = box.querySelector('.lps-tree-warning');
+        const valueWarning = box.querySelector('.lps-value-warning');
+        const maxValues = Number(text.maxValues) || 500;
+        const distinct = values => [...new Set(values.map(value => String(value).trim()).filter(Boolean))];
+        const limitMessage = (key, count) => (labels[key] || key) + ' (' + count + ') · ' + t('valueLimit');
         let filters = {product:{}, movement:{}}, paths = [], supported = false;
         const editing = new Set();
         const cards = () => [...root.querySelectorAll('[' + selectionAttr + ']')];
@@ -23,11 +28,20 @@
         const sectionOf = card => card.getAttribute(sectionAttr);
         const control = (card, name) => card.querySelector('.' + prefix + '-' + name);
         const changed = () => box.dispatchEvent(new Event('change', {bubbles:true}));
+        function selectionError() {
+            for (const section of Object.values(filters)) {
+                for (const [key, selection] of Object.entries(section)) {
+                    if (Array.isArray(selection?.values) && selection.values.length > maxValues) {
+                        return limitMessage(key, selection.values.length);
+                    }
+                }
+            }
+            return '';
+        }
         function readCard(card) {
             const node = control(card, 'values'), area = card.querySelector('textarea');
-            const values = node ? [...node.selectedOptions].map(o => o.value) :
-                [...new Set((area?.value || '').split(/[\r\n;,|]+/).map(x=>x.trim()).filter(Boolean))];
-            return {mode:control(card,'mode')?.value || 'ANY', values};
+            const values = node ? [...node.selectedOptions].map(o => o.value) : (area?.value || '').split(/[\r\n;,|]+/);
+            return {mode:control(card,'mode')?.value || 'ANY', values:distinct(values)};
         }
         function editCard(section, key) {
             const card = cards().find(c=>sectionOf(c)===section && nameOf(c)===key);
@@ -47,6 +61,7 @@
         }
         function summary() {
             if (supported) warning.textContent = '';
+            valueWarning.textContent = selectionError();
             const set = box.querySelector('.lps-condition-set'); set.replaceChildren();
             function row(caption, mode, remove, edit, toggle) {
                 const node = document.createElement('div'); node.className='lps-condition ' + mode.toLowerCase();
@@ -77,6 +92,7 @@
             });
             cards().filter(card => sectionOf(card) === 'product' && isGroup(nameOf(card))).forEach(card => {
                 card.hidden = true;
+                card.querySelector('.lps-value-warning')?.replaceChildren();
                 const mode = control(card, 'mode'), values = control(card, 'values');
                 if (mode) mode.value = 'ANY';
                 if (values) values.selectedIndex = -1;
@@ -141,23 +157,45 @@
             box.querySelector('.lps-tree-search').disabled=!supported;
             cards().forEach(card=>{
                 if (isGroup(nameOf(card))) card.hidden=true;
+                if (card.hidden) card.querySelector('.lps-value-warning')?.replaceChildren();
                 if (card.querySelector('[data-add-condition]')) return;
                 const button=document.createElement('button');button.type='button';button.className='button';button.dataset.addCondition='true';button.textContent=t('add');
                 const pending=document.createElement('small');pending.textContent=t('pending');
+                const rejected = document.createElement('div');
+                rejected.className = 'lps-value-warning';
+                rejected.setAttribute('role', 'alert');
+                control(card, 'mode')?.addEventListener('change', event => {
+                    if (event.target.value === 'ANY') rejected.textContent = '';
+                });
                 button.addEventListener('click',()=>{
+                    rejected.textContent = '';
                     const selection=readCard(card);if(selection.mode==='ANY' || !selection.values.length)return;
                     const section=sectionOf(card), key=nameOf(card), id=section+':'+key, previous=filters[section][key];
-                    if(!editing.has(id) && previous?.mode===selection.mode) selection.values=[...new Set([...previous.values,...selection.values])];
+                    if (!editing.has(id) && previous?.mode === selection.mode) selection.values = distinct([...previous.values, ...selection.values]);
+                    if (selection.values.length > maxValues) {
+                        rejected.textContent = limitMessage(key, selection.values.length) + ' ' + t('valueRejected');
+                        rejected.scrollIntoView({block:'nearest'});
+                        return;
+                    }
                     filters[section][key]=selection;editing.delete(id);summary();changed();
-                });card.append(button,pending);
+                });card.append(button,pending,rejected);
             });summary();tree();
         }
-        function apply(product, movement) {
+        function resetDrafts() {
             editing.clear();
+            root.querySelectorAll('.lps-value-warning').forEach(node => { node.textContent = ''; });
+        }
+        function apply(product, movement) {
+            resetDrafts();
             // PHP encodes empty maps as []. Named filters on arrays would disappear in JSON.
             filters = copy({product: {...product}, movement: {...movement}});
             // Both forms read product search from their own field, including an explicit clear.
             delete filters.product.search;
+            for (const section of Object.values(filters)) {
+                for (const selection of Object.values(section)) {
+                    if (Array.isArray(selection?.values)) selection.values = distinct(selection.values);
+                }
+            }
             // Safely migrate a contiguous, single-value INCLUDE path; keep every other legacy condition intact.
             const keys=Object.keys(filters.product).filter(k=>/^groupLevel[1-6]$/.test(k)).sort();
             if(supported && !filters.product.groupBranches?.length && keys.length && keys.every((k,i)=>k==='groupLevel'+(i+1) && filters.product[k].mode==='INCLUDE' && filters.product[k].values.length===1)) {
@@ -174,8 +212,20 @@
             if (event.key === 'Enter') event.preventDefault();
         });
         return {refresh,apply,restoreGroups:()=>replaceGroups(null, true),read:section=>{
+            // Validate both sections, including the report's unchanged-scenario path.
+            const error = selectionError();
+            if (error) {
+                valueWarning.scrollIntoView({block:'nearest'});
+                throw new Error(error);
+            }
+            const rejected = root.querySelector('[' + selectionAttr + '] .lps-value-warning:not(:empty)');
+            if (rejected) {
+                rejected.closest('details')?.setAttribute('open', '');
+                rejected.scrollIntoView({block:'nearest'});
+                throw new Error(rejected.textContent);
+            }
             if(filters.product.groupBranches?.length && !supported) throw new Error(t('unavailable'));
             const result=copy(filters[section]); if(result.groupBranches && !result.groupBranches.length) delete result.groupBranches;return result;
-        },clear:()=>{filters={product:{},movement:{}};editing.clear();summary();},set:(section,key,value)=>{filters[section][key]=copy(value);summary();changed();}};
+        },clear:()=>apply({},{}),set:(section,key,value)=>{filters[section][key]=copy(value);summary();changed();}};
     };
 }());

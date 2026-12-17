@@ -129,7 +129,7 @@ function lps_analytics_scenario_default_profile(): array {
     ];
 }
 
-function lps_analytics_scenario_sanitize_values($values, int $limit = 100): array {
+function lps_analytics_scenario_sanitize_values($values, ?int $limit = LPS_ANALYTICS_FILTER_VALUE_LIMIT): array {
     if (is_string($values)) {
         $values = preg_split('/[\r\n]+/', $values) ?: [];
     }
@@ -139,10 +139,17 @@ function lps_analytics_scenario_sanitize_values($values, int $limit = 100): arra
         static fn($value): string => trim(sanitize_text_field((string)$value)),
         $values
     );
-    return array_slice(array_values(array_unique(array_filter(
+    $clean = array_values(array_unique(array_filter(
         $clean,
         static fn(string $value): bool => $value !== ''
-    ))), 0, $limit);
+    )));
+    if ($limit !== null) lps_analytics_check_filter_limit($clean, $limit);
+    return $clean;
+}
+
+// Pre-v4 personal presets have a separate 100-supplier contract.
+function lps_analytics_scenario_legacy_suppliers($values): array {
+    return array_slice(lps_analytics_scenario_sanitize_values($values, null), 0, 100);
 }
 
 function lps_analytics_scenario_default_profile_v4(): array {
@@ -160,16 +167,16 @@ function lps_analytics_scenario_default_profile_v4(): array {
     ];
 }
 
-function lps_analytics_scenario_sanitize_selection($selection, int $limit = 500): array {
+function lps_analytics_scenario_sanitize_selection($selection, ?int $limit = LPS_ANALYTICS_FILTER_VALUE_LIMIT): array {
     if (!is_array($selection)) return ['mode' => 'ANY', 'values' => []];
     $mode = strtoupper(sanitize_text_field((string)($selection['mode'] ?? 'ANY')));
-    if (!in_array($mode, ['ANY', 'INCLUDE', 'EXCLUDE'], true)) $mode = 'ANY';
+    if (!in_array($mode, ['INCLUDE', 'EXCLUDE'], true)) return ['mode' => 'ANY', 'values' => []];
     $values = lps_analytics_scenario_sanitize_values($selection['values'] ?? [], $limit);
     if (!$values) $mode = 'ANY';
     return ['mode' => $mode, 'values' => $values];
 }
 
-function lps_analytics_scenario_sanitize_profile_v4(array $profile): array {
+function lps_analytics_scenario_sanitize_profile_v4(array $profile, bool $reading_saved = false): array {
     $context = is_array($profile['context'] ?? null) ? $profile['context'] : [];
     $source = sanitize_text_field((string)($context['sourceDatabase'] ?? 'Paint_Ua'));
     if (!preg_match('/^[A-Za-z0-9_]+$/', $source)) $source = 'Paint_Ua';
@@ -183,6 +190,8 @@ function lps_analytics_scenario_sanitize_profile_v4(array $profile): array {
 
     $product_in = is_array($profile['productFilters'] ?? null) ? $profile['productFilters'] : [];
     $movement_in = is_array($profile['movementFilters'] ?? null) ? $profile['movementFilters'] : [];
+    // Keep an oversized saved selection editable. Writes and reports always validate it.
+    $limit = $reading_saved ? null : LPS_ANALYTICS_FILTER_VALUE_LIMIT;
     $product = [];
     $search = sanitize_text_field((string)($product_in['search'] ?? ''));
     if ($search !== '') $product['search'] = function_exists('mb_substr') ? mb_substr($search, 0, 200) : substr($search, 0, 200);
@@ -191,7 +200,7 @@ function lps_analytics_scenario_sanitize_profile_v4(array $profile): array {
         'groupLevel5', 'groupLevel6', 'departments', 'productTypes', 'units',
         'currentSuppliers', 'supplierStates', 'brands', 'barcodes',
     ] as $key) {
-        $selection = lps_analytics_scenario_sanitize_selection($product_in[$key] ?? null);
+        $selection = lps_analytics_scenario_sanitize_selection($product_in[$key] ?? null, $limit);
         if ($selection['mode'] !== 'ANY') $product[$key] = $selection;
     }
     $movements = [];
@@ -201,7 +210,7 @@ function lps_analytics_scenario_sanitize_profile_v4(array $profile): array {
         'stockDirections', 'paymentTerms', 'customerSegments', 'counterparties',
         'organizationTypes', 'salesManagerCodes', 'sourceWarehouseIds', 'destinationWarehouseIds',
     ] as $key) {
-        $selection = lps_analytics_scenario_sanitize_selection($movement_in[$key] ?? null);
+        $selection = lps_analytics_scenario_sanitize_selection($movement_in[$key] ?? null, $limit);
         if ($selection['mode'] !== 'ANY') $movements[$key] = $selection;
     }
 
@@ -242,9 +251,9 @@ function lps_analytics_scenario_sanitize_profile_v4(array $profile): array {
     ];
 }
 
-function lps_analytics_scenario_sanitize_profile(array $profile): array {
+function lps_analytics_scenario_sanitize_profile(array $profile, bool $reading_saved = false): array {
     if ((int)($profile['schemaVersion'] ?? 1) >= 4 || isset($profile['productFilters']) || isset($profile['movementFilters'])) {
-        return lps_analytics_scenario_sanitize_profile_v4($profile);
+        return lps_analytics_scenario_sanitize_profile_v4($profile, $reading_saved);
     }
     $default = lps_analytics_scenario_default_profile();
     $context = is_array($profile['context'] ?? null) ? $profile['context'] : [];
@@ -260,7 +269,7 @@ function lps_analytics_scenario_sanitize_profile(array $profile): array {
     $products['supplierMode'] = in_array(strtoupper($products['supplierMode']), ['ANY', 'INCLUDE', 'EXCLUDE'], true)
         ? strtoupper($products['supplierMode'])
         : 'ANY';
-    $products['supplierValues'] = lps_analytics_scenario_sanitize_values($products_in['supplierValues'] ?? []);
+    $products['supplierValues'] = lps_analytics_scenario_legacy_suppliers($products_in['supplierValues'] ?? []);
     if ($products['supplierMode'] !== 'ANY' && !$products['supplierValues']) {
         $products['supplierMode'] = 'ANY';
     }
@@ -301,7 +310,7 @@ function lps_analytics_scenario_profile_from_legacy(array $state): array {
     foreach (lps_analytics_scenario_product_keys() as $key) {
         if (array_key_exists($key, $state)) $profile['products'][$key] = $state[$key];
     }
-    $profile['products']['supplierValues'] = lps_analytics_scenario_sanitize_values($state['supplierValues'] ?? []);
+    $profile['products']['supplierValues'] = $state['supplierValues'] ?? [];
     return lps_analytics_scenario_sanitize_profile($profile);
 }
 
@@ -321,7 +330,7 @@ function lps_analytics_scenario_decode_row(array $row): array {
         'visibility' => $visibility,
         'status' => (string)($row['status'] ?? 'active'),
         'schemaVersion' => (int)($row['schema_version'] ?? 1),
-        'profile' => lps_analytics_scenario_sanitize_profile($profile),
+        'profile' => lps_analytics_scenario_sanitize_profile($profile, reading_saved: true),
         'version' => (int)($row['version'] ?? 1),
         'owner' => $owner ? $owner->display_name : __('Unknown user', 'lavka-price-sync'),
         'updatedAt' => (string)($row['updated_at'] ?? ''),
@@ -464,13 +473,13 @@ function lps_analytics_scenario_request_payload(): array {
     if (!is_array($decoded)) {
         wp_send_json_error(['message' => __('The scenario data is invalid.', 'lavka-price-sync')], 400);
     }
-    $profile = lps_analytics_scenario_sanitize_profile($decoded);
-    if (!empty($profile['purchasePlanning']['enabled'])) {
-        try {
+    try {
+        $profile = lps_analytics_scenario_sanitize_profile($decoded);
+        if (!empty($profile['purchasePlanning']['enabled'])) {
             lps_purchase_resolve_groups($profile, function_exists('lavka_get_global_warehouse_groups') ? lavka_get_global_warehouse_groups() : []);
-        } catch (InvalidArgumentException $error) {
-            wp_send_json_error(['message' => $error->getMessage()], 400);
         }
+    } catch (InvalidArgumentException $error) {
+        wp_send_json_error(['message' => $error->getMessage()], 400);
     }
     $source = (string)$profile['context']['sourceDatabase'];
     $warehouses = $profile['context']['warehouseIds'];
@@ -561,6 +570,8 @@ function lps_analytics_scenario_duplicate(): array {
             'active',
             $scenario['profile']
         );
+    } catch (InvalidArgumentException $error) {
+        wp_send_json_error(['message' => $error->getMessage()], 400);
     } catch (Throwable $error) {
         wp_send_json_error(['message' => $error->getMessage()], 500);
     }

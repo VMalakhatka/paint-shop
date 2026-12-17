@@ -16,6 +16,7 @@ const groupBranches = [{mode:'EXCLUDE', path:['Paint','Sets']}];
 const currentSuppliers = {mode:'INCLUDE', values:['Vendor']};
 const movementFilters = {operationKinds:{mode:'EXCLUDE', values:['Wholesale']}};
 const period = {mode:'ROLLING_DAYS', days:30};
+const values = Array.from({length:501}, (_, i) => String(i).padStart(4, '0'));
 const warehouses = [{id:5, name:'A'}, {id:7, name:'B'}];
 const editor = readFileSync(path.join(__dirname, '../assets/analytics-conditions.js'), 'utf8');
 
@@ -37,13 +38,17 @@ async function openPage(t, screen, width, mode) {
         scenario.profile.productFilters = [];
         scenario.profile.movementFilters = [];
     }
+    if (mode === 'oversized') {
+        scenario.profile.movementFilters = {operationKinds:{mode:'EXCLUDE', values}};
+    }
     const page = await browser.newPage({viewport:{width, height:900}});
     page.setDefaultTimeout(5000);
     const errors = [], sent = [];
     page.on('pageerror', e => errors.push(e.message));
     t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
     await page.addInitScript(() => {
-        window.LPS_CONDITIONS_I18N = {unavailable:'Tree unavailable'};
+        window.LPS_CONDITIONS_I18N = {unavailable:'Tree unavailable', maxValues:500,
+            valueLimit:'At most 500 distinct values.', valueRejected:'Selection not added.'};
         window.exportsSent = [];
         HTMLFormElement.prototype.submit = function () {
             window.exportsSent.push(JSON.parse(new FormData(this).get('payloadJson')));
@@ -66,7 +71,8 @@ async function openPage(t, screen, width, mode) {
             const groupHierarchy = {supported:true, version:1, paths:[['Paint','Sets'], ['Paper','Sets']]};
             data = {warehouses, compatibleGeneration:true, analyticsSchemaVersion:7,
                 features:mode === 'old' ? {} : {groupHierarchy},
-                filters:{operationKinds:{supported:true}}, dictionaries:{operationKinds:[{code:'Wholesale'}]}};
+                filters:{skus:{supported:true}, operationKinds:{supported:true}},
+                dictionaries:{operationKinds:[{code:'Wholesale'}]}};
         } else if (op === 'revisions') {
             data = {items:[]};
         } else if (op === 'v4_query') {
@@ -102,6 +108,85 @@ async function openPage(t, screen, width, mode) {
 
 for (const screen of ['pa','as']) for (const width of [1440,390]) {
     const name = screen + ' ' + width;
+    test(name + ' value limit checks the merged set and keeps the previous selection', async t => {
+        const {page, submit, exportButton, message, sent} = await openPage(t, screen, width, 'normal');
+        const filterMode = width === 390 ? 'INCLUDE' : 'EXCLUDE';
+        const card = page.locator('[data-lps-selection="skus"], [data-lps-as-selection="skus"]');
+        const mode = card.locator('select'), input = card.locator('textarea'), add = card.locator('[data-add-condition]');
+        const warning = card.locator('[role="alert"]');
+        const rows = page.locator('.lps-condition').filter({hasText:/0000|0499|0500/});
+        await card.evaluate(node => { node.closest('details').open = true; });
+        await mode.selectOption(filterMode);
+        await input.fill(values.slice(0,499).join('\n'));
+        await add.click();
+        await input.fill(' 0000 | 0499 ; 0499 ,   ');
+        await add.click();
+        assert.equal(await rows.count(), 2);
+        const set = page.locator('.lps-condition-set');
+        await set.evaluate(node => {
+            window.changes = 0;
+            node.parentNode.addEventListener('change', () => window.changes++);
+        });
+        await input.fill('0500');
+        await add.click();
+        assert.match(await warning.textContent(), /501.*500/);
+        assert(await warning.isVisible());
+        assert.equal(await input.inputValue(), '0500');
+        assert.equal(await rows.count(), 2);
+        assert.equal(await page.evaluate(() => window.changes), 0);
+        await submit.click();
+        assert.match(await message.textContent(), /501.*500/);
+        if (screen === 'pa') await exportButton.click();
+        assert.deepEqual(sent, []);
+        assert.deepEqual(await page.evaluate(() => window.exportsSent), []);
+
+        // Cancel the rejected draft, then replace the selection instead of merging it.
+        await mode.selectOption('ANY');
+        assert.equal(await warning.textContent(), '');
+        await rows.first().locator('button').first().click();
+        assert.equal(await input.inputValue(), values.slice(0,500).join('\n'));
+        assert.equal(await mode.inputValue(), filterMode);
+        await input.fill(values.join('\n'));
+        await add.click();
+        assert.match(await warning.textContent(), /501.*500/);
+        assert.equal(await set.locator('.' + filterMode.toLowerCase()).filter({hasText:'0000'}).count(), 1);
+        await input.fill(values.slice(1).join('\n'));
+        await add.click();
+        assert.equal(await warning.textContent(), '');
+        await submit.click();
+        await page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+        assert.equal(sent.length, 1);
+        assert.deepEqual(sent[0].productFilters, {skus:{mode:filterMode, values:values.slice(1)},
+            groupBranches, currentSuppliers, search:'OLD'});
+        assert.deepEqual(sent[0].movementFilters, movementFilters);
+    });
+
+    test(name + ' saved movement filter with 501 values can be repaired before submission', async t => {
+        const {page, submit, exportButton, message, sent} = await openPage(t, screen, width, 'oversized');
+        const warning = page.locator('.lps-conditions > .lps-value-warning');
+        assert.match(await warning.textContent(), /501.*500/);
+        const last = page.locator('.lps-condition.exclude').filter({hasText:'0500'});
+        assert(await last.isVisible());
+        await submit.click();
+        assert.match(await message.textContent(), /501.*500/);
+        if (screen === 'pa') await exportButton.click();
+        assert.deepEqual(sent, []);
+        assert.deepEqual(await page.evaluate(() => window.exportsSent), []);
+        await last.locator('button').last().click();
+        assert.equal(await warning.textContent(), '');
+        // Adding a dictionary value back to a full set must be checked after merging.
+        const grid = page.locator('#lps-' + screen + '-movement-filter-grid');
+        await grid.evaluate(node => { node.closest('details').open = true; });
+        await grid.locator('.lps-' + screen + '-values').selectOption('0500');
+        await grid.locator('[data-add-condition]').click();
+        assert.match(await grid.locator('.lps-value-warning').textContent(), /501.*500/);
+        await grid.locator('.lps-' + screen + '-mode').selectOption('ANY');
+        await submit.click();
+        await page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+        assert.deepEqual(sent[0].movementFilters.operationKinds, {mode:'EXCLUDE', values:values.slice(0,500)});
+        assert.deepEqual(sent[0].productFilters.groupBranches, groupBranches);
+    });
+
     test(name + ' product search follows the field while keeping exclusions', async t => {
         const {page, submit, search, sent} = await openPage(t, screen, width, 'normal');
         const ready = () => page.waitForSelector('#lps-' + screen + '-warehouses:enabled');

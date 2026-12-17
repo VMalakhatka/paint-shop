@@ -1,6 +1,7 @@
 <?php
 if (!defined('ABSPATH')) exit;
 require_once __DIR__ . '/analytics-one-off.php';
+require_once __DIR__ . '/analytics-conditions.php';
 
 // The current and monthly tables are replaced together when a generation is published.
 function lps_investment_read(string $sql, array $args = []): array {
@@ -50,6 +51,7 @@ function lps_investment_branch_filter(array $rules, array $levels, array &$args)
 /** Match scenario codes as stored in Folio, independently of local display names. */
 function lps_investment_scenario_selection(array $selection, array $columns, array &$args): string {
     if (empty($selection['values']) || $selection['mode'] === 'ANY') return '';
+    lps_analytics_check_filter_limit($selection['values']);
     $placeholders = implode(',', array_fill(0, count($selection['values']), '%s'));
     $parts = [];
     foreach ($columns as $column) {

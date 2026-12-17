@@ -266,6 +266,8 @@ function lps_product_analytics_i18n(): array {
         'minimumAndMaximumStock' => __('Minimum / maximum stock', 'lavka-price-sync'),
         'legacyScenario' => __('legacy scenario', 'lavka-price-sync'),
         'filterLabels' => [
+            'skus' => __('Exact SKUs', 'lavka-price-sync'),
+            'barcodes' => __('Exact primary GTINs', 'lavka-price-sync'),
             'groups' => __('Product groups', 'lavka-price-sync'),
             'groupLevel1' => __('Product group, level 1', 'lavka-price-sync'),
             'groupLevel2' => __('Product group, level 2', 'lavka-price-sync'),
@@ -1735,10 +1737,10 @@ function lps_product_analytics_v4_warehouse_ids($values): array {
     return array_slice($ids, 0, 50);
 }
 
-function lps_product_analytics_v4_selection($value, int $limit = 500): ?array {
+function lps_product_analytics_v4_selection($value, int $limit = LPS_ANALYTICS_FILTER_VALUE_LIMIT): ?array {
     if (!is_array($value)) return null;
     $mode = strtoupper(sanitize_key((string)($value['mode'] ?? 'ANY')));
-    if (!in_array($mode, ['ANY', 'INCLUDE', 'EXCLUDE'], true)) $mode = 'ANY';
+    if (!in_array($mode, ['INCLUDE', 'EXCLUDE'], true)) return ['mode' => 'ANY', 'values' => []];
     $values = lps_analytics_scenario_sanitize_values($value['values'] ?? [], $limit);
     if (!$values || $mode === 'ANY') return ['mode' => 'ANY', 'values' => []];
     return ['mode' => $mode, 'values' => $values];
@@ -2191,7 +2193,11 @@ function lps_product_analytics_ajax(): void {
     }
     if ($operation === 'v4_query') {
         $payload = lps_product_analytics_v4_payload();
-        $query = lps_product_analytics_v4_sanitize_query($payload);
+        try {
+            $query = lps_product_analytics_v4_sanitize_query($payload);
+        } catch (InvalidArgumentException $error) {
+            wp_send_json_error(['message' => $error->getMessage()], 400);
+        }
         lps_product_analytics_v4_send_java(
             LPS_PRODUCT_ANALYTICS_QUERY_PATH,
             $query,

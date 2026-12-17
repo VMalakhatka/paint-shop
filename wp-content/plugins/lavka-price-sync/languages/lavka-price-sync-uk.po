@@ -7457,3 +7457,13 @@ msgstr "Умови змінено. Перед експортом натисні�
 #: inc/product-analytics.php
 msgid "The filter editor could not load. Reload the page and check the selected conditions."
 msgstr "Не вдалося завантажити редактор фільтрів. Оновіть сторінку та перевірте вибрані умови."
+
+#. translators: %d is the maximum number of distinct values in a single filter.
+#: inc/analytics-conditions.php
+#, php-format
+msgid "Use at most %d distinct values per filter. Remove extra values and try again."
+msgstr "В одному фільтрі дозволено до %d різних значень. Видаліть зайві та спробуйте ще раз."
+
+#: inc/analytics-conditions.php
+msgid "The selection was not added. Choose “Do not apply this condition” to discard this attempt."
+msgstr "Вибрані значення не додано. Щоб скасувати цю спробу, виберіть «Не застосовувати цю умову»."

@@ -7254,3 +7254,13 @@ msgstr ""
 #: inc/product-analytics.php
 msgid "The filter editor could not load. Reload the page and check the selected conditions."
 msgstr ""
+
+#. translators: %d is the maximum number of distinct values in a single filter.
+#: inc/analytics-conditions.php
+#, php-format
+msgid "Use at most %d distinct values per filter. Remove extra values and try again."
+msgstr ""
+
+#: inc/analytics-conditions.php
+msgid "The selection was not added. Choose “Do not apply this condition” to discard this attempt."
+msgstr ""
