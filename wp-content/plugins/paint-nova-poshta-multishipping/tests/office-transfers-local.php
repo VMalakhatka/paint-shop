@@ -3,7 +3,7 @@
 if (!defined('WP_CLI') || !WP_CLI || wp_get_environment_type()!=='local'
     || !defined('PNPM_NOVA_POSHTA_API_KEY') || PNPM_NOVA_POSHTA_API_KEY!=='synthetic-test-key'
     || function_exists('lps_java_get') || function_exists('pc_folio_documents_java_get')) throw new RuntimeException('Run with only WooCommerce and PNPM on the intercepted local test site.');
-use Paint\NovaPoshta\Infrastructure\{AccountDrafts,ApiClient,ApiRequestThrottle,CourierPickup,CourierStorage,CourierQueue,StoreTransfer,TransferInvoices,ShipmentLifecycle};
+use Paint\NovaPoshta\Infrastructure\{AccountDrafts,DispatchPoints,ApiClient,ApiRequestThrottle,CourierPickup,CourierStorage,CourierQueue,StoreTransfer,TransferInvoices,ShipmentLifecycle};
 use Paint\NovaPoshta\Registry\{Schema,Store,PackageFacts};
 use Paint\NovaPoshta\Admin\{CourierPage,TransferPanel,AccountPanel};
 
@@ -82,6 +82,11 @@ add_filter('pre_http_request',static function($pre,$args,$url) use ($ref,&$draft
     $extra=[];
     if ($m==='searchSettlements') $data=[['Addresses'=>[['DeliveryCity'=>$ref[6],'Ref'=>$ref[6],'Present'=>'Test town']]]];
     elseif ($m==='getStreet') $data=[['Ref'=>$ref[18],'Description'=>'Test street','StreetsType'=>'вул.']];
+    elseif ($m==='getWarehouses' && $p['CityRef']===$ref[2] && ($p['Ref'] ?? '')!==$ref[4]) {
+        $point=['Ref'=>$ref[13],'Description'=>'Other sender branch','CityRef'=>$ref[2],'WarehouseStatus'=>'Working','Number'=>'77','PlaceMaxWeightAllowed'=>10];
+        $data=[['Ref'=>$ref[14],'CategoryOfWarehouse'=>'Postomat']+$point, ['Ref'=>$ref[15],'DenyToSelect'=>1]+$point,
+            ['Ref'=>$ref[16],'CityRef'=>$ref[6]]+$point, $point];
+    }
     elseif ($m==='getWarehouses' && $p['CityRef']===$ref[6]) $data=[['Ref'=>$ref[16],'Description'=>'Test branch','CityRef'=>$ref[6],'WarehouseStatus'=>'Working']];
     elseif ($m==='save' && $request['modelName']==='CounterpartyGeneral') {
         $writes[]=$p;
@@ -125,6 +130,8 @@ $input=['origin'=>$from,'destination'=>$to,'address'=>$ref[8],'contact'=>$ref[9]
     'boxes'=>[['weight'=>'1.5','length'=>20,'height'=>12,'width'=>10],['weight'=>'2','length'=>30,'width'=>15,'height'=>10]]];
 $service=new StoreTransfer($api);
 $courier=new CourierPickup($api);
+$shortcutKey='pnpm_dispatch_points_'.$from;
+$oldShortcuts=get_option($shortcutKey,null);
 $oldDispatchDrafts=get_option('pnpm_folio_dispatch_drafts',null);
 $oldRegistry=get_option('pnpm_registry_schema',null);
 $oldCourier=get_option('pnpm_courier_schema',null);
@@ -176,6 +183,20 @@ try {
     foreach (['document','a4','zebra'] as $label) $check((new ShipmentLifecycle($api))->pdf(0,$created['id'],$label)==='%PDF-synthetic','Print '.$label);
     $branch=['documents'=>['3'],'handover'=>'branch']+$input;
     $enrolled=false;
+    $dispatch=new DispatchPoints($api);
+    delete_option($shortcutKey);
+    $lookup=$dispatch->request('search',$from,'77',1);
+    $check(array_column($lookup['items'],'ref')===[$ref[13]],'Only open branches in the dispatch city');
+    $check(array_column($dispatch->request('remember',$from,$ref[13],1)['items'],'ref')===[$ref[4],$ref[13]],'Default first and shortcut second');
+    $reject(fn()=>$dispatch->request('forget',$from,$ref[4],1),'Cannot forget default');
+    $check(count($dispatch->request('forget',$from,$ref[13],1)['items'])===1,'Forget shortcut');
+    foreach ([$ref[14],$ref[15],$ref[16],'bad'] as $badRef) {
+        $reject(fn()=>$service->preview(['dispatch_ref'=>$badRef]+$branch),'Locker, disabled, wrong city or malformed sender Ref');
+    }
+    $reject(fn()=>$service->preview(['dispatch_ref'=>$ref[13],'boxes'=>[['weight'=>11]+$input['boxes'][0]]]+$branch),'Alternate point weight limit');
+    $alternate=$service->preview(['dispatch_ref'=>$ref[13]]+$branch);
+    $tokens[]='pnpm_transfer_'.$alternate['token'];
+    $check($alternate['pickup']==='Other sender branch','Selected branch verified for transfer');
     $service->create($service->preview($branch)['token']);
     $check($writes[1]['ServiceType']==='WarehouseDoors' && $writes[1]['SenderAddress']===$ref[4],'Self handover');
     $enrolled=true;
@@ -239,6 +260,10 @@ try {
     $GLOBALS['testInvoices'][6]['documentNumberSuffix']='/2';
     $reject(fn()=>$service->preview($sale),'Ambiguous number');
     $sale['numbers']='11001/коп, 11002';
+    $branchPreview=AccountPanel::request('account_preview',['handover'=>'branch','dispatch_ref'=>$ref[13]]+$sale);
+    $tokens[]='pnpm_transfer_'.$branchPreview['token'];
+    $check($branchPreview['pickup']==='Other sender branch' && $branchPreview['service']==='WarehouseWarehouse','Folio customer shipment override');
+    $check(get_option('pnpm_location_mappings')[$from]['handover_warehouse_ref']===$ref[4],'No default changed');
     $list=AccountPanel::request('account_invoices',$sale);
     $check($list['total']==='24.60' && $list['declared']===25 && count($list['items'])===2,'Exact match with suffix and rounding after addition');
     $customers=AccountPanel::request('account_customers',$sale)['items'];
@@ -249,12 +274,12 @@ try {
     $check(AccountPanel::request('account_remove',['key'=>$book[0]['ref']]+$sale)['items']===[],'Remove address');
     // No directory, tariff or Folio requests are needed to save partial work.
     $lines="1) 1,5 кг, 20*10*12\n2) 2 кг, 30*15*10";
-    $post=['packages'=>$lines,'agreed'=>'1','token'=>'never-save','carrier'=>['ignored']]+$sale;
+    $post=['dispatch_ref'=>$ref[13],'packages'=>$lines,'agreed'=>'1','token'=>'never-save','carrier'=>['ignored']]+$sale;
     $saved=AccountPanel::request('account_draft_save',$post);
     $bind=static fn($row)=>['draft'=>$row['ref'],'revision'=>(string)$row['revision']];
     $initial=$bind($saved);
     $opened=AccountPanel::request('account_draft_open',$initial);
-    $check($opened['data']['packages']===$lines && $opened['data']['numbers']===$sale['numbers'] &&
+    $check($opened['data']['dispatch_ref']===$ref[13] && $opened['data']['packages']===$lines && $opened['data']['numbers']===$sale['numbers'] &&
         $opened['data']['point']===$ref[16] && !array_intersect(['boxes','agreed','token','carrier'],array_keys($opened['data'])),'Allowlisted fields and exact box lines');
     $check(count(AccountDrafts::items($client))===1 && !AccountDrafts::items($client+1) && !isset(AccountDrafts::items(0)[0]['data']),'Only summaries and current customer');
     $check(!isset(wp_load_alloptions()['pnpm_folio_dispatch_drafts']),'Drafts never autoload');
@@ -287,7 +312,7 @@ try {
     $sent=$service->create($view['token'],true);
     $check(!AccountDrafts::items(0),'Confirmed customer TTN retires its draft');
     $reject(fn()=>AccountPanel::request('account_draft_save',$final+$post),'Stale tab cannot revive a completed draft');
-    $check(count($writes)===7 && $writes[6]['PayerType']==='Recipient' && $writes[6]['ServiceType']==='DoorsWarehouse'
+    $check(count($writes)===7 && $writes[6]['SenderAddress']===$ref[5] && $writes[6]['PayerType']==='Recipient' && $writes[6]['ServiceType']==='DoorsWarehouse'
         && $writes[6]['Cost']===25 && $writes[6]['RecipientAddress']===$ref[16],'Sale to branch, exact value');
     $registry=$store->find($sent['registry']);
     $check($registry['direction']==='outgoing' && $registry['purpose']==='sale' && (int)$registry['revision']===4,'Sale and both links registered');
@@ -397,6 +422,7 @@ try {
         file_put_contents($dir.'/transfer.html','<!doctype html><meta charset="utf-8">'.$html.'<script>window.pnpmTransfer='.wp_json_encode(TransferPanel::labels()).'</script>');
     }
     $manager->allcaps=[];
+    $reject(fn()=>$dispatch->request('remember',$from,$ref[13],1),'Shortcut role gate');
     $reject(fn()=>AccountPanel::request('account_draft_save',$post),'Draft write role gate');
     $reject(fn()=>AccountDrafts::items(0),'Draft list role gate');
     $reject(fn()=>$service->row($created['id']),'Role gate');
@@ -412,7 +438,7 @@ try {
         if (str_starts_with($table,$oldPrefix.'pnpm_')) $wpdb->query("DROP TABLE $table");
     }
     $wpdb->prefix=$prefix;
-    foreach (['pnpm_folio_dispatch_drafts'=>$oldDispatchDrafts,'pnpm_courier_schema'=>$oldCourier,'pnpm_registry_schema'=>$oldRegistry] as $key=>$value) {
+    foreach ([$shortcutKey=>$oldShortcuts,'pnpm_folio_dispatch_drafts'=>$oldDispatchDrafts,'pnpm_courier_schema'=>$oldCourier,'pnpm_registry_schema'=>$oldRegistry] as $key=>$value) {
         if ($value===null) delete_option($key); else update_option($key,$value,false);
     }
     $GLOBALS['current_user']=$oldUser;

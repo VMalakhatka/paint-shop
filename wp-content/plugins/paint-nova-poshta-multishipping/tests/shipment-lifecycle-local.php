@@ -8,7 +8,7 @@ use Paint\NovaPoshta\Infrastructure\RecipientIdentity;
 $checks=0;
 $check=static function ($ok,$name) use (&$checks) { if (!$ok) throw new RuntimeException($name); $checks++; };
 $reject=static function ($work,$name) use ($check) { try {$work();} catch (RuntimeException $e) {$check(true,$name);return;} throw new RuntimeException('Expected rejection: '.$name); };
-$refs=[]; foreach (range(1,8) as $i) $refs[$i]=sprintf('00000000-0000-0000-0000-%012d',$i);
+$refs=[]; foreach (range(1,9) as $i) $refs[$i]=sprintf('00000000-0000-0000-0000-%012d',$i);
 $terms=get_terms(['taxonomy'=>'location','hide_empty'=>false]);
 if (is_wp_error($terms) || count($terms)<2) throw new RuntimeException('Two fixture locations required');
 $locations=[(int)$terms[0]->term_id,(int)$terms[1]->term_id];
@@ -53,8 +53,8 @@ add_filter('pre_http_request',static function ($pre,$args,$url) use (&$writes,&$
     }
     elseif ($m==='getWarehouses') {
         $ref=$p['methodProperties']['Ref'];
-        $data=[['Ref'=>$ref,'CityRef'=>$refs[1],'Description'=>$ref===$refs[4]?'Fixture origin':'Fixture locker','Number'=>'1',
-            'CategoryOfWarehouse'=>$ref===$refs[4]?'Branch':'Postomat','WarehouseStatus'=>'Working','PlaceMaxWeightAllowed'=>20,'TotalMaxWeightAllowed'=>20,
+        $data=[['Ref'=>$ref,'CityRef'=>$refs[1],'Description'=>$ref===$refs[9]?'Other branch':($ref===$refs[4]?'Fixture origin':'Fixture locker'),'Number'=>'1',
+            'CategoryOfWarehouse'=>in_array($ref,[$refs[4],$refs[9]],true)?'Branch':'Postomat','WarehouseStatus'=>'Working','PlaceMaxWeightAllowed'=>20,'TotalMaxWeightAllowed'=>20,
             'MaxDeclaredCost'=>29000,'ReceivingLimitationsOnDimensions'=>['Length'=>60,'Width'=>40,'Height'=>30],'SendingLimitationsOnDimensions'=>['Length'=>120,'Width'=>120,'Height'=>120]]];
     } elseif ($m==='getDocumentPrice') $data=[['Cost'=>'80.00']];
     elseif ($m==='save') {
@@ -131,7 +131,14 @@ try {
     $check($writes===0,'Courier draft never triggers automatic address-origin pickup');
     $courierInput['revision']=$courierContext['revision'];
     foreach ($courierInput['groups'] as &$group) $group['handover']='warehouse'; unset($group);
-    $prep->save($oid,$courierInput);
+    $first=(int)$rows[0]['location_id'];
+    $other=(int)$rows[1]['location_id'];
+    $courierInput['groups'][$first]['dispatch_ref']=$refs[7];
+    $reject(fn()=>$prep->save($oid,$courierInput),'Locker cannot replace a dispatch branch');
+    $courierInput['groups'][$first]['dispatch_ref']=$refs[9];
+    $after=$prep->save($oid,$courierInput);
+    $check($after['groups'][$first]['sender']['handover_warehouse_ref']===$refs[9]
+        && $after['groups'][$other]['sender']['handover_warehouse_ref']===$refs[4],'Independent warehouse dispatch in saved drafts');
     $mode='empty_sender_directory';
     try { $service->preview($oid,$id,$withoutMiddle); throw new LogicException('Expected an empty sender directory'); }
     catch (Paint\NovaPoshta\Infrastructure\SenderContactMismatch $e) {
@@ -157,6 +164,8 @@ try {
     $beforeMail=count($mails);$result=$service->create($oid,$id,$preview['token']);
     $check(!empty($result['ttn']) && $writes===2,'One recipient write and one TTN write');
     $sentPerson=array_values(array_filter($requests,static fn($p)=>$p['modelName']==='CounterpartyGeneral' && $p['calledMethod']==='save'))[0]['methodProperties'];
+    $firstDocument=array_values(array_filter($requests,static fn($p)=>isset($p['methodProperties']['SenderAddress']) && $p['calledMethod']==='save'))[0]['methodProperties'];
+    $check($firstDocument['SenderAddress']===$refs[9],'Selected sender branch sent on the TTN');
     $check($sentPerson['MiddleName']==='','Blank patronymic reaches carrier unchanged');
     $check(count($mails)===$beforeMail,'Create does not notify');
     $check($service->create($oid,$id,$preview['token'])===$result && $writes===2,'Duplicate create returns saved result');

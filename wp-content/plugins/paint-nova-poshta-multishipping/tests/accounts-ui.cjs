@@ -6,13 +6,16 @@ const path=require('node:path');
 (async()=>{
     const pageHtml=fs.readFileSync(process.argv[2],'utf8');
     const script=fs.readFileSync(path.resolve(__dirname,'../assets/accounts.js'),'utf8');
+    const dispatch=fs.readFileSync(path.resolve(__dirname,'../assets/dispatch-points.js'),'utf8');
+    const config={url:'/ajax',nonce:'test',primary:'Default',updated:'Updated',locations:{}};
+    const primary={ref:'main',label:'Branch 1',primary:true}, alternate={ref:'other',label:'Branch 2'};
     const browser=await chromium.launch({channel:'chrome',headless:true});
     try {
         for (const width of [1280,390]) {
             const page=await browser.newPage({viewport:{width,height:900}});
             page.setDefaultTimeout(4500);
             let creates=0, previews=0, book=[], stored=null, version=0, fail=false;
-            const css=fs.readFileSync(path.resolve(__dirname,'../assets/transfers.css'),'utf8');
+            const css=fs.readFileSync(path.resolve(__dirname,'../assets/dispatch-points.css'),'utf8')+fs.readFileSync(path.resolve(__dirname,'../assets/transfers.css'),'utf8');
             const errors=[];
             page.on('pageerror',e=>errors.push(e.message));
             await page.route('**/*',async r=>{
@@ -20,6 +23,9 @@ const path=require('node:path');
                     const content=stored ? pageHtml.replace(/(<select id="pnpm-drafts">[\s\S]*?)(<\/select>)/,
                         '$1<option value="key" data-revision="'+version+'">Saved</option>$2') : pageHtml;
                     return r.fulfill({contentType:'text/html',body:content+'<style>'+css+'</style>'+
+                    '<script>window.pnpmDispatch='+JSON.stringify(config)+';'+
+                    'document.querySelectorAll("#pnpm-accounts [name=origin] option").forEach(o=>{if(o.value)pnpmDispatch.locations[o.value]=['+
+                    JSON.stringify(primary)+'];});'+dispatch+'</script>'+
                     '<script>window.pnpmCourier={url:"/ajax",nonce:"test",busy:"Loading"};'+script+'</script>'});
                 }
                 if (r.request().url()!=='https://test.invalid/ajax') return r.abort();
@@ -27,6 +33,12 @@ const path=require('node:path');
                 const ok=body=>r.fulfill({json:{success:true,data:body}});
                 const items=rows=>ok({items:rows});
                 switch (data.get('command')) {
+                    case 'search':
+                        assert.equal(data.get('query'),'2');
+                        return items([alternate]);
+                    case 'remember': return items([primary,alternate]);
+                    case 'forget': return items([primary]);
+                    case 'lookup': return ok(alternate);
                     case 'account_customers': return items([{ref:'22',label:'Fixture client'}]);
                     case 'account_book': return items(book);
                     case 'account_draft_save':
@@ -82,6 +94,42 @@ const path=require('node:path');
             await click('customers');
             await field('customer').locator('option[value="22"]').waitFor({state:'attached'});
             await field('origin').selectOption(origin);
+            const pick=panel.locator('.pnpm-dispatch'), pack=key=>panel.locator('[data-pack="'+key+'"]').first().click();
+            const packages=panel.locator('.pnpm-pack-row');
+            const paste=async value=>{
+                if (await field('packages').isHidden()) await pack('paste');
+                await field('packages').fill(value);
+            };
+            assert.ok(await pick.isHidden());
+            await field('handover').selectOption('branch');
+            assert.equal(await field('dispatch_ref').inputValue(),'main');
+            await pick.locator('summary').click();
+            await pick.locator('input').fill('2');
+            await pick.locator('[data-dispatch=search]').click();
+            await pick.getByText('Branch 2',{exact:true}).click();
+            assert.equal(await field('dispatch_ref').inputValue(),'other');
+            await pick.locator('[data-dispatch=remember]').click();
+            await pick.locator('[data-dispatch=forget]').click();
+            await pick.locator('[data-dispatch=remember]').waitFor();
+            assert.equal(await field('dispatch_ref').inputValue(),'other');
+            await field('origin').selectOption({index:2});
+            assert.equal(await field('dispatch_ref').inputValue(),'main');
+            await field('origin').selectOption(origin);
+            await field('handover').selectOption('doors');
+            assert.ok(await pick.isHidden());
+            assert.equal(await packages.count(),1);
+            for (const [index,val] of ['1,5','20','15','10'].entries()) await packages.first().locator('input').nth(index).fill(val);
+            await pack('copy');
+            assert.equal(await packages.count(),2);
+            assert.match(await panel.locator('#pnpm-account-count').textContent(),/2.*3/);
+            await pack('add');
+            await packages.last().locator('input').first().fill('0,5');
+            await pack('paste');
+            await pack('edit');
+            assert.equal(await packages.last().locator('input').first().inputValue(),'0,5');
+            await pack('remove');
+            assert.equal(await packages.count(),2);
+            assert.ok(await panel.locator('.pnpm-pack').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
             await field('numbers').fill(draft.numbers);
             await field('delivery').selectOption('address');
             await field('city_query').fill(draft.city_query);
@@ -90,7 +138,7 @@ const path=require('node:path');
             await click('points');
             await field('house').fill(draft.house);
             await field('flat').fill(draft.flat);
-            await field('packages').fill(draft.packages);
+            await paste(draft.packages);
             await field('point').locator('option[value="street1"]').waitFor({state:'attached'});
             assert.equal(await field('point').inputValue(),'street1');
             assert.match(await panel.locator('#pnpm-account-count').textContent(),/19.6/);
@@ -100,7 +148,7 @@ const path=require('node:path');
             assert.equal(stored.packages,draft.packages);
             assert.equal(await list.inputValue(),'key');
             const firstVersion=version;
-            await field('packages').fill(draft.packages+'\n3) 2 кг, 10×10×10\n4) 1 кг, 5×5×5');
+            await paste(draft.packages+'\n3) 2 кг, 10×10×10\n4) 1 кг, 5×5×5');
             await list.locator('option[data-revision="'+(firstVersion+1)+'"]').waitFor({state:'attached'});
             assert.equal(stored.packages.split('\n').length,4);
             await page.reload();
@@ -109,6 +157,7 @@ const path=require('node:path');
             await list.selectOption('key');
             await click('draft-open');
             await field('point').locator('option[value="street1"]').waitFor({state:'attached'});
+            assert.equal(await packages.count(),4);
             assert.equal(await field('packages').inputValue(),stored.packages);
             assert.equal(await field('numbers').inputValue(),'101,102');
             assert.equal(await field('flat').inputValue(),'6');
@@ -118,7 +167,7 @@ const path=require('node:path');
             assert.equal(await panel.locator('#pnpm-account-review').isVisible(),false);
             assert.equal(creates+previews,0);
             fail=true;
-            await field('packages').fill(draft.packages);
+            await paste(draft.packages);
             await click('preview');
             await panel.locator('#pnpm-draft-status').getByText('Conflict').waitFor();
             assert.equal(await field('packages').inputValue(),draft.packages);
@@ -149,13 +198,16 @@ const path=require('node:path');
             await click('preview');
             const agree=panel.locator('#pnpm-account-agree');
             await agree.check();
+            await pack('copy');
+            assert.ok(await agree.isHidden());
+            await pack('remove');
             await field('house').fill('3');
             assert.ok(await agree.isHidden());
             assert.equal(creates,0);
-            await field('packages').fill('invalid');
+            await paste('invalid');
             await click('preview');
             assert.equal(previews,1);
-            await field('packages').fill(draft.packages);
+            await paste(draft.packages);
             await click('preview');
             await agree.check();
             await click('create');

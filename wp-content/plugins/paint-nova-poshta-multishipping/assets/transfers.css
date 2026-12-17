@@ -32,3 +32,15 @@
     display:block; padding:10px 12px; border-left:4px solid #2271b1;
     background:#f0f6fc; color:#1d2327; font-size:16px; line-height:1.5;
 }
+#pnpm-accounts .pnpm-pack { margin:18px 0; padding:14px; background:#f6f7f7; border:1px solid #dcdcde; }
+#pnpm-accounts .pnpm-pack h3 { margin:0 0 12px; }
+#pnpm-accounts .pnpm-pack-row { display:grid; grid-template-columns:30px repeat(4,minmax(0,1fr)) auto; gap:10px; align-items:end; padding:0 0 12px; margin-bottom:12px; border-bottom:1px solid #dcdcde; }
+#pnpm-accounts .pnpm-pack-row strong { align-self:center; }
+#pnpm-accounts .pnpm-pack-row input { display:block; margin:4px 0 0; box-sizing:border-box; width:100%; min-width:0; }
+#pnpm-accounts .pnpm-pack-row label { min-width:0; }
+#pnpm-account-count { margin-bottom:0; }
+#pnpm-account-count:empty { display:none; }
+@media (max-width:1000px) {
+    #pnpm-accounts .pnpm-pack-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #pnpm-accounts .pnpm-pack-row :is(strong,.pnpm-draft-actions) { grid-column:1/-1; }
+}

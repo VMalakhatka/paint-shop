@@ -10,7 +10,8 @@
     const create = find('[data-account="create"]'), invoices = find('#pnpm-account-invoices');
     const destination = ['LastName','FirstName','MiddleName','phone','delivery','city_query','point_query','house','flat','note'];
     const settings = ['partner','origin','handover','payer','numbers','date_from','date_to'];
-    const keys = [...settings,'customer',...destination,'city','point'];
+    const dispatch = find('.pnpm-dispatch');
+    const keys = [...settings,'dispatch_ref','customer',...destination,'city','point'];
     const values = names => Object.fromEntries(names.map(k => [k,field(k).value.trim()]));
     let book = [], token = '', expiry, debounce, busy = false;
 
@@ -122,8 +123,9 @@
             else el.value=el.defaultValue;
         }
         field('partner').value=initialPartner;
+        dispatch.restore?.();
         field('packages').value='';
-        count();
+        restoreBoxes();
     }
     async function openDraft(key) {
         if (!key) throw new Error(t.draftChoose);
@@ -134,7 +136,8 @@
         updateList(item);
         bindDraft(key,item.revision);
         for (const k of [...settings,'packages']) field(k).value=data[k] || '';
-        count();
+        dispatch.restore?.(data.dispatch_ref);
+        restoreBoxes();
         await customers(data.customer);
         // Keep partial drafts intact, even if the carrier directory is unavailable.
         for (const k of destination) field(k).value=data[k] || '';
@@ -171,25 +174,117 @@
         create.disabled = true;
         status.textContent = '';
     }
+    const invalidMeasure = x => !/^\d{1,5}(?:\.\d{1,3})?$/.test(x) || Number(x)<0.1 || Number(x)>10000;
+    function parseBox(line,i) {
+        const m = line.trim().match(/^(?:(\d+)\)\s*)?(\d+(?:[.,]\d{1,3})?)\s*(?:кг|kg)?[,\s;]+(\d+(?:[.,]\d{1,3})?)\s*[*xх×]\s*(\d+(?:[.,]\d{1,3})?)\s*[*xх×]\s*(\d+(?:[.,]\d{1,3})?)\s*(?:см|cm)?$/iu);
+        if (!m || (m[1] && +m[1] !== i+1)) throw new Error(t.boxError+' #'+(i+1));
+        const vals = m.slice(2).map(s=>s.replace(',','.'));
+        if (vals.some(invalidMeasure)) throw new Error(t.boxError+' #'+(i+1));
+        return vals;
+    }
     function boxes() {
-        const lines = field('packages').value.trim().split(/\r?\n/).filter(s=>s.trim());
+        if (!editor.hidden) {
+            return [...rows.children].map((row,i)=>{
+                const vals = readRow(row).map(x=>x.replace(',','.'));
+                if (vals.some(invalidMeasure)) throw new Error(t.boxFields+' #'+(i+1));
+                const [weight,length,width,height] = vals;
+                return {weight,length,width,height};
+            });
+        }
+        const lines = packages.value.trim().split(/\r?\n/).filter(s=>s.trim());
         if (!lines.length || lines.length > 20) throw new Error(t.boxError);
-        return lines.map((line,i) => {
-            const m = line.trim().match(/^(?:(\d+)\)\s*)?(\d+(?:[.,]\d{1,3})?)\s*(?:кг|kg)?[,\s;]+(\d+(?:[.,]\d{1,3})?)\s*[*xх×]\s*(\d+(?:[.,]\d{1,3})?)\s*[*xх×]\s*(\d+(?:[.,]\d{1,3})?)\s*(?:см|cm)?$/iu);
-            if (!m || (m[1] && +m[1] !== i+1)) throw new Error(t.boxError+' #'+(i+1));
-            const vals = m.slice(2).map(s=>s.replace(',','.'));
-            if (vals.some(x=>Number(x)<0.1 || Number(x)>10000)) throw new Error(t.boxError+' #'+(i+1));
-            const [weight,length,width,height] = vals;
+        return lines.map((line,i)=>{
+            const [weight,length,width,height] = parseBox(line,i);
             return {weight,length,width,height};
         });
     }
     function count() {
         const area = find('#pnpm-account-count');
+        area.classList.remove('pnpm-error');
         try {
-            const rows = boxes();
-            area.textContent = [t.places,rows.length,t.weight,Number(rows.reduce((n,x)=>n+Number(x.weight),0).toFixed(3))].join(' · ');
-        } catch (e) { area.textContent = field('packages').value.trim() ? e.message : ''; }
+            const packed = boxes();
+            const weight = Number(packed.reduce((total,row)=>total+Number(row.weight),0).toFixed(3));
+            area.textContent = t.places+' '+packed.length+'  ·  '+weight+' '+t.kg;
+        } catch (e) {
+            area.textContent = packages.value.trim() ? e.message : '';
+            area.classList.toggle('pnpm-error', editor.hidden);
+        }
     }
+    // Keep the existing packages string for autosave, old drafts, pasted lists and file interchange.
+    const packages = field('packages'), editor = find('#pnpm-pack-editor'), list = find('#pnpm-pack-list');
+    const rows = find('#pnpm-pack-rows');
+    const measures = row => [...row.querySelectorAll('input')];
+    const readRow = row => measures(row).map(input=>input.value.trim());
+    function insertBox(values = [], after = null) {
+        const row = find('#pnpm-pack-row').content.firstElementChild.cloneNode(true);
+        measures(row).forEach((input,i)=>{input.value=values[i] || '';});
+        if (after) after.after(row);
+        else rows.append(row);
+        return row;
+    }
+    function numberBoxes() {
+        const size = rows.childElementCount;
+        find('[data-pack=add]').disabled = size >= 20;
+        [...rows.children].forEach((row,i)=>{
+            row.querySelector('strong').textContent = '#'+(i+1);
+            row.querySelector('[data-pack=copy]').disabled = size >= 20;
+            row.querySelector('[data-pack=remove]').hidden = size === 1;
+        });
+    }
+    function showEditor(enabled) {
+        editor.hidden = !enabled;
+        list.hidden = enabled;
+    }
+    function restoreBoxes() {
+        rows.replaceChildren();
+        const lines = packages.value.trim().split(/\r?\n/).filter(s=>s.trim());
+        try {
+            if (lines.length > 20) throw new Error(t.boxError);
+            if (!lines.length) insertBox();
+            lines.forEach((line,i)=>{
+                // The editor can autosave a partially filled row. Never discard an empty dimension.
+                const partial = line.trim().match(/^([\d.,]*)\s*кг,\s*([\d.,]*)\s*×\s*([\d.,]*)\s*×\s*([\d.,]*)\s*см$/u);
+                insertBox(partial ? partial.slice(1) : parseBox(line,i));
+            });
+            numberBoxes();
+            showEditor(true);
+        } catch { showEditor(false); }
+        count();
+    }
+    function syncBoxes() {
+        const values = [...rows.children].map(readRow);
+        packages.value = values.length===1 && values[0].every(v=>!v) ? '' :
+            values.map(([w,l,b,h])=>w+' кг, '+l+' × '+b+' × '+h+' см').join('\n');
+        invalidate();
+        changed();
+        count();
+    }
+    rows.addEventListener('input',syncBoxes);
+    find('.pnpm-pack').addEventListener('click',event=>{
+        const command = event.target.dataset.pack;
+        if (!command || busy) return;
+        if (command==='paste') {
+            showEditor(false);
+            packages.focus();
+            packages.select();
+            return;
+        }
+        if (command==='edit') {
+            restoreBoxes();
+            if (editor.hidden) packages.focus();
+            else rows.querySelector('input').focus();
+            return;
+        }
+        const row = event.target.closest('.pnpm-pack-row');
+        if (command==='remove' && rows.childElementCount>1) row.remove();
+        if (['add','copy'].includes(command) && rows.childElementCount<20) {
+            const added = command==='copy' ? insertBox(readRow(row),row) : insertBox();
+            added.querySelector('input').focus();
+        }
+        numberBoxes();
+        syncBoxes();
+    });
+    restoreBoxes();
     function select(name,items,preferred = '') {
         const el = field(name);
         el.replaceChildren(new Option('—',''),...items.map(r=>new Option(r.label,r.ref)));
@@ -416,7 +511,8 @@
                 const match=[...field('origin').options].filter(o=>o.text===data.origin_name);
                 if (match.length===1) field('origin').value=match[0].value;
             }
-            count();
+            dispatch.restore?.(data.dispatch_ref);
+            restoreBoxes();
             await customers(data.customer);
             await restore(data);
             changed();

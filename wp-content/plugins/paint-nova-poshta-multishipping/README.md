@@ -1,5 +1,19 @@
 # Paint Nova Poshta Multishipping
 
+## Per-shipment drop-off and packed boxes (0.17.0)
+
+The order, Folio invoice and store transfer forms share a sender branch picker.
+The authenticated `pnpm_dispatch_points` action requires the shipment role and
+a nonce. It searches within the dispatch city. Explicit save and remove actions
+update a separate non-autoloaded `pnpm_dispatch_points_<location_id>` option.
+The warehouse mapping remains the source of the default. The carrier request
+uses the verified choice for that shipment. Courier pickup uses its registered address.
+
+Folio box rows and list paste share the same preparation field. Valid old lists
+open as rows. Unrecognised input stays editable as text. Check the
+[manager guide](../../../docs/MANAGER_CUSTOMER_GUIDE_UK.md#де-здати-посилку)
+and the local office, preparation and shipment lifecycle tests before release.
+
 ## Shared delivery addresses (0.16.0)
 
 Customers manage their Nova Poshta recipients under My account → Addresses.

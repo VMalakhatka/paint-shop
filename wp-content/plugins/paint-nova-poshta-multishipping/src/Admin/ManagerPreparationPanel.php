@@ -21,8 +21,9 @@ final class ManagerPreparationPanel
     public function assets(): void
     {
         if (!ManagerPreparation::allowed() || ($_GET['page'] ?? '') !== 'pcoe-customers' || empty($_GET['order_id'])) return;
+        DispatchPointPicker::assets();
         CheckoutIntegration::create()->enqueueAssets(false, true);
-        wp_enqueue_script('pnpm-manager', PNPM_URL . 'assets/manager-preparation.js', ['jquery','pnpm-checkout'], PNPM_VERSION, true);
+        wp_enqueue_script('pnpm-manager', PNPM_URL . 'assets/manager-preparation.js', ['jquery','pnpm-checkout','pnpm-dispatch'], PNPM_VERSION, true);
         wp_enqueue_style('pnpm-manager', PNPM_URL . 'assets/manager-preparation.css', [], PNPM_VERSION);
         wp_localize_script('pnpm-manager', 'pnpmManager', ['url'=>admin_url('admin-ajax.php'), 'nonce'=>wp_create_nonce('pnpm_manager_preparation'),
             'kg'=>__('kg', 'paint-nova-poshta-multishipping'), 'cm'=>__('cm', 'paint-nova-poshta-multishipping'),
@@ -81,11 +82,11 @@ final class ManagerPreparationPanel
                 $group['sender']['customer_label'] ?? '',
                 $group['sender']['phone'] ?? '',
             ]))) . '</p><p><a target="_blank" rel="noopener" href="' . esc_url(admin_url('admin.php?page=pnpm-settings')) . '">' . esc_html__('Check sender settings', 'paint-nova-poshta-multishipping') . '</a></p>';
-            echo '<p class="pnpm-origin-branch">' . esc_html__('Drop-off point:', 'paint-nova-poshta-multishipping') . ' ' . esc_html($group['sender']['handover_warehouse_label'] ?? '') . '</p>';
             echo '<p class="pnpm-origin-address">' . esc_html__('Pickup address:', 'paint-nova-poshta-multishipping') . ' ' . esc_html(($group['sender']['sender_address_label'] ?? '') ?: __('Check the registered address in sender settings.', 'paint-nova-poshta-multishipping')) . '</p>';
             echo '<label>' . esc_html__('How to hand over this shipment', 'paint-nova-poshta-multishipping') . '<select class="pnpm-handover">';
-            foreach (['warehouse'=>__('Drop off at a branch / parcel locker', 'paint-nova-poshta-multishipping'), 'doors'=>__('Courier pickup from sender address', 'paint-nova-poshta-multishipping')] as $value=>$label) echo '<option value="' . esc_attr($value) . '"' . selected($group['sender']['sender_type'] ?? 'warehouse', $value, false) . '>' . esc_html($label) . '</option>';
+            foreach (['warehouse'=>__('Hand over at a branch', 'paint-nova-poshta-multishipping'), 'doors'=>__('Courier pickup from sender address', 'paint-nova-poshta-multishipping')] as $value=>$label) echo '<option value="' . esc_attr($value) . '"' . selected($group['sender']['sender_type'] ?? 'warehouse', $value, false) . '>' . esc_html($label) . '</option>';
             echo '</select></label><p class="pnpm-courier-hint">' . esc_html__('Save preparation, then check and create the address-origin TTN below. Print its labels in the order. Select several ready TTNs in the courier queue to order one pickup.', 'paint-nova-poshta-multishipping') . ' <a target="_blank" rel="noopener" href="' . esc_url(admin_url('admin.php?page=pnpm-courier')) . '">' . esc_html__('Open courier queue', 'paint-nova-poshta-multishipping') . '</a></p>';
+            DispatchPointPicker::render($group['sender']);
             echo '<label>' . esc_html__('Delivery payer', 'paint-nova-poshta-multishipping') . '<select class="pnpm-payer">';
             foreach (['Recipient'=>__('Recipient', 'paint-nova-poshta-multishipping'), 'Sender'=>__('Sender', 'paint-nova-poshta-multishipping')] as $value=>$label) echo '<option value="' . esc_attr($value) . '"' . selected($group['payer'], $value, false) . '>' . esc_html($label) . '</option>';
             echo '</select></label><div class="pnpm-boxes">';

@@ -336,6 +336,11 @@ of the old Ref and the unique current name/phone match before pickup preview
 and again before booking. Never rewrite historical shipments. Recipient lists
 remain available when the dispatch contact is stale. TTN creation stays blocked.
 
+NP 0.17.0 keeps drop-off shortcuts by location in pnpm_dispatch_points_<location_id>
+and the default in pnpm_location_mappings. A selected dispatch_ref belongs to
+one preparation. Verify the selected Ref, city and limits again before carrier
+creation. Courier pickup always uses the registered pickup address.
+
 NP 0.15.3 supports customer shipments from complete Folio ACCOUNTs (source
 folio_account, order_id 0), independent of Woo order preparation. Keep private
 address books scoped to the customer and current Folio code. Schema v3 adds

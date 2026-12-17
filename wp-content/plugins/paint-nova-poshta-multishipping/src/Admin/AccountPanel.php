@@ -53,7 +53,7 @@ final class AccountPanel
     {
         Service::authorize();
         if (!CourierStorage::accountsReady()) throw new \RuntimeException('Initialize courier storage before continuing.');
-        $fields=array_merge(self::ADDRESS,['numbers','origin','payer','customer','partner','date_from','date_to','handover']);
+        $fields=array_merge(self::ADDRESS,['numbers','origin','payer','customer','partner','date_from','date_to','handover','dispatch_ref']);
         $input=array_intersect_key($post,array_flip($fields));
         foreach ($input as $k=>$v) {
             if (!is_string($v) || strlen($v)>1024) throw new \InvalidArgumentException('Invalid preparation request.');
@@ -178,6 +178,7 @@ final class AccountPanel
                 </select></label>
                 <label><?=self::e('Handover')?><select name="handover"><option value="doors"><?=self::e('Courier pickup')?></option><option value="branch"><?=self::e('Hand over at a branch')?></option></select></label>
             </div>
+            <?php DispatchPointPicker::render(); ?>
             <div class="pnpm-fields">
                 <?php self::field('numbers','Invoice numbers separated by commas');
                 self::field('date_from','From date',(new \DateTimeImmutable($today))->modify('-180 days')->format('Y-m-d'),'date');
@@ -211,9 +212,34 @@ final class AccountPanel
                 <?php self::field('house','House');self::field('flat','Apartment or office');self::field('note','Address comment'); ?>
             </div>
             <button type="button" class="button" data-account="save"><?=self::e('Save for shipment managers only')?></button>
-            <p><label><strong><?=self::e('Packed boxes')?></strong> · <?=self::e('One line per box. Weight in kg, length × width × height in cm.')?>
-            <textarea name="packages" rows="5" class="large-text" placeholder="<?=self::e('Example: 8 kg, 40 × 30 × 22 cm')?>"></textarea></label></p>
-            <p id="pnpm-account-count"></p>
+            <section class="pnpm-pack" aria-labelledby="pnpm-pack-title">
+                <h3 id="pnpm-pack-title"><?=self::e('Packed boxes')?></h3>
+                <template id="pnpm-pack-row">
+                    <div class="pnpm-pack-row">
+                        <strong></strong>
+                        <?php foreach (['weight'=>'Weight, kg','length'=>'Length, cm','width'=>'Width, cm','height'=>'Height, cm'] as $key=>$title): ?>
+                            <label><?=self::e($title)?><input type="text" inputmode="decimal" autocomplete="off" maxlength="12" data-measure="<?=esc_attr($key)?>"></label>
+                        <?php endforeach; ?>
+                        <div class="pnpm-draft-actions">
+                            <button type="button" class="button" data-pack="copy"><?=self::e('Copy box')?></button>
+                            <button type="button" class="button-link-delete" data-pack="remove"><?=self::e('Remove box')?></button>
+                        </div>
+                    </div>
+                </template>
+                <div id="pnpm-pack-editor">
+                    <div id="pnpm-pack-rows"></div>
+                    <div class="pnpm-draft-actions">
+                        <button type="button" class="button" data-pack="add"><?=self::e('Add packed box')?></button>
+                        <button type="button" class="button-link" data-pack="paste"><?=self::e('Paste a list of boxes')?></button>
+                    </div>
+                </div>
+                <div id="pnpm-pack-list" hidden>
+                    <label><?=self::e('One line per box. Weight in kg, length × width × height in cm.')?>
+                    <textarea name="packages" rows="5" class="large-text" placeholder="<?=self::e('Example: 8 kg, 40 × 30 × 22 cm')?>"></textarea></label>
+                    <button type="button" class="button" data-pack="edit"><?=self::e('Edit boxes in separate fields')?></button>
+                </div>
+                <p id="pnpm-account-count" role="status"></p>
+            </section>
             <div class="pnpm-draft-actions">
                 <button type="button" class="button" data-account="draft-save"><?=self::e('Save preparation')?></button>
                 <button type="button" class="button button-primary" data-account="preview"><?=self::e('Check shipment preview')?></button>

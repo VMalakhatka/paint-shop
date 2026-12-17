@@ -1,0 +1,15 @@
+.pnpm-dispatch { margin:12px 0; padding:12px; border-left:3px solid #2271b1; background:#f6f7f7; }
+.pnpm-dispatch [hidden], .pnpm-dispatch[hidden] { display:none!important; }
+.pnpm-dispatch :is(select,input) { display:block; width:100%; max-width:100%; margin:5px 0 0; box-sizing:border-box; }
+.pnpm-dispatch summary { cursor:pointer; color:#135e96; }
+.pnpm-dispatch details { margin-top:10px; }
+.pnpm-dispatch-actions { display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
+.pnpm-dispatch-actions label { flex:1 1 200px; min-width:0; }
+.pnpm-dispatch-actions button, .pnpm-dispatch [role=status]:not(:empty) { margin-top:8px; }
+.pnpm-dispatch-results { max-height:220px; overflow:auto; }
+.pnpm-dispatch-results .button-link { display:block; text-align:left; padding:8px 0; overflow-wrap:anywhere; }
+.pnpm-dispatch-address { display:none; margin:6px 0; overflow-wrap:anywhere; }
+@media (max-width:782px) {
+    .pnpm-dispatch-address:not(:empty) { display:block; }
+    .pnpm-dispatch .button { white-space:normal; height:auto; }
+}

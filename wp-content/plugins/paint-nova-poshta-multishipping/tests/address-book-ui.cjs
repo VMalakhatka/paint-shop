@@ -67,6 +67,10 @@ const np = '<div id="pnpm-checkout-fields"><input id="pnpm_city_ref"><input id="
                     main.innerHTML='<section id="pnpm-accounts" data-customer="8"><fieldset id="pnpm-account-fields">'+
                         ['partner','numbers','LastName','FirstName','MiddleName','phone','city_query','point_query','house','flat','note','packages']
                             .map(key=>'<input name="'+key+'">').join('')+
+                        '<div class="pnpm-pack"><template id="pnpm-pack-row"><div><strong></strong><input>'+
+                        '<button data-pack="copy"></button><button data-pack="remove"></button></div></template>'+
+                        '<div id="pnpm-pack-editor"><div id="pnpm-pack-rows"></div><button data-pack="add"></button></div>'+
+                        '<div id="pnpm-pack-list"></div><div id="pnpm-account-count"></div></div>'+
                         ['city','point','customer','book'].map(key=>'<select name="'+key+'"></select>').join('')+
                         '<select name="delivery"><option>branch</option><option>address</option></select>'+
                         '<button data-account="customers"></button><button data-account="create"></button><select id="pnpm-drafts"></select>'+

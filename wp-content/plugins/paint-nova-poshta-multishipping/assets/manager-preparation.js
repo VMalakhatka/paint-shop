@@ -31,7 +31,6 @@
         $form.find('fieldset[data-location]').each(function () {
             var courier = $(this).find('.pnpm-handover').val() === 'doors';
             $(this).find('.pnpm-courier-hint,.pnpm-origin-address').prop('hidden', !courier);
-            $(this).find('.pnpm-origin-branch').prop('hidden', courier);
         });
     }
     $form.on('change', '.pnpm-handover', handoverFields);
@@ -67,7 +66,8 @@
             $group.find('.pnpm-box').each(function () {
                 var box = {}; $(this).find('[data-box]').each(function () { box[$(this).data('box')] = $(this).val(); }); boxes.push(box);
             });
-            payload.groups[$group.data('location')] = {payer:$group.find('.pnpm-payer').val(),handover:$group.find('.pnpm-handover').val(),boxes:boxes};
+            payload.groups[$group.data('location')] = {payer:$group.find('.pnpm-payer').val(),handover:$group.find('.pnpm-handover').val(),
+                dispatch_ref:$group.find('.pnpm-handover').val()==='doors' ? '' : $group.find('[name=dispatch_ref]').val(), boxes:boxes};
         });
         busy = true;
         // Freeze the reviewed input while a request is in flight; no automatic retries.

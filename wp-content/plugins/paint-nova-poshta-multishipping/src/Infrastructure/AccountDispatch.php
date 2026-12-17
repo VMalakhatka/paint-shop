@@ -130,11 +130,8 @@ final class AccountDispatch
             $ref=$pickup['ref'];
             $label=$pickup['description'];
         } else {
-            $ref=$sender['handover_warehouse_ref'] ?? '';
-            $point=(new WarehouseDirectory($this->api))->find($sender['city_ref'],$ref);
-            if (is_wp_error($point) || $point['kind']!=='branch') BusinessDirectory::fail();
-            ShipmentLifecycle::checkPoint($point,$boxes,$declared,'sending');
-            $label=$point['label'];
+            $ref=(new DispatchPoints($this->api))->forShipment($sender,$input,$boxes,$declared);
+            $label=$sender['handover_warehouse_label'];
         }
         $target=$this->destination($input);
         $service=$doors?'Doors':'Warehouse';

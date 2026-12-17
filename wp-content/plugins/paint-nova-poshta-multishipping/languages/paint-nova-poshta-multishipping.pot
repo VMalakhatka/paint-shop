@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Nova Poshta Multishipping plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.3\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.17.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3912,4 +3912,72 @@ msgid "For a parcel locker, use shipment preparation in the Woo order."
 msgstr ""
 
 msgid "For a courier TTN, use customer shipment by Folio invoices."
+msgstr ""
+
+#: src/Infrastructure/DispatchPoints.php
+msgid "Choose an active sender branch in the dispatch city. Check the branch number and try again."
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Warehouse default"
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Checking sender branches…"
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Could not verify the sender branch. Search again or choose another branch."
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "No active branches found. Check the number or address."
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Saved branches updated. The warehouse default is unchanged."
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Sender branch for this TTN"
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Save branch for this warehouse"
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Remove from saved branches"
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "This choice applies to this shipment only. Saving a branch adds it to the warehouse list without changing the default."
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Find another sender branch"
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Search branches"
+msgstr ""
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Show more branches"
+msgstr ""
+
+#: src/Admin/AccountPanel.php
+msgid "Copy box"
+msgstr ""
+
+#: src/Admin/AccountPanel.php
+msgid "Paste a list of boxes"
+msgstr ""
+
+#: src/Admin/AccountPanel.php
+msgid "Edit boxes in separate fields"
+msgstr ""
+
+#: src/Admin/TransferPanel.php
+msgid "Enter the weight and all three dimensions for box"
 msgstr ""

@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.3\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.17.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "POT-Creation-Date: 2026-08-24T18:51:18+00:00\n"
-"PO-Revision-Date: 2026-12-12 18:30+0000\n"
+"PO-Revision-Date: 2026-12-17 10:38+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Ukrainian\n"
 "Language: uk\n"
@@ -3749,3 +3749,71 @@ msgstr "Для поштомата скористайтеся підготовк�
 
 msgid "For a courier TTN, use customer shipment by Folio invoices."
 msgstr "Для кур’єрської ТТН скористайтеся відправленням за документами ФОЛІО."
+
+#: src/Infrastructure/DispatchPoints.php
+msgid "Choose an active sender branch in the dispatch city. Check the branch number and try again."
+msgstr "Виберіть чинне відділення у місті відправлення. Перевірте номер і повторіть пошук."
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Warehouse default"
+msgstr "Основне відділення складу"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Checking sender branches…"
+msgstr "Перевіряємо відділення відправника…"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Could not verify the sender branch. Search again or choose another branch."
+msgstr "Не вдалося перевірити відділення відправника. Повторіть пошук або виберіть інше відділення."
+
+#: src/Admin/DispatchPointPicker.php
+msgid "No active branches found. Check the number or address."
+msgstr "Доступних відділень не знайдено. Перевірте номер або адресу."
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Saved branches updated. The warehouse default is unchanged."
+msgstr "Список відділень оновлено. Основне відділення складу залишилося без змін."
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Sender branch for this TTN"
+msgstr "Відділення відправника для цієї ТТН"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Save branch for this warehouse"
+msgstr "Зберегти відділення для цього складу"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Remove from saved branches"
+msgstr "Прибрати зі збережених відділень"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "This choice applies to this shipment only. Saving a branch adds it to the warehouse list without changing the default."
+msgstr "Вибір діє лише для цієї ТТН. Збережене відділення з’явиться у списку складу. Основне відділення не зміниться."
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Find another sender branch"
+msgstr "Знайти інше відділення відправника"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Search branches"
+msgstr "Знайти відділення"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Show more branches"
+msgstr "Показати ще відділення"
+
+#: src/Admin/AccountPanel.php
+msgid "Copy box"
+msgstr "Копіювати коробку"
+
+#: src/Admin/AccountPanel.php
+msgid "Paste a list of boxes"
+msgstr "Вставити список коробок"
+
+#: src/Admin/AccountPanel.php
+msgid "Edit boxes in separate fields"
+msgstr "Редагувати коробки в окремих полях"
+
+#: src/Admin/TransferPanel.php
+msgid "Enter the weight and all three dimensions for box"
+msgstr "Вкажіть вагу й усі три розміри коробки"

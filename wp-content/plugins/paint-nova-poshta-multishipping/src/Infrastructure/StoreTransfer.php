@@ -71,12 +71,8 @@ final class StoreTransfer
             $label=$pickup['description'];
             $ref=$pickup['ref'];
         } else {
-            $ref=$sender['handover_warehouse_ref'] ?? '';
-            if (!ShipmentLifecycle::ref($ref)) BusinessDirectory::fail();
-            $point=(new WarehouseDirectory($this->api))->find($sender['city_ref'],$ref);
-            if (is_wp_error($point) || $point['kind']!=='branch') BusinessDirectory::fail();
-            ShipmentLifecycle::checkPoint($point,$boxes,$declared,'sending');
-            $label=$point['label'];
+            $ref=(new DispatchPoints($this->api))->forShipment($sender,$input,$boxes,$declared);
+            $label=$sender['handover_warehouse_label'];
         }
         return ['destination'=>$destination,'to'=>$route['destination']['name'],'sender'=>$sender,
             'sender_name'=>$route['sender_contact']['name'],'recipient'=>$recipient,'courier_origin_label'=>$label,

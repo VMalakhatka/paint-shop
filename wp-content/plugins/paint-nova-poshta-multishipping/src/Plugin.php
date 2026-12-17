@@ -29,6 +29,7 @@ final class Plugin
         add_filter('woocommerce_shipping_methods', [$this, 'shippingMethods']);
         add_action('admin_init', [$this, 'installShippingMethodInUkraineZones']);
 
+        add_action('wp_ajax_pnpm_dispatch_points', [Admin\DispatchPointPicker::class, 'ajax']);
         $repository = new ShipmentRepository();
         $api = new ApiClient();
         $settings = new SettingsPage(

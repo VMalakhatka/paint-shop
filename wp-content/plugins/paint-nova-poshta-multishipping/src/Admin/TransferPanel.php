@@ -11,7 +11,7 @@ final class TransferPanel
     public static function labels(): array
     {
         return array_map([RegistryPage::class,'t'],[
-            'added'=>'Added','updated'=>'Updated','skipped'=>'Skipped','weight'=>'Weight, kg','places'=>'Places',
+            'added'=>'Added','updated'=>'Updated','skipped'=>'Skipped','weight'=>'Weight, kg','places'=>'Places','kg'=>'kg',
             'none'=>'No transfer documents found. Check the type, partner and dates.','selected'=>'Selected documents','amount'=>'Selected document total, UAH',
             'account'=>'Account','expense'=>'Expense document',
             'declared'=>'Declared value, UAH','estimate'=>'Estimated delivery, UAH','branch'=>'Hand over at a branch',
@@ -20,6 +20,7 @@ final class TransferPanel
             'routeError'=>'Could not read the Nova Poshta directory. Load the addresses and contacts again.',
             'differentStores'=>'Choose different dispatch and receiving locations.',
             'pending'=>'Check transfer history before trying again.','imported'=>'Nova Poshta drafts refreshed',
+            'boxFields'=>'Enter the weight and all three dimensions for box',
             'boxError'=>'Check each package line. Enter weight and three dimensions for 1–20 boxes.',
             'choose'=>'Choose a customer and a directory entry. Check the search text if it is missing.',
             'confirmRemove'=>'Remove this preferred address from this customer?',
@@ -41,7 +42,7 @@ final class TransferPanel
     {
         Service::authorize();
         $transfer=new StoreTransfer();
-        $input=array_intersect_key($post,array_flip(['origin','destination','address','contact','payment','handover',
+        $input=array_intersect_key($post,array_flip(['origin','destination','address','contact','payment','handover','dispatch_ref',
             'partner','date_from','date_to','document_type','documents','boxes']));
         foreach ($input as $key=>$value) {
             if ($key==='boxes' || $key==='documents') continue;
@@ -98,6 +99,7 @@ final class TransferPanel
                     </select></label>
                     <button class="button" type="button" data-office="transfer_route"><?=self::e('Load store addresses and contacts')?></button>
                 </div>
+                <?php DispatchPointPicker::render(); ?>
                 <p id="pnpm-company" role="status"></p>
                 <p id="pnpm-route-warning" hidden>
                     <span role="alert"></span>

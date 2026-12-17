@@ -46,6 +46,7 @@ const path = require('node:path');
                     case 'transfer_partners': return reply({items:[]});
                     case 'transfer_invoices': return reply({items:[1,2].map(n => ({id:n,number:numbers[n-1],amount:'12.30',source_info:'<script>'}))});
                     case 'transfer_preview':
+                        assert.equal(data.get('dispatch_ref'),expectedType==='ACCOUNT'?'other':null);
                         assert.deepEqual(data.getAll('documents[]'),['1','2']);
                         assert.equal(data.get('boxes[1][weight]'),'2');
                         return reply({from:'A',to:'B',recipient:{name:'Fixture'},boxes:[],numbers,document_type:expectedType,total:'24.60',
@@ -63,7 +64,14 @@ const path = require('node:path');
             const button = name => page.locator('[data-office="'+name+'"]');
             const fields = page.locator('#pnpm-transfer-fields');
             const field = name => fields.locator('[name="'+name+'"]');
-            await page.click('#pnpm-store-transfer summary');
+            await page.click('#pnpm-store-transfer > summary');
+            await page.evaluate(()=>{
+                window.pnpmDispatch={primary:'Default',locations:{}};
+                document.querySelectorAll('#pnpm-transfer-fields [name=origin] option').forEach(o=>{
+                    if (o.value) window.pnpmDispatch.locations[o.value]=[{ref:'main',primary:true,label:'A'},{ref:'other',label:'B'}];
+                });
+            });
+            await page.addScriptTag({path:path.join(assets,'dispatch-points.js')});
             await field('origin').selectOption({index:1});
             await field('destination').selectOption({index:1});
             assert.equal(routes,0);
@@ -109,6 +117,10 @@ const path = require('node:path');
             await page.check('#pnpm-transfer-agree');
             assert.match(await page.textContent('#pnpm-transfer-review'),/F1, F2/);
             expectedType='ACCOUNT';
+            await field('handover').selectOption('branch');
+            assert.equal(await field('dispatch_ref').inputValue(),'main');
+            await field('dispatch_ref').selectOption('other');
+            assert.ok(await button('transfer_create').isDisabled());
             await field('document_type').selectOption('ACCOUNT');
             assert.equal(await page.locator('#pnpm-transfer-items input').count(),0);
             assert.equal(await page.textContent('#pnpm-transfer-total'),'');

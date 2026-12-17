@@ -86,6 +86,11 @@ final class ManagerPreparation
             ]));
             // Preserve the chosen handover per shipment, independently of the warehouse default.
             if (isset($draft['handover'])) $group['sender']['sender_type'] = $draft['handover'];
+            if (($draft['handover'] ?? '') === 'warehouse' && !empty($draft['dispatch_ref'])) {
+                $savedSender = json_decode((string)($old['sender_snapshot'] ?? ''), true) ?: [];
+                $group['sender']['handover_warehouse_ref'] = $draft['dispatch_ref'];
+                $group['sender']['handover_warehouse_label'] = $savedSender['handover_warehouse_label'] ?? '';
+            }
             $group['boxes'] = $draft['boxes'] ?? [['weight'=> '', 'length'=> '', 'width'=> '', 'height'=> '']];
             $group['payer'] = $draft['payer'] ?? 'Recipient';
             $group['cod_settings'] = $draft['cod_settings'] ?? null;
@@ -178,7 +183,18 @@ final class ManagerPreparation
             if (!in_array($handover, ['warehouse', 'doors'], true)) $this->fail(__('Choose how this shipment will be handed to Nova Poshta.', 'paint-nova-poshta-multishipping'));
             $group['sender']['sender_type'] = $handover;
             $group['handover'] = $handover;
-            $group['handover_label'] = $handover === 'doors' ? __('Courier pickup from sender address', 'paint-nova-poshta-multishipping') : __('Drop off at a branch / parcel locker', 'paint-nova-poshta-multishipping');
+            $group['handover_label'] = $handover === 'doors' ? __('Courier pickup from sender address', 'paint-nova-poshta-multishipping') : __('Hand over at a branch', 'paint-nova-poshta-multishipping');
+            $group['dispatch_ref'] = '';
+            if ($handover === 'warehouse') {
+                $ref = $value['dispatch_ref'] ?? '';
+                if ($ref !== '' && $ref !== ($group['sender']['handover_warehouse_ref'] ?? '')) {
+                    (new DispatchPoints())->forShipment($group['sender'], $value, $clean, 0);
+                }
+                $group['dispatch_ref'] = $group['sender']['handover_warehouse_ref'] ?? '';
+                if (!empty($group['sender']['handover_warehouse_label'])) {
+                    $group['handover_label'] .= ' · '.$group['sender']['handover_warehouse_label'];
+                }
+            }
             $group['boxes'] = $clean;
             $group['payer'] = $value['payer'];
             $group['cod_settings'] = $cod;
@@ -231,12 +247,12 @@ final class ManagerPreparation
                     $previous_draft = json_decode((string)($previous['request_snapshot'] ?? ''), true) ?: [];
                     $changed = [];
                     foreach ($prepared['recipient'] as $field=>$value) if (($previous_recipient[$field] ?? null) !== $value) $changed[] = 'recipient.' . $field;
-                    foreach (['boxes','payer','cod_settings','handover'] as $field) if (($previous_draft[$field] ?? null) !== $group[$field]) $changed[] = $field;
+                    foreach (['boxes','payer','cod_settings','handover','dispatch_ref'] as $field) if (($previous_draft[$field] ?? null) !== $group[$field]) $changed[] = $field;
                     if (($previous['sender_snapshot'] ?? '') !== wp_json_encode($group['sender'])) $changed[] = 'sender';
                     $record = ['recipient_snapshot'=>wp_json_encode($prepared['recipient']), 'sender_snapshot'=>wp_json_encode($group['sender']),
                         'pricing_snapshot'=>wp_json_encode(['payer'=>$group['payer'],'cod'=>$group['cod'],'cod_settings'=>$group['cod_settings'],'policy'=>$context['profile'], 'verified'=>false]),
                         'request_snapshot'=>wp_json_encode(['schema'=>'manager-preparation-v1','revision'=>wp_generate_uuid4(),'boxes'=>$group['boxes'],
-                            'payer'=>$group['payer'],'cod_settings'=>$group['cod_settings'],'handover'=>$group['handover'],'order_revision'=>$context['revision']]
+                            'payer'=>$group['payer'],'cod_settings'=>$group['cod_settings'],'handover'=>$group['handover'],'dispatch_ref'=>$group['dispatch_ref'],'order_revision'=>$context['revision']]
                             + array_intersect_key($group, array_flip(['split_hash','child_order_ids']))), 'updated_at'=>$now];
                     if ($id) $ok = $wpdb->update($wpdb->prefix . 'pnpm_shipments', $record, ['id'=>$id, 'source'=>'store_api', 'status'=>self::STATUS]);
                     else {
@@ -256,7 +272,7 @@ final class ManagerPreparation
                     if ($wpdb->insert($wpdb->prefix . 'pnpm_shipment_events', ['shipment_id'=>$id,'event_type'=>'manager_preparation_saved',
                         'actor_id'=>get_current_user_id(),'correlation_id'=>wp_generate_uuid4(), 'created_at'=>$now,
                         'safe_context'=>wp_json_encode(['previous_revision'=>$context['revision'], 'snapshot_hash'=>hash('sha256',wp_json_encode($record)),
-                            'changed_fields'=>$changed, 'checked_fields'=>['recipient','boxes','payer','cod_settings','handover'], 'agreed'=>true])]) === false) $this->fail(__('Shipment preparation could not be saved.', 'paint-nova-poshta-multishipping'));
+                            'changed_fields'=>$changed, 'checked_fields'=>['recipient','boxes','payer','cod_settings','handover','dispatch_ref'], 'agreed'=>true])]) === false) $this->fail(__('Shipment preparation could not be saved.', 'paint-nova-poshta-multishipping'));
                 }
                 if ($wpdb->query('COMMIT') === false) $this->fail(__('Shipment preparation could not be saved.', 'paint-nova-poshta-multishipping'));
             } catch (\Throwable $e) { $wpdb->query('ROLLBACK'); throw $e; }

@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.15.3\n"
-"PO-Revision-Date: 2026-12-12 18:30+0000\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.17.0\n"
+"PO-Revision-Date: 2026-12-17 10:38+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Russian\n"
 "MIME-Version: 1.0\n"
@@ -3049,3 +3049,71 @@ msgstr "Для почтомата используйте подготовку о
 
 msgid "For a courier TTN, use customer shipment by Folio invoices."
 msgstr "Для курьерской ТТН используйте отправление по документам ФОЛІО."
+
+#: src/Infrastructure/DispatchPoints.php
+msgid "Choose an active sender branch in the dispatch city. Check the branch number and try again."
+msgstr "Выберите работающее отделение в городе отправления. Проверьте номер и повторите поиск."
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Warehouse default"
+msgstr "Основное отделение склада"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Checking sender branches…"
+msgstr "Проверяем отделения отправителя…"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Could not verify the sender branch. Search again or choose another branch."
+msgstr "Не удалось проверить отделение отправителя. Повторите поиск или выберите другое отделение."
+
+#: src/Admin/DispatchPointPicker.php
+msgid "No active branches found. Check the number or address."
+msgstr "Доступных отделений не найдено. Проверьте номер или адрес."
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Saved branches updated. The warehouse default is unchanged."
+msgstr "Список отделений обновлён. Основное отделение склада осталось без изменений."
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Sender branch for this TTN"
+msgstr "Отделение отправителя для этой ТТН"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Save branch for this warehouse"
+msgstr "Сохранить отделение для этого склада"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Remove from saved branches"
+msgstr "Убрать из сохранённых отделений"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "This choice applies to this shipment only. Saving a branch adds it to the warehouse list without changing the default."
+msgstr "Выбор действует только для этой ТТН. Сохранённое отделение появится в списке склада. Основное отделение не изменится."
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Find another sender branch"
+msgstr "Найти другое отделение отправителя"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Search branches"
+msgstr "Найти отделение"
+
+#: src/Admin/DispatchPointPicker.php
+msgid "Show more branches"
+msgstr "Показать ещё отделения"
+
+#: src/Admin/AccountPanel.php
+msgid "Copy box"
+msgstr "Копировать коробку"
+
+#: src/Admin/AccountPanel.php
+msgid "Paste a list of boxes"
+msgstr "Вставить список коробок"
+
+#: src/Admin/AccountPanel.php
+msgid "Edit boxes in separate fields"
+msgstr "Редактировать коробки в отдельных полях"
+
+#: src/Admin/TransferPanel.php
+msgid "Enter the weight and all three dimensions for box"
+msgstr "Укажите вес и все три размера коробки"

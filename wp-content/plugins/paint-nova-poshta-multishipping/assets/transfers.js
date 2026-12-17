@@ -214,6 +214,7 @@
             }
             if (command === 'transfer_invoices') invoices([]);
             if (command === 'transfer_preview') {
+                if (data.handover === 'branch') data.dispatch_ref = field('dispatch_ref').value;
                 data.documents = selected().map(node => node.value);
                 if (!data.documents.length) { result.textContent = t.empty; return; }
                 for (const input of boxes.querySelectorAll('input')) if (!input.reportValidity()) return;

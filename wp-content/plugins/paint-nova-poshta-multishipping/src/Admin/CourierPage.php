@@ -16,8 +16,9 @@ final class CourierPage
         add_action('wp_ajax_pnpm_courier',[$this,'ajax']);
         add_action('admin_enqueue_scripts',function () {
             if (!ManagerPreparation::allowed() || ($_GET['page'] ?? '')!=='pnpm-courier') return;
+            DispatchPointPicker::assets();
             wp_enqueue_script('pnpm-courier',PNPM_URL.'assets/courier.js',['jquery'],PNPM_VERSION,true);
-            wp_enqueue_script('pnpm-transfers',PNPM_URL.'assets/transfers.js',['pnpm-courier'],PNPM_VERSION,true);
+            wp_enqueue_script('pnpm-transfers',PNPM_URL.'assets/transfers.js',['pnpm-courier','pnpm-dispatch'],PNPM_VERSION,true);
             wp_enqueue_script('pnpm-accounts',PNPM_URL.'assets/accounts.js',['pnpm-transfers'],PNPM_VERSION,true);
             wp_enqueue_style('pnpm-transfers',PNPM_URL.'assets/transfers.css',[],PNPM_VERSION);
             wp_localize_script('pnpm-transfers','pnpmTransfer',TransferPanel::labels());
