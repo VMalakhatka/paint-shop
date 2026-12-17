@@ -271,6 +271,21 @@ State/lifecycle:
   Access/resource-key restrictions can require supplier assistance. No OAuth flow,
   private Drive account access, video ingestion or video product assignment.
 
+### Product matching in 0.5.1
+
+When preparing photos, `SupplierCatalog` reads the selected staging rows once and
+checks the distinct identifiers in one product lookup. A confirmed manual SKU
+takes precedence. Otherwise the lookup uses the barcode and, only for opted-in
+sources, the supplier SKU. It groups exact values across products and variations
+and checks the lowest and highest matching product IDs. Multiple metadata fields on
+one product are safe. Different IDs for one identifier, conflicting SKU and barcode,
+or a changed destination block the registry. Never restrict this check to the
+previously saved IDs, since that would hide new duplicates.
+
+Feed imports reuse the same lookup in batches of up to 500 rows, flushing sooner
+when the encoded payload reaches 2 MiB. A failed batch leaves the previous
+snapshot active. This release requires no database migration or PHP limit change.
+
 Selecting up to min(20, `max_file_uploads` - 1) photos downloads validated MIME blobs
 into the browser, generates a text-typed XLSX with **our** exact SKUs, then populates
 the existing uploader inputs. The original multipart upload checks, fingerprint,
@@ -293,14 +308,21 @@ php wp-content/plugins/lavka-product-media-upload/tests/supplier-feed-test.php
 # Optionally pass a local XML path outside Git for a real-feed parse.
 # Local/development WordPress only, with Woo + uploader dependencies loaded:
 wp eval-file wp-content/plugins/lavka-product-media-upload/tests/supplier-wordpress-test.php
+wp eval-file wp-content/plugins/lavka-product-media-upload/tests/supplier-lookup-test.php
+wp eval-file wp-content/plugins/lavka-product-media-upload/tests/supplier-visibility-test.php
 ```
 
-The WP integration test only creates temporary catalogue rows/options, removes them
-in `finally`, checks registry generation and snapshot recovery, and never calls the
-media upload/apply endpoint. The schema table remains installed locally.
-Artizo actual schema and Drive real API reading are unverified until access is
-provided; a failed HTTP response is not an imported catalogue. See the dated human
-guide for acceptance evidence and source-specific limitations.
+The WordPress tests use local fixtures. The lookup and visibility tests create
+temporary product records and remove them in `finally`. No test publishes media.
+The staging table remains installed locally. Real Drive API access needs separate
+verification.
+
+Verified 2026-12-17 in isolated WordPress with WooCommerce, MySQL 8.4 and a
+128 MiB PHP limit. With 50,000 synthetic products, registries of 2 and 19 photos
+both peaked at 93 MiB. A synthetic XML feed of 29,121 offers matched all rows
+in 59 product lookups. The two-file multipart dry run returned two READY rows.
+After deployment, verify a small selection in the supplier catalogue through the
+dry run and stop before confirming the upload.
 
 The `КЦМ-` → `kcm-` naming convention was confirmed against assigned production
 media on 2026-09-22 and is covered by the character table without a separate prefix

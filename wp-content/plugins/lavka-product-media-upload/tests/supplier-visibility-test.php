@@ -4,8 +4,8 @@ error_reporting(E_ERROR | E_PARSE);
 if (!defined('WP_CLI') || !WP_CLI || !in_array(wp_get_environment_type(), ['local', 'development'], true)) {
     throw new RuntimeException('Run only in local/development WordPress.');
 }
-require dirname(__DIR__) . '/inc/class-supplier-feed.php';
-require dirname(__DIR__) . '/inc/class-supplier-catalog.php';
+require_once dirname(__DIR__) . '/inc/class-supplier-feed.php';
+require_once dirname(__DIR__) . '/inc/class-supplier-catalog.php';
 use Lavka\ProductMediaUpload\SupplierCatalog;
 global $wpdb;
 SupplierCatalog::install();
