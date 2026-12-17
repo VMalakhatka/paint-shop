@@ -2,7 +2,7 @@
 error_reporting(E_ERROR|E_PARSE);
 $base=dirname(__DIR__);
 if (!defined('WP_CLI') || !WP_CLI || !in_array(wp_get_environment_type(), ['local','development'], true)) { throw new RuntimeException('Run only in local/development WordPress.'); }
-require $base.'/inc/class-supplier-feed.php';require $base.'/inc/class-supplier-catalog.php';
+require_once $base.'/lavka-product-media-upload.php';
 use Lavka\ProductMediaUpload\SupplierCatalog;use Lavka\ProductMediaUpload\SupplierFeed;
 function check_lsc($ok,$why){if(!$ok)throw new RuntimeException($why);echo "PASS $why\n";}
 $admin=get_users(['role'=>'administrator','number'=>1,'fields'=>'ID']);wp_set_current_user((int)$admin[0]);SupplierCatalog::install();

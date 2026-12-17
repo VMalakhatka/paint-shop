@@ -234,8 +234,9 @@ final class SupplierCatalog
             $manual = [];
             if (!empty($old['generation'])) {
                 $previous = $wpdb->get_results($wpdb->prepare("SELECT external_key,manual_sku FROM $table WHERE source=%s AND generation=%s AND manual_sku<>''", $id, $old['generation']), ARRAY_A);
-                if (!is_array($previous)) { throw new \RuntimeException('CATALOGUE_READ_FAILED'); }
+                if (!is_array($previous) || $wpdb->last_error !== '') { throw new \RuntimeException('CATALOGUE_READ_FAILED'); }
                 foreach ($previous as $r) { $manual[$r['external_key']] = $r['manual_sku']; }
+                unset($previous);
             }
             if ($source['type'] === 'drive') { $rows = $this->drive_rows($source['url']); }
             else {
@@ -246,18 +247,12 @@ final class SupplierCatalog
                 } else { $path = SupplierFeed::download($source['url'], SupplierFeed::MAX_BYTES); }
                 $rows = SupplierFeed::read($path, $source['mapping']);
             }
-            // One read builds the lookup; no query per supplier product.
-            $lookup = $this->lookup();
-            foreach ($rows as $row) {
-                $row['images'] = array_map(static fn($url) => \WP_Http::make_absolute_url($url, $source['url']), $row['images']);
-                $key = hash('sha256', (string) $row['id']);
-                $mapped = $manual[$key] ?? '';
-                $match = self::match($row, $lookup, (bool) $source['match_sku'], $mapped);
-                $ok = $wpdb->insert($table, ['source' => $id, 'generation' => $generation, 'external_key' => $key,
+            foreach ($this->matched_rows($rows, $source, $manual) as $row) {
+                $ok = $wpdb->insert($table, ['source' => $id, 'generation' => $generation, 'external_key' => $row['external_key'],
                     'sku' => mb_substr($row['sku'], 0, 190), 'barcode' => mb_substr($row['barcode'], 0, 190),
-                    'name' => mb_substr(wp_strip_all_tags($row['name']), 0, 255), 'brand' => mb_substr($row['brand'], 0, 190),
-                    'category' => mb_substr($row['category'], 0, 190), 'product_id' => $match['id'], 'match_state' => $match['state'],
-                    'manual_sku' => $mapped, 'payload' => wp_json_encode($row, JSON_UNESCAPED_UNICODE)]);
+                    'name' => $row['name'], 'brand' => $row['brand'], 'category' => $row['category'],
+                    'product_id' => $row['match']['id'], 'match_state' => $row['match']['state'],
+                    'manual_sku' => $row['manual_sku'], 'payload' => $row['payload']]);
                 if (!$ok) { throw new \RuntimeException(__('The catalogue could not be saved. The previous version has been retained.', 'lavka-product-media-upload')); }
                 if (++$count % 250 === 0) { update_option('lpmu_supplier_status_' . $id, ['state' => 'running', 'count' => $count, 'started' => time()], false); }
             }
@@ -276,37 +271,122 @@ final class SupplierCatalog
         } finally { if ($path) { @unlink($path); } delete_option($lock); }
     }
 
-    private function lookup(): array
+    /** Keep full payloads encoded and bound both the number and size of pending feed rows. */
+    private function matched_rows(iterable $rows, array $source, array $manual): \Generator
+    {
+        $batch = [];
+        $bytes = 0;
+        foreach ($rows as $row) {
+            $row['images'] = array_map(static fn($url) => \WP_Http::make_absolute_url($url, $source['url']), $row['images']);
+            $key = hash('sha256', (string) $row['id']);
+            $payload = wp_json_encode($row, JSON_UNESCAPED_UNICODE);
+            if ($payload === false) { throw new \RuntimeException('CATALOGUE_READ_FAILED'); }
+            $batch[] = [
+                'external_key' => $key, 'sku' => $row['sku'], 'barcode' => $row['barcode'],
+                'name' => mb_substr(wp_strip_all_tags($row['name']), 0, 255),
+                'brand' => mb_substr($row['brand'], 0, 190), 'category' => mb_substr($row['category'], 0, 190),
+                'manual_sku' => $manual[$key] ?? '', 'use_sku' => (bool) $source['match_sku'], 'payload' => $payload,
+            ];
+            $bytes += strlen($payload);
+            if (count($batch) >= 500 || $bytes >= 2 * MB_IN_BYTES) {
+                yield from $this->match_batch($batch);
+                $batch = [];
+                $bytes = 0;
+            }
+        }
+        if ($batch) { yield from $this->match_batch($batch); }
+    }
+
+    /** Query all possible owners, including newly created duplicates outside the saved product IDs. */
+    private function match_batch(array $items): \Generator
+    {
+        $wanted = ['sku' => [], 'barcode' => []];
+        foreach ($items as $item) {
+            foreach (self::identifiers($item, $item['use_sku'], $item['manual_sku']) as $kind => $value) {
+                if ($value !== '') { $wanted[$kind][$value] = $value; }
+            }
+        }
+        $lookup = $this->lookup($wanted);
+        foreach ($items as $item) {
+            $item['match'] = self::match($item, $lookup, $item['use_sku'], $item['manual_sku']);
+            yield $item;
+        }
+    }
+
+    private function lookup(array $wanted): array
     {
         global $wpdb;
-        $keys = array_values(array_filter(array_map('sanitize_key', (array) apply_filters('lavka_product_media_upload_barcode_meta_keys', ['_wc_gtin_code','_global_unique_id','_wpm_gtin_code','_alg_ean','_ean','_sku_gtin','_gtin']))));
-        $keys[] = '_sku';
-        $placeholders = implode(',', array_fill(0, count($keys), '%s'));
-        $data = $wpdb->get_results($wpdb->prepare("SELECT p.ID,m.meta_key,m.meta_value FROM {$wpdb->posts} p JOIN {$wpdb->postmeta} m ON m.post_id=p.ID WHERE p.post_type IN ('product','product_variation') AND p.post_status<>'trash' AND m.meta_key IN ($placeholders) AND m.meta_value<>''", $keys), ARRAY_A);
-        if (!is_array($data)) { throw new \RuntimeException('PRODUCT_LOOKUP_FAILED'); }
         $out = ['sku' => [], 'barcode' => []];
-        foreach ($data as $r) { $kind = $r['meta_key'] === '_sku' ? 'sku' : 'barcode'; $out[$kind][(string) $r['meta_value']][(int) $r['ID']] = true; }
+        $keys = (array) apply_filters('lavka_product_media_upload_barcode_meta_keys', ['_wc_gtin_code','_global_unique_id','_wpm_gtin_code','_alg_ean','_ean','_sku_gtin','_gtin']);
+        $barcodes = array_diff(array_filter(array_map('sanitize_key', $keys)), ['_sku']);
+        $conditions = $args = [];
+        foreach (['sku' => ['_sku'], 'barcode' => $barcodes] as $kind => $meta_keys) {
+            if (!$meta_keys || !$wanted[$kind]) { continue; }
+            $fields = implode(',', array_fill(0, count($meta_keys), '%s'));
+            $values = implode(',', array_fill(0, count($wanted[$kind]), '%s'));
+            $conditions[] = "(m.meta_key IN ($fields) AND m.meta_value IN ($values))";
+            $args = array_merge($args, array_values($meta_keys), array_values($wanted[$kind]));
+        }
+        if (!$conditions) { return $out; }
+
+        // Binary grouping preserves exact case and leading zeros. Two different owners
+        // are enough to reject an identifier, even if thousands of rows share it.
+        $sql = "SELECT IF(m.meta_key='_sku','sku','barcode') AS kind, CAST(m.meta_value AS BINARY) AS identifier,
+                       MIN(p.ID) AS first_id, MAX(p.ID) AS last_id
+                FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID=m.post_id
+                WHERE p.post_type IN ('product','product_variation') AND p.post_status<>'trash'
+                  AND (" . implode(' OR ', $conditions) . ")
+                GROUP BY kind, identifier";
+        $data = $wpdb->get_results($wpdb->prepare($sql, $args), ARRAY_A);
+        if (!is_array($data) || $wpdb->last_error !== '') { throw new \RuntimeException('PRODUCT_LOOKUP_FAILED'); }
+        foreach ($data as $r) {
+            $out[$r['kind']][$r['identifier']] = [(int) $r['first_id'] => true, (int) $r['last_id'] => true];
+        }
         return $out;
+    }
+
+    private static function identifiers(array $row, bool $use_sku, string $manual): array
+    {
+        if ($manual !== '') { return ['sku' => $manual, 'barcode' => '']; }
+        return ['sku' => $use_sku ? $row['sku'] : '', 'barcode' => $row['barcode']];
     }
 
     public static function match(array $row, array $lookup, bool $use_sku, string $manual = ''): array
     {
-        $s = array_keys($lookup['sku'][$manual ?: ($use_sku ? $row['sku'] : '')] ?? []);
-        $b = $manual ? [] : array_keys($lookup['barcode'][$row['barcode']] ?? []);
+        $keys = self::identifiers($row, $use_sku, $manual);
+        $s = array_keys($lookup['sku'][$keys['sku']] ?? []);
+        $b = array_keys($lookup['barcode'][$keys['barcode']] ?? []);
         if (count($s) > 1 || count($b) > 1 || ($s && $b && $s[0] !== $b[0])) { return ['id' => 0, 'state' => 'ambiguous']; }
         $id = $s[0] ?? $b[0] ?? 0;
-        return ['id' => $id, 'state' => $id ? ($manual ? 'manual' : ($b ? 'barcode' : 'sku')) : 'unmatched'];
+        return ['id' => $id, 'state' => $id ? ($manual !== '' ? 'manual' : ($b ? 'barcode' : 'sku')) : 'unmatched'];
     }
 
     private function item(int $id): array
     {
+        return $this->items([$id])[$id];
+    }
+
+    private function items(array $ids): array
+    {
         global $wpdb;
-        $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table() . ' WHERE id=%d', $id), ARRAY_A);
-        if (!$row || (self::active($row['source'])['generation'] ?? '') !== $row['generation']) {
+        $ids = array_values(array_unique($ids));
+        $marks = implode(',', array_fill(0, count($ids), '%d'));
+        $sql = 'SELECT id, source, generation, product_id, manual_sku, payload FROM ' . self::table() . " WHERE id IN ($marks)";
+        $rows = $wpdb->get_results($wpdb->prepare($sql, $ids), ARRAY_A);
+        if (!is_array($rows) || $wpdb->last_error !== '') { throw new \RuntimeException('CATALOGUE_READ_FAILED'); }
+        $items = [];
+        foreach ($rows as $row) {
+            if ((self::active($row['source'])['generation'] ?? '') !== $row['generation']) { continue; }
+            $data = json_decode($row['payload'], true);
+            if (!is_array($data)) { throw new \RuntimeException('CATALOGUE_READ_FAILED'); }
+            $row['data'] = array_intersect_key($data, array_flip(['kind','images','drive','sku','barcode']));
+            unset($row['payload']);
+            $items[(int) $row['id']] = $row;
+        }
+        if (count($items) !== count($ids)) {
             throw new \RuntimeException(__('The catalogue changed. Reload the list and select the images again.', 'lavka-product-media-upload'));
         }
-        $row['data'] = json_decode($row['payload'], true);
-        return $row;
+        return $items;
     }
 
     private function listing(string $id): array
@@ -424,21 +504,33 @@ final class SupplierCatalog
     {
         $selection = json_decode(wp_unslash($_POST['selection'] ?? '[]'), true);
         $limit = min(20, max(1, (int) ini_get('max_file_uploads') - 1));
-        if (!is_array($selection) || !$selection || count($selection) > $limit) { throw new \RuntimeException(__('Select a small batch of up to 20 images (or the server file limit).', 'lavka-product-media-upload')); }
+        if (!is_array($selection) || !array_is_list($selection) || !$selection || count($selection) > $limit) { throw new \RuntimeException(__('Select a small batch of up to 20 images (or the server file limit).', 'lavka-product-media-upload')); }
         if (!class_exists(\PhpOffice\PhpSpreadsheet\Spreadsheet::class)) { throw new \RuntimeException('PHPSPREADSHEET_UNAVAILABLE'); }
+        $items = $this->items(array_map(static fn($s) => (int) ($s['item'] ?? 0), $selection));
+        $batch = [];
+        foreach ($items as $item) {
+            $source = self::source($item['source']);
+            $batch[] = [
+                'product_id' => $item['product_id'], 'manual_sku' => $item['manual_sku'],
+                'sku' => $item['data']['sku'] ?? '', 'barcode' => $item['data']['barcode'] ?? '', 'use_sku' => (bool) $source['match_sku'],
+            ];
+        }
+        $products = [];
+        foreach ($this->match_batch($batch) as $row) {
+            $id = $row['match']['id'];
+            if (!$id || $id !== (int) $row['product_id']) { throw new \RuntimeException(__('The product match changed. Refresh the catalogue or confirm the exact SKU again.', 'lavka-product-media-upload')); }
+            $p = $products[$id] ??= wc_get_product($id);
+            if (!$p || !$p->get_sku() || !in_array($p->get_type(), ['simple','variable','variation'], true)) { throw new \RuntimeException(__('The matched product needs an exact SKU.', 'lavka-product-media-upload')); }
+        }
         $sheetbook = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $sheetbook->getActiveSheet();
         $sheet->fromArray([['sku','barcode','source_file','role','position']]);
-        $files = []; $roles = []; $lookup = $this->lookup();
+        $files = []; $roles = [];
         foreach ($selection as $n => $s) {
-            $row = $this->item((int) ($s['item'] ?? 0));
+            $row = $items[(int) $s['item']];
             $index = (int) ($s['index'] ?? -1);
             if (!isset($row['data']['images'][$index]) || ($row['data']['kind'] ?? '') !== 'image') { throw new \RuntimeException('IMAGE_NOT_FOUND'); }
-            $source = self::source($row['source']);
-            $check = self::match($row['data'], $lookup, (bool) $source['match_sku'], $row['manual_sku']);
-            if (!$check['id'] || $check['id'] !== (int) $row['product_id']) { throw new \RuntimeException(__('The product match changed. Refresh the catalogue or confirm the exact SKU again.', 'lavka-product-media-upload')); }
-            $p = wc_get_product($check['id']);
-            if (!$p || !$p->get_sku() || !in_array($p->get_type(), ['simple','variable','variation'], true)) { throw new \RuntimeException(__('The matched product needs an exact SKU.', 'lavka-product-media-upload')); }
+            $p = $products[(int) $row['product_id']];
             $role = $s['role'] ?? '';
             $pos = (int) ($s['position'] ?? 0);
             if (!in_array($role, ['main','gallery'], true) || ($role === 'gallery' && ($pos < 1 || $p->is_type('variation')))) { throw new \RuntimeException(__('Choose a valid image role and gallery position. Variations support a main image only.', 'lavka-product-media-upload')); }
