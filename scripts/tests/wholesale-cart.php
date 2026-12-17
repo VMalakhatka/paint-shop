@@ -228,5 +228,5 @@ $role='retail';
 $line['pc_retail_location_id']=22;
 $cart->cart_contents=['p4'=>$line];
 verify_cart(pc_cartguard_get_allowed_qty_for_cart($line['data'],6,$line,'p4')===5 && !pc_cartguard_blocked_keys(),'Retail stays pinned to its original store');
-if (in_array('--json',$argv,true)) echo json_encode(compact('rows','totals','updates','single','switched'),JSON_THROW_ON_ERROR);
+if (in_array('--json',$argv,true)) echo json_encode(compact('rows','totals','updates','single','switched','full'),JSON_THROW_ON_ERROR);
 else echo "Wholesale cart: 120 rows, 3 locations, auto/manual 721 units. Single: 0 cap mismatches, 30 preserved, checkout blocked, switch/removal OK\n";

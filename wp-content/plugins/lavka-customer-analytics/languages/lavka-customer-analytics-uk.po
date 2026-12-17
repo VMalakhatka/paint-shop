@@ -378,8 +378,8 @@ msgstr "Невдалі"
 msgid "Cancelled"
 msgstr "Скасовані"
 
-msgid "Optional: let the store link issues, SKUs and requested and accepted quantities to my account and order for 14 days. Only store administrators can see this log."
-msgstr "За бажанням дозволяю магазину на 14 днів пов’язати помилки, артикули, запитані та підтверджені кількості з моїм акаунтом і замовленням. Журнал бачать лише адміністратори магазину."
+msgid "Optional: let the store link issues, SKUs, quantities and warehouse changes to my account and order for 14 days. Only administrators see this log."
+msgstr "За бажанням дозволяю магазину на 14 днів пов’язати помилки, артикули, кількості та зміни складу з моїм акаунтом і замовленням. Журнал бачать лише адміністратори."
 
 msgid "The optional support log links cart adjustments and checkout problems to the product, quantities, device type, customer category, account if signed in and resulting order. Entries are visible to administrators for 14 days. This log stays in the store. A random reference in this tab links events for up to 30 minutes. Turn it off in Analytics preferences."
 msgstr "За окремим дозволом журнал підтримки пов’язує коригування кошика й труднощі під час оформлення з товаром, кількістю, типом пристрою, категорією покупця, акаунтом після входу й замовленням. Записи доступні адміністраторам протягом 14 днів і зберігаються лише в магазині. Випадковий код у цій вкладці пов’язує події протягом 30 хвилин. Дозвіл можна відкликати в налаштуваннях аналітики."
@@ -497,3 +497,47 @@ msgstr "У кошику «Налаштування аналітики» розт
 
 msgid "With your consent, the store can count automatic and manual recovery after cart update errors. These measurements do not include the support log details."
 msgstr "За вашою згодою магазин може рахувати автоматичні й ручні відновлення після помилок оновлення кошика. Ці вимірювання не містять даних журналу підтримки."
+
+msgid "Unavailable at selected warehouse (first affected SKU)"
+msgstr "Товару немає на обраному складі (перший недоступний артикул)"
+
+msgid "Changed warehouse with unavailable items"
+msgstr "Змінено склад за наявності недоступних товарів"
+
+msgid "Changed warehouse"
+msgstr "Змінили склад"
+
+msgid "Changed allocation mode with unavailable items"
+msgstr "Змінено режим списання за наявності недоступних товарів"
+
+msgid "Removed an unavailable item"
+msgstr "Видалили недоступний товар"
+
+msgid "Warehouse warning cleared, checkout available"
+msgstr "Попередження зникло, оформлення доступне"
+
+msgid "Wholesale cart · unique accounts in 14 days"
+msgstr "Оптовий кошик · унікальні акаунти за 14 днів"
+
+#, php-format
+msgid "Changed warehouse in the cart: %d. Saw an availability warning: %d."
+msgstr "Змінили склад у кошику: %d. Побачили попередження про відсутність товару: %d."
+
+msgid "After a warning in the same tab, within 30 minutes. One account may have several outcomes. An order does not confirm payment."
+msgstr "Дії після попередження в тій самій вкладці протягом 30 хвилин. Один акаунт може потрапити в кілька стовпців. Створення замовлення не підтверджує оплату."
+
+msgid "Changed allocation mode"
+msgstr "Змінили режим списання"
+
+msgid "Checkout became available"
+msgstr "Оформлення стало доступним"
+
+#, php-format
+msgid "Saved quantity: %d"
+msgstr "Збережено, шт.: %d"
+
+msgid "With your separate permission, the wholesale cart logs warehouse changes, the first unavailable SKU per warning, removal of unavailable items, changes to allocation mode during a warning and when checkout becomes available again. Warehouse names and addresses are not recorded."
+msgstr "За окремою згодою в оптовому кошику фіксуємо зміну складу, перший недоступний артикул у попередженні, видалення недоступних товарів, зміну режиму списання під час попередження та відновлення можливості оформити замовлення. Назви й адреси складів не записуємо."
+
+msgid "Your earlier choice covers the original support log. Check the box to include warehouse events, or save with the box clear to turn off the log."
+msgstr "Попередня згода діє для журналу без подій складу. Позначте поле, щоб додати їх, або збережіть вибір без позначки, щоб вимкнути журнал."

@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.5.1. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.6.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -27,11 +27,24 @@ Only event names, never the contents of the support event, are used for these
 counts. A separate WooCommerce breakdown counts failed and cancelled checkout
 roots by known device and consented segment. No additional schema is required.
 
+## Warehouse events (0.6.0)
+
+The wholesale cart sends local support signals with the updated optional
+checkbox only. Warehouse and mode changes use the server response to
+`pc_set_alloc_pref`. The cart guard reports a marked removal after Woo
+confirms zero. A warning episode records one representative SKU regardless of
+cart size. Clearing the warning requires a nonempty cart with checkout available.
+The administrative summary uses distinct accounts per outcome within the same
+flow. No new schema, GA4 event, location identifier or payment signal is needed.
+See [event rules](../../../docs/CUSTOMER_ANALYTICS.md) and run the offline
+wholesale cart and support tests before releasing the three components together.
+
 ## Store-only support journal
 
 Version 0.5.0 adds WooCommerce → Customer issues for administrators. First non-AJAX
 admin access with enabled analytics provisions the per-site lca_issues table.
-The optional checkbox requires both granted_v2 and lca_support=allow1. The usual
+The optional checkbox requires granted_v2 and lca_support=allow2. Existing
+allow1 consent still covers the original support codes only. The usual
 analytics permission alone never starts the journal. Withdrawal stops collection.
 Client reports are hints. Only Woo's checkout_order_created hook can add an order
 marker. The order must belong to the current shopper and be an original checkout
@@ -40,7 +53,7 @@ order. Confirmation here does not measure payment.
 The local issue action uses a nonce, a Woo session and bounded numeric fields.
 Up to 40 rows per account or guest session per 30 minutes are allowed for incident
 requests. The UI can send a separate nonblocking request on an exception or recovery.
-No support request is needed for routine successful changes. A random same-tab
+Routine quantity edits without corrections need no support request. A random same-tab
 reference is combined with the server-side actor using an HMAC. The browser does
 not supply customer or order IDs. The admin view associates events with orders
 within the same flow, with a 15-second delivery allowance. Display expires at 14 days.

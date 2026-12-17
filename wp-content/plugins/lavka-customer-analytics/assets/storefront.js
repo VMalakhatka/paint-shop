@@ -23,7 +23,11 @@
     function permitted() { return ['granted', 'granted_v2'].includes(cookie()); }
     // This optional store-only channel never calls send(), dataLayer or Google.
     function supportAllowed() {
-        return cookie() === 'granted_v2' && /(?:^|;\s*)lca_support=allow1(?:;|$)/.test(document.cookie);
+        return cookie() === 'granted_v2' && /(?:^|;\s*)lca_support=allow[12](?:;|$)/.test(document.cookie);
+    }
+    function warehouseAllowed() {
+        return c.surface === 'cart' && c.segment === 'wholesale' && !!c.journalNonce &&
+            cookie() === 'granted_v2' && /(?:^|;\s*)lca_support=allow2(?:;|$)/.test(document.cookie);
     }
     function clearFlow() {
         storage.remove('lca_flow');
@@ -71,7 +75,7 @@
         } catch (_) { /* A missing diagnostic cannot interrupt shopping. */ }
     }
     function supportChoice(allowed) {
-        document.cookie = 'lca_support=' + (allowed ? 'allow1;Max-Age=15552000' : ';Max-Age=0') +
+        document.cookie = 'lca_support=' + (allowed ? 'allow2;Max-Age=15552000' : ';Max-Age=0') +
             ';Path=/;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
         if (!allowed) clearFlow();
     }
@@ -334,10 +338,31 @@
         }
         flush();
     }
+    // One signal per blocking episode, including the first affected SKU only.
+    // Replacing Woo fragments must not fan out into one request for every row.
+    var stockBlocked = false;
+    function observeStock() {
+        if (!warehouseAllowed()) { stockBlocked = false; return; }
+        var summary = document.querySelector('.pc-cart-stock-summary');
+        if (summary && !stockBlocked) {
+            var key = (summary.dataset.pcBlocked || '').split(' ')[0];
+            var note = document.getElementById('pc-stock-' + key);
+            var row = note && note.closest('.cart_item');
+            var input = row && row.querySelector('.pc-cart-qty[data-pc-unavailable]');
+            if (!input) return;
+            stockBlocked = true;
+            localIssue('stock_blocked', {product:input.dataset.productId, requested:input.dataset.currentQty});
+        } else if (!summary && stockBlocked) {
+            stockBlocked = false;
+            if (document.querySelector('.woocommerce-cart-form .cart_item') &&
+                document.querySelector('.wc-proceed-to-checkout a.checkout-button')) localIssue('stock_cleared');
+        }
+    }
     function choose(state, support) {
         granted = state === 'granted';
         document.cookie = 'lca_consent=' + (granted ? 'granted_v2' : 'denied') + ';Path=/;Max-Age=15552000;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
         supportChoice(granted && support === true);
+        observeStock();
         var banner = document.querySelector('.lca-consent'); if (banner) banner.remove();
         if (granted) start();
         else {
@@ -372,7 +397,13 @@
             label.className = 'lca-support';
             option = document.createElement('input');
             option.type = 'checkbox';
-            option.checked = supportAllowed();
+            // Keep earlier log consent valid for its original scope only.
+            option.checked = supportAllowed() && /(?:^|;\s*)lca_support=allow2(?:;|$)/.test(document.cookie);
+            if (supportAllowed() && !option.checked && c.labels.earlierSupport) {
+                var earlier = document.createElement('p');
+                earlier.textContent = c.labels.earlierSupport;
+                box.appendChild(earlier);
+            }
             label.append(option, document.createTextNode(c.labels.support));
             box.appendChild(label);
         }
@@ -393,10 +424,33 @@
         document.body.classList.contains('woocommerce-cart');
     if (c.journalNonce) {
         if (checkoutForm) supportFlow(false);
-        if (c.surface === 'cart') document.addEventListener('pc_cart_diagnostic', function (e) {
-            var d = e.detail;
-            if (d && Number.isSafeInteger(d.product) && d.product > 0) localIssue(d.code, d);
-        });
+        if (c.surface === 'cart') {
+            document.addEventListener('pc_cart_diagnostic', function (e) {
+                var d = e.detail;
+                if (!d || !Number.isSafeInteger(d.product) || d.product <= 0) return;
+                if (d.code === 'stock_removed' && !warehouseAllowed()) return;
+                localIssue(d.code, d);
+            });
+            if (c.segment === 'wholesale' && window.jQuery) {
+                var jq = window.jQuery;
+                jq(observeStock);
+                // A stale edit may have replaced only totals. Let the cart guard mark
+                // the row first, regardless of jQuery ready callback registration order.
+                jq(document.body).on('updated_wc_div.lcaStock', function () {
+                    Promise.resolve().then(observeStock);
+                });
+                jq(document).on('ajaxSuccess.lcaStock', function (_, xhr, settings, response) {
+                    if (!/(?:^|&)action=pc_set_alloc_pref(?:&|$)/.test(String(settings.data || '')) ||
+                        !warehouseAllowed() || !response || response.success !== true || !response.data) return;
+                    // Allocation is saved before the subsequent cart refresh. Never send location IDs.
+                    if (response.data.warehouse_changed === true) {
+                        localIssue(stockBlocked ? 'stock_switch' : 'warehouse_change');
+                    } else if (stockBlocked && response.data.mode_changed === true) {
+                        localIssue('stock_mode');
+                    }
+                });
+            }
+        }
     }
     var preferences = document.createElement('button'); preferences.type = 'button'; preferences.className = 'lca-preferences';
     preferences.textContent = c.labels.settings; preferences.addEventListener('click', function () {

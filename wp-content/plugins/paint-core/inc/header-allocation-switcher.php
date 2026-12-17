@@ -79,8 +79,14 @@ function pc_ajax_set_alloc_pref() {
     check_ajax_referer('pc_alloc_nonce', 'nonce');
     $mode   = isset($_POST['mode']) ? sanitize_text_field(wp_unslash($_POST['mode'])) : 'auto';
     $termId = isset($_POST['term_id']) ? (int) $_POST['term_id'] : 0;
+    $before = pc_get_alloc_pref();
     pc_set_alloc_pref(['mode' => $mode, 'term_id' => $termId]);
-    wp_send_json_success(pc_get_alloc_pref());
+    $saved = pc_get_alloc_pref();
+    // Distinguish a confirmed switch from choosing automatic distribution or a no-op.
+    $saved['warehouse_changed'] = $before['mode'] !== 'auto' && $saved['mode'] !== 'auto'
+        && $before['term_id'] > 0 && $saved['term_id'] > 0 && $before['term_id'] !== $saved['term_id'];
+    $saved['mode_changed'] = $before['mode'] !== $saved['mode'];
+    wp_send_json_success($saved);
 }
 
 /* ============================ ЕДИНАЯ ТОЧКА РАСЧЁТА ============================ */

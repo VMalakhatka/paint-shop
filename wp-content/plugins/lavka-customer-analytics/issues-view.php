@@ -24,6 +24,12 @@ $issues = [
     'other'=>__('Unclassified checkout error', 'lavka-customer-analytics'),
 ];
 $issues += [
+    'stock_blocked'=>__('Unavailable at selected warehouse (first affected SKU)', 'lavka-customer-analytics'),
+    'stock_switch'=>__('Changed warehouse with unavailable items', 'lavka-customer-analytics'),
+    'warehouse_change'=>__('Changed warehouse', 'lavka-customer-analytics'),
+    'stock_mode'=>__('Changed allocation mode with unavailable items', 'lavka-customer-analytics'),
+    'stock_removed'=>__('Removed an unavailable item', 'lavka-customer-analytics'),
+    'stock_cleared'=>__('Warehouse warning cleared, checkout available', 'lavka-customer-analytics'),
     'adjusted'=>__('Quantity adjusted', 'lavka-customer-analytics'),
     'cart_failed'=>__('Cart change not confirmed', 'lavka-customer-analytics'),
     'changed'=>__('Cart changed elsewhere or item missing', 'lavka-customer-analytics'),
@@ -50,6 +56,26 @@ $url = admin_url('admin.php?page=lca-issues');
 <?php endforeach; ?></select></label>
 <button class="button"><?php esc_html_e('Filter', 'lavka-customer-analytics'); ?></button>
 </form>
+<?php if ($warehouse): ?>
+<h2><?php esc_html_e('Wholesale cart · unique accounts in 14 days', 'lavka-customer-analytics'); ?></h2>
+<p><?php echo esc_html(sprintf(__('Changed warehouse in the cart: %d. Saw an availability warning: %d.', 'lavka-customer-analytics'), $warehouse['switches'], $warehouse['blocked'])); ?></p>
+<?php if ($warehouse['blocked']): ?>
+<p><?php esc_html_e('After a warning in the same tab, within 30 minutes. One account may have several outcomes. An order does not confirm payment.', 'lavka-customer-analytics'); ?></p>
+<div tabindex="0" style="overflow:auto">
+<table class="widefat striped" style="min-width:640px"><thead><tr>
+<th><?php esc_html_e('Changed warehouse', 'lavka-customer-analytics'); ?></th>
+<th><?php esc_html_e('Changed allocation mode', 'lavka-customer-analytics'); ?></th>
+<th><?php esc_html_e('Removed an unavailable item', 'lavka-customer-analytics'); ?></th>
+<th><?php esc_html_e('Checkout became available', 'lavka-customer-analytics'); ?></th>
+<th><?php esc_html_e('Order created', 'lavka-customer-analytics'); ?></th>
+</tr></thead><tbody><tr>
+<?php foreach (['changed','modes','removed','cleared','orders'] as $metric): ?>
+<td><?php echo (int) $warehouse[$metric]; ?></td>
+<?php endforeach; ?>
+</tr></tbody></table>
+</div>
+<?php endif; ?>
+<?php endif; ?>
 <div tabindex="0" style="overflow:auto;margin-top:1em">
 <table class="widefat striped" style="min-width:820px">
 <thead><tr>
@@ -71,8 +97,8 @@ $url = admin_url('admin.php?page=lca-issues');
     $group = match ($code) {
         'contact','address','terms','city','point'=>'input',
         'directory','connection','cart_failed'=>'technical',
-        'changed','adjusted'=>'stock',
-        'manual','recovered'=>'repair',
+        'changed','adjusted','stock_blocked','stock_switch','warehouse_change','stock_removed','stock_mode'=>'stock',
+        'manual','recovered','stock_cleared'=>'repair',
         default=>'check',
     };
     $product = (int) $row['product_id'];
@@ -86,7 +112,9 @@ $url = admin_url('admin.php?page=lca-issues');
 <?php echo esc_html(($segments[$row['segment']] ?? '—') . ' · ' . ($devices[$row['device']] ?? '—')); ?></td>
 <td><strong><?php echo esc_html($issues[$code] ?? $issues['other']); ?></strong><br><?php echo esc_html($groups[$group]); ?></td>
 <td><?php echo esc_html($product ? ($sku ?: '#' . $product) : '—'); ?></td>
-<td><?php echo esc_html((int)$row['requested'] < 0 ? '—' : (int)$row['requested'] . ' → ' . ((int)$row['accepted'] < 0 ? '?' : (int)$row['accepted'])); ?></td>
+<td><?php if ($code === 'stock_blocked') {
+    echo esc_html(sprintf(__('Saved quantity: %d', 'lavka-customer-analytics'), (int) $row['requested']));
+} else echo esc_html((int)$row['requested'] < 0 ? '—' : (int)$row['requested'] . ' → ' . ((int)$row['accepted'] < 0 ? '?' : (int)$row['accepted'])); ?></td>
 <td><?php if ($order): ?>
 <a href="<?php echo esc_url($order->get_edit_order_url()); ?>"><?php echo esc_html('#' . $order->get_order_number()); ?></a>
 <br><?php echo esc_html(wc_get_order_status_name($order->get_status())); ?>

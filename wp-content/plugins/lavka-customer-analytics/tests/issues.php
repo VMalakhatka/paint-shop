@@ -9,7 +9,7 @@ class Lavka_Customer_Analytics {
     static bool $staff=false;
     static function enabled(){return true;}
     static function staff(){return self::$staff;}
-    static function segment(){return 'retail';}
+    static function segment(){return $GLOBALS['kind']??'retail';}
 }
 class WC_Order {
     function get_created_via(){return 'checkout';}
@@ -115,4 +115,46 @@ $wpdb->query('UPDATE test_lca_issues SET occurred=0');
 check(str_contains(report(),'No matching events recorded.'),'age visibility');
 Lavka_Shopper_Issues::prune();
 check(!$wpdb->get_var('SELECT COUNT(*) FROM test_lca_issues'),'purge');
+// Distinguish consent versions, real actions in the affected flow, repeat
+// accounts and an order created in another tab. The report counts accounts.
+$kind='wholesale';
+$_POST=['lca_flow'=>str_repeat('c',32),'lca_device'=>'desktop','code'=>'stock_blocked',
+    'product_id'=>'42','requested'=>'8','accepted'=>'123','warehouse'=>'private'];
+postIssue(400); // Earlier support consent covers only the original diagnostics.
+$_COOKIE['lca_support']='allow2';
+$kind='retail';postIssue(400);$kind='wholesale';
+$account=0;postIssue(400);$account=27;
+postIssue(200);postIssue(200);
+$_POST['code']='stock_removed';postIssue(400);
+$_POST['accepted']='0';postIssue(200);
+foreach (['stock_switch','stock_mode','stock_cleared'] as $name) {
+    $_POST['code']=$name;
+    postIssue(200);
+}
+check($wpdb->get_var("SELECT COUNT(*) FROM test_lca_issues WHERE code='stock_switch' AND product_id=0 AND requested=-1 AND accepted=-1")==1,'discard extra fields');
+$_POST['lca_flow']=str_repeat('d',32);
+Lavka_Shopper_Issues::created(new WC_Order());
+$account=28;
+$_POST['code']='warehouse_change';postIssue(200);
+$_POST['code']='stock_blocked';postIssue(200);
+$_POST['lca_flow']=str_repeat('e',32);
+$_POST['code']='stock_switch';postIssue(200); // same account, wrong tab
+function stockSummary() {
+    $method=new ReflectionMethod(Lavka_Shopper_Issues::class, 'warehouse_summary');
+    return $method->invoke(null);
+}
+check(stockSummary()===['switches'=>2,'blocked'=>2,'changed'=>1,'modes'=>1,'removed'=>1,'cleared'=>1,'orders'=>0], 'unique affected accounts and tab scope');
+$account=27;
+$_POST['lca_flow']=str_repeat('c',32);
+Lavka_Shopper_Issues::created(new WC_Order());
+check(stockSummary()['orders']===1,'same actor and tab');
+$_GET['segment']='wholesale';
+$html=report();
+check(str_contains($html,'Saw an availability warning: 2') && str_contains($html,'Saved quantity: 8') && !str_contains($html,'private'),'warehouse view');
+$_GET['segment']='retail';
+check(!str_contains(report(),'Wholesale cart'),'retail filter excludes wholesale outcomes');
+$wpdb->query("UPDATE test_lca_issues SET occurred=occurred-1900 WHERE code='stock_blocked'");
+check(stockSummary()['orders']===0 && stockSummary()['changed']===0,'old journey never attributed');
+$wpdb->query("UPDATE test_lca_issues SET occurred=0");
+check(stockSummary()['blocked']===0,'14 day visibility');
 echo "Support storage, consent, correlation, renderer and retention passed\n";

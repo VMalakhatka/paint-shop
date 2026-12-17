@@ -24,7 +24,9 @@ async function test(browser, width) {
     const page = await browser.newPage({viewport:{width,height:844}});
     page.setDefaultTimeout(7500);
     const errors=[], calls=[], unexpected=[];
-    const requests=[];
+    const requests=[], journal=[];
+    const optIn = width===390 || width===1280;
+    let allowed=false;
     let selected=33, release;
     const gate = new Promise(resolve=>{ release=resolve; });
     page.on('pageerror',e=>errors.push(e.message));
@@ -32,10 +34,16 @@ async function test(browser, width) {
         const req=route.request();
         if (req.url()==='https://cart.test/' && req.method()==='GET') return route.fulfill({contentType:'text/html',body:html});
         const data=Object.fromEntries(new URLSearchParams(req.postData()));
+        if (allowed && req.url().includes('googletagmanager.com/gtag/js')) return route.fulfill({body:''});
+        if (allowed && req.url()==='https://cart.test/analytics') {
+            if (data.action==='lca_issue') journal.push(data);
+            return route.fulfill({json:{success:true,data:{events:[]}}});
+        }
         if (req.url()==='https://cart.test/pref') {
+            const changed=data.action==='pc_set_alloc_pref' && selected!==Number(data.term_id);
             if (data.action==='pc_set_alloc_pref') selected=Number(data.term_id);
             requests.push([data.action,selected,data.mode]);
-            return route.fulfill({json:{success:true}});
+            return route.fulfill({json:{success:true,data:{warehouse_changed:changed,mode_changed:false}}});
         }
         if (req.url()==='https://cart.test/update') {
             requests.push(['form',selected,data['cart[p8][qty]']]);
@@ -139,6 +147,12 @@ async function test(browser, width) {
     };
     // A positive edit on a now stale cart cannot cause a deletion or a queued checkout.
     await refresh(fixture.switched);
+    if (width===1280) {
+        // With existing permission, detect a newly unavailable row on a totals-only update.
+        allowed=true;
+        await page.locator('.lca-support input').check();
+        await page.getByText('Дозволити аналітику',{exact:true}).click();
+    }
     await qty.fill('3');
     await qty.press('Enter');
     await checkout.click();
@@ -154,6 +168,26 @@ async function test(browser, width) {
         const box=await page.locator('main').boundingBox();
         const last=await summary.boundingBox();
         await page.screenshot({clip:{...box,height:last.y+last.height-box.y+12},path:process.env.CART_HELP_SCREENSHOT});
+    }
+    if (width===390) {
+        await page.evaluate(()=>{
+            document.cookie='lca_consent=granted_v2;Path=/';
+            document.cookie='lca_support=allow1;Path=/';
+            jQuery(document.body).trigger('updated_wc_div');
+        });
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('lca_flow')),null);
+        allowed=true;
+        await page.locator('.lca-support input').check();
+        await page.getByText('Дозволити аналітику',{exact:true}).click();
+        await refresh(fixture.single);
+    }
+    if (optIn) {
+        await page.evaluate(()=>{
+            // No-op or failed saves must never be reported as a change.
+            const send=(result)=>jQuery(document).trigger('ajaxSuccess',[{}, {data:'action=pc_set_alloc_pref'},result]);
+            send({success:false,data:{warehouse_changed:true}});
+            send({success:true,data:{warehouse_changed:false,mode_changed:false}});
+        });
     }
     await summary.locator('a[href="#pc-stock-p8"]').click();
     assert.equal(await page.evaluate(()=>document.activeElement.id),'pc-stock-p8');
@@ -178,10 +212,33 @@ async function test(browser, width) {
     assert.equal(await summary.count(),0);
     assert.equal(await page.locator('.cart_totals output').innerText(),'10');
     assert.deepEqual(calls.slice(4),[['p8',3],['p8',0]]);
+    if (optIn) {
+        await refresh(fixture.full);
+        await refresh(fixture.full);
+        assert.equal(await page.locator('.pc-cart-stock-warning').count(),30);
+        const modeSent=page.waitForResponse(r=>r.request().postData()?.includes('code=stock_mode'));
+        await page.evaluate(()=>{jQuery(document).trigger('ajaxSuccess',[{}, {data:'action=pc_set_alloc_pref'},
+            {success:true,data:{warehouse_changed:false,mode_changed:true}}]);});
+        await modeSent;
+        await page.locator('.lca-preferences').click();
+        await page.locator('.lca-support input').uncheck();
+        await page.getByText('Дозволити аналітику',{exact:true}).click();
+        await refresh(fixture.switched);
+        await refresh(fixture.single);
+        assert.equal(await page.evaluate(()=>sessionStorage.getItem('lca_flow')),null);
+        assert.deepEqual(journal.map(x=>x.code),['stock_blocked','stock_switch','stock_cleared',
+            'warehouse_change','stock_blocked','stock_removed','stock_cleared','stock_blocked','stock_mode']);
+        assert.deepEqual(journal.filter(x=>x.code==='stock_blocked').map(x=>x.product_id),['8','8','4']);
+        assert.equal(journal[5].requested,'4');
+        assert.equal(journal[5].accepted,'0');
+        assert.equal(new Set(journal.map(x=>x.lca_flow)).size,1);
+        assert(journal.every(x=>!('term_id' in x)&&!('mode' in x)&&!('user_id' in x)));
+        assert.equal(await page.evaluate(()=>/stock_blocked|stock_switch|stock_removed|stock_mode|warehouse_change/.test(JSON.stringify(dataLayer))),false);
+    } else assert.equal(journal.length,0);
     assert.deepEqual(unexpected,[]);
     assert.deepEqual(errors,[]);
     await page.close();
-    console.log(width+'px wholesale: 120 rows, 3 warehouses, four serialized edits, one checkout, no overlap or telemetry. Single: stale edit, links, warehouse switches and removal OK');
+    console.log(width+'px wholesale: 120 rows, 3 warehouses, four serialized edits, one checkout, no overlap. Single: stale edit, links, switches, removal and consent checks OK');
 }
 (async()=>{
     const browser=await chromium.launch({channel:'chrome',headless:true});

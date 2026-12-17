@@ -878,6 +878,10 @@ jQuery(function($){
         else diagnose('adjusted', $input, job.quantity, data.quantity);
       }
       if (!data.warehouse_unavailable && (latest || !data.quantity)) reportAdjustment($input, data.quantity);
+      // A click or a rejected removal is not a completed removal. Emit before a last-row reload.
+      if (job.quantity === 0 && data.quantity === 0 && $input.is('[data-pc-unavailable]')) {
+        diagnose('stock_removed', $input, confirmedQty($input), 0);
+      }
       if (data.cart_empty){
         proceed = null;
         window.location.reload();

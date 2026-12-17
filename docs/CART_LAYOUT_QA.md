@@ -40,6 +40,16 @@ Set `CART_HELP_SCREENSHOT` to an output PNG path to capture the Ukrainian
 illustration from synthetic rows at 768 px. The active theme, headers and
 logged-in session still need a post-deploy check.
 
+## Warehouse support events
+
+Run the wholesale cart browser suite with `tests/issues.php` and
+`tests/issues.cjs` in the analytics plugin. Verify no warehouse request with
+ordinary analytics consent or the original support choice. With the new opt-in
+check one warning for 30 blocked rows, confirmed warehouse switches and mode
+changes, no-op/failed saves, confirmed removal, checkout availability,
+withdrawal and isolation from Google. The offline PHP suite verifies the same
+account in multiple tabs, retention, access, filtering and order correlation.
+
 ## Quantity adjustments and checkout handoff
 
 Checked offline on 2026-12-16. Run `node scripts/test-cart-recovery.cjs` and

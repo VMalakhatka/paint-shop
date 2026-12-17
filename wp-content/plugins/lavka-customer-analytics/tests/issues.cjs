@@ -24,7 +24,7 @@ const root = path.resolve(__dirname, '..');
                 await page.addScriptTag({path:process.env.WP_JQUERY || path.resolve(root,'../../../wp-includes/js/jquery/jquery.js')});
                 await page.evaluate(surface=>{
                     window.lavkaAnalyticsConfig={surface,events:[],url:'/ajax',id:'G-TEST1234',segment:'retail',
-                        journalNonce:'only-local',labels:{allow:'Allow',deny:'Refuse',support:'Local support',message:'Analytics',settings:'Preferences'}};
+                        journalNonce:'only-local',labels:{allow:'Allow',deny:'Refuse',support:'Local support',earlierSupport:'Earlier consent active',message:'Analytics',settings:'Preferences'}};
                     if (surface==='cart') document.cookie='lca_consent=granted_v2;Path=/';
                 },surface);
                 await page.addScriptTag({path:path.join(root,'assets/storefront.js')});
@@ -33,7 +33,9 @@ const root = path.resolve(__dirname, '..');
                 {detail:{code:'adjusted',product:42,requested:25,accepted:20,email:'private@example.invalid'}})));
             await open('cart');
             await adjustment();
+            await page.evaluate(()=>{document.cookie='lca_support=allow1;Path=/';});
             await page.locator('.lca-preferences').click();
+            assert.equal(await page.getByText('Earlier consent active').count(),1);
             const check=page.locator('.lca-support input');
             assert.equal(await check.isChecked(),false);
             await check.check();

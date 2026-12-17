@@ -82,4 +82,19 @@ pc_set_alloc_pref(['mode'=>'auto','term_id'=>0]);
 expect_same([11=>2,22=>5], pc_cart_item_alloc_plan($kyiv, 7), 'wholesale ignores old retail pin');
 expect_same([], apply_filters('woocommerce_add_cart_item_data', ['pc_retail_location_id'=>11]), 'wholesale identity unchanged');
 expect_same(false, isset(apply_filters('woocommerce_get_cart_item_from_session', $kyiv)['pc_retail_location_id']), 'wholesale session clears stale retail pin');
+function check_ajax_referer($action,$key){ expect_same('pc_alloc_nonce',$action,'nonce'); }
+function sanitize_text_field($s){return $s;}
+function wp_unslash($s){return $s;}
+function wp_send_json_success($data){$GLOBALS['response']=$data;}
+function check_switch($mode,$term,$storeChanged,$modeChanged) {
+    $_POST=['mode'=>$mode,'term_id'=>$term];
+    pc_ajax_set_alloc_pref();
+    expect_same($storeChanged, $GLOBALS['response']['warehouse_changed'],'saved warehouse');
+    expect_same($modeChanged, $GLOBALS['response']['mode_changed'],'saved mode');
+}
+check_switch('single',11,false,true);
+check_switch('single',11,false,false);
+check_switch('single',22,true,false);
+check_switch('manual',22,false,true);
+check_switch('auto',0,false,true);
 echo "Allocation policy tests passed.\n";

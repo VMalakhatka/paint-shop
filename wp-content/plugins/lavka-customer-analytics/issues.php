@@ -5,6 +5,7 @@ defined('ABSPATH') || exit;
 final class Lavka_Shopper_Issues {
     private const DAYS = 14;
     private const CART = ['adjusted', 'cart_failed', 'changed', 'recovered', 'manual'];
+    private const WAREHOUSE = ['stock_blocked', 'stock_removed', 'stock_switch', 'stock_mode', 'stock_cleared', 'warehouse_change'];
     private const SCHEMA = 'lca_issues_schema';
 
     public static function boot(): void {
@@ -72,7 +73,7 @@ final class Lavka_Shopper_Issues {
     private static function key(): string {
         $raw = $_POST['lca_flow'] ?? '';
         if (!is_string($raw) || !preg_match('/^[a-f0-9]{32}$/D', $raw)
-            || ($_COOKIE['lca_consent'] ?? '') !== 'granted_v2' || ($_COOKIE['lca_support'] ?? '') !== 'allow1'
+            || ($_COOKIE['lca_consent'] ?? '') !== 'granted_v2' || !in_array($_COOKIE['lca_support'] ?? '', ['allow1', 'allow2'], true)
             || !self::ready() || !Lavka_Customer_Analytics::enabled() || Lavka_Customer_Analytics::staff()
             || !function_exists('WC') || !WC()->session || !WC()->session->has_session()) return '';
         $actor = get_current_user_id() ? 'user:' . get_current_user_id() : 'guest:' . WC()->session->get_customer_id();
@@ -86,15 +87,21 @@ final class Lavka_Shopper_Issues {
     public static function fields(array $input): ?array {
         $code = $input['code'] ?? '';
         if (in_array($code, Lavka_Checkout_Report::ISSUES, true)) return ['code'=>$code];
-        if (!in_array($code, self::CART, true)) return null;
+        if (in_array($code, self::WAREHOUSE, true)) {
+            if (($_COOKIE['lca_support'] ?? '') !== 'allow2' || !get_current_user_id()
+                || Lavka_Customer_Analytics::segment() !== 'wholesale') return null;
+            if (!in_array($code, ['stock_blocked', 'stock_removed'], true)) return ['code'=>$code];
+        } elseif (!in_array($code, self::CART, true)) return null;
         $out = ['code'=>$code];
         foreach (['product_id'=>12, 'requested'=>7, 'accepted'=>7] as $key=>$digits) {
-            if ($key === 'accepted' && in_array($code, ['cart_failed', 'changed'], true)) continue;
+            if ($key === 'accepted' && in_array($code, ['cart_failed', 'changed', 'stock_blocked'], true)) continue;
             $value = $input[$key] ?? null;
             if (!is_string($value) || !ctype_digit($value) || strlen($value) > $digits) return null;
             $out[$key] = (int) $value;
         }
         if (!$out['product_id'] || ($code === 'adjusted' && $out['requested'] === $out['accepted'])) return null;
+        if ($code === 'stock_blocked' && !$out['requested']) return null;
+        if ($code === 'stock_removed' && (!$out['requested'] || $out['accepted'] !== 0)) return null;
         return $out;
     }
 
@@ -145,6 +152,37 @@ final class Lavka_Shopper_Issues {
         add_submenu_page('woocommerce', $title, $title, 'manage_options', 'lca-issues', [self::class,'screen']);
     }
 
+    /** Count accounts once per outcome, never raw event rows or a full cart per SKU.
+     * Group by the same actor/tab first. A switch which caused a warning is not a recovery. */
+    private static function warehouse_summary(): array {
+        global $wpdb;
+        $table = self::table();
+        $sql = "SELECT
+            COUNT(DISTINCT CASE WHEN switched > 0 THEN user_id END) AS switches,
+            COUNT(DISTINCT CASE WHEN blocked > 0 THEN user_id END) AS blocked,
+            COUNT(DISTINCT CASE WHEN after_switch BETWEEN blocked-15 AND blocked+1800 THEN user_id END) AS changed,
+            COUNT(DISTINCT CASE WHEN after_mode BETWEEN blocked-15 AND blocked+1800 THEN user_id END) AS modes,
+            COUNT(DISTINCT CASE WHEN removed_at BETWEEN blocked-15 AND blocked+1800 THEN user_id END) AS removed,
+            COUNT(DISTINCT CASE WHEN cleared_at BETWEEN blocked-15 AND blocked+1800 THEN user_id END) AS cleared,
+            COUNT(DISTINCT CASE WHEN created_at BETWEEN blocked-15 AND blocked+1800 THEN user_id END) AS orders
+          FROM (
+            SELECT user_id, flow_key,
+              MAX(CASE WHEN code IN ('warehouse_change','stock_switch') THEN occurred END) AS switched,
+              MIN(CASE WHEN code='stock_blocked' THEN occurred END) AS blocked,
+              MAX(CASE WHEN code='stock_switch' THEN occurred END) AS after_switch,
+              MAX(CASE WHEN code='stock_mode' THEN occurred END) AS after_mode,
+              MAX(CASE WHEN code='stock_removed' THEN occurred END) AS removed_at,
+              MAX(CASE WHEN code='stock_cleared' THEN occurred END) AS cleared_at,
+              MAX(CASE WHEN code='order' AND order_id>0 THEN occurred END) AS created_at
+            FROM $table WHERE occurred >= %d AND segment='wholesale' AND user_id>0
+              AND code IN ('warehouse_change','stock_blocked','stock_switch','stock_mode','stock_removed','stock_cleared','order')
+            GROUP BY user_id, flow_key
+          ) AS journeys";
+        $summary = $wpdb->get_results($wpdb->prepare($sql, self::cutoff()), ARRAY_A);
+        if ($wpdb->last_error || empty($summary[0])) wp_die(esc_html__('The support journal is unavailable. Check analytics settings and the database upgrade.', 'lavka-customer-analytics'));
+        return array_map('intval', $summary[0]);
+    }
+
     public static function screen(): void {
         if (!current_user_can('manage_options')) wp_die(esc_html__('Access denied.', 'lavka-customer-analytics'));
         if (!self::ready()) {
@@ -165,6 +203,7 @@ final class Lavka_Shopper_Issues {
         if ($wpdb->last_error || !is_array($rows)) wp_die(esc_html__('The support journal is unavailable. Check analytics settings and the database upgrade.', 'lavka-customer-analytics'));
         $more = count($rows) > 50;
         $rows = array_slice($rows, 0, 50);
+        $warehouse = $segment === 'retail' ? [] : self::warehouse_summary();
         include __DIR__ . '/issues-view.php';
     }
 }
