@@ -159,6 +159,9 @@
                 if (isGroup(nameOf(card))) card.hidden=true;
                 if (card.hidden) card.querySelector('.lps-value-warning')?.replaceChildren();
                 if (card.querySelector('[data-add-condition]')) return;
+                // A card holds a draft until Add confirms a different selection.
+                card.addEventListener('input', event => event.stopPropagation());
+                card.addEventListener('change', event => event.stopPropagation());
                 const button=document.createElement('button');button.type='button';button.className='button';button.dataset.addCondition='true';button.textContent=t('add');
                 const pending=document.createElement('small');pending.textContent=t('pending');
                 const rejected = document.createElement('div');
@@ -177,7 +180,14 @@
                         rejected.scrollIntoView({block:'nearest'});
                         return;
                     }
-                    filters[section][key]=selection;editing.delete(id);summary();changed();
+                    editing.delete(id);
+                    if (previous?.mode === selection.mode && previous.values.length === selection.values.length) {
+                        const values = new Set(previous.values);
+                        if (selection.values.every(value => values.has(value))) return;
+                    }
+                    filters[section][key] = selection;
+                    summary();
+                    changed();
                 });card.append(button,pending,rejected);
             });summary();tree();
         }

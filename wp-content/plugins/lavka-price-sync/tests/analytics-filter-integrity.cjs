@@ -121,6 +121,40 @@ async function openPage(t, screen, width, mode) {
 
 for (const screen of ['pa','as']) for (const width of [1440,390]) {
     const name = screen + ' ' + width;
+    test(name + ' only a confirmed card change affects the form', async t => {
+        const {page, form, submit, sent} = await openPage(t, screen, width, 'normal');
+        const ready = () => page.waitForSelector('#lps-' + screen + '-warehouses:enabled');
+        const movement = page.locator('#lps-' + screen + '-movement-filter-grid');
+        const sku = page.locator('[data-lps-selection="skus"], [data-lps-as-selection="skus"]');
+        for (const card of [movement, sku]) await card.evaluate(node => { node.closest('details').open = true; });
+        await form.evaluate(node => {
+            window.edits = [];
+            for (const type of ['input','change']) node.addEventListener(type, e => window.edits.push(e.type));
+        });
+        const add = movement.locator('[data-add-condition]');
+        await movement.locator('select[multiple]').selectOption('Wholesale');
+        await add.click(); // Already excluded.
+        await sku.locator('select').selectOption('INCLUDE');
+        await sku.locator('textarea').fill('0012');
+        await sku.locator('textarea').blur();
+        await movement.locator('.lps-' + screen + '-mode').selectOption('INCLUDE');
+        assert.deepEqual(await page.evaluate(() => window.edits), []);
+        if (screen === 'pa') {
+            assert.equal(await page.locator('#lps-pa-scenario-status.is-modified').count(), 0);
+            await submit.click();
+            await ready();
+            assert.deepEqual(sent[0].period, period);
+            assert.deepEqual(sent[0].movementFilters, movementFilters);
+            assert(!sent[0].productFilters.skus);
+        }
+        await add.click();
+        assert.deepEqual(await page.evaluate(() => window.edits), ['change']);
+        await submit.click();
+        await ready();
+        assert.deepEqual(sent.at(-1).movementFilters.operationKinds, {mode:'INCLUDE',values:['Wholesale']});
+        assert(!sent.at(-1).productFilters.skus);
+    });
+
     test(name + ' tree search only filters visible nodes until a branch is chosen', async t => {
         const {page, form, submit, search, sent} = await openPage(t, screen, width, 'normal');
         const field = page.locator('.lps-tree-search');
