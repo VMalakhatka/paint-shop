@@ -58,13 +58,18 @@ function pc_folio_debtors_export_workbook(array $report): \PhpOffice\PhpSpreadsh
     };
     $text('A1', __('Folio debtors', 'pc-folio-customer-balance'));
     $filters = $report['filters'];
-    $text('A2', sprintf(__('As of: %s', 'pc-folio-customer-balance'), pc_folio_balance_export_date($report['asOfDate'])));
+    $text('A2', sprintf(__('Full report as of %s', 'pc-folio-customer-balance'), pc_folio_balance_export_date($report['asOfDate'])));
     $text('A3', sprintf(__('Threshold: more than %s UAH', 'pc-folio-customer-balance'), $filters['minPayable']));
     $text('A4', __('Customer search', 'pc-folio-customer-balance') . ': ' . ($filters['q'] ?? ''));
     $types = $filters['types'] ?? [];
     $text('A5', __('Customer type', 'pc-folio-customer-balance') . ': ' . (!$types ? __('All types', 'pc-folio-customer-balance') : (is_array($types) ? implode(', ', $types) : $types)));
+    $today = $report['businessDate'] ?? '';
+    if ($report['asOfDate'] < $today) {
+        $text('A6', sprintf(__('The full report is outdated (%s). Individual balances may be newer. Check the calculation time for each customer.', 'pc-folio-customer-balance'), pc_folio_balance_export_date($report['asOfDate'])));
+        $sheet->getStyle('A6')->getFont()->setBold(true)->getColor()->setRGB('B32D2E');
+    }
     $headers = ['Folio customer', 'Folio short name', 'Type', 'Accounting balance', 'Deferred / on sale',
-        'Overdue deferred / on sale', 'Preorder invoices', 'Payable including preorders', 'Customer on site'];
+        'Overdue deferred / on sale', 'Preorder invoices', 'Payable including preorders', 'Customer on site', 'Calculated at (Kyiv time)'];
     foreach ($headers as $index => $label) {
         $text(chr(65 + $index) . '7', __($label, 'pc-folio-customer-balance'));
     }
@@ -80,6 +85,22 @@ function pc_folio_debtors_export_workbook(array $report): \PhpOffice\PhpSpreadsh
             $sheet->setCellValueExplicit(chr(68 + $index) . $row, (float) ($debtor[$field] ?? 0), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
         }
         $text('I' . $row, implode('; ', array_column($debtor['siteUsers'] ?? [], 'displayName')));
+        $stamp = $debtor['calculatedAt'] ?? '';
+        $when = is_string($stamp) ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s', $stamp, new DateTimeZone('UTC')) : false;
+        if ($when && $when->format('Y-m-d\TH:i:s') === $stamp) {
+            // Excel stores local wall time. Do not shift it to the WordPress timezone.
+            $sheet->setCellValue('J' . $row, \PhpOffice\PhpSpreadsheet\Shared\Date::dateTimeToExcel($when));
+            $day = $debtor['balanceAsOfDate'] ?? $when->format('Y-m-d');
+            if ($day < $today) {
+                $sheet->getStyle('J' . $row)->getFont()->setBold(true)->getColor()->setRGB('B32D2E');
+                $sheet->getStyle('J' . $row)->getFill()->setFillType('solid')->getStartColor()->setRGB('FCF0F1');
+            }
+            if ($day !== $when->format('Y-m-d')) {
+                $sheet->getComment('J' . $row)->getText()->createTextRun(sprintf(__('Balance as of %s', 'pc-folio-customer-balance'), pc_folio_balance_export_date($day)));
+            }
+        } else {
+            $text('J' . $row, '—');
+        }
         $row++;
     }
     $text('A' . $row, __('Total', 'pc-folio-customer-balance'));
@@ -87,17 +108,18 @@ function pc_folio_debtors_export_workbook(array $report): \PhpOffice\PhpSpreadsh
         $column = chr(68 + $index);
         $sheet->setCellValue($column . $row, $row > 8 ? '=SUM(' . $column . '8:' . $column . ($row - 1) . ')' : 0);
     }
-    foreach (range(1, 5) as $r) $sheet->mergeCells('A' . $r . ':I' . $r);
+    if ($row > 8) $sheet->getStyle('J8:J' . ($row - 1))->getNumberFormat()->setFormatCode('dd.mm.yyyy hh:mm:ss');
+    foreach (range(1, 6) as $r) $sheet->mergeCells('A' . $r . ':J' . $r);
     $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(16);
-    $sheet->getStyle('A7:I7')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-    $sheet->getStyle('A7:I7')->getFill()->setFillType('solid')->getStartColor()->setRGB('4472C4');
-    $sheet->getStyle('A7:I' . $row)->getAlignment()->setWrapText(true);
+    $sheet->getStyle('A7:J7')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+    $sheet->getStyle('A7:J7')->getFill()->setFillType('solid')->getStartColor()->setRGB('4472C4');
+    $sheet->getStyle('A7:J' . $row)->getAlignment()->setWrapText(true);
     $sheet->getStyle('D8:H' . $row)->getNumberFormat()->setFormatCode('#,##0.00');
     $sheet->getStyle('H8:H' . $row)->getFill()->setFillType('solid')->getStartColor()->setRGB('FFF2CC');
-    $sheet->getStyle('A' . $row . ':I' . $row)->getFont()->setBold(true);
-    $sheet->setAutoFilter('A7:I' . max(7, $row - 1));
+    $sheet->getStyle('A' . $row . ':J' . $row)->getFont()->setBold(true);
+    $sheet->setAutoFilter('A7:J' . max(7, $row - 1));
     $sheet->freezePane('D8');
-    foreach ([40, 18, 16, 20, 22, 24, 24, 20, 30] as $index => $width) {
+    foreach ([40, 18, 16, 20, 22, 24, 24, 20, 30, 26] as $index => $width) {
         $sheet->getColumnDimension(chr(65 + $index))->setWidth($width);
     }
     return $book;

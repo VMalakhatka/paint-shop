@@ -214,7 +214,7 @@
 .pc-folio-debtors__table {
     border-collapse: separate;
     border-spacing: 0;
-    min-width: 1500px;
+    min-width: 1610px;
     table-layout: fixed;
     width: 100%;
 }
@@ -222,7 +222,24 @@
 .pc-folio-debtors__col-customer { width: 280px; }
 .pc-folio-debtors__col-type { width: 90px; }
 .pc-folio-debtors__col-money { width: 145px; }
-.pc-folio-debtors__col-site-user { width: 360px; }
+.pc-folio-debtors__col-site-user { width: 340px; }
+.pc-folio-debtors__col-time { width: 170px; }
+.pc-folio-debtors__stale {
+    color: #8a171b;
+    background: #fcf0f1;
+    border-left: 4px solid #d63638;
+    padding: 12px;
+    margin-top: 12px;
+    font-weight: 600;
+}
+.pc-folio-debtors__table .is-calculated {
+    font-variant-numeric: tabular-nums;
+}
+.pc-folio-debtors__table .is-calculated > * { display: block; }
+.pc-folio-debtors__table .is-calculated.is-stale {
+    color: #8a171b;
+    background: #fcf0f1;
+}
 
 .pc-folio-debtors__table th,
 .pc-folio-debtors__table td {

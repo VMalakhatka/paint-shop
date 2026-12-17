@@ -47,6 +47,7 @@ function pc_folio_debtors_render_page(): void {
                 <button type="button" class="button" data-pc-snapshot-activity><?php esc_html_e('Check database activity', 'pc-folio-customer-balance'); ?></button>
             </div>
         </section>
+        <div class="pc-folio-debtors__stale" data-pc-debtors-stale role="alert" hidden></div>
         <div class="pc-folio-debtors__snapshot-message" data-pc-snapshot-message role="status" aria-live="polite"></div>
         <div class="pc-folio-debtors__database-activity" data-pc-snapshot-activity-result role="status" aria-live="polite" hidden></div>
 
@@ -99,6 +100,7 @@ function pc_folio_debtors_render_page(): void {
                     <col class="pc-folio-debtors__col-money">
                     <col class="pc-folio-debtors__col-money">
                     <col class="pc-folio-debtors__col-money">
+                    <col class="pc-folio-debtors__col-time">
                     <col class="pc-folio-debtors__col-site-user">
                 </colgroup>
                 <thead>
@@ -110,6 +112,7 @@ function pc_folio_debtors_render_page(): void {
                         <th><?php esc_html_e('Overdue deferred / on sale', 'pc-folio-customer-balance'); ?></th>
                         <th><?php esc_html_e('Preorder invoices', 'pc-folio-customer-balance'); ?></th>
                         <th><?php esc_html_e('Payable including preorders', 'pc-folio-customer-balance'); ?></th>
+                        <th><?php esc_html_e('Calculated at (Kyiv time)', 'pc-folio-customer-balance'); ?></th>
                         <th><?php esc_html_e('Customer on site', 'pc-folio-customer-balance'); ?></th>
                     </tr>
                 </thead>
@@ -126,6 +129,10 @@ function pc_folio_debtors_render_page(): void {
     <?php
 }
 
+function pc_folio_debtors_business_date(): string {
+    return (new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv')))->format('Y-m-d');
+}
+
 function pc_folio_debtors_enqueue_assets(): void {
     $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
     if ($page !== PC_FOLIO_DEBTORS_PAGE || !pc_folio_debtors_can_view()) {
@@ -137,13 +144,13 @@ function pc_folio_debtors_enqueue_assets(): void {
         'pc-folio-customer-debtors',
         $base_url . 'customer-debtors.css',
         [],
-        PC_FOLIO_BALANCE_VERSION
+        PC_FOLIO_BALANCE_VERSION . '-freshness-1'
     );
     wp_enqueue_script(
         'pc-folio-customer-debtors',
         $base_url . 'customer-debtors.js',
         [],
-        PC_FOLIO_BALANCE_VERSION . '-debtors-xlsx-1',
+        PC_FOLIO_BALANCE_VERSION . '-freshness-1',
         true
     );
     wp_localize_script('pc-folio-customer-debtors', 'pcFolioDebtors', [
@@ -151,14 +158,18 @@ function pc_folio_debtors_enqueue_assets(): void {
         'nonce'   => wp_create_nonce('pc_folio_customer_debtors'),
         'exportUrl' => admin_url('admin-post.php'),
         'exportNonce' => wp_create_nonce('pc_folio_customer_debtors_export'),
-        'today'   => current_time('Y-m-d'),
+        'today'   => pc_folio_debtors_business_date(),
         'pollInterval' => 45000,
         'labels'  => [
             'loading'       => __('The debtors report is being generated. This may take some time...', 'pc-folio-customer-balance'),
             'requestFailed' => __('The debtors report could not be generated. Please try again later.', 'pc-folio-customer-balance'),
             'requestId'     => __('Request ID: %s', 'pc-folio-customer-balance'),
             'empty'         => __('No customers exceed the selected payable threshold.', 'pc-folio-customer-balance'),
-            'asOf'          => __('As of: %s', 'pc-folio-customer-balance'),
+            'asOf'          => __('Full report as of %s', 'pc-folio-customer-balance'),
+            'outdated'      => __('Outdated', 'pc-folio-customer-balance'),
+            'balanceDate'   => __('Balance as of %s', 'pc-folio-customer-balance'),
+            'missingTime'   => __('Calculation times are unavailable. Update the Folio service and reload the report.', 'pc-folio-customer-balance'),
+            'staleReport'   => __('The full report is outdated (%s). Individual balances may be newer. Check the calculation time for each customer.', 'pc-folio-customer-balance'),
             'threshold'     => __('Threshold: more than %s UAH', 'pc-folio-customer-balance'),
             'found'         => __('Customers found: %s', 'pc-folio-customer-balance'),
             'page'          => __('Page %1$s of %2$s', 'pc-folio-customer-balance'),
@@ -200,7 +211,7 @@ function pc_folio_debtors_enqueue_assets(): void {
                 'failedMessage'  => __('The latest debt snapshot refresh failed.', 'pc-folio-customer-balance'),
                 'failedWithActive' => __('The latest update failed. The ready report as of %s remains available.', 'pc-folio-customer-balance'),
                 'emptyMessage'   => __('The snapshot contains no customers. Refresh the debt data before generating the report.', 'pc-folio-customer-balance'),
-                'staleMessage'   => __('Warning: debt data was calculated as of %s.', 'pc-folio-customer-balance'),
+                'staleMessage'   => __('The full report is outdated. Refresh the debt data to recalculate all customers.', 'pc-folio-customer-balance'),
                 'accepted'       => __('The debt snapshot refresh has started.', 'pc-folio-customer-balance'),
                 'running'        => __('A debt snapshot refresh is already running.', 'pc-folio-customer-balance'),
                 'activityChecking' => __('Checking database activity...', 'pc-folio-customer-balance'),
@@ -338,6 +349,7 @@ function pc_folio_debtors_fetch(array $filters) {
     }
     unset($debtor);
 
+    $data['businessDate'] = pc_folio_debtors_business_date();
     return $data;
 }
 
@@ -376,6 +388,7 @@ function pc_folio_debtors_snapshot_request(string $method) {
         return new WP_Error('invalid_folio_snapshot_status', __('Folio returned an unknown debt snapshot status.', 'pc-folio-customer-balance'), ['status' => 502]);
     }
 
+    $data['businessDate'] = pc_folio_debtors_business_date();
     return $data;
 }
 

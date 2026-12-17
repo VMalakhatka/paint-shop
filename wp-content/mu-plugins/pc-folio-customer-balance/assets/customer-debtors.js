@@ -25,6 +25,9 @@
     var refreshButton = root.querySelector('[data-pc-snapshot-refresh]');
     var activityButton = root.querySelector('[data-pc-snapshot-activity]');
     var activityResult = root.querySelector('[data-pc-snapshot-activity-result]');
+    var staleBox = root.querySelector('[data-pc-debtors-stale]');
+    var renderedDate = '';
+    var lastQuery = '';
     var offset = 0;
     var reportController = null;
     var snapshotController = null;
@@ -58,6 +61,12 @@
         if (!value) return '';
         var parsed = new Date(String(value));
         return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString('uk-UA');
+    }
+
+    function showFreshness(date) {
+        var outdated = date && date < pcFolioDebtors.today;
+        staleBox.hidden = !outdated;
+        staleBox.textContent = outdated ? pcFolioDebtors.labels.staleReport.replace('%s', dateText(date)) : '';
     }
 
     function setStatus(message, kind) {
@@ -153,6 +162,9 @@
         var previousGenerationId = currentActiveGenerationId;
         var activeGenerationId = active && active.generationId != null ? String(active.generationId) : null;
         var activeChanged = previousGenerationId !== null && activeGenerationId !== null && previousGenerationId !== activeGenerationId;
+        if (snapshot.businessDate) pcFolioDebtors.today = snapshot.businessDate;
+        // Keep the warning until a replacement table is actually displayed.
+        showFreshness(renderedDate || (active && active.asOfDate));
         currentSnapshot = snapshot;
         currentActiveGenerationId = activeGenerationId;
 
@@ -177,10 +189,11 @@
                 scheduleSnapshotCheck();
             } else if (status === 'FAILED') {
                 stopSnapshotPolling();
-                setSnapshotMessage(labels.failedWithActive.replace('%s', dateText(active.asOfDate)), 'warning');
+                setSnapshotMessage(labels.failedWithActive.replace('%s', dateText(active.asOfDate)), 'error');
             } else if (active.asOfDate && String(active.asOfDate).substring(0, 10) < pcFolioDebtors.today) {
                 stopSnapshotPolling();
-                setSnapshotMessage(labels.staleMessage.replace('%s', dateText(active.asOfDate)), 'warning');
+                snapshotState.textContent = pcFolioDebtors.labels.outdated;
+                setSnapshotMessage(labels.staleMessage, 'error');
             } else {
                 stopSnapshotPolling();
                 setSnapshotMessage(labels.readyMessage, 'success');
@@ -189,7 +202,7 @@
                 loadAfterReady = false;
                 loadReport();
             } else if (activeChanged && reportRendered) {
-                loadReport();
+                loadReport(lastQuery);
             }
             return;
         }
@@ -387,6 +400,29 @@
             appendTextCell(row, moneyText(debtor.overdueDeferredAmount), 'is-money is-overdue');
             appendTextCell(row, moneyText(debtor.prepaymentAmount), 'is-money');
             appendTextCell(row, moneyText(debtor.payableNow), 'is-money is-payable');
+            // Local wall time in the Folio business zone, independent of the browser zone.
+            var time = debtor.calculatedAt || '';
+            var asOf = debtor.balanceAsOfDate || time.slice(0, 10);
+            var cell = appendTextCell(row, '', 'is-calculated');
+            if (time) {
+                var stamp = document.createElement('time');
+                stamp.dateTime = time;
+                stamp.textContent = dateText(time) + ' ' + time.slice(11, 19);
+                cell.appendChild(stamp);
+                if (asOf !== time.slice(0, 10)) {
+                    var businessDay = document.createElement('small');
+                    businessDay.textContent = pcFolioDebtors.labels.balanceDate.replace('%s', dateText(asOf));
+                    cell.appendChild(businessDay);
+                }
+            } else {
+                cell.textContent = '—';
+            }
+            if (asOf && asOf < pcFolioDebtors.today) {
+                var flag = document.createElement('strong');
+                flag.textContent = pcFolioDebtors.labels.outdated;
+                cell.classList.add('is-stale');
+                cell.appendChild(flag);
+            }
             var siteCell = appendTextCell(row, '');
             renderSiteUsers(siteCell, debtor.siteUsers);
             rowsBox.appendChild(row);
@@ -449,22 +485,30 @@
         var debtors = Array.isArray(report.debtors) ? report.debtors : [];
         var summary = report.summary || {};
         var limit = number((report.filters || {}).limit) || number(form.elements.limit.value);
+        if (report.businessDate) pcFolioDebtors.today = report.businessDate;
+        renderedDate = report.asOfDate || '';
+        showFreshness(renderedDate);
         renderMeta(report);
         renderSummary(summary);
         renderRows(debtors);
         renderPagination(summary, limit);
         reportRendered = true;
-        setStatus(debtors.length ? '' : pcFolioDebtors.labels.empty, debtors.length ? '' : 'info');
+        if (debtors.some(function (item) { return !item.calculatedAt; })) {
+            setStatus(pcFolioDebtors.labels.missingTime, 'error');
+        } else {
+            setStatus(debtors.length ? '' : pcFolioDebtors.labels.empty, debtors.length ? '' : 'info');
+        }
     }
 
-    function loadReport() {
+    function loadReport(previousQuery) {
         if (!snapshotIsReady(currentSnapshot)) {
             loadAfterReady = true;
             checkSnapshot(false);
             return;
         }
         if (reportController) reportController.abort();
-        reportController = new AbortController();
+        var request = new AbortController();
+        reportController = request;
         submitButton.disabled = true;
         prevButton.disabled = true;
         nextButton.disabled = true;
@@ -477,14 +521,16 @@
         body.set('q', form.elements.q.value);
         body.set('types', form.elements.types.value);
         body.set('limit', form.elements.limit.value);
+        if (previousQuery) body = new URLSearchParams(previousQuery);
         body.set('offset', String(offset));
+        lastQuery = body.toString();
 
         fetch(pcFolioDebtors.ajaxUrl, {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
             body: body.toString(),
-            signal: reportController.signal
+            signal: request.signal
         })
             .then(function (response) {
                 return response.json().catch(function () { return {}; }).then(function (payload) {
@@ -498,11 +544,24 @@
                     return payload.data.report;
                 });
             })
-            .then(render)
+            .then(function (report) {
+                if (request !== reportController) return;
+                var count = number(report.summary.matchedClients);
+                var limit = number(body.get('limit'));
+                if (offset > 0 && offset >= count && limit > 0) {
+                    offset = Math.max(0, Math.ceil(count / limit) - 1) * limit;
+                    loadReport(lastQuery);
+                    return;
+                }
+                render(report);
+            })
             .catch(function (error) {
-                if (error.name !== 'AbortError') setStatus(error.message || pcFolioDebtors.labels.requestFailed, 'error');
+                if (request === reportController && error.name !== 'AbortError') {
+                    setStatus(error.message || pcFolioDebtors.labels.requestFailed, 'error');
+                }
             })
             .finally(function () {
+                if (request !== reportController) return;
                 setReportAvailability(snapshotIsReady(currentSnapshot));
             });
     }
@@ -539,6 +598,14 @@
     nextButton.addEventListener('click', function () {
         offset += number(form.elements.limit.value);
         loadReport();
+    });
+    var changedTimer;
+    window.addEventListener('storage', function (event) {
+        if (event.key !== 'pc-folio-debtors-changed' || !lastQuery) return;
+        window.clearTimeout(changedTimer);
+        changedTimer = window.setTimeout(function () {
+            if (snapshotIsReady(currentSnapshot)) loadReport(lastQuery);
+        }, 150);
     });
     refreshButton.addEventListener('click', refreshSnapshot);
     activityButton.addEventListener('click', checkDatabaseActivity);

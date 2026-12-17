@@ -1566,3 +1566,27 @@ msgstr ""
 
 msgid "Not accepted by mail service"
 msgstr ""
+
+msgid "Calculated at (Kyiv time)"
+msgstr ""
+
+msgid "Outdated"
+msgstr ""
+
+msgid "Full report as of %s"
+msgstr ""
+
+msgid "The full report is outdated (%s). Individual balances may be newer. Check the calculation time for each customer."
+msgstr ""
+
+msgid "The full report is outdated. Refresh the debt data to recalculate all customers."
+msgstr ""
+
+msgid "Calculation times are unavailable. Update the Folio service and reload the report."
+msgstr ""
+
+msgid "The individual report is ready, but the list of debtors could not be updated. Check the full report status."
+msgstr ""
+
+msgid "Balance as of %s"
+msgstr ""

@@ -232,7 +232,21 @@
                     return payload.data.report;
                 });
             })
-            .then(render)
+            .then(function (report) {
+                render(report);
+                if (!pcFolioBalance.userId) return;
+                var missed = (report.warnings || []).some(function (warning) {
+                    return ['BALANCE_SNAPSHOT_CLIENT_REFRESH_FAILED', 'BALANCE_SNAPSHOT_CLIENT_REFRESH_DEFERRED'].includes(warning.code);
+                });
+                if (missed) {
+                    setStatus(pcFolioBalance.debtorsWarning, 'error');
+                    return;
+                }
+                // Signal other admin tabs only. No account identifiers or amounts in browser storage.
+                try {
+                    localStorage.setItem('pc-folio-debtors-changed', String(Date.now()));
+                } catch (ignored) { /* The list can still be refreshed manually. */ }
+            })
             .catch(function (error) {
                 if (error.name !== 'AbortError') setStatus(error.message || pcFolioBalance.labels.requestFailed, 'error');
             })

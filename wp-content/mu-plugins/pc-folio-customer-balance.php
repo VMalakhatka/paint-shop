@@ -123,7 +123,7 @@ function pc_folio_balance_enqueue_assets_for_context(array $context, int $target
         'pc-folio-customer-balance',
         $base_url . 'customer-balance.js',
         [],
-        PC_FOLIO_BALANCE_VERSION,
+        PC_FOLIO_BALANCE_VERSION . '-freshness-1',
         true
     );
     wp_localize_script('pc-folio-customer-balance', 'pcFolioBalance', [
@@ -132,6 +132,7 @@ function pc_folio_balance_enqueue_assets_for_context(array $context, int $target
         'exportUrl'   => admin_url('admin-post.php'),
         'exportNonce' => wp_create_nonce('pc_folio_customer_balance_export'),
         'userId'      => $target_user_id,
+        'debtorsWarning' => __('The individual report is ready, but the list of debtors could not be updated. Check the full report status.', 'pc-folio-customer-balance'),
         'labels'  => [
             'loading'       => __('The report is being generated...', 'pc-folio-customer-balance'),
             'ready'         => __('Select a period start date or generate the report for all time.', 'pc-folio-customer-balance'),

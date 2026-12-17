@@ -10,7 +10,7 @@ function renderStatus(snapshot) {
             interrupted: 'interrupted', interruptedMessage: 'restart available', building: 'updating',
             buildingWithActive: 'updating old report', active: 'ready', readyMessage: 'ready',
         }}},
-        snapshotRoot: {dataset: {}}, snapshotState: {}, snapshotDate: {}, snapshotCompleted: {},
+        showFreshness: () => {}, renderedDate:'', snapshotRoot: {dataset: {}}, snapshotState: {}, snapshotDate: {}, snapshotCompleted: {},
         snapshotTotal: {}, refreshButton: {}, currentActiveGenerationId: null,
         loadAfterReady: false, reportRendered: false,
         dateText: value => value, dateTimeText: value => value, number: Number,

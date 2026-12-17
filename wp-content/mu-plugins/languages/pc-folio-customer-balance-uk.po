@@ -1660,3 +1660,27 @@ msgstr "Поштова служба прийняла листа"
 
 msgid "Not accepted by mail service"
 msgstr "Поштова служба не прийняла листа"
+
+msgid "Calculated at (Kyiv time)"
+msgstr "Розраховано (час Києва)"
+
+msgid "Outdated"
+msgstr "Застаріло"
+
+msgid "Full report as of %s"
+msgstr "Повний звіт станом на %s"
+
+msgid "The full report is outdated (%s). Individual balances may be newer. Check the calculation time for each customer."
+msgstr "Повний звіт застарів (%s). Баланси окремих клієнтів можуть бути новішими. Перевірте час розрахунку кожного клієнта."
+
+msgid "The full report is outdated. Refresh the debt data to recalculate all customers."
+msgstr "Повний звіт застарів. Щоб перерахувати всіх клієнтів, оновіть дані заборгованості."
+
+msgid "Calculation times are unavailable. Update the Folio service and reload the report."
+msgstr "Час розрахунку недоступний. Оновіть сервіс ФОЛІО та перезавантажте звіт."
+
+msgid "The individual report is ready, but the list of debtors could not be updated. Check the full report status."
+msgstr "Індивідуальний звіт готовий, але список боржників не вдалося оновити. Перевірте стан повного звіту."
+
+msgid "Balance as of %s"
+msgstr "Баланс на %s"
