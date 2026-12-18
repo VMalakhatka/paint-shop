@@ -88,7 +88,7 @@ function wp_mail($to,$subject,$body,$headers,$files) {
     global $mails, $fail, $tmp;
     $tmp=reset($files);
     if ((fileperms($tmp)&0777)!==0600) throw new RuntimeException('mode');
-    $mails[] = [$to,$subject,key($files),file_get_contents($tmp)];
+    $mails[] = [$to,$subject,key($files),file_get_contents($tmp),$body];
     if ($fail==='throw') throw new RuntimeException('transport');
     return $fail!=='reject';
 }

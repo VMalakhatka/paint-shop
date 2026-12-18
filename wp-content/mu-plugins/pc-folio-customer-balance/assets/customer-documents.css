@@ -356,3 +356,13 @@
 .pc-folio-documents__combined li { font-variant-numeric: tabular-nums; }
 .pc-folio-documents__combined .pc-folio-documents__invoice { padding-bottom: 0; border-bottom: 0; margin-bottom: 0; }
 .pc-folio-documents__combined .pc-folio-documents__file-hint { color: #833f00; font-weight: 600; }
+
+.pc-folio-documents__combined .pc-folio-documents__detail-table-wrap {
+    max-height: 45vh;
+    margin: 0 0 12px;
+}
+.pc-folio-documents__combined .pc-folio-documents__detail-table { min-width: 610px; background: #fff; }
+.pc-folio-documents__combined .pc-folio-documents__detail-table th { position: sticky; top: 0; }
+.pc-folio-documents__combined .pc-folio-documents__detail-table th:nth-child(n+3) { text-align: right; }
+.pc-folio-documents__combined .pc-folio-documents__detail-table td:first-child { white-space: nowrap; }
+.pc-folio-documents__combined summary { margin-top: 10px; cursor: pointer; color: #155889; }

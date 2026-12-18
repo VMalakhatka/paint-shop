@@ -523,8 +523,8 @@ msgstr "Товары по накладным"
 msgid "The selection, documents or bank details changed. Preview the combined invoice again."
 msgstr "Выбор, документы или банковские реквизиты изменились. Повторно откройте сводный счёт для проверки."
 
-msgid "Your combined payment invoice is attached as an Excel file."
-msgstr "Сводный счёт на оплату прикреплён к письму в файле Excel."
+msgid "Your combined payment invoice is attached. The first Excel sheet shows the products, prices and payment details. The second sheet shows the items by expense invoice."
+msgstr "Сводный счёт на оплату прикреплён к письму. На первом листе Excel вы найдёте товары, цены и реквизиты, на втором — позиции по накладным."
 
 msgid "Items"
 msgstr "Позиции"
@@ -540,3 +540,24 @@ msgstr "Расходная накладная"
 
 msgid "The selected invoices have changed. Reload the document list and select them again."
 msgstr "Выбранные накладные изменились. Обновите список документов и выберите их заново."
+
+msgid "SKU"
+msgstr "Артикул"
+
+msgid "Line"
+msgstr "Строка"
+
+msgid "Name"
+msgstr "Название"
+
+msgid "Quantity"
+msgstr "Количество"
+
+msgid "Expense documents"
+msgstr "Расходные накладные"
+
+msgid "Historical price"
+msgstr "Цена по накладной"
+
+msgid "Amount"
+msgstr "Сумма"

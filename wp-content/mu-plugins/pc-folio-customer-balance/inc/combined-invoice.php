@@ -35,7 +35,12 @@ function pc_folio_combined_invoice(array $context, array $settings, $selection, 
         $tokens[] = pc_folio_delivery_token($context, $doc);
         $references[] = ['id' => $id, 'number' => $model['number'], 'date' => $model['date'],
             'warehouse' => $model['warehouse'], 'amount' => $model['total'], 'count' => count($model['rows'])];
-        if (!$preview) $parts[] = $model['rows'];
+        $parts[] = $model['rows'];
+    }
+    $rows = pc_folio_combined_items($parts);
+    $itemTotal = array_sum(array_map(static fn($row) => (int) round($row[5] * 100), $rows));
+    if ($itemTotal !== $total) {
+        return new WP_Error('combined_total', __('The document has incomplete or inconsistent amounts. Contact the manager.', 'pc-folio-customer-balance'));
     }
     $today = wp_date('Y-m-d');
     $customer = $model['customer'];
@@ -49,64 +54,70 @@ function pc_folio_combined_invoice(array $context, array $settings, $selection, 
     return [
         'key' => $key, 'token' => $token,
         'model' => ['date' => $today, 'customer' => $customer, 'total' => $total / 100,
-            'sources' => $references, 'parts' => $parts],
+            'sources' => $references, 'parts' => $parts, 'rows' => $rows,
+            'missing' => count(array_filter($rows, static fn($row) => $row[1] === ''))],
     ];
 }
 
-/** The first sheet retains the single-invoice payment header. Keep each SKU at its historical price. */
-function pc_folio_combined_workbook(Spreadsheet $book, array $model): Spreadsheet {
-    $summary = $book->getActiveSheet();
-    $details = $book->createSheet();
-    $details->setTitle(__('Items by expense invoice', 'pc-folio-customer-balance'));
-    $invoice = __('Expense invoice', 'pc-folio-customer-balance');
-    $amount = __('Amount, UAH', 'pc-folio-customer-balance');
-    $detailHeaders = [$invoice, __('SKU', 'pc-folio-customer-balance'), __('Barcode', 'pc-folio-customer-balance'),
-        __('Name', 'pc-folio-customer-balance'), __('Quantity', 'pc-folio-customer-balance'),
-        __('Price, UAH', 'pc-folio-customer-balance'), $amount];
-    foreach ($detailHeaders as $index => $label) $details->setCellValueExplicit(chr(65 + $index) . '1', $label, DataType::TYPE_STRING);
-    $summaryRow = static function (int $row, array $values) use ($summary): void {
-        $summary->mergeCells("A$row:B$row")->mergeCells("D$row:E$row");
-        foreach (['A', 'C', 'D', 'F', 'G'] as $i => $column) {
-            $summary->setCellValueExplicit($column . $row, $values[$i], is_string($values[$i]) ? DataType::TYPE_STRING : DataType::TYPE_NUMERIC);
+/** Preserve first occurrence and historical unit prices. Sum the actual charged amounts in kopecks. */
+function pc_folio_combined_items(array $parts): array {
+    $items = [];
+    foreach ($parts as $part) {
+        foreach ($part as [$sku, $barcode, $name, $quantity, $price, $amount]) {
+            // Missing SKUs cannot identify a product. Keep each such line individually.
+            $key = $sku === '' ? count($items) : serialize([$sku, $name, $price]);
+            $items[$key] ??= [$sku, $barcode, $name, 0, $price, 0];
+            $items[$key][3] += $quantity;
+            $items[$key][5] += (int) round($amount * 100);
         }
-        $summary->getRowDimension($row)->setRowHeight(32);
-    };
-    $summaryRow(13, [$invoice, __('Date', 'pc-folio-customer-balance'), __('Folio warehouse', 'pc-folio-customer-balance'),
-        __('Items', 'pc-folio-customer-balance'), $amount]);
-    $i = 14;
-    $j = 2;
+    }
+    $rows = [];
+    foreach ($items as $item) {
+        $item[5] /= 100;
+        $rows[] = $item;
+    }
+    return $rows;
+}
+
+/** Separate reconciliation sheet. The active payment sheet uses the standard item table. */
+function pc_folio_combined_details(Spreadsheet $book, array $model, array $headers): void {
+    $sheet = $book->createSheet();
+    $sheet->setTitle(__('Items by expense invoice', 'pc-folio-customer-balance'));
+    $headers[0] = __('Expense invoice', 'pc-folio-customer-balance');
+    $headers[] = __('Date', 'pc-folio-customer-balance');
+    $headers[] = __('Folio warehouse', 'pc-folio-customer-balance');
+    foreach ($headers as $index => $label) {
+        $sheet->setCellValueExplicit(chr(65 + $index) . '1', $label, DataType::TYPE_STRING);
+    }
+    $row = 2;
     foreach ($model['sources'] as $index => $source) {
-        $summaryRow($i++, [$source['number'], date('d.m.Y', strtotime($source['date'])), $source['warehouse'], $source['count'], $source['amount']]);
         foreach ($model['parts'][$index] as $values) {
-            $details->setCellValueExplicit("A$j", $source['number'], DataType::TYPE_STRING);
-            foreach ($values as $col => $value) {
-                $details->setCellValueExplicit(chr(66 + $col) . $j, $value, $col < 3 ? DataType::TYPE_STRING : DataType::TYPE_NUMERIC);
-            }
-            $details->getRowDimension($j)->setRowHeight(max(34, 15 * (int) ceil(mb_strlen($values[2]) / 38)));
-            $j++;
+            $sheet->setCellValueExplicit("A$row", $source['number'], DataType::TYPE_STRING);
+            $values[5] = round($values[5], 2);
+            pc_folio_invoice_write_item($sheet, $row, $values);
+            $sheet->setCellValueExplicit("H$row", date('d.m.Y', strtotime($source['date'])), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("I$row", $source['warehouse'], DataType::TYPE_STRING);
+            $row++;
         }
     }
-    $summary->getRowDimension(11)->setRowHeight(46);
-    $details->setAutoFilter('A1:G' . ($j - 1));
-    $details->getStyle('E2:E' . ($j - 1))->getNumberFormat()->setFormatCode('0.###');
-    $details->getStyle('F2:F' . ($j - 1))->getNumberFormat()->setFormatCode('#,##0.00');
-    foreach ([[$summary, 13, $i], [$details, 1, $j]] as [$sheet, $head, $last]) {
-        $sheet->mergeCells("A$last:F$last");
-        $sheet->setCellValueExplicit("A$last", __('Total, UAH', 'pc-folio-customer-balance'), DataType::TYPE_STRING);
-        $sheet->setCellValue("G$last", '=SUM(G' . ($head + 1) . ':G' . ($last - 1) . ')');
-        $sheet->getStyle("A$last:G$last")->getFont()->setBold(true);
-        $sheet->getStyle("G$head:G$last")->getNumberFormat()->setFormatCode('#,##0.00');
-        $sheet->getStyle("A$head:G$head")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-        $sheet->getStyle("A$head:G$head")->getFill()->setFillType('solid')->getStartColor()->setRGB('25634D');
-        $sheet->getRowDimension($head)->setRowHeight(32);
-        $sheet->getRowDimension($last)->setRowHeight(24);
-        $sheet->getStyle("A1:G$last")->getAlignment()->setWrapText(true)->setVertical('center');
-        foreach ([18, 19, 20, 44, 13, 16, 19] as $index => $width) $sheet->getColumnDimension(chr(65 + $index))->setWidth($width);
-        $sheet->freezePane('B' . ($head + 1));
-        $sheet->setShowGridlines(false);
-        $sheet->getPageSetup()->setPaperSize(9)->setOrientation('landscape')->setFitToWidth(1)->setFitToHeight(0)
-            ->setRowsToRepeatAtTopByStartAndEnd($head, $head)->setPrintArea("A1:G$last");
+    $sheet->mergeCells("A$row:F$row");
+    $sheet->setCellValueExplicit("A$row", __('Total, UAH', 'pc-folio-customer-balance'), DataType::TYPE_STRING);
+    $sheet->setCellValue("G$row", '=SUM(G2:G' . ($row - 1) . ')');
+    $sheet->getStyle("A$row:G$row")->getFont()->setBold(true);
+    $sheet->getStyle('E2:E' . ($row - 1))->getNumberFormat()->setFormatCode('0.###');
+    $sheet->getStyle("F2:G$row")->getNumberFormat()->setFormatCode('#,##0.00');
+    $sheet->getStyle('A1:I1')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+    $sheet->getStyle('A1:I1')->getFill()->setFillType('solid')->getStartColor()->setRGB('25634D');
+    $sheet->getRowDimension(1)->setRowHeight(32);
+    $sheet->getRowDimension($row)->setRowHeight(24);
+    $sheet->getStyle("A1:I$row")->getAlignment()->setWrapText(true)->setVertical('center');
+    foreach ([18, 19, 20, 44, 13, 16, 19, 15, 20] as $index => $width) {
+        $sheet->getColumnDimension(chr(65 + $index))->setWidth($width);
     }
+    $sheet->setAutoFilter('A1:I' . ($row - 1));
+    $sheet->freezePane('B2');
+    $sheet->setShowGridlines(false);
+    $sheet->getPageSetup()->setPaperSize(9)->setOrientation('landscape')->setFitToWidth(1)->setFitToHeight(0)
+        ->setRowsToRepeatAtTopByStartAndEnd(1, 1)->setPrintArea("A1:I$row");
     $book->setActiveSheetIndex(0);
-    return $book;
 }

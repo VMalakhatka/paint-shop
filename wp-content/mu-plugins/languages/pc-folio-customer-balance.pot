@@ -1627,7 +1627,7 @@ msgstr ""
 msgid "The selection, documents or bank details changed. Preview the combined invoice again."
 msgstr ""
 
-msgid "Your combined payment invoice is attached as an Excel file."
+msgid "Your combined payment invoice is attached. The first Excel sheet shows the products, prices and payment details. The second sheet shows the items by expense invoice."
 msgstr ""
 
 msgid "The selected invoices have changed. Reload the document list and select them again."

@@ -40,7 +40,8 @@ const confirmUrl = 'https://example.invalid/confirm';
                 operations.push(p.mode);
                 if (p.mode === 'preview') {
                     if (reject) return route.fulfill({status:409,json:{success:false,data:{message:'Error in source document'}}});
-                    return answer({sources:[e,other].map(d=>({id:d.documentId,number:d.documentNumber,date:d.documentDate,
+                    return answer({items:[{sku:'XX-001',name:'Фарба',quantity:3,price:62.50,amount:187.50},
+                        {sku:'XX-002',name:'Пензлі',quantity:12,price:60,amount:720}],sources:[e,other].map(d=>({id:d.documentId,number:d.documentNumber,date:d.documentDate,
                         warehouse:d.warehouseLabel,amount:d.totalAmount})),totalAmount:907.5,payee:'ТОВ «Тест»',
                         ibanEnd:'0000',bank:'Тестовий банк',customer:'ТОВ «Приклад»',token:'verified',history:[]});
                 }
@@ -85,6 +86,13 @@ const confirmUrl = 'https://example.invalid/confirm';
             const send = box.locator('[type=submit]');
             await send.waitFor();
             assert.match(await box.innerText(),/907,50/);
+            const items = box.locator('tbody tr');
+            assert.equal(await items.count(), 2);
+            assert.match(await items.first().innerText(),/XX-001.*Фарба.*3.*62,50.*187,50/);
+            assert.equal(await box.locator('details li').first().isVisible(), false);
+            await box.locator('summary').click();
+            assert.match(await box.locator('details li').first().innerText(), /00042/);
+            await box.locator('summary').click();
             assert.equal(await box.locator('[type=email]').isEditable(), false);
             assert.equal(await box.locator('h3').textContent(), labels.labels.formats.combined_xlsx);
             for (const width of [1290,375]) {

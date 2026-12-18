@@ -46,6 +46,9 @@ check($preview->ok && !$mails && !$meta, 'Read-only combined preview');
 $result = $preview->data['result'];
 check($result['totalAmount'] == 907.50 && $result['payee'] === 'Test payee' && strlen($result['ibanEnd']) === 4
     && array_column($result['sources'], 'id') === [7,8], 'Preview uses exact server totals and stable order');
+check(count($result['items']) === 7 && $result['items'][0]['sku'] === 'XX-0001'
+    && $result['items'][0]['quantity'] == 3 && $result['items'][0]['amount'] == 187.50,
+    'Manager preview shows consolidated products');
 $post['mode'] = 'email';
 $post['preview'] = $result['token'];
 check(!invoke(['email'=>'wrong@example.invalid'], true)->ok, 'Manager locked to profile email');
@@ -59,15 +62,29 @@ check(!invoke(['preview'=>'wrong'], true)->ok && !$mails, 'Stale preview cannot 
 $out = invoke(['document_ids'=>'7,8'], true);
 check($out->ok && count($mails) === 1 && $mails[0][0] === 'client@example.invalid'
     && str_ends_with($mails[0][2], '.xlsx') && !file_exists($tmp), 'One combined Excel attachment, private file removed');
+check(str_contains($mails[0][4], '907.50') && !str_contains($mails[0][4], '00042'), 'Email points to the itemized workbook and gives a single total');
 $summary = $reopen($mails[0][3]);
 $details = $summary->getParent()->getSheet(1);
 check($summary->getCell('C8')->getValue() === test_bank()[0]['iban'] && $summary->getCell('C6')->getValue() === 'Test payee',
     'Workbook uses confirmed WooCommerce payment settings');
-check($summary->getCell('G10')->getValue() == 907.50 && $summary->getCell('G16')->getCalculatedValue() == 907.50
+check($summary->getParent()->getActiveSheetIndex() === 0 && $summary->getCell('B13')->getValue() === __('SKU')
+    && $summary->getCell('B14')->getValue() === 'XX-0001' && $summary->getCell('D14')->getValue() === $doc['items'][0]['name']
+    && $summary->getCell('E14')->getValue() == 3 && $summary->getCell('F14')->getValue() == 62.50
+    && $summary->getCell('G14')->getValue() == 187.50 && $summary->getCell('B20')->getValue() === 'XX-0007',
+    'Active payment sheet lists every product and merges matching SKUs at the same price');
+check($summary->getCell('G10')->getValue() == 907.50 && $summary->getCell('G21')->getCalculatedValue() == 907.50
     && $details->getCell('G10')->getCalculatedValue() == 907.50, 'Amounts reconcile across both sheets');
-check($summary->getCell('A14')->getValue() === '00042' && $summary->getCell('A15')->getDataType() === 's'
-    && $details->getCell('A9')->getDataType() === 's' && $details->getCell('B2')->getValue() === $details->getCell('B9')->getValue(),
-    'Source numbers are plain text and repeat SKUs stay separate');
+check($details->getCell('A2')->getValue() === '00042' && $details->getCell('A9')->getDataType() === 's'
+    && $details->getCell('A9')->getValue() === '=2+2' && $details->getCell('H9')->getValue() === '01.02.2026'
+    && $details->getCell('I9')->getValue() === 'Київ' && $details->getCell('B2')->getValue() === $details->getCell('B9')->getValue(),
+    'Source sheet retains original lines, warehouse, date and document numbers as plain text');
+$line = ['S', '001', 'Paint', 1.5, 1.11, 1.67];
+$anonymous = ['', '', 'Other', 1, 2, 2];
+$merged = pc_folio_combined_items([[$line, $anonymous], [$line, $anonymous,
+    ['S', '001', 'Paint', 1, 1.10, 1.10], ['S', '', 'Different product', 1, 1.11, 1.11]]]);
+check(count($merged) === 5 && $merged[0][3] == 3 && $merged[0][5] == 3.34
+    && $merged[3][4] == 1.10 && $merged[4][2] === 'Different product',
+    'Prices, different names and missing SKUs stay separate. Sum charged cents without repricing');
 check(invoke([], true)->ok && count($mails) === 1, 'Same mail key with reordered selection is idempotent');
 $again = invoke(['mode'=>'preview'], true)->data['result']['history'];
 check(count($again) === 1 && $again[0]['status'] === 'accepted' && $again[0]['format'] === 'combined_xlsx', 'Reopening selection shows its history');

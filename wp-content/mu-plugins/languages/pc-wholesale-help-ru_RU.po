@@ -1492,5 +1492,5 @@ msgstr "В режиме «Только выбранный склад» това�
 msgid "Example of a saved item with no stock at the selected warehouse"
 msgstr "Пример сохранённой позиции без остатка на выбранном складе"
 
-msgid "For several shipments, ask your manager for one payment invoice in Excel. The first sheet lists the bank details and the full amounts of the expense invoices. The second shows the items by document. Check earlier payments in your balance before paying."
-msgstr "Если вам нужен один счёт на несколько отгрузок, попросите менеджера прислать сводный счёт в Excel. На первом листе указаны реквизиты и полные суммы расходных накладных, на втором — товары по каждой накладной. Перед оплатой проверьте предыдущие платежи в балансе."
+msgid "For several shipments, ask your manager for one payment invoice in Excel. The first sheet shows bank details and all products, their quantities, prices and amounts. The second shows each original line with its expense invoice number, date and warehouse. Check earlier payments before paying."
+msgstr "Если вам нужен один счёт на несколько отгрузок, попросите менеджера прислать сводный счёт в Excel. На первом листе указаны реквизиты и все товары с количеством, ценами и суммами. На втором у каждой позиции указаны номер накладной, дата и склад. Перед оплатой проверьте предыдущие платежи в балансе."

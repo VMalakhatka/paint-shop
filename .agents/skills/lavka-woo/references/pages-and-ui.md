@@ -337,6 +337,10 @@ EXPENSE documents from one personal customer and payer. Keep this selection
 separate from ACCOUNT confirmation. Check the full amounts against earlier
 payments. Reopen the same selection for its masked email history. The grouped
 workflow uses verified Woo BACS details and creates no Folio document.
+Keep the same product list in the preview and on the first payment sheet.
+Combine only identical nonempty SKUs with matching names and historical prices.
+Sum charged line amounts in kopecks. Preserve each source line, invoice number,
+date and warehouse on the second sheet for reconciliation.
 `pc-folio-invoices` belongs to the Lavka settings menu group and hub links;
 keep `manage_options` for payee editing. Runtime defaults survive code deploys.
 

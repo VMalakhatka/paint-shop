@@ -1721,8 +1721,8 @@ msgstr "Товари за накладними"
 msgid "The selection, documents or bank details changed. Preview the combined invoice again."
 msgstr "Змінився вибір, документи або банківські реквізити. Ще раз перегляньте зведений рахунок."
 
-msgid "Your combined payment invoice is attached as an Excel file."
-msgstr "Зведений рахунок на оплату додано до листа у файлі Excel."
+msgid "Your combined payment invoice is attached. The first Excel sheet shows the products, prices and payment details. The second sheet shows the items by expense invoice."
+msgstr "Зведений рахунок на оплату додано до листа. На першому аркуші Excel ви знайдете товари, ціни та реквізити, на другому — позиції за накладними."
 
 msgid "The selected invoices have changed. Reload the document list and select them again."
 msgstr "Вибрані накладні змінилися. Оновіть список документів і виберіть їх знову."

@@ -1464,5 +1464,5 @@ msgstr ""
 msgid "Example of a saved item with no stock at the selected warehouse"
 msgstr ""
 
-msgid "For several shipments, ask your manager for one payment invoice in Excel. The first sheet lists the bank details and the full amounts of the expense invoices. The second shows the items by document. Check earlier payments in your balance before paying."
+msgid "For several shipments, ask your manager for one payment invoice in Excel. The first sheet shows bank details and all products, their quantities, prices and amounts. The second shows each original line with its expense invoice number, date and warehouse. Check earlier payments before paying."
 msgstr ""

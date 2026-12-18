@@ -148,7 +148,8 @@
                 document_type: 'EXPENSE', document_ids: ids, mode: 'preview', format: 'combined_xlsx'
             }, controller.signal);
             if (paymentController !== controller) return;
-            if (!preview.token || !Array.isArray(preview.sources) || preview.sources.length !== paymentSelection.size) {
+            if (!preview.token || !Array.isArray(preview.sources) || preview.sources.length !== paymentSelection.size
+                || !Array.isArray(preview.items) || !preview.items.length) {
                 throw new Error(labels.requestFailed);
             }
             // A document may have changed between opening the list and previewing the selection.
@@ -175,7 +176,18 @@
             });
             var total = documentNode('strong');
             total.textContent = labels.paymentTotal + ' · ' + moneyText(preview.totalAmount);
-            paymentBox.replaceChildren(title, customer, payee, list, total);
+            var items = renderDataTable('', preview.items, [
+                {key: 'sku', label: root.dataset.skuLabel},
+                {key: 'name', label: root.dataset.nameLabel},
+                {key: 'quantity', label: root.dataset.quantityLabel, className: 'is-money'},
+                {key: 'price', label: root.dataset.priceLabel, className: 'is-money'},
+                {key: 'amount', label: root.dataset.amountLabel, className: 'is-money'}
+            ]);
+            var sources = documentNode('details');
+            var heading = documentNode('summary');
+            heading.textContent = labels.paymentSources + ' (' + numbers.length + ')';
+            sources.append(heading, list);
+            paymentBox.replaceChildren(title, customer, payee, items, total, sources);
             renderInvoiceActions({documentType: 'EXPENSE', documentNumber: numbers.join(', '),
                 totalAmount: preview.totalAmount, combinedIds: ids}, preview, paymentBox);
             paymentBox.scrollIntoView({behavior: 'smooth', block: 'nearest'});

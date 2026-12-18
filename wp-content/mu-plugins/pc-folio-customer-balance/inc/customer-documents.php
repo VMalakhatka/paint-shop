@@ -71,6 +71,7 @@ function pc_folio_documents_enqueue_assets(int $manager_customer_id = 0): void {
             'paymentNote' => pc_folio_combined_amount_note(),
             'paymentRecipient' => __('Supplier / payment recipient', 'pc-folio-customer-balance'),
             'paymentCustomer' => __('Customer', 'pc-folio-customer-balance'),
+            'paymentSources' => __('Expense documents', 'pc-folio-customer-balance'),
             'paymentTotal' => __('Total', 'pc-folio-customer-balance'),
             'paymentChanged' => __('The selected invoices have changed. Reload the document list and select them again.', 'pc-folio-customer-balance'),
             'paymentPreparing' => __('Checking expense invoices and payment details…', 'pc-folio-customer-balance'),

@@ -144,6 +144,13 @@ function pc_folio_invoice_model(array $result, string $type, int $id, bool $barc
     ];
 }
 
+function pc_folio_invoice_write_item(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet, int $row, array $values): void {
+    foreach ($values as $col => $value) {
+        $sheet->setCellValueExplicit(chr(66 + $col) . $row, $value, $col < 3 ? DataType::TYPE_STRING : DataType::TYPE_NUMERIC);
+    }
+    $sheet->getRowDimension($row)->setRowHeight(max(34, 15 * (int) ceil(mb_strlen($values[2]) / 38)));
+}
+
 function pc_folio_invoice_workbook(array $model, array $settings, bool $expense = false): Spreadsheet {
     $book = new Spreadsheet();
     $sheet = $book->getActiveSheet();
@@ -193,21 +200,17 @@ function pc_folio_invoice_workbook(array $model, array $settings, bool $expense 
     $sheet->getStyle('A10:G10')->getFont()->setBold(true)->setSize(14)->getColor()->setRGB('25634D');
     $sheet->getRowDimension(10)->setRowHeight(28);
     $sheet->mergeCells('A11:G11');
-    if (!empty($model['sources'])) {
-        $string('A11', pc_folio_combined_amount_note());
-        return pc_folio_combined_workbook($book, $model);
-    }
-    $string('A11', $expense ? pc_folio_delivery_copy_note() : __('Full source document amount, not the outstanding balance. No new Folio document is created.', 'pc-folio-customer-balance'));
-    $sheet->getRowDimension(11)->setRowHeight(32);
+    $combined = !empty($model['sources']);
+    $amountNote = $expense ? pc_folio_delivery_copy_note()
+        : __('Full source document amount, not the outstanding balance. No new Folio document is created.', 'pc-folio-customer-balance');
+    $string('A11', $combined ? pc_folio_combined_amount_note() : $amountNote);
+    $sheet->getRowDimension(11)->setRowHeight($combined ? 46 : 32);
     $labels = [__('Line', 'pc-folio-customer-balance'), __('SKU', 'pc-folio-customer-balance'), __('Barcode', 'pc-folio-customer-balance'), __('Name', 'pc-folio-customer-balance'), __('Quantity', 'pc-folio-customer-balance'), __('Price, UAH', 'pc-folio-customer-balance'), __('Amount, UAH', 'pc-folio-customer-balance')];
     foreach ($labels as $index => $label) $string(chr(65 + $index) . '13', $label);
     $row = 14;
     foreach ($model['rows'] as $index => $values) {
         $sheet->setCellValueExplicit("A$row", $index + 1, DataType::TYPE_NUMERIC);
-        foreach ($values as $col => $value) {
-            $sheet->setCellValueExplicit(chr(66 + $col) . $row, $value, $col < 3 ? DataType::TYPE_STRING : DataType::TYPE_NUMERIC);
-        }
-        $sheet->getRowDimension($row)->setRowHeight(max(34, 15 * (int) ceil(mb_strlen($values[2]) / 38)));
+        pc_folio_invoice_write_item($sheet, $row, $values);
         if ($row % 2 === 0) $sheet->getStyle("A$row:G$row")->getFill()->setFillType('solid')->getStartColor()->setRGB('F1F5F3');
         $row++;
     }
@@ -232,6 +235,7 @@ function pc_folio_invoice_workbook(array $model, array $settings, bool $expense 
     $sheet->setAutoFilter('A13:G' . ($row - 1));
     $sheet->getPageSetup()->setPaperSize(9)->setOrientation('landscape')->setFitToWidth(1)->setFitToHeight(0)->setRowsToRepeatAtTopByStartAndEnd(13, 13)->setPrintArea("A1:G$note");
     $sheet->setShowGridlines(false);
+    if ($combined) pc_folio_combined_details($book, $model, $labels);
     return $book;
 }
 
@@ -322,6 +326,9 @@ function pc_folio_invoice_ajax($from_manager = false): void {
         if ($mode === 'preview') {
             wp_send_json_success(['result' => [
                 'token' => $token, 'history' => pc_folio_delivery_history($user, $key),
+                'items' => array_map(static fn($row) => [
+                    'sku' => $row[0], 'name' => $row[2], 'quantity' => $row[3], 'price' => $row[4], 'amount' => $row[5],
+                ], $model['rows']),
                 'sources' => $model['sources'], 'totalAmount' => $model['total'], 'customer' => $model['customer'],
                 'payee' => $settings['name'], 'bank' => $settings['bank'], 'ibanEnd' => substr(trim($settings['iban']), -4),
             ]]);
@@ -366,11 +373,9 @@ function pc_folio_invoice_ajax($from_manager = false): void {
             $body = $expense ? pc_folio_delivery_copy_note()
                 : __('Your payment invoice is attached as an Excel file. It contains the full source document amount, not the outstanding balance.', 'pc-folio-customer-balance');
             if ($combined) {
-                $body = __('Your combined payment invoice is attached as an Excel file.', 'pc-folio-customer-balance')
+                $body = __('Your combined payment invoice is attached. The first Excel sheet shows the products, prices and payment details. The second sheet shows the items by expense invoice.', 'pc-folio-customer-balance')
                     . "\n" . pc_folio_combined_amount_note() . "\n\n"
-                    . implode("\n", array_map(static fn($source) => sprintf('№ %s · %s · %s UAH',
-                        $source['number'], date('d.m.Y', strtotime($source['date'])), number_format($source['amount'], 2, '.', '')), $model['sources']))
-                    . "\n" . __('Total, UAH', 'pc-folio-customer-balance') . ' ' . number_format($model['total'], 2, '.', '');
+                    . __('Total, UAH', 'pc-folio-customer-balance') . ' ' . number_format($model['total'], 2, '.', '');
             }
             $fingerprint = hash_hmac('sha256', wp_json_encode([$request, $key, $format, $email, get_current_user_id()]), wp_salt('nonce'));
             $sent = pc_folio_delivery_send($user, $key, $fingerprint, $manager, $format, $email, $subject, $body, $filename, $path);
