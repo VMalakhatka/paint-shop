@@ -486,3 +486,57 @@ msgstr "Индивидуальный отчёт готов, но список д
 
 msgid "Balance as of %s"
 msgstr "Баланс на %s"
+
+msgid "Combine expense invoices for payment"
+msgstr "Объединить накладные на оплату"
+
+msgid "Select 2 to 20 accounted expense invoices for payment. Accounts are selected separately for confirmation."
+msgstr "Для оплаты отметьте от 2 до 20 учитываемых расходных накладных. Для подтверждения отдельно выберите счета."
+
+msgid "For payment"
+msgstr "На оплату"
+
+msgid "Select up to 20 expense invoices at a time."
+msgstr "За один раз можно выбрать до 20 расходных накладных."
+
+msgid "The total includes the full amounts of the selected expense invoices. Check the balance for previous payments. No new Folio document is created."
+msgstr "Итог включает полные суммы выбранных накладных. Перед оплатой проверьте предыдущие платежи в балансе. Новый документ в ФОЛІО не создаётся."
+
+msgid "Checking expense invoices and payment details…"
+msgstr "Проверяем накладные и реквизиты для оплаты…"
+
+msgid "Combined payment invoice"
+msgstr "Сводный счёт на оплату"
+
+msgid "Combined payment invoice XLSX"
+msgstr "Сводный счёт на оплату XLSX"
+
+msgid "Select 2 to 20 different accounted expense invoices for the same customer."
+msgstr "Выберите от 2 до 20 разных учитываемых расходных накладных одного клиента."
+
+msgid "The payers on these expense invoices differ or are missing. Check the documents separately."
+msgstr "В накладных разные плательщики или нет данных о плательщике. Проверьте каждую накладную отдельно."
+
+msgid "Items by expense invoice"
+msgstr "Товары по накладным"
+
+msgid "The selection, documents or bank details changed. Preview the combined invoice again."
+msgstr "Выбор, документы или банковские реквизиты изменились. Повторно откройте сводный счёт для проверки."
+
+msgid "Your combined payment invoice is attached as an Excel file."
+msgstr "Сводный счёт на оплату прикреплён к письму в файле Excel."
+
+msgid "Items"
+msgstr "Позиции"
+
+msgid "Date"
+msgstr "Дата"
+
+msgid "Folio warehouse"
+msgstr "Склад ФОЛІО"
+
+msgid "Expense invoice"
+msgstr "Расходная накладная"
+
+msgid "The selected invoices have changed. Reload the document list and select them again."
+msgstr "Выбранные накладные изменились. Обновите список документов и выберите их заново."

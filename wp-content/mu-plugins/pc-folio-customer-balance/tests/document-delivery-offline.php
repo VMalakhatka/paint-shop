@@ -22,7 +22,7 @@ function wp_parse_url($u, $part) { return parse_url($u, $part); }
 function get_bloginfo($prop) {return 'Тест';}
 function wp_create_nonce($v) {return hash('sha256', $v);}
 function wp_salt($scheme) {return 'fixture';}
-function wp_date($f, $d) {return date($f, $d);}
+function wp_date($f, $d=null) {return date($f, $d);}
 function wp_is_uuid($id, $v) {return (bool) preg_match('/^[0-9a-f-]{36}$/D', $id);}
 function is_email($s) {return filter_var($s, FILTER_VALIDATE_EMAIL);}
 function get_current_user_id() {return $GLOBALS['manager'] ? 9 : 8;}
@@ -70,12 +70,18 @@ function update_user_meta($id,$key,$v,$prev) {
 function pc_folio_balance_user_context() {return $GLOBALS['context'];}
 function pc_folio_balance_valid_date($d) {return $d==='2026-02-01';}
 function test_bank() {
-    $row=['account_name'=>'Test payee','tax_id'=>'0000000000','bank_name'=>'Test bank','sort_code'=>'','iban'=>'UA89'.str_repeat('0',25)];
+    $row=['account_name'=>'Test payee','tax_id'=>'0000000000','bank_name'=>$GLOBALS['bankName'] ?? 'Test bank','sort_code'=>'','iban'=>'UA89'.str_repeat('0',25)];
     if ($GLOBALS['confirmed']) $row['pc_folio_confirmed_hash']=pc_folio_bacs_confirmation_hash($row);
     return [$row];
 }
 function add_query_arg($args,$url) {return $url.'?'.http_build_query($args);}
-function lps_java_get($url,$args) {return $GLOBALS['fixture'];}
+function lps_java_get($url,$args) {
+    if (isset($GLOBALS['documents'])) {
+        if (!preg_match('~/EXPENSE/(\d+)\?partnerShortName=TEST$~D', $url, $parts)) throw new RuntimeException('Unexpected document URL');
+        return $GLOBALS['documents'][$parts[1]] ?? ['ok'=>false];
+    }
+    return $GLOBALS['fixture'];
+}
 function wp_remote_retrieve_response_code($r) {return 200;}
 function wp_remote_retrieve_body($r) {return wp_json_encode($r);}
 function wp_mail($to,$subject,$body,$headers,$files) {

@@ -331,7 +331,12 @@ and fail-closed mail replay handling in inc/document-delivery.php. PDF and XLSX
 depend on wp-content/composer.lock and the updated wp-content/deploy_safe.sh.
 Setup, mail acceptance/unknown-outcome semantics and acceptance tests:
 `docs/OPERATIONS_RUNBOOK.md`, section "Счёт на оплату из документа ФОЛИО".
-Source: local implementation and synthetic tests, 2026-12-14.
+Verified locally 2026-12-18 in `inc/combined-invoice.php` and synthetic tests.
+Managers can preview, download or email one payment workbook for 2–20 accounted
+EXPENSE documents from one personal customer and payer. Keep this selection
+separate from ACCOUNT confirmation. Check the full amounts against earlier
+payments. Reopen the same selection for its masked email history. The grouped
+workflow uses verified Woo BACS details and creates no Folio document.
 `pc-folio-invoices` belongs to the Lavka settings menu group and hub links;
 keep `manage_options` for payee editing. Runtime defaults survive code deploys.
 

@@ -7,6 +7,7 @@ use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 require_once __DIR__ . '/document-delivery.php';
+require_once __DIR__ . '/combined-invoice.php';
 
 function pc_folio_invoice_logo(): int {
     $appearance = (array) get_option('pc_folio_invoice_settings', []);
@@ -192,6 +193,10 @@ function pc_folio_invoice_workbook(array $model, array $settings, bool $expense 
     $sheet->getStyle('A10:G10')->getFont()->setBold(true)->setSize(14)->getColor()->setRGB('25634D');
     $sheet->getRowDimension(10)->setRowHeight(28);
     $sheet->mergeCells('A11:G11');
+    if (!empty($model['sources'])) {
+        $string('A11', pc_folio_combined_amount_note());
+        return pc_folio_combined_workbook($book, $model);
+    }
     $string('A11', $expense ? pc_folio_delivery_copy_note() : __('Full source document amount, not the outstanding balance. No new Folio document is created.', 'pc-folio-customer-balance'));
     $sheet->getRowDimension(11)->setRowHeight(32);
     $labels = [__('Line', 'pc-folio-customer-balance'), __('SKU', 'pc-folio-customer-balance'), __('Barcode', 'pc-folio-customer-balance'), __('Name', 'pc-folio-customer-balance'), __('Quantity', 'pc-folio-customer-balance'), __('Price, UAH', 'pc-folio-customer-balance'), __('Amount, UAH', 'pc-folio-customer-balance')];
@@ -275,10 +280,15 @@ function pc_folio_invoice_ajax($from_manager = false): void {
     $mode = $_POST['mode'] ?? '';
     // Older customer pages only know the payment XLSX action.
     $format = $_POST['format'] ?? 'invoice_xlsx';
-    $expense = $format !== 'invoice_xlsx';
+    $combined = $format === 'combined_xlsx';
+    $expense = in_array($format, ['expense_pdf', 'expense_xlsx'], true);
     $pdf = $format === 'expense_pdf';
-    if (!in_array($type, ['ACCOUNT', 'EXPENSE'], true) || !$id || !in_array($mode, ['download', 'email'], true)
-        || !in_array($format, ['invoice_xlsx', 'expense_pdf', 'expense_xlsx'], true) || ($expense && $type !== 'EXPENSE')) {
+    if ($combined && !$manager) {
+        wp_send_json_error(['message' => __('This report is not available for your account.', 'pc-folio-customer-balance')], 403);
+    }
+    if (!in_array($type, ['ACCOUNT', 'EXPENSE'], true) || (($expense || $combined) && $type !== 'EXPENSE')
+        || (!$combined && (!$id || (!$expense && $format !== 'invoice_xlsx')))
+        || !in_array($mode, $combined ? ['preview', 'download', 'email'] : ['download', 'email'], true)) {
         wp_send_json_error(['message' => __('Select a valid Folio document.', 'pc-folio-customer-balance')], 400);
     }
     if ($mode === 'email') {
@@ -303,18 +313,38 @@ function pc_folio_invoice_ajax($from_manager = false): void {
         wp_send_json_error(['message' => __('PDF is temporarily unavailable. Choose Excel or contact the administrator.', 'pc-folio-customer-balance')], 503);
     }
     if (!$pdf && !class_exists(Spreadsheet::class)) wp_send_json_error(['message' => __('XLSX export is temporarily unavailable.', 'pc-folio-customer-balance')], 503);
-    $result = pc_folio_documents_fetch_detail($context, $type, $id, false);
-    if (is_wp_error($result)) pc_folio_documents_send_error($result);
-    $model = pc_folio_invoice_model($result, $type, $id, !$pdf);
-    if (is_wp_error($model)) pc_folio_documents_send_error($model);
-    $doc = $result['document'];
-    if (($manager || $expense || isset($_POST['format'])) &&
-        !hash_equals(pc_folio_delivery_token($context, $doc), (string) ($_POST['preview'] ?? ''))) {
-        wp_send_json_error(['message' => __('The document or session changed. Reopen the document and check the details.', 'pc-folio-customer-balance')], 409);
+    if ($combined) {
+        $bundle = pc_folio_combined_invoice($context, $settings, $_POST['document_ids'] ?? '', $mode === 'preview');
+        if (is_wp_error($bundle)) pc_folio_documents_send_error($bundle);
+        $model = $bundle['model'];
+        $key = $bundle['key'];
+        $token = $bundle['token'];
+        if ($mode === 'preview') {
+            wp_send_json_success(['result' => [
+                'token' => $token, 'history' => pc_folio_delivery_history($user, $key),
+                'sources' => $model['sources'], 'totalAmount' => $model['total'], 'customer' => $model['customer'],
+                'payee' => $settings['name'], 'bank' => $settings['bank'], 'ibanEnd' => substr(trim($settings['iban']), -4),
+            ]]);
+        }
+        $filename = 'folio-invoice-' . $model['date'] . '-' . substr($key, -10) . '.xlsx';
+    } else {
+        $result = pc_folio_documents_fetch_detail($context, $type, $id, false);
+        if (is_wp_error($result)) pc_folio_documents_send_error($result);
+        $model = pc_folio_invoice_model($result, $type, $id, !$pdf);
+        if (is_wp_error($model)) pc_folio_documents_send_error($model);
+        $doc = $result['document'];
+        $token = pc_folio_delivery_token($context, $doc);
+        $key = pc_folio_delivery_history_key($context, $doc);
+        $number = trim(preg_replace('/[^a-zA-Z0-9_-]+/', '-', $model['number']), '-') ?: 'document';
+        $filename = ($expense ? 'folio-expense-' : 'folio-invoice-') . $number . '-' . $model['date'] . ($pdf ? '.pdf' : '.xlsx');
     }
-    $key = pc_folio_delivery_history_key($context, $doc);
-    $number = trim(preg_replace('/[^a-zA-Z0-9_-]+/', '-', $model['number']), '-') ?: 'document';
-    $filename = ($expense ? 'folio-expense-' : 'folio-invoice-') . $number . '-' . $model['date'] . ($pdf ? '.pdf' : '.xlsx');
+    if (($manager || $expense || isset($_POST['format'])) &&
+        (!is_string($_POST['preview'] ?? null) || !hash_equals($token, $_POST['preview']))) {
+        $message = $combined
+            ? __('The selection, documents or bank details changed. Preview the combined invoice again.', 'pc-folio-customer-balance')
+            : __('The document or session changed. Reopen the document and check the details.', 'pc-folio-customer-balance');
+        wp_send_json_error(['message' => $message], 409);
+    }
     $path = '';
     $book = null;
     $error = null;
@@ -335,6 +365,13 @@ function pc_folio_invoice_ajax($from_manager = false): void {
             $subject = pc_folio_delivery_title($model, $expense);
             $body = $expense ? pc_folio_delivery_copy_note()
                 : __('Your payment invoice is attached as an Excel file. It contains the full source document amount, not the outstanding balance.', 'pc-folio-customer-balance');
+            if ($combined) {
+                $body = __('Your combined payment invoice is attached as an Excel file.', 'pc-folio-customer-balance')
+                    . "\n" . pc_folio_combined_amount_note() . "\n\n"
+                    . implode("\n", array_map(static fn($source) => sprintf('№ %s · %s · %s UAH',
+                        $source['number'], date('d.m.Y', strtotime($source['date'])), number_format($source['amount'], 2, '.', '')), $model['sources']))
+                    . "\n" . __('Total, UAH', 'pc-folio-customer-balance') . ' ' . number_format($model['total'], 2, '.', '');
+            }
             $fingerprint = hash_hmac('sha256', wp_json_encode([$request, $key, $format, $email, get_current_user_id()]), wp_salt('nonce'));
             $sent = pc_folio_delivery_send($user, $key, $fingerprint, $manager, $format, $email, $subject, $body, $filename, $path);
             if (is_wp_error($sent)) $error = $sent->get_error_message();

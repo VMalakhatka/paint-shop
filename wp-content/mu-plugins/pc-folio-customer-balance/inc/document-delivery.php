@@ -2,6 +2,7 @@
 defined('ABSPATH') || exit;
 
 function pc_folio_delivery_title(array $model, bool $expense): string {
+    if (!empty($model['sources'])) return __('Combined payment invoice', 'pc-folio-customer-balance');
     return sprintf($expense ? __('Expense invoice No. %s', 'pc-folio-customer-balance')
         : __('Payment invoice No. %s', 'pc-folio-customer-balance'), $model['number']);
 }

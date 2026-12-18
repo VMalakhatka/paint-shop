@@ -170,6 +170,7 @@ final class ManagerHelp {
             ]],
             'documents' => [__('Documents in our database', 'pcoe-manager-help'), [
                 __('In the linked customer card open Folio documents, set the period and available filters, and open the required document. Check its type, number, date, warehouse and items. A website order and an accounting document have different numbers; one order can have several documents.', 'pcoe-manager-help'),
+                __('To combine shipments, tick For payment on 2 to 20 accounted expense invoices for one customer, even from different warehouses. Select Combine expense invoices for payment. Check the documents, total, payee, bank and balance before downloading the Excel file or sending it to the profile email. Reopen the same selection to check email history. The confirmation button is for accounts only.', 'pcoe-manager-help'),
                 __('Open an expense invoice and choose an unsigned shipment copy in PDF or XLSX. For a payment invoice select Payment invoice XLSX on an invoice or expense invoice. It shows the full amount. Check the balance separately.', 'pcoe-manager-help'),
                 __('Select Download file, or verify the customer profile address and select Send by email. Confirm the document number, format, amount and recipient. Reopen the document to check Email history before retrying. Acceptance does not confirm delivery.', 'pcoe-manager-help'),
             ]],

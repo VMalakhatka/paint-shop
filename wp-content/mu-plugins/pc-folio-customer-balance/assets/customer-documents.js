@@ -31,35 +31,166 @@
     var bundleSelection = new Set();
     var bundleButton;
     var bundleCount;
-    if (managerMode && pcFolioDocuments.approvalUrl) {
-        var bundlePanel = document.createElement('div');
-        var bundleHint = document.createElement('p');
-        bundleHint.textContent = pcFolioDocuments.bundleHint;
-        bundleButton = document.createElement('button');
-        bundleButton.type = 'button'; bundleButton.className = 'button';
-        bundleButton.textContent = pcFolioDocuments.bundleLabel; bundleButton.disabled = true;
-        bundleCount = document.createElement('span');
-        bundleCount.setAttribute('aria-live', 'polite');
-        var bundleClear = document.createElement('button');
-        bundleClear.type = 'button'; bundleClear.className = 'button'; bundleClear.textContent = pcFolioDocuments.bundleClear;
-        bundleClear.addEventListener('click', function () {
-            bundleSelection.clear(); updateBundle();
-            rowsBox.querySelectorAll('[data-bundle-select]').forEach(function (box) { box.checked = false; });
-        });
-        bundleButton.addEventListener('click', function () {
-            if (!bundleSelection.size || bundleSelection.size > 20) return;
-            var url = new URL(pcFolioDocuments.approvalUrl, window.location.href);
-            url.searchParams.set('document_ids', Array.from(bundleSelection).join(','));
-            window.location.assign(url.toString());
-        });
-        bundlePanel.append(bundleHint, bundleButton, bundleCount, bundleClear);
+    var paymentSelection = new Map();
+    var paymentButton, paymentCount, paymentBox, paymentController, bundleClear;
+    var fileBusy = false;
+    if (managerMode && (pcFolioDocuments.approvalUrl || pcFolioDocuments.paymentBundle)) {
+        root.classList.add('pc-folio-documents--manager');
+        var bundlePanel = documentNode('div', 'pc-folio-documents__bundles');
+        var bundleHint = documentNode('p');
+        bundleHint.textContent = pcFolioDocuments.paymentBundle ? labels.paymentHint : pcFolioDocuments.bundleHint;
+        bundlePanel.append(bundleHint);
+        if (pcFolioDocuments.paymentBundle) {
+            paymentButton = documentNode('button', 'button button-primary');
+            paymentButton.type = 'button';
+            paymentButton.textContent = labels.combinePayment;
+            paymentButton.setAttribute('data-payment-preview', '');
+            paymentButton.addEventListener('click', previewPayment);
+            paymentCount = documentNode('strong');
+            paymentCount.setAttribute('aria-live', 'polite');
+            paymentBox = documentNode('div', 'pc-folio-documents__combined');
+            paymentBox.setAttribute('aria-live', 'polite');
+            var paymentGroup = documentNode('div');
+            paymentGroup.append(paymentButton, paymentCount);
+            bundlePanel.append(paymentGroup);
+        }
+        if (pcFolioDocuments.approvalUrl) {
+            bundleButton = documentNode('button', 'button');
+            bundleButton.type = 'button';
+            bundleButton.textContent = pcFolioDocuments.bundleLabel;
+            bundleCount = documentNode('span');
+            bundleCount.setAttribute('aria-live', 'polite');
+            bundleButton.addEventListener('click', function () {
+                if (!bundleSelection.size || bundleSelection.size > 20) return;
+                var url = new URL(pcFolioDocuments.approvalUrl, window.location.href);
+                url.searchParams.set('document_ids', Array.from(bundleSelection).join(','));
+                window.location.assign(url.toString());
+            });
+            var approvalGroup = documentNode('div');
+            approvalGroup.append(bundleButton, bundleCount);
+            bundlePanel.append(approvalGroup);
+        }
+        bundleClear = documentNode('button', 'button');
+        bundleClear.type = 'button';
+        bundleClear.textContent = pcFolioDocuments.bundleClear;
+        bundleClear.addEventListener('click', clearSelections);
+        bundlePanel.append(bundleClear);
         tableWrap.before(bundlePanel);
+        if (paymentBox) tableWrap.before(paymentBox);
     }
+
     function updateBundle() {
-        if (!bundleButton) return;
-        bundleButton.disabled = !bundleSelection.size || bundleSelection.size > 20;
-        bundleCount.textContent = ' (' + bundleSelection.size + '/20) ';
+        if (bundleButton) {
+            bundleButton.disabled = fileBusy || !bundleSelection.size || bundleSelection.size > 20;
+            bundleCount.textContent = bundleSelection.size + '/20';
+        }
+        if (paymentButton) {
+            var cents = 0;
+            paymentSelection.forEach(function (item) { cents += item.cents; });
+            paymentButton.disabled = fileBusy || !!paymentController || paymentSelection.size < 2;
+            paymentCount.textContent = paymentSelection.size + '/20' + (cents ? ' · ' + moneyText(cents / 100) : '');
+            rowsBox.querySelectorAll('[data-payment-select]').forEach(function (box) { box.disabled = fileBusy; });
+        }
+        if (bundleClear) bundleClear.disabled = fileBusy || (!bundleSelection.size && !paymentSelection.size);
     }
+
+    function invalidatePayment() {
+        if (paymentController) paymentController.abort();
+        paymentController = null;
+        if (paymentBox) paymentBox.replaceChildren();
+        updateBundle();
+    }
+
+    function clearSelections() {
+        if (fileBusy) return;
+        bundleSelection.clear();
+        paymentSelection.clear();
+        rowsBox.querySelectorAll('[data-bundle-select], [data-payment-select]').forEach(function (box) { box.checked = false; });
+        invalidatePayment();
+    }
+
+    function paymentChoice(doc, parent) {
+        var id = String(doc.documentId);
+        var label = documentNode('label', 'pc-folio-documents__pay-select');
+        var box = documentNode('input');
+        box.type = 'checkbox';
+        box.setAttribute('data-payment-select', id);
+        box.setAttribute('aria-label', labels.selectPayment + ' № ' + documentNumber(doc));
+        box.checked = paymentSelection.has(id);
+        box.disabled = fileBusy;
+        box.addEventListener('change', function () {
+            if (box.checked && paymentSelection.size >= 20) {
+                box.checked = false;
+                setStatus(labels.paymentLimit, 'error');
+                return;
+            }
+            if (box.checked) paymentSelection.set(id, {
+                cents: Math.round(number(doc.totalAmount) * 100),
+                number: (text(doc.documentNumber) + text(doc.documentNumberSuffix)).trim()
+            });
+            else paymentSelection.delete(id);
+            invalidatePayment();
+        });
+        label.append(box, labels.selectPayment);
+        parent.append(label);
+    }
+
+    async function previewPayment() {
+        if (paymentButton.disabled) return;
+        var ids = Array.from(paymentSelection.keys()).join(',');
+        var controller = new AbortController();
+        paymentController = controller;
+        paymentBox.textContent = labels.paymentPreparing;
+        paymentBox.classList.remove('is-error');
+        updateBundle();
+        try {
+            var preview = await request('pc_folio_customer_invoice', {
+                document_type: 'EXPENSE', document_ids: ids, mode: 'preview', format: 'combined_xlsx'
+            }, controller.signal);
+            if (paymentController !== controller) return;
+            if (!preview.token || !Array.isArray(preview.sources) || preview.sources.length !== paymentSelection.size) {
+                throw new Error(labels.requestFailed);
+            }
+            // A document may have changed between opening the list and previewing the selection.
+            preview.sources.forEach(function (source) {
+                var selected = paymentSelection.get(String(source.id));
+                if (!selected || selected.number !== source.number || selected.cents !== Math.round(number(source.amount) * 100)) {
+                    throw new Error(labels.paymentChanged);
+                }
+            });
+            var title = documentNode('h3');
+            title.textContent = labels.formats.combined_xlsx;
+            var customer = documentNode('p');
+            customer.textContent = labels.paymentCustomer + ' · ' + preview.customer;
+            var payee = documentNode('p');
+            payee.textContent = [labels.paymentRecipient, preview.payee, preview.bank, 'IBAN …' + preview.ibanEnd].join(' · ');
+            var list = documentNode('ul');
+            var numbers = [];
+            preview.sources.forEach(function (source) {
+                var item = documentNode('li');
+                numbers.push(source.number);
+                item.textContent = ['№ ' + source.number, source.date.split('-').reverse().join('.'),
+                    source.warehouse, moneyText(source.amount)].join(' · ');
+                list.append(item);
+            });
+            var total = documentNode('strong');
+            total.textContent = labels.paymentTotal + ' · ' + moneyText(preview.totalAmount);
+            paymentBox.replaceChildren(title, customer, payee, list, total);
+            renderInvoiceActions({documentType: 'EXPENSE', documentNumber: numbers.join(', '),
+                totalAmount: preview.totalAmount, combinedIds: ids}, preview, paymentBox);
+            paymentBox.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        } catch (error) {
+            if (paymentController !== controller || error.name === 'AbortError') return;
+            paymentBox.classList.add('is-error');
+            paymentBox.textContent = error.message || labels.requestFailed;
+        } finally {
+            if (paymentController === controller) {
+                paymentController = null;
+                updateBundle();
+            }
+        }
+    }
+
     var money = new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     var dateFormatter = new Intl.DateTimeFormat('uk-UA');
 
@@ -171,7 +302,11 @@
         rowsBox.replaceChildren();
         documents.forEach(function (folioDocument) {
             var row = documentNode('tr');
-            cell(row, labels.types[folioDocument.documentType] || text(folioDocument.documentType));
+            var typeCell = cell(row, labels.types[folioDocument.documentType] || text(folioDocument.documentType));
+            if (paymentButton && folioDocument.documentType === 'EXPENSE' && folioDocument.accounted === true
+                && !folioDocument.returnDocument && number(folioDocument.totalAmount) > 0) {
+                paymentChoice(folioDocument, typeCell);
+            }
             cell(row, documentNumber(folioDocument));
             cell(row, dateText(folioDocument.documentDate));
             cell(row, moneyText(folioDocument.totalAmount), 'is-money');
@@ -234,6 +369,7 @@
         var preordersOnly = form.elements.preorders_only && form.elements.preorders_only.checked;
         var types = preordersOnly ? ['ACCOUNT'] : selectedTypes();
         if (reset) {
+            clearSelections();
             cursors = [''];
             pageIndex = 0;
         }
@@ -268,7 +404,12 @@
             .catch(function (error) {
                 if (listController === controller && error.name !== 'AbortError') setStatus(error.message || labels.requestFailed, 'error');
             })
-            .finally(function () { if (listController === controller) submitButton.disabled = false; });
+            .finally(function () {
+                if (listController === controller) {
+                    listController = null;
+                    submitButton.disabled = fileBusy;
+                }
+            });
     }
 
     function valueText(value, key) {
@@ -384,10 +525,11 @@
         return section;
     }
 
-    function renderInvoiceActions(doc, preview) {
+    function renderInvoiceActions(doc, preview, target) {
+        var combined = !!doc.combinedIds;
         if (!preview || doc.returnDocument || !['ACCOUNT', 'EXPENSE'].includes(doc.documentType)) return;
         var section = documentNode('section', 'pc-folio-documents__invoice');
-        detailContent.appendChild(section);
+        (target || detailContent).appendChild(section);
         if (preview.blocked) {
             section.textContent = labels.personalLink;
             return;
@@ -397,13 +539,13 @@
         var heading = documentNode('legend');
         heading.textContent = labels.fileChoice;
         options.append(heading);
-        var formats = doc.documentType === 'EXPENSE' ? ['expense_pdf', 'expense_xlsx', 'invoice_xlsx'] : ['invoice_xlsx'];
+        var formats = combined ? ['combined_xlsx'] : doc.documentType === 'EXPENSE' ? ['expense_pdf', 'expense_xlsx', 'invoice_xlsx'] : ['invoice_xlsx'];
         var selected = formats[0];
         var hint = documentNode('p', 'pc-folio-documents__file-hint');
         function setHint() {
-            hint.textContent = selected === 'invoice_xlsx' ? labels.fullAmount : labels.copyNote;
+            hint.textContent = combined ? labels.paymentNote : selected === 'invoice_xlsx' ? labels.fullAmount : labels.copyNote;
         }
-        formats.forEach(function (name) {
+        if (!combined) formats.forEach(function (name) {
             var choice = documentNode('label');
             var input = documentNode('input');
             input.type = 'radio';
@@ -459,6 +601,11 @@
             busy = options.disabled = email.disabled = download.disabled = value;
             send.disabled = busy || attempted.has(selected);
             section.setAttribute('aria-busy', String(busy));
+            if (combined) {
+                fileBusy = value;
+                submitButton.disabled = value || !!listController;
+                updateBundle();
+            }
         }
         options.addEventListener('change', function () { if (!busy) toggle(false); });
         async function run(mode) {
@@ -471,9 +618,12 @@
             if (mailing && !files.reportValidity()) return;
             var params = {document_type: doc.documentType, document_id: doc.documentId,
                 mode: mode, format: selected, preview: preview.token};
+            if (combined) params.document_ids = doc.combinedIds;
             if (mailing) {
-                if (!window.confirm([labels.confirmSend, labels.formats[selected] + ' · ' + documentNumber(doc),
-                    moneyText(doc.totalAmount), email.value].join('\n'))) return;
+                var confirmation = [labels.confirmSend, labels.formats[selected] + ' · ' + documentNumber(doc), moneyText(doc.totalAmount)];
+                if (combined) confirmation.push(preview.payee + ' · ' + preview.bank + ' · IBAN …' + preview.ibanEnd);
+                confirmation.push(email.value);
+                if (!window.confirm(confirmation.join('\n'))) return;
                 params.email = email.value;
                 params.request_key = typeof crypto.randomUUID === 'function' ? crypto.randomUUID()
                     : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
@@ -496,7 +646,7 @@
                     if (!blob.size) throw new Error();
                     var link = documentNode('a');
                     link.href = URL.createObjectURL(blob);
-                    link.download = (selected === 'invoice_xlsx' ? 'invoice-' : 'expense-') +
+                    link.download = combined ? 'combined-invoice.xlsx' : (selected === 'invoice_xlsx' ? 'invoice-' : 'expense-') +
                         documentNumber(doc).replace(/[^\p{L}\d._-]/gu, '_') + (pdf ? '.pdf' : '.xlsx');
                     document.body.append(link);
                     link.click();
@@ -527,7 +677,8 @@
         download.addEventListener('click', function () { run('download'); });
         files.addEventListener('submit', function (event) { event.preventDefault(); run('email'); });
         actions.append(download, emailLabel, send);
-        files.append(options, hint, actions);
+        if (!combined) files.append(options);
+        files.append(hint, actions);
         section.append(files, status, history);
     }
 
@@ -777,7 +928,7 @@
 
     form.addEventListener('submit', function (event) {
         event.preventDefault();
-        loadList(true);
+        if (!fileBusy) loadList(true);
     });
     rowsBox.addEventListener('click', function (event) {
         var button = event.target.closest('[data-document-view]');
