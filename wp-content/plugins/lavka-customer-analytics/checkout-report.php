@@ -2,10 +2,12 @@
 /** Aggregate GA4 diagnostics and independent Woo order evidence. No customer list or payment payload. */
 defined('ABSPATH') || exit;
 
+require_once __DIR__ . '/order-events.php';
+
 final class Lavka_Checkout_Report {
     const DEVICES = ['desktop', 'mobile', 'tablet'];
     const ORDER_STATES = ['pending', 'on-hold', 'failed', 'cancelled', 'other'];
-    const ACTIVITY = ['view_item_list', 'select_item', 'view_item', 'view_search_results', 'catalog_filter', 'add_to_cart', 'remove_from_cart', 'view_cart', 'begin_checkout'];
+    const ACTIVITY = ['view_item_list', 'select_item', 'view_item', 'view_search_results', 'catalog_filter', 'add_to_cart', 'remove_from_cart', 'view_cart', 'begin_checkout', 'purchase', 'payment_confirmed'];
     const SEGMENTS = ['all', 'retail', 'wholesale'];
     const KINDS = ['guest','member','partner','opt','opt_osn','schule','other'];
     const CART_SIGNALS = ['cart_watch','cart_retry','cart_auto','cart_unconfirmed','cart_manual','cart_reload'];
@@ -85,7 +87,7 @@ final class Lavka_Checkout_Report {
         $stream = (string) ($config['stream_id'] ?? $config['view_id'] ?? '');
         $out = ['funnel'=>null, 'events'=>null, 'limited'=>false];
         if (!ctype_digit($property) || !ctype_digit($stream) || !class_exists('RankMath\\Google\\Api')) return $out;
-        $key = 'lca_funnel_v6_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
+        $key = 'lca_funnel_v7_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
         $cached = get_transient($key);
         if (is_array($cached)) return $cached;
         $api = \RankMath\Google\Api::get();
@@ -114,7 +116,7 @@ final class Lavka_Checkout_Report {
             }
         }
         $names = ['checkout_error','checkout_diag_ready','checkout_submit','checkout_accepted','checkout_card_continue','checkout_terms_checked'];
-        // Reuse the same stream and eventCount request. No new storefront events.
+        // Count checkout and payment events outside the sequential user funnel as well.
         $names = array_merge($names, self::ACTIVITY);
         foreach (self::ISSUES as $issue) {
             $names[] = 'checkout_issue_' . $issue;
@@ -159,9 +161,10 @@ final class Lavka_Checkout_Report {
         $zone = wp_timezone();
         $start = new DateTimeImmutable($range['startDate'], $zone);
         $end = (new DateTimeImmutable($range['endDate'], $zone))->modify('+1 day');
-        $totals = ['total_created'=>0, 'with_device'=>0, 'segments'=>[], 'kinds'=>[], 'groups'=>[],
+        $totals = ['total_created'=>0, 'card_total'=>0, 'paid_total'=>0, 'paid_cents'=>0, 'with_device'=>0, 'segments'=>[], 'kinds'=>[], 'groups'=>[],
             'states'=>array_fill_keys(self::ORDER_STATES, 0)];
         $statuses = array_keys(wc_get_order_statuses());
+        if (!in_array('wc-pc-draft', $statuses, true)) $statuses[] = 'wc-pc-draft';
         $page = 1;
         do {
             $orders = wc_get_orders(['type'=>'shop_order', 'status'=>$statuses,
@@ -172,6 +175,14 @@ final class Lavka_Checkout_Report {
                     || $order->get_meta('_folio_parent_order_id') || $order->get_meta('_folio_split_from_order_id')) continue;
                 // Operational totals only. Never infer a device or read attribution for an opt-out.
                 ++$totals['total_created'];
+                // Operational card totals are independent of browser consent and GA delivery.
+                $card = $order->get_payment_method() === 'wayforpay';
+                $paid = $card ? Lavka_Order_Events::paid_cents($order) : 0;
+                if ($card) ++$totals['card_total'];
+                if ($paid) {
+                    ++$totals['paid_total'];
+                    $totals['paid_cents'] += $paid;
+                }
                 $status = $order->get_status();
                 ++$totals['states'][isset($totals['states'][$status]) ? $status : 'other'];
                 if ($order->get_meta('_lca_consent') !== 'granted') continue;
@@ -193,11 +204,18 @@ final class Lavka_Checkout_Report {
                 $totals[$device] ??= ['created'=>0, 'card'=>0, 'verified'=>0, 'failed'=>0, 'cancelled'=>0];
                 if (in_array($status, ['failed','cancelled'], true)) ++$totals[$device][$status];
                 ++$totals[$device]['created'];
-                if ($order->get_payment_method() !== 'wayforpay') continue;
+                if (!$card) continue;
                 ++$totals[$device]['card'];
-                if ($order->get_meta('_pc_wfp_verified')) ++$totals[$device]['verified'];
+                if ($paid) ++$totals[$device]['verified'];
             }
         } while (count($orders) === 100);
+        if (!function_exists('pc_folio_order_has_verified_wayforpay_payment')) {
+            // An unavailable verifier cannot establish zero approvals or a failed payment.
+            $totals['paid_total'] = $totals['paid_cents'] = null;
+            foreach (self::DEVICES as $device) {
+                if (isset($totals[$device])) $totals[$device]['verified'] = null;
+            }
+        }
         return $totals;
     }
 

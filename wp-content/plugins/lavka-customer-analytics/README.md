@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.8.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.9.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,20 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Checkout and payment evidence (0.9.0)
+
+`order-events.php` captures the saved lines before Folio splits the order.
+The classic checkout success response carries a consented purchase for the
+current buyer. The browser queues the event before leaving for the account or
+bank. The original WooCommerce redirect runs immediately even if the tag fails.
+The private account remains outside storefront tracking.
+
+The WooCommerce report separately counts original web orders and verified
+WayForPay approvals by order creation date, including approvals after the
+browser closes. Card totals include shipping where charged and precede refunds.
+See [order and payment evidence](../../../docs/CUSTOMER_ANALYTICS.md#order-events)
+for payment scope, report filters and release checks.
 
 ## Compact consent and order coverage (0.8.0)
 
@@ -131,9 +145,11 @@ Full WordPress privacy page, orders, payments and financial retention remain unc
 - Custom: `catalog_filter`, `checkout_submit`, `checkout_error`, `payment_confirmed`.
 - Event scope: `customer_segment` retail/wholesale, currency, item SKU/Woo fallback,
   public name, quantity and current ex-tax price. Receipt prices use saved line totals.
-- `purchase` = placed order on an authorized receipt, **not money received**.
-  `payment_confirmed` requires the explicit Woo `payment_complete` hook marker;
-  `processing`/`date_paid` do not count as confirmation.
+- `purchase` records a placed order. It can be sent on checkout success,
+  on an authorized receipt or by same-session recovery.
+- `payment_confirmed` requires the original order to pass
+  `pc_folio_order_has_verified_wayforpay_payment()`. Order status, bank return,
+  a general payment hook and a paid date alone are insufficient.
 - No customer names, contact details, raw user IDs, full addresses, full referrer URLs,
   URL queries, order keys, raw search queries or error messages exported. Search sends
   `catalog_query_redacted`, result count and empty-result flag. Filters send only the
@@ -223,15 +239,17 @@ Test the full sequence with a button click in tests/checkout-diagnostics.cjs.
 - `_lca_segment`, `_lca_consent`, `_lca_source`, `_lca_medium`, `_lca_campaign`,
   `_lca_device`: consented checkout snapshot. Campaign tokens limited and phone/email-like
   values rejected; campaign naming must never include personal data.
-- `_lca_payment_confirmed_at`: first explicit payment hook timestamp, saved as order meta.
-  This is Woo evidence, not independent bank/Folio settlement reconciliation.
+- `_lca_payment_confirmed_at` is retired. Existing values are preserved and
+  ignored for payment confirmation.
 - Split children inherit attribution at their normal Woo save, but **never** payment
   evidence. Receipt uses child totals OR unsplit order totals, not both. Foreign customer,
   currency, child relation, failed/invalid split or unauthorized key blocks receipt events.
-- Browser-only purchases/payments require a return to the receipt; late callbacks without
-  a return are visible in future Woo reports but not guaranteed to reach GA4. Server-side
-  Measurement Protocol, refund events, offline payment reconciliation and historical
-  backfill are **not implemented**. They require a separate delivery/idempotency design.
+- Woo session key `lca_checkout_pending` holds up to three order references for
+  recovery for 30 minutes. The existing nonce-protected event queue rechecks
+  consent and ownership. An open receipt can retry pending card evidence three
+  times. Browser delivery can still miss late approvals. Use Woo for totals.
+  Server-side Measurement Protocol, offline payments, refunds and historical
+  GA4 backfill are outside the scope of this version.
 - GA4 maximum 200 items is exposed by `items_truncated`; full aggregate value retained.
   Large wholesale baskets cannot be treated as complete item-level GA4 accounting.
 - No destructive uninstall. Disabling/deactivating stops hooks/collection but retains
@@ -245,6 +263,8 @@ Test the full sequence with a button click in tests/checkout-diagnostics.cjs.
 python3 -B scripts/tests/test_storefront_http_summary.py
 php wp-content/plugins/lavka-customer-analytics/tests/checkout-report.php
 php wp-content/plugins/lavka-customer-analytics/tests/model.php
+php wp-content/plugins/lavka-customer-analytics/tests/order-events.php
+node wp-content/plugins/lavka-customer-analytics/tests/order-events.cjs
 php wp-content/plugins/lavka-customer-analytics/tests/sales-report.php
 node wp-content/plugins/lavka-customer-analytics/tests/browser.cjs
 node wp-content/plugins/lavka-customer-analytics/tests/checkout-diagnostics.cjs
@@ -252,6 +272,8 @@ node wp-content/plugins/lavka-customer-analytics/tests/shop-diagnostics.cjs
 wp eval-file wp-content/plugins/lavka-customer-analytics/tests/runtime.php
 ```
 
+The order browser test uses Playwright and the installed WooCommerce classic
+checkout script. Set `WP_WOO_CHECKOUT` to its path for a separate installation.
 Browser tests use synthetic pages and intercept Google requests. `PLAYWRIGHT_MODULE`
 can point to the installed supported runtime. Runtime test refuses non-local environments
 and uses only ephemeral filters and an unsaved WC_Order. No real emails, orders,

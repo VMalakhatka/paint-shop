@@ -30,6 +30,23 @@ $report = ['period' => [$from, $to], 'generated_at' => gmdate('c'), 'order_rows'
     'commercial_groups' => 0, 'draft_only_groups' => 0, 'root_outside_period_groups' => 0,
     'status_rows' => [], 'segments' => [], 'devices' => [], 'sources' => [], 'regions' => [],
     'payment_evidence' => [], 'products' => [], 'pairs' => [], 'products_by_segment' => [], 'segment_devices' => []];
+// Use the original checkout date even if Folio created warehouse rows later.
+$report['web_checkout'] = ['created'=>0,'wayforpay'=>0,'confirmed'=>0,'confirmed_gross_uah_cents'=>0];
+$can_verify = function_exists('pc_folio_order_has_verified_wayforpay_payment');
+foreach ($orders as $web_order) {
+    if ($web_order->get_created_via() !== 'checkout' || $web_order->get_meta('_folio_parent_order_id')
+        || $web_order->get_meta('_folio_split_from_order_id')) continue;
+    ++$report['web_checkout']['created'];
+    if ($web_order->get_payment_method() !== 'wayforpay') continue;
+    ++$report['web_checkout']['wayforpay'];
+    if ($can_verify && pc_folio_order_has_verified_wayforpay_payment($web_order)) {
+        ++$report['web_checkout']['confirmed'];
+        $report['web_checkout']['confirmed_gross_uah_cents'] += $web_order->get_meta('_pc_wfp_verified')['amount_cents'];
+    }
+}
+if (!$can_verify) {
+    $report['web_checkout']['confirmed'] = $report['web_checkout']['confirmed_gross_uah_cents'] = null;
+}
 $product_counts = [];
 $segment_products = [];
 $pair_counts = [];
@@ -141,6 +158,7 @@ $report['limitations'] = [
     'Segments without saved analytics metadata use CURRENT user role, not historical role at order time.',
     'Device/source are order attribution, not all site visitors: cannot infer checkout losses or device conversion.',
     'Region is billing country/state, NOT IP geolocation or actual location; missing fields stay unknown.',
+    'web_checkout counts original checkouts and gross confirmed WayForPay charges once by creation date. Null means verification unavailable. payment_evidence describes legacy row signals only.',
     'Woo date_paid/processing alone never proves money received; offline settlement requires ledger reconciliation.',
     'Co-purchases are hypotheses; small samples and large wholesale baskets require separate validation.',
 ];

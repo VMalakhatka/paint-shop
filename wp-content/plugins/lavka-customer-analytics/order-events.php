@@ -1,0 +1,166 @@
+<?php
+/** Consent-gated classic checkout. No account tag, gateway calls or redirect changes. */
+defined('ABSPATH') || exit;
+
+final class Lavka_Order_Events {
+    const PENDING = 'lca_checkout_pending';
+    private static ?array $current = null;
+
+    public static function boot(): void {
+        // Use the order Woo just saved, before guest association (20) and Folio split (90).
+        add_action('woocommerce_checkout_order_processed', [self::class, 'capture'], 5, 3);
+        add_filter('woocommerce_payment_successful_result', [self::class, 'success'], 999, 2);
+        add_filter('woocommerce_checkout_no_payment_needed_redirect', [self::class, 'free'], 999, 2);
+    }
+
+    private static function eligible($order): bool {
+        return $order instanceof WC_Order && $order->get_created_via() === 'checkout'
+            && !$order->get_meta('_folio_parent_order_id') && !$order->get_meta('_folio_split_from_order_id')
+            && $order->get_meta('_lca_consent') === 'granted'
+            && Lavka_Customer_Analytics::enabled() && Lavka_Customer_Analytics::consent()
+            && !Lavka_Customer_Analytics::staff();
+    }
+
+    /** Operational evidence. The verified parent carries the original charge even after a split. */
+    public static function paid_cents($order): int {
+        if (!function_exists('pc_folio_order_has_verified_wayforpay_payment')
+            || $order->get_meta('_folio_parent_order_id') || $order->get_meta('_folio_split_from_order_id')
+            || !pc_folio_order_has_verified_wayforpay_payment($order)) return 0;
+        return (int) $order->get_meta('_pc_wfp_verified')['amount_cents'];
+    }
+
+    private static function payment(WC_Order $root): ?array {
+        $cents = self::paid_cents($root);
+        if (!$cents) return null;
+        return ['name'=>'payment_confirmed', 'params'=>[
+            'transaction_id'=>'woo-' . $root->get_id(), 'currency'=>'UAH', 'value'=>$cents / 100,
+            'payment_type'=>'wayforpay', 'payment_state'=>'confirmed',
+        ]];
+    }
+
+    /** Only product data and saved line totals. Never serialize an order, address or redirect. */
+    private static function purchase(WC_Order $root, array $parts, array $products = []): ?array {
+        $items = [];
+        $shipping = $tax = $value = 0.0;
+        foreach ($parts as $part) {
+            $shipping += (float) $part->get_shipping_total();
+            $tax += (float) $part->get_total_tax();
+            foreach ($part->get_items() as $line) {
+                $qty = (float) $line->get_quantity();
+                if ($qty <= 0) continue;
+                $id = $line->get_variation_id() ?: $line->get_product_id();
+                $product = $products[$id] ?? $line->get_product();
+                if (!$product instanceof WC_Product) return null;
+                $value += (float) $line->get_total();
+                $items[] = Lavka_Customer_Analytics::item($product, $qty, (float) $line->get_total() / $qty);
+            }
+        }
+        if (!$items) return null;
+        $params = Lavka_Customer_Analytics::ecommerce($items);
+        // Do not multiply the rounded display price back into wholesale quantities.
+        $params['value'] = round($value, 2);
+        $params['currency'] = $root->get_currency();
+        $params['transaction_id'] = 'woo-' . $root->get_id();
+        $params['shipping'] = round($shipping, 2);
+        $params['tax'] = round($tax, 2);
+        $params['payment_state'] = self::paid_cents($root) ? 'confirmed' : 'unconfirmed';
+        return ['name'=>'purchase', 'params'=>$params];
+    }
+
+    public static function capture($id, $unused, $order): void {
+        self::$current = null;
+        try {
+            if (!self::eligible($order) || (int) $id !== $order->get_id()
+                || (int) $order->get_customer_id() !== get_current_user_id()
+                || !in_array($order->get_status(), ['pending','on-hold','processing','completed'], true)) return;
+            // Keep the 120-line wholesale path on already loaded cart products.
+            $products = [];
+            foreach (WC()->cart ? WC()->cart->get_cart() : [] as $row) {
+                $product = $row['data'] ?? null;
+                if ($product instanceof WC_Product) $products[$product->get_id()] = $product;
+            }
+            $event = self::purchase($order, [$order], $products);
+            if ($event) self::$current = ['id'=>(int) $id, 'event'=>$event, 'card'=>$order->get_payment_method() === 'wayforpay'];
+        } catch (Throwable $ignored) {
+            // Diagnostics must never turn a valid checkout into a retry.
+        }
+    }
+
+    /** Only a successful result from the same checkout can release the snapshot. */
+    private static function accepted(int $id): ?array {
+        $current = self::$current;
+        if (!$current || $id !== $current['id'] || !Lavka_Customer_Analytics::consent()
+            || !Lavka_Customer_Analytics::enabled() || Lavka_Customer_Analytics::staff()) return null;
+        self::$current = null;
+        // The next public page can recover a missed hand-off. Store no lines or order keys.
+        if (WC()->session) {
+            $pending = (array) WC()->session->get(self::PENDING, []);
+            $pending[$id] = ['time'=>time(), 'purchase'=>true, 'card'=>$current['card'], 'owner'=>get_current_user_id()];
+            WC()->session->set(self::PENDING, array_slice($pending, -3, null, true));
+        }
+        return $current['event']['params'];
+    }
+
+    public static function success($result, $id) {
+        try {
+            if (!is_array($result) || ($result['result'] ?? '') !== 'success'
+                || (int) ($result['order_id'] ?? $id) !== (int) $id) return $result;
+            $params = self::accepted((int) $id);
+            if ($params && wp_doing_ajax()) $result['lca_purchase'] = $params;
+        } catch (Throwable $ignored) {}
+        return $result;
+    }
+
+    /** Zero-total orders have a redirect filter but no payment-result filter in classic Woo. */
+    public static function free($url, $order) {
+        try {
+            if ($order instanceof WC_Order) self::accepted($order->get_id());
+        } catch (Throwable $ignored) {}
+        return $url;
+    }
+
+    /** No ID lookup from request input. Only references saved by this Woo session. */
+    public static function collect(): array {
+        $events = $keep = [];
+        $pending = (array) WC()->session->get(self::PENDING, []);
+        foreach ($pending as $id=>$row) {
+            if (($row['time'] ?? 0) <= time() - 1800 || ($row['owner'] ?? null) !== get_current_user_id()) continue;
+            try {
+                $order = wc_get_order($id);
+                if (!self::eligible($order) || (int) $order->get_customer_id() !== get_current_user_id()
+                    || in_array($order->get_status(), ['failed','cancelled','refunded','trash'], true)) continue;
+                if ($row['purchase']) {
+                    $events = array_merge($events, self::for_order($order));
+                    $row['purchase'] = false;
+                } elseif ($payment = self::payment($order)) {
+                    $events[] = $payment;
+                }
+                if ($row['card'] && !self::paid_cents($order)) $keep[$id] = $row;
+            } catch (Throwable $ignored) {}
+        }
+        if ($keep !== $pending) WC()->session->set(self::PENDING, $keep);
+        return ['events'=>$events, 'waiting'=>(bool) $keep];
+    }
+
+    /** Receipt fallback and same-session recovery use the same validated split and root ID. */
+    public static function for_order(WC_Order $root): array {
+        if (!self::eligible($root) || in_array($root->get_status(), ['failed','cancelled','refunded','trash'], true)) return [];
+        $ids = $root->get_meta('_folio_child_order_ids') ?: [];
+        if (!is_array($ids)) return [];
+        $parts = [];
+        foreach ($ids as $id) {
+            if ((!is_string($id) && !is_int($id)) || !ctype_digit((string) $id) || !(int) $id || (int) $id === $root->get_id() || isset($parts[(int) $id])) return [];
+            $part = wc_get_order((int) $id);
+            if (!$part instanceof WC_Order || $part->get_customer_id() !== $root->get_customer_id()
+                || $part->get_currency() !== $root->get_currency()) return [];
+            $parents = array_filter([$part->get_meta('_folio_parent_order_id'), $part->get_meta('_folio_split_from_order_id')]);
+            if (!$parents || array_diff(array_map('intval', $parents), [$root->get_id()])) return [];
+            $parts[(int) $id] = $part;
+        }
+        if (!$parts) $parts = [$root];
+        foreach ($parts as $part) {
+            if (!in_array($part->get_status(), ['pending','on-hold','processing','completed'], true)) return [];
+        }
+        return array_values(array_filter([self::purchase($root, $parts), self::payment($root)]));
+    }
+}

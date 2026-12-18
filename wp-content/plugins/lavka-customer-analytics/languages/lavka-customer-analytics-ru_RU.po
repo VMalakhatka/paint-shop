@@ -628,3 +628,36 @@ msgstr "Настройки аналитики на телефоне"
 
 msgid "Open Customize to review the optional support log. To enable it, check the box and choose Allow analytics."
 msgstr "Откройте «Настроить», чтобы прочитать о журнале поддержки. Чтобы включить журнал, поставьте галочку и выберите «Разрешить аналитику»."
+
+msgid "Orders placed in GA4 (purchase)"
+msgstr "Оформленные заказы в GA4 (purchase)"
+
+msgid "Payments observed in GA4 (payment_confirmed)"
+msgstr "Подтверждения оплаты в GA4 (payment_confirmed)"
+
+msgid "A missing consent record does not prove refusal. If consent is recorded but the device is missing, check the checkout form. The customer account is excluded from analytics."
+msgstr "Отсутствие записи о согласии не означает отказ. Если согласие есть, а устройство неизвестно, проверьте форму оформления. В личном кабинете аналитика отключена."
+
+msgid "Web orders and verified card payments"
+msgstr "Заказы на сайте и подтверждённые оплаты картой"
+
+msgid "All original web orders by date created, including those without analytics consent. WayForPay confirmations include late approvals and count once per original order. Amounts are before refunds. Bank transfers and cash on delivery are outside the card totals."
+msgstr "Все исходные заказы по дате создания, включая заказы без согласия на аналитику. Каждая подтверждённая оплата WayForPay учтена один раз на заказ, даже если подтверждение пришло позже. Суммы до вычета возвратов. Переводы на счёт и наложенный платёж не входят в итоги по картам."
+
+msgid "WayForPay without confirmation"
+msgstr "WayForPay без подтверждения"
+
+msgid "Confirmed amount, UAH"
+msgstr "Подтверждённая сумма, грн"
+
+msgid "GA4 users who took these steps in order. Percentages use the previous step. The final step is a placed order, regardless of payment. Buyers who skipped earlier steps may be absent."
+msgstr "Пользователи GA4, которые последовательно прошли эти шаги. Проценты рассчитаны от предыдущего шага. Последний шаг означает оформление заказа независимо от оплаты. Покупатели, пропустившие предыдущие шаги, могут не попасть в эту воронку."
+
+msgid "GA4 counts browser events. An order can be recorded before the redirect to the account or the bank. The payment event requires a verified confirmation and an active browser. Use the WooCommerce totals above to check late approvals."
+msgstr "GA4 считает события браузера. Заказ может быть учтён до перехода в кабинет или банк. Для события оплаты нужны подтверждение и активный браузер. Поздние подтверждения проверяйте в итогах WooCommerce выше."
+
+msgid "With analytics consent, the store can report a placed order before opening the account or bank page. A verified WayForPay payment is recorded separately. For up to 30 minutes the store can check recent orders in this shopping session when you return to the storefront. No bank details are sent to Google Analytics."
+msgstr "С вашего согласия на аналитику магазин может передать событие оформления заказа до перехода в кабинет или банк. Подтверждённую оплату WayForPay учитываем отдельно. При возвращении на витрину магазин может проверить недавние заказы этого сеанса в течение 30 минут. Банковские реквизиты в Google Analytics не передаём."
+
+msgid "Only the original WooCommerce order counts towards the total. The card confirmation rate uses WayForPay orders as its denominator."
+msgstr "В итог входит только исходный заказ WooCommerce. Доля подтверждённых оплат рассчитана от количества заказов WayForPay."

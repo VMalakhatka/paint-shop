@@ -40,7 +40,10 @@ function wc_get_order_statuses() {
     return ['wc-pending'=>'Pending', 'wc-on-hold'=>'On hold', 'wc-failed'=>'Failed',
         'wc-cancelled'=>'Cancelled', 'wc-completed'=>'Completed'];
 }
-class DeviceFixture {
+function add_action(...$args) {}
+function add_filter(...$args) {}
+class WC_Order {}
+class DeviceFixture extends WC_Order {
     public function __construct(private string $device, private string $consent = 'granted',
         private string $source = 'checkout', private bool $child = false, private string $status = '') {}
     function get_created_via() { return $this->source; }
@@ -50,13 +53,16 @@ class DeviceFixture {
         return ['desktop'=>'completed', 'tablet'=>'pending', 'mobile'=>'on-hold'][$this->device] ?? 'failed';
     }
     function get_payment_method() { return 'wayforpay'; }
+    function get_currency() { return 'UAH'; }
+    function get_transaction_id() { return $this->device === 'unknown' ? 'mismatch' : 'transaction'; }
+    function get_date_paid() { return new DateTimeImmutable(); }
     function get_meta($key) {
-        if ($this->consent !== 'granted' && in_array($key, ['_lca_device','_pc_wfp_verified','_lca_kind','_lca_group','_lca_segment'], true))
+        if ($this->consent !== 'granted' && in_array($key, ['_lca_device','_lca_kind','_lca_group','_lca_segment'], true))
             throw new RuntimeException('Unexpected attribution lookup');
         return ['_lca_segment'=>$this->device === 'desktop' ? 'wholesale' : 'retail',
             '_lca_kind'=>$this->device === 'desktop' ? 'partner' : '',
             '_lca_group'=>'<private>', '_lca_device'=>$this->device, '_lca_consent'=>$this->consent,
-            '_folio_parent_order_id'=>$this->child ? 4 : 0, '_pc_wfp_verified'=>1][$key] ?? '';
+            '_folio_parent_order_id'=>$this->child ? 4 : 0, '_pc_wfp_verified'=>['reference'=>'transaction','currency'=>'UAH','amount_cents'=>3456]][$key] ?? '';
     }
 }
 function wc_get_orders($args) {
@@ -65,12 +71,18 @@ function wc_get_orders($args) {
         new DeviceFixture('desktop', 'denied'), new DeviceFixture('unknown'),
         new DeviceFixture('mobile','granted','admin'), new DeviceFixture('desktop','granted','checkout',true)];
 }
+$unavailable = Lavka_Checkout_Report::collect([$ranges[0]])[0]['orders'];
+check($unavailable['card_total'] === 5 && $unavailable['paid_total'] === null && $unavailable['paid_cents'] === null
+    && $unavailable['mobile']['verified'] === null, 'No verifier means unknown, not zero or refused');
+require dirname(__DIR__,3) . '/mu-plugins/pc-folio-order-link.php';
 $totals = Lavka_Checkout_Report::collect([$ranges[0]])[0]['orders'];
 check($totals['total_created'] === 5 && $totals['segments'] === ['wholesale'=>1,'retail'=>3], 'Root checkout denominator');
+check($totals['card_total']===5 && $totals['paid_total']===4 && $totals['paid_cents']===13824, 'Signed payments include orders without consent but no duplicates or mismatched references');
 check($totals['states'] === ['pending'=>1,'on-hold'=>1,'failed'=>1,'cancelled'=>1,'other'=>1], 'Every root counted once by operational status');
 foreach (Lavka_Checkout_Report::DEVICES as $device) check($totals[$device]['verified']===1, 'Consented devices');
 check($totals['kinds'] === ['partner'=>1] && $totals['groups'] === ['unassigned'=>1], 'Local groups only from bounded snapshots');
 $only = Lavka_Checkout_Report::collect([$ranges[0]],'wholesale')[0]['orders'];
+check($only['paid_total']===4 && $only['paid_cents']===$totals['paid_cents'], 'Unfiltered payment totals');
 check($only['states'] === $totals['states'], 'No attribution or customer filter on status totals');
 check($only['total_created']===5 && $only['with_device']===3 && isset($only['desktop']) && !isset($only['mobile']) && !isset($only['tablet']), 'Filtered devices, unfiltered operational totals');
 try { Lavka_Checkout_Report::collect([], 'private'); check(false,'Reject arbitrary segments'); } catch (InvalidArgumentException $expected) {}
@@ -92,6 +104,8 @@ $report[0]['events']['mobile'] += ['ux_blocked_checkout'=>4, 'ux_cart_watch'=>10
     'ux_cart_failed'=>7, 'ux_cart_unconfirmed'=>3, 'ux_cart_manual'=>2];
 $report[0]['orders']['segments']['unknown'] = 1;
 $report[0]['orders']['with_device'] = 6;
+$report[0]['orders'] += ['card_total'=>5,'paid_total'=>2,'paid_cents'=>65212];
+$report[0]['events']['desktop'] += ['purchase'=>3,'payment_confirmed'=>1];
 $report[0]['orders']['mobile'] += ['failed'=>1,'cancelled'=>2];
 $report[0]['orders']['states'] = ['pending'=>0,'on-hold'=>1,'failed'=>0,'cancelled'=>2,'other'=>7];
 ob_start(); include dirname(__DIR__) . '/checkout-report-view.php'; $html = ob_get_clean();
@@ -101,7 +115,9 @@ check(array_keys($activityLabels) === Lavka_Checkout_Report::ACTIVITY, 'Every re
 check(array_keys($devices) === Lavka_Checkout_Report::DEVICES, 'Header order');
 check(array_keys($statusNames) === Lavka_Checkout_Report::ORDER_STATES, 'Every status has a translated label');
 check(preg_match('~<td>10</td>\s*<td>9 \(90.0%\)</td>\s*<td>1</td>\s*<td>3</td>~', $html), 'Consent includes unknown categories and differs from device coverage');
-check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===12, 'Coverage and tables');
+check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===13, 'Coverage and tables');
+check(str_contains($html,'2 (40.0%)') && str_contains($html,'652.12'), 'Gross confirmed amount and card denominator');
+check($activity['Orders placed in GA4 (purchase)'][0]===3 && $activity['Payments observed in GA4 (payment_confirmed)'][0]===1, 'GA order and confirmation events independent');
 check(str_contains($html,'On hold') && preg_match('~<td>0</td>\s*<td>1</td>\s*<td>0</td>\s*<td>2</td>\s*<td>7</td>~', $html), 'Root states including zero');
 check($activity['Search result views'] === [42,0,0,'—','—','—'] && $activity['Filtered or sorted catalog views'][2] === 17, 'Devices, zero and unavailable GA4');
 check(array_keys($signalLabels)===Lavka_Checkout_Report::SIGNALS && array_keys($timerLabels)===Lavka_Checkout_Report::TIMERS,'All metrics rendered');

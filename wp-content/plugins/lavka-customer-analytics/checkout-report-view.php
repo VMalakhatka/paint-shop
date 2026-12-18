@@ -67,6 +67,8 @@ $activityLabels = [
     'remove_from_cart'=>__('Removals from cart', 'lavka-customer-analytics'),
     'view_cart'=>__('Cart views', 'lavka-customer-analytics'),
     'begin_checkout'=>__('Checkout starts', 'lavka-customer-analytics'),
+    'purchase'=>__('Orders placed in GA4 (purchase)', 'lavka-customer-analytics'),
+    'payment_confirmed'=>__('Payments observed in GA4 (payment_confirmed)', 'lavka-customer-analytics'),
 ];
 $stages = [
     'view_item'=>__('Viewed a product', 'lavka-customer-analytics'),
@@ -154,7 +156,8 @@ foreach ($report as $period) {
         $orders[__('Orders with status Failed', 'lavka-customer-analytics')][] = $woo['failed'] ?? 0;
         $orders[__('Orders with status Cancelled', 'lavka-customer-analytics')][] = $woo['cancelled'] ?? 0;
         $orders[__('WayForPay orders', 'lavka-customer-analytics')][] = $woo['card'] ?? 0;
-        $orders[__('Signed WayForPay confirmations', 'lavka-customer-analytics')][] = $ratio($woo['verified'] ?? 0, $woo['card'] ?? 0);
+        $orders[__('Signed WayForPay confirmations', 'lavka-customer-analytics')][] = isset($woo['verified'])
+            ? $ratio($woo['verified'], $woo['card'] ?? 0) : '—';
     }
 }
 ?>
@@ -219,8 +222,34 @@ foreach ($report as $period) {
     </tr>
 <?php endforeach; ?>
 </tbody></table></div>
-<p><?php esc_html_e('A missing consent record does not prove refusal. If consent is recorded but the device is missing, check the checkout form. GA4 counts a purchase only on an eligible confirmation page. The customer account is excluded.', 'lavka-customer-analytics'); ?></p>
+<p><?php esc_html_e('A missing consent record does not prove refusal. If consent is recorded but the device is missing, check the checkout form. The customer account is excluded from analytics.', 'lavka-customer-analytics'); ?></p>
 <p><?php echo esc_html(__('GA4 groups actions by the role at that moment. WooCommerce uses the category saved at checkout. The same visitor can change groups after signing in.', 'lavka-customer-analytics')); ?></p>
+<h3><?php esc_html_e('Web orders and verified card payments', 'lavka-customer-analytics'); ?></h3>
+<p><?php esc_html_e('All original web orders by date created, including those without analytics consent. WayForPay confirmations include late approvals and count once per original order. Amounts are before refunds. Bank transfers and cash on delivery are outside the card totals.', 'lavka-customer-analytics'); ?>
+<?php esc_html_e('Only the original WooCommerce order counts towards the total. The card confirmation rate uses WayForPay orders as its denominator.', 'lavka-customer-analytics'); ?></p>
+<div style="overflow-x:auto"><table class="widefat striped" style="min-width:740px">
+<thead><tr>
+<th scope="col"><?php esc_html_e('Period', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('Orders created', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('WayForPay orders', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('Signed WayForPay confirmations', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('WayForPay without confirmation', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('Confirmed amount, UAH', 'lavka-customer-analytics'); ?></th>
+</tr></thead><tbody>
+<?php foreach ($report as $period):
+    $totals = $period['orders'];
+    $hasPayments = isset($totals['card_total'], $totals['paid_total'], $totals['paid_cents']);
+    ?>
+    <tr>
+    <th scope="row"><?php echo esc_html($period['range']['startDate'] . ' – ' . $period['range']['endDate']); ?></th>
+    <td><?php echo esc_html((string) ($totals['total_created'] ?? '—')); ?></td>
+    <td><?php echo esc_html((string) ($totals['card_total'] ?? '—')); ?></td>
+    <td><?php echo esc_html($hasPayments ? $ratio($totals['paid_total'], $totals['card_total']) : '—'); ?></td>
+    <td><?php echo esc_html($hasPayments ? (string) ($totals['card_total'] - $totals['paid_total']) : '—'); ?></td>
+    <td><?php echo esc_html($hasPayments ? number_format_i18n($totals['paid_cents'] / 100, 2) : '—'); ?></td>
+    </tr>
+<?php endforeach; ?>
+</tbody></table></div>
 <h3><?php esc_html_e('Current status of web orders', 'lavka-customer-analytics'); ?></h3>
 <p><?php esc_html_e('Each original order appears once, in the period when it was created. This summary covers all customer groups. A hold or cancellation alone does not establish a payment error.', 'lavka-customer-analytics'); ?></p>
 <?php
@@ -283,9 +312,10 @@ foreach (['kinds'=>[__('Orders by role at checkout', 'lavka-customer-analytics')
 <?php endforeach; ?>
 <?php
 $table(__('Product to purchase', 'lavka-customer-analytics'),
-    __('GA4 users who took these steps in order. Percentages use the previous step. Customers who started elsewhere or did not return to the receipt page may be absent.', 'lavka-customer-analytics'), $funnel);
+    __('GA4 users who took these steps in order. Percentages use the previous step. The final step is a placed order, regardless of payment. Buyers who skipped earlier steps may be absent.', 'lavka-customer-analytics'), $funnel);
 $table(__('Catalog and cart activity', 'lavka-customer-analytics'),
-    __('GA4 events include repeated actions. Lists are sent in batches of up to 200 items. Device categories in GA4 and WooCommerce can differ.', 'lavka-customer-analytics'), $activity);
+    __('GA4 events include repeated actions. Lists are sent in batches of up to 200 items. Device categories in GA4 and WooCommerce can differ.', 'lavka-customer-analytics')
+    . ' ' . __('GA4 counts browser events. An order can be recorded before the redirect to the account or the bank. The payment event requires a verified confirmation and an active browser. Use the WooCommerce totals above to check late approvals.', 'lavka-customer-analytics'), $activity);
 $table(__('Storefront diagnostics', 'lavka-customer-analytics'), __('New signals require updated consent. Counts refer to pages, once per type on each page. A rapid repeat is within one second. No observed response within three seconds is a signal to investigate, not proof of failure.', 'lavka-customer-analytics'), $signals);
 // Show only observed, recognized combinations. Never render a raw GA4 event name.
 $pages = ['item'=>__('Product page', 'lavka-customer-analytics'), 'catalog'=>__('Catalog and search', 'lavka-customer-analytics'),

@@ -201,6 +201,14 @@ misclassify the new document type. See manager guide, one-action draft section.
 
 ## WayForPay
 
+Для аналитики с версии 0.9.0 считай оформление по успешному ответу классического
+checkout до перехода в кабинет. Для подтверждённой оплаты используй проверку
+`pc_folio_order_has_verified_wayforpay_payment()` исходного заказа. Не суммируй
+складские части с родителем. `payment_complete` и `_lca_payment_confirmed_at`
+не доказывают получение денег. Код — `lavka-customer-analytics/order-events.php`,
+регрессия — `tests/order-events.php` и `tests/order-events.cjs` этого плагина.
+Сверяй с `docs/CUSTOMER_ANALYTICS.md#order-events`. Не добавляй тег в кабинет.
+
 Owner decision 2026-10-16: all WayForPay receipts of funds for FOP Malakhatka
 belong to payment warehouse 5, even when the invoice uses another warehouse.
 Link the payment to the source Folio invoice and retain that invoice's payer;

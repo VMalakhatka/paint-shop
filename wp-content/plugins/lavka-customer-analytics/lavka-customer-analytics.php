@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.8.0
+ * Version: 0.9.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.8.0';
+    const VERSION = '0.9.0';
     const QUEUE = 'lca_event_queue';
 
     public static function settings(): array {
@@ -127,10 +127,15 @@ final class Lavka_Customer_Analytics {
         if (!self::enabled() || self::staff() || !function_exists('WC')) { wp_send_json_success(['events' => []]); }
         if (!WC()->session && function_exists('wc_load_cart')) { wc_load_cart(); }
         if (!WC()->session) { wp_send_json_success(['events' => []]); }
-        if (!self::consent()) { WC()->session->set(self::QUEUE, []); wp_send_json_success(['events' => []]); }
+        if (!self::consent()) {
+            WC()->session->set(self::QUEUE, []);
+            WC()->session->set(Lavka_Order_Events::PENDING, []);
+            wp_send_json_success(['events'=>[]]);
+        }
         $events = array_values(array_filter((array) WC()->session->get(self::QUEUE, []), static fn($event) => ($event['time'] ?? 0) > time() - 1800));
         WC()->session->set(self::QUEUE, []); // At-most-once hand-off; network failure can lose events, never retry writes.
-        wp_send_json_success(['events' => $events, 'segment' => self::segment()]);
+        $orders = Lavka_Order_Events::collect();
+        wp_send_json_success(['events'=>array_merge($events, $orders['events']), 'waiting'=>$orders['waiting'], 'segment'=>self::segment()]);
     }
 
     public static function snapshot(WC_Order $order): void {
@@ -163,15 +168,6 @@ final class Lavka_Customer_Analytics {
         // Woo saves this order after the checkout_create_order hook.
     }
 
-    public static function payment_complete($id): void {
-        if (!self::enabled()) { return; }
-        $order = wc_get_order($id);
-        if ($order && $order->get_meta('_lca_consent') === 'granted' && !$order->get_meta('_lca_payment_confirmed_at')) {
-            $order->update_meta_data('_lca_payment_confirmed_at', gmdate('c'));
-            $order->save_meta_data();
-        }
-    }
-
     /** Children inherit attribution only, never their parent's payment evidence. */
     public static function inherit($order): void {
         if (!self::enabled() || !($order instanceof WC_Order)) { return; }
@@ -192,40 +188,19 @@ final class Lavka_Customer_Analytics {
     }
 
     public static function receipt_events(): array {
+        if (!self::consent() || !self::enabled() || self::staff()) return [];
         $id = absint(get_query_var('order-received'));
         $order = $id ? wc_get_order($id) : false;
-        $key = isset($_GET['key']) ? wc_clean(wp_unslash($_GET['key'])) : '';
+        $key = is_string($_GET['key'] ?? null) ? wc_clean(wp_unslash($_GET['key'])) : '';
         // Receipt exception is key/owner-protected; page URL/key/address never exported.
         if (!$order || !$key || !hash_equals($order->get_order_key(), $key)
             || ($order->get_customer_id() && $order->get_customer_id() !== get_current_user_id())
             || $order->get_meta('_lca_consent') !== 'granted') { return []; }
-        if ($order->get_meta('_folio_parent_order_id') || $order->get_meta('_folio_split_from_order_id')) { return []; }
-        $ids = (array) $order->get_meta('_folio_child_order_ids');
-        $orders = $ids ? array_filter(array_map('wc_get_order', array_map('absint', $ids))) : [$order];
-        $items = []; $confirmed = true; $shipping = 0; $tax = 0;
-        foreach ($orders as $part) {
-            if ($part->get_customer_id() !== $order->get_customer_id() || $part->get_currency() !== $order->get_currency()
-                || ($part->get_id() !== $order->get_id() && (int) ($part->get_meta('_folio_parent_order_id') ?: $part->get_meta('_folio_split_from_order_id')) !== $order->get_id())) { return []; }
-            if (!in_array($part->get_status(), ['pending', 'on-hold', 'processing', 'completed'], true)) { return []; }
-            $confirmed = $confirmed && (bool) $part->get_meta('_lca_payment_confirmed_at');
-            $shipping += (float) $part->get_shipping_total(); $tax += (float) $part->get_total_tax();
-            foreach ($part->get_items() as $line) {
-                $product = $line->get_product();
-                if ($product && $line->get_quantity() > 0) {
-                    $items[] = self::item($product, (float) $line->get_quantity(), (float) $line->get_total() / $line->get_quantity());
-                }
-            }
+        try {
+            return Lavka_Order_Events::for_order($order);
+        } catch (Throwable $ignored) {
+            return []; // Analytics must not prevent rendering the Woo confirmation.
         }
-        if (!$items) { return []; }
-        $params = self::ecommerce($items);
-        $params['currency'] = $order->get_currency();
-        $params['transaction_id'] = 'woo-' . $order->get_id();
-        $params['shipping'] = round($shipping, 2); $params['tax'] = round($tax, 2);
-        // purchase means placed order, NOT proof of payment. Payment is separate.
-        $params['payment_state'] = $confirmed ? 'confirmed' : 'unconfirmed';
-        $events = [['name' => 'purchase', 'params' => $params]];
-        if ($confirmed) { $events[] = ['name' => 'payment_confirmed', 'params' => $params]; }
-        return $events;
     }
 
     public static function assets(): void {
@@ -317,14 +292,19 @@ final class Lavka_Customer_Analytics {
         add_action('wp_ajax_nopriv_lca_events', [self::class, 'flush']);
         add_action('woocommerce_checkout_create_order', [self::class, 'snapshot'], 999, 1);
         add_action('woocommerce_before_order_object_save', [self::class, 'inherit'], 999, 1);
-        add_action('woocommerce_payment_complete', [self::class, 'payment_complete'], 999, 1);
+        Lavka_Order_Events::boot();
         add_action('pc_wholesale_help_after_sections', [self::class, 'help']);
+    }
+
+    private static function order_notice(): string {
+        return esc_html__('With analytics consent, the store can report a placed order before opening the account or bank page. A verified WayForPay payment is recorded separately. For up to 30 minutes the store can check recent orders in this shopping session when you return to the storefront. No bank details are sent to Google Analytics.', 'lavka-customer-analytics');
     }
 
     public static function notice(string $html): string {
         if (is_admin() || !is_page() || !in_the_loop() || !is_main_query() || !self::enabled()
             || get_the_ID() !== self::settings()['notice_page_id']) return $html;
         return $html . '<h2>' . esc_html__('Store diagnostics', 'lavka-customer-analytics') . '</h2><p>'
+            . self::order_notice() . '</p><p>'
             . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
             . ' ' . esc_html__('For script errors the store counts the page type, a known script code and the error category. The store does not send exception messages or stack traces.', 'lavka-customer-analytics')
             . ' ' . esc_html__('This includes attempts to press the order button while the total is updating. No tap coordinates are recorded.', 'lavka-customer-analytics') . '</p><p>'
@@ -345,6 +325,7 @@ final class Lavka_Customer_Analytics {
                 __('Open Customize to review the optional support log. To enable it, check the box and choose Allow analytics.', 'lavka-customer-analytics'));
         }
         echo '<p>' . esc_html__('In the cart, Analytics preferences appear below the cart. At checkout, they appear below the form. You can continue without making a choice.', 'lavka-customer-analytics');
+        echo '</p><p>' . self::order_notice();
         echo '</p><p>' . esc_html__('With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
             . ' ' . esc_html__('For script errors the store counts the page type, a known script code and the error category. The store does not send exception messages or stack traces.', 'lavka-customer-analytics')

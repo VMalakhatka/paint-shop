@@ -43,6 +43,12 @@ class WC_Product {
 }
 class WC_Order {
     public $meta = []; public $id; public $status = 'processing'; public $customer = 0; public $currency = 'UAH';
+    public string $method = 'bacs', $transaction = '', $via = 'checkout';
+    public bool $paid = false;
+    function get_created_via() { return $this->via; }
+    function get_payment_method() { return $this->method; }
+    function get_transaction_id() { return $this->transaction; }
+    function get_date_paid() { return $this->paid ? new DateTimeImmutable() : null; }
     function __construct($id) { $this->id = $id; }
     function get_id() { return $this->id; } function get_meta($key) { return $this->meta[$key] ?? ''; }
     function meta_exists($key) { return array_key_exists($key, $this->meta); }
@@ -53,8 +59,10 @@ class WC_Order {
     function get_items() { return [new Line]; }
 }
 class Line {
+    function get_variation_id() { return 0; } function get_product_id() { return 1; }
     function get_product() { return new WC_Product; } function get_quantity() { return 2; } function get_total() { return 40; }
 }
+require dirname(__DIR__,3) . '/mu-plugins/pc-folio-order-link.php';
 require dirname(__DIR__) . '/lavka-customer-analytics.php';
 $n = 0;
 function check($result, $message) { global $n; if (!$result) { throw new Exception($message); } $n++; }
@@ -81,15 +89,32 @@ $child->meta['_folio_split_from_order_id'] = 10;
 Lavka_Customer_Analytics::inherit($child);
 check($child->get_meta('_lca_segment') === 'wholesale', 'Segment inheritance');
 check(!$child->get_meta('_lca_payment_confirmed_at'), 'Do not copy payment evidence');
+$_COOKIE['lca_consent'] = 'granted';
 $_GET['key'] = 'wrong';
 check(Lavka_Customer_Analytics::receipt_events() === [], 'Reject wrong receipt key');
 $_GET['key'] = 'private-key';
 $events = Lavka_Customer_Analytics::receipt_events();
 check(count($events) === 1 && $events[0]['params']['value'] === 40.0, 'No parent+child double count');
 check($events[0]['params']['payment_state'] === 'unconfirmed', 'Processing is not payment');
-Lavka_Customer_Analytics::payment_complete(11);
-check((bool) $child->get_meta('_lca_payment_confirmed_at'), 'Confirmed hook records evidence');
-check(count(Lavka_Customer_Analytics::receipt_events()) === 2, 'Separate confirmed payment event');
+$child->meta['_lca_payment_confirmed_at'] = 'legacy';
+check(count(Lavka_Customer_Analytics::receipt_events()) === 1, 'Generic payment hooks do not prove a charge');
+$root->method = 'wayforpay';
+$root->transaction = 'private-transaction';
+$root->paid = true;
+$root->status = 'pc-draft';
+$root->meta['_pc_wfp_verified'] = ['reference'=>'private-transaction', 'amount_cents'=>5000, 'currency'=>'UAH'];
+$paidEvents = Lavka_Customer_Analytics::receipt_events();
+check(array_column($paidEvents,'name') === ['purchase','payment_confirmed'], 'Paid parent covers a split once');
+check($paidEvents[1]['params']['value'] == 50 && $paidEvents[0]['params']['value'] == 40, 'Separate card amount and product revenue');
+check(!str_contains(json_encode($paidEvents), 'private-'), 'No gateway reference or key');
+$root->transaction = 'wrong';
+check(count(Lavka_Customer_Analytics::receipt_events()) === 1, 'Reject mismatched gateway reference');
+$root->transaction = 'private-transaction';
+$root->meta['_folio_child_order_ids'] = [11,11];
+check(!Lavka_Customer_Analytics::receipt_events(), 'Duplicate split rejected');
+$root->meta['_folio_child_order_ids'] = [11,999];
+check(!Lavka_Customer_Analytics::receipt_events(), 'Partial split rejected');
+$root->meta['_folio_child_order_ids'] = [11];
 $child->status = 'failed';
 check(Lavka_Customer_Analytics::receipt_events() === [], 'Do not purchase failed split');
 $child->status = 'processing'; $child->customer = 123;
@@ -98,6 +123,8 @@ $child->customer = 0; $child->currency = 'USD';
 check(Lavka_Customer_Analytics::receipt_events() === [], 'Reject mixed currencies');
 $large = Lavka_Customer_Analytics::ecommerce(array_fill(0, 201, ['price' => 1, 'quantity' => 1]));
 check($large['items_truncated'] && count($large['items']) === 200 && $large['value'] === 201.0, 'Flag GA4 large-basket limit');
+unset($_COOKIE['lca_consent']);
+check(!Lavka_Customer_Analytics::receipt_events(), 'Revoked receipt consent');
 $_REQUEST['action'] = 'pcoe_import_cart';
 check(!Lavka_Customer_Analytics::collection_request(), 'No mutation queue before consent');
 $_COOKIE['lca_consent'] = 'granted';
@@ -171,6 +198,7 @@ function get_the_ID() { return $GLOBALS['notice_id']; }
 function esc_html__($s,$domain) { return $s; }
 function esc_html_e($s,$domain) { echo $s; }
 ob_start(); Lavka_Customer_Analytics::help(); $help = ob_get_clean();
+check(str_contains($help, 'A verified WayForPay payment is recorded separately.'), 'Payment help');
 check(str_contains($help, 'Customize opens the optional support log setting'), 'Optional diagnostics help');
 check(str_contains($help, 'id="analytics-preferences"') && str_contains($help, 'appear below the cart'), 'Inline consent help');
 check(str_contains($help, 'Customer roles and manager groups stay in the store.'), 'Customer help matches expanded notice');

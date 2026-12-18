@@ -13,7 +13,8 @@ $assert(empty($filtered['install_code']), 'Only runtime Rank Math snippet disabl
 $assert(!Lavka_Customer_Analytics::consent(), 'No consent by default');
 $assert(!Lavka_Customer_Analytics::collection_request(), 'WP-CLI cannot collect storefront events');
 $assert(has_action('woocommerce_add_to_cart', [Lavka_Customer_Analytics::class, 'add_to_cart']) === 999, 'Cart hook');
-$assert(has_action('woocommerce_payment_complete', [Lavka_Customer_Analytics::class, 'payment_complete']) === 999, 'Payment evidence hook');
+$assert(has_action('woocommerce_checkout_order_processed', [Lavka_Order_Events::class, 'capture']) === 5, 'Capture before split');
+$assert(has_filter('woocommerce_payment_successful_result', [Lavka_Order_Events::class, 'success']) === 999, 'Accepted order response');
 $assert(has_action('woocommerce_before_order_object_save', [Lavka_Customer_Analytics::class, 'inherit']) === 999, 'Split inheritance hook');
 $_COOKIE['lca_consent'] = 'granted';
 $_POST['lca_attribution'] = wp_slash('{"source":"google","medium":"organic","device":"mobile","campaign":"example@example.com"}');

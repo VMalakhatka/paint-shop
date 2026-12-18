@@ -11,6 +11,7 @@
     var problems = new Set(), diagnosticReady = false, attemptInTurn = false;
     var categories = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
     var emitted = new Set(), pageEventsSent = false;
+    var tagReady = false, paymentTimer, paymentChecks = 0;
     var storage = {
         get: function (key) { try { return sessionStorage.getItem(key); } catch (_) { return null; } },
         set: function (key, value) { try { sessionStorage.setItem(key, value); } catch (_) {} },
@@ -119,7 +120,11 @@
         if (c.debug) p.debug_mode = true;
         window.gtag('event', name, p);
         if (ux && ['view_item','add_to_cart','begin_checkout','checkout_accepted','view_search_results'].includes(name)) ux.event(name, params);
-        if (key) { emitted.add(key); storage.set('lca_seen_' + key, '1'); }
+        if (key) {
+            emitted.add(key);
+            // Do not suppress a fallback in the next document if gtag never finished loading.
+            if (tagReady || !params.transaction_id) storage.set('lca_seen_' + key, '1');
+        }
     }
     // Extra diagnostics only after the updated notice. No text, URLs, element
     // identifiers, exact durations, coordinates, exception details or payloads.
@@ -307,15 +312,42 @@
             send('view_item_list', {currency:c.currency, item_list_id:document.querySelector('.pc-qo-wrap') ? 'quick_order' : 'catalog', items:items.slice(i, i+200)});
         }
     }
+    // The response also contains private redirect data. Pass only our server-built fields.
+    function purchase(params, orderId) {
+        if (!params || !/^woo-[1-9][0-9]*$/.test(params.transaction_id) ||
+            (orderId != null && params.transaction_id !== 'woo-' + orderId) ||
+            !Array.isArray(params.items) || !params.items.length || !Number.isFinite(params.value)) return;
+        send('purchase', {
+            transaction_id:params.transaction_id, currency:params.currency, value:params.value,
+            shipping:params.shipping, tax:params.tax, items_truncated:!!params.items_truncated,
+            payment_state:params.payment_state,
+            items:params.items.slice(0,200).map(function (item) {
+                return {item_id:item.item_id, item_name:item.item_name, price:item.price, quantity:item.quantity};
+            })
+        }, 'purchase:' + params.transaction_id);
+    }
+    function deliver(event) {
+        if (event.name === 'purchase') { purchase(event.params); return; }
+        var key = event.params.transaction_id ? event.name + ':' + event.params.transaction_id : event.id;
+        send(event.name, event.params, key);
+    }
     function flush() {
         if (!granted || !permitted() || flushing) return;
         flushing = true;
         var data = new URLSearchParams({action:'lca_events', nonce:c.nonce});
-        fetch(c.url, {method:'POST', credentials:'same-origin', body:data}).then(function (response) {
+        fetch(c.url, {method:'POST', credentials:'same-origin', referrerPolicy:'no-referrer', body:data}).then(function (response) {
             return response.ok ? response.json() : null;
         }).then(function (result) {
             if (result && result.success && result.data) {
-                (result.data.events || []).forEach(function (event) { send(event.name, event.params, event.id); });
+                (result.data.events || []).forEach(deliver);
+                // Only a protected receipt with a pending session order can poll. No bank calls.
+                if (result.data.waiting && c.receipt && c.events.some(e => e.name === 'purchase') &&
+                    granted && permitted() && paymentChecks < 3) {
+                    clearTimeout(paymentTimer);
+                    paymentTimer = setTimeout(function () {
+                        if (!document.hidden) flush();
+                    }, [5000, 10000, 25000][paymentChecks++]);
+                }
             }
         }).catch(function () {}).finally(function () { flushing = false; });
     }
@@ -333,8 +365,14 @@
                 cookie_expires:15552000, cookie_update:false,
                 page_location:c.page, page_referrer:referrer(), page_title:'Storefront',
                 campaign_source:source.source, campaign_medium:source.medium, campaign_name:source.campaign});
-            var script = document.createElement('script'); script.async = true;
+            var script = document.createElement('script'); script.async = true; script.referrerPolicy = 'no-referrer';
             script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(c.id);
+            script.addEventListener('load', function () {
+                tagReady = true;
+                if (granted && permitted()) emitted.forEach(function (key) {
+                    if (/^(purchase|payment_confirmed):woo-[0-9]+$/.test(key)) storage.set('lca_seen_' + key, '1');
+                });
+            });
             document.head.appendChild(script);
             started = true;
         }
@@ -343,10 +381,7 @@
         if (!pageEventsSent) {
             pageEventsSent = true;
             send('page_view', {});
-            c.events.forEach(function (event) {
-                var key = event.params.transaction_id ? event.name + ':' + event.params.transaction_id : '';
-                send(event.name, event.params, key);
-            });
+            c.events.forEach(deliver);
             lists();
         }
         if (checkoutForm && !diagnosticReady) {
@@ -397,8 +432,9 @@
         if (saved) closeBanner();
         if (granted) start();
         else {
+            clearTimeout(paymentTimer);
             // Clear a previously enabled session's queue on withdrawal only.
-            if (started && saved) fetch(c.url, {method:'POST', credentials:'same-origin', body:new URLSearchParams({action:'lca_events', nonce:c.nonce})}).catch(function () {});
+            if (started && saved) fetch(c.url, {method:'POST', credentials:'same-origin', referrerPolicy:'no-referrer', body:new URLSearchParams({action:'lca_events', nonce:c.nonce})}).catch(function () {});
             if (ux) { ux.stop(); ux = null; }
             storage.remove('lca_ux_clock');
             problems.clear();
@@ -628,12 +664,16 @@
             });
             $form.on('checkout_place_order_success', function (_, result) {
                 if (!collecting() || !result || result.result !== 'success') return;
-                problems.forEach(function (code) { send('checkout_resumed_' + code, {}); });
-                problems.clear();
-                clearFlow();
-                send('checkout_accepted', {});
-                if (result.redirect && checkoutForm.querySelector('input[name="payment_method"]:checked')?.value === 'wayforpay')
-                    send('checkout_card_continue', {});
+                // Woo redirects as soon as this synchronous hook returns. Never take over navigation.
+                try {
+                    purchase(result.lca_purchase, result.order_id);
+                    problems.forEach(function (code) { send('checkout_resumed_' + code, {}); });
+                    problems.clear();
+                    clearFlow();
+                    send('checkout_accepted', {});
+                    if (result.redirect && checkoutForm.querySelector('input[name="payment_method"]:checked')?.value === 'wayforpay')
+                        send('checkout_card_continue', {});
+                } catch (_) { /* A tag failure must not block Woo or the payment redirect. */ }
             });
         }
     }

@@ -627,3 +627,36 @@ msgstr ""
 
 msgid "Open Customize to review the optional support log. To enable it, check the box and choose Allow analytics."
 msgstr ""
+
+msgid "Orders placed in GA4 (purchase)"
+msgstr ""
+
+msgid "Payments observed in GA4 (payment_confirmed)"
+msgstr ""
+
+msgid "A missing consent record does not prove refusal. If consent is recorded but the device is missing, check the checkout form. The customer account is excluded from analytics."
+msgstr ""
+
+msgid "Web orders and verified card payments"
+msgstr ""
+
+msgid "All original web orders by date created, including those without analytics consent. WayForPay confirmations include late approvals and count once per original order. Amounts are before refunds. Bank transfers and cash on delivery are outside the card totals."
+msgstr ""
+
+msgid "WayForPay without confirmation"
+msgstr ""
+
+msgid "Confirmed amount, UAH"
+msgstr ""
+
+msgid "GA4 users who took these steps in order. Percentages use the previous step. The final step is a placed order, regardless of payment. Buyers who skipped earlier steps may be absent."
+msgstr ""
+
+msgid "GA4 counts browser events. An order can be recorded before the redirect to the account or the bank. The payment event requires a verified confirmation and an active browser. Use the WooCommerce totals above to check late approvals."
+msgstr ""
+
+msgid "With analytics consent, the store can report a placed order before opening the account or bank page. A verified WayForPay payment is recorded separately. For up to 30 minutes the store can check recent orders in this shopping session when you return to the storefront. No bank details are sent to Google Analytics."
+msgstr ""
+
+msgid "Only the original WooCommerce order counts towards the total. The card confirmation rate uses WayForPay orders as its denominator."
+msgstr ""
