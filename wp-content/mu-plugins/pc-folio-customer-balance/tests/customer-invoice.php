@@ -54,7 +54,7 @@ invoice_assert($sheet->getCell('D14')->getDataType() === 's', 'Product text cann
 invoice_assert($sheet->getCell('D1')->getDataType() === 's', 'Document number cannot inject spreadsheet formula');
 invoice_assert($sheet->getCell('G16')->getCalculatedValue() === 31.25, 'Formula total matches authoritative total');
 invoice_assert($sheet->getCell('G10')->getValue() === 31.25, 'Invoice header shows full document total');
-$invoice_links = array_values(array_filter(paint_core_lavka_admin_links(), static fn($link) => $link['page'] === 'pc-folio-invoices'));
+$invoice_links = array_values(array_filter(paint_core_lavka_admin_links(), static fn($link) => $link['page'] === 'pc-folio-wholesale-recipients'));
 invoice_assert(count($invoice_links) === 1 && $invoice_links[0]['cap'] === 'manage_options', 'Payee settings are discoverable in Lavka and limited to administrators');
 $path = sys_get_temp_dir() . '/folio-invoice-test.xlsx';
 (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
@@ -84,7 +84,7 @@ class InvoiceTestResponse extends RuntimeException {}
 $die = static function () { return static function () { throw new InvoiceTestResponse(); }; };
 add_filter('wp_die_ajax_handler', $die, 999);
 $context_filter = static function () use ($user_id) { return ['user_id'=>$user_id, 'short_name'=>'TEST', 'name'=>'Test customer']; };
-$settings_filter = static function () use ($settings) { return [pc_payment_fixture_account($settings)]; };
+$settings_filter = static function () use ($settings) { return pc_payment_fixture_wholesale($settings); };
 $http_result = $fixture;
 $http_result['ok'] = true;
 $http_calls = 0;
@@ -108,12 +108,13 @@ $mail_filter = static function ($pre, $atts) use (&$mail_calls, &$attached_path,
     return $mail_accept;
 };
 add_filter('pc_folio_documents_request_context', $context_filter);
-add_filter('pre_option_woocommerce_bacs_accounts', $settings_filter);
+add_filter('pre_option_pc_folio_wholesale_recipients', $settings_filter);
 add_filter('pre_http_request', $http_filter, 999, 3);
 add_filter('pre_wp_mail', $mail_filter, 999, 2);
 $nonce = wp_create_nonce('pc_folio_customer_documents');
-$invoke = static function (array $extra = []) use ($nonce) {
-    $_POST = array_merge(['document_type'=>'EXPENSE','document_id'=>123,'mode'=>'email','email'=>'test@example.invalid','request_key'=>'00000000-0000-4000-8000-000000000001'], $extra);
+$invoke = static function (array $extra = []) use ($nonce, $context_filter, $fixture) {
+    $preview = pc_folio_delivery_preview($context_filter(), $fixture['document']);
+    $_POST = array_merge(['preview'=>$preview['paymentToken'],'document_type'=>'EXPENSE','document_id'=>123,'mode'=>'email','email'=>'test@example.invalid','request_key'=>'00000000-0000-4000-8000-000000000001'], $extra);
     $_REQUEST = $_POST + ['_ajax_nonce'=>$nonce];
     ob_start();
     try { pc_folio_invoice_ajax(); } catch (InvoiceTestResponse $response) {}
@@ -145,7 +146,7 @@ try {
     delete_user_meta($user_id, pc_folio_delivery_history_key($context_filter(), $fixture['document']));
     remove_filter('wp_die_ajax_handler', $die, 999);
     remove_filter('pc_folio_documents_request_context', $context_filter);
-    remove_filter('pre_option_woocommerce_bacs_accounts', $settings_filter);
+    remove_filter('pre_option_pc_folio_wholesale_recipients', $settings_filter);
     remove_filter('pre_http_request', $http_filter, 999);
     remove_filter('pre_wp_mail', $mail_filter, 999);
 }

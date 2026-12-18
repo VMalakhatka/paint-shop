@@ -16,7 +16,7 @@ function pc_folio_invoice_logo(): int {
 }
 
 function pc_folio_invoice_settings(): array {
-    return array_merge(pc_folio_bacs_source_settings(), ['logo_id' => pc_folio_invoice_logo()]);
+    return array_merge(pc_folio_wholesale_default(), ['logo_id' => pc_folio_invoice_logo()]);
 }
 
 function pc_folio_invoice_validate_settings(array $settings) {
@@ -49,6 +49,8 @@ function pc_folio_invoice_validate_settings(array $settings) {
 }
 
 require_once __DIR__ . '/payment-details.php';
+require_once __DIR__ . '/wholesale-recipients.php';
+require_once __DIR__ . '/wholesale-admin.php';
 
 add_action('admin_menu', static function (): void {
     add_submenu_page(
@@ -66,7 +68,7 @@ function pc_folio_invoice_render_settings(): void {
         'logo_id' => __('Logo media ID', 'pc-folio-customer-balance'),
     ];
     echo '<div class="wrap"><h1>' . esc_html__('Lavka: payment invoices', 'pc-folio-customer-balance') . '</h1>';
-    echo '<p>' . esc_html__('Payment recipient details are configured only in WooCommerce → Settings → Payments → Direct bank transfer. This page controls the invoice logo only.', 'pc-folio-customer-balance') . ' <a href="' . esc_url(pc_folio_bacs_settings_url()) . '">' . esc_html__('Open payment recipient settings', 'pc-folio-customer-balance') . '</a></p>';
+    echo '<p>' . esc_html__('Set the logo here. Choose the payment recipient for all Folio invoices in Wholesale payment details.', 'pc-folio-customer-balance') . ' <a href="' . esc_url(admin_url('admin.php?page=pc-folio-wholesale-recipients')) . '">' . esc_html__('Open payment recipient settings', 'pc-folio-customer-balance') . '</a></p>';
     if (isset($_GET['saved'])) echo '<div class="notice notice-success"><p>' . esc_html__('Settings saved.', 'pc-folio-customer-balance') . '</p></div>';
     echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="pc_folio_invoice_settings">';
     wp_nonce_field('pc_folio_invoice_settings');
@@ -282,7 +284,7 @@ function pc_folio_invoice_ajax($from_manager = false): void {
     $type = strtoupper(sanitize_key($_POST['document_type'] ?? ''));
     $id = absint($_POST['document_id'] ?? 0);
     $mode = $_POST['mode'] ?? '';
-    // Older customer pages only know the payment XLSX action.
+    // The default format still requires the current payment preview.
     $format = $_POST['format'] ?? 'invoice_xlsx';
     $combined = $format === 'combined_xlsx';
     $expense = in_array($format, ['expense_pdf', 'expense_xlsx'], true);
@@ -340,13 +342,12 @@ function pc_folio_invoice_ajax($from_manager = false): void {
         $model = pc_folio_invoice_model($result, $type, $id, !$pdf);
         if (is_wp_error($model)) pc_folio_documents_send_error($model);
         $doc = $result['document'];
-        $token = pc_folio_delivery_token($context, $doc);
+        $token = pc_folio_delivery_token($context, $doc, $expense ? [] : $settings);
         $key = pc_folio_delivery_history_key($context, $doc);
         $number = trim(preg_replace('/[^a-zA-Z0-9_-]+/', '-', $model['number']), '-') ?: 'document';
         $filename = ($expense ? 'folio-expense-' : 'folio-invoice-') . $number . '-' . $model['date'] . ($pdf ? '.pdf' : '.xlsx');
     }
-    if (($manager || $expense || isset($_POST['format'])) &&
-        (!is_string($_POST['preview'] ?? null) || !hash_equals($token, $_POST['preview']))) {
+    if (!is_string($_POST['preview'] ?? null) || !hash_equals($token, $_POST['preview'])) {
         $message = $combined
             ? __('The selection, documents or bank details changed. Preview the combined invoice again.', 'pc-folio-customer-balance')
             : __('The document or session changed. Reopen the document and check the details.', 'pc-folio-customer-balance');

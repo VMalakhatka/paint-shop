@@ -554,8 +554,12 @@
         var formats = combined ? ['combined_xlsx'] : doc.documentType === 'EXPENSE' ? ['expense_pdf', 'expense_xlsx', 'invoice_xlsx'] : ['invoice_xlsx'];
         var selected = formats[0];
         var hint = documentNode('p', 'pc-folio-documents__file-hint');
+        function recipientLabel() {
+            return preview.payee + ' · ' + preview.bank + ' · IBAN …' + preview.ibanEnd;
+        }
         function setHint() {
             hint.textContent = combined ? labels.paymentNote : selected === 'invoice_xlsx' ? labels.fullAmount : labels.copyNote;
+            if (selected === 'invoice_xlsx' && preview.paymentToken) hint.textContent += ' ' + labels.paymentRecipient + ' · ' + recipientLabel();
         }
         if (!combined) formats.forEach(function (name) {
             var choice = documentNode('label');
@@ -629,11 +633,11 @@
             }
             if (mailing && !files.reportValidity()) return;
             var params = {document_type: doc.documentType, document_id: doc.documentId,
-                mode: mode, format: selected, preview: preview.token};
+                mode: mode, format: selected, preview: selected === 'invoice_xlsx' ? preview.paymentToken : preview.token};
             if (combined) params.document_ids = doc.combinedIds;
             if (mailing) {
                 var confirmation = [labels.confirmSend, labels.formats[selected] + ' · ' + documentNumber(doc), moneyText(doc.totalAmount)];
-                if (combined) confirmation.push(preview.payee + ' · ' + preview.bank + ' · IBAN …' + preview.ibanEnd);
+                if (combined || (selected === 'invoice_xlsx' && preview.paymentToken)) confirmation.push(recipientLabel());
                 confirmation.push(email.value);
                 if (!window.confirm(confirmation.join('\n'))) return;
                 params.email = email.value;

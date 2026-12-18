@@ -750,14 +750,16 @@ ask which business purpose is intended before changing classification. An explic
 owner choice of ordinary non-accounting draft permits correcting only Woo purpose
 while retaining the live Folio header; do not add PRD or change VID_DOC implicitly.
 
-Payment recipient ownership (code verified 2026-10-29):
-The native Woo BACS editor is the only recipient editor. Its one account in
-`woocommerce_bacs_accounts` stores its tax ID and a confirmation fingerprint in
-the same row, supplying `pc-folio-customer-balance/inc/customer-invoice.php` and
-`inc/payment-details.php`: invoices, BACS HTML/plain customer emails, thank-you,
-checkout/Blocks and the contacts shortcode. The old Folio settings screen retains
-only logo configuration and a link to Woo. Never revive historical recipient fields
-from `pc_folio_invoice_settings`, legacy gateway fields or free-text instructions.
+Payment recipient ownership (code verified 2026-12-18)
+All Folio payment invoices and approval bundles with bank details use the one
+verified default in pc_folio_wholesale_recipients for every customer and role.
+Keep both the recipient list and default ID in a single signed option. Block
+unverified invoices and stale previews. Never substitute BACS, historical
+settings, or another payee. Use the same configuration lock for explicit
+administrator edits. The Lavka hub links to pc-folio-wholesale-recipients.
+The Woo BACS editor owns the single account in woocommerce_bacs_accounts for
+checkout, order emails, bank QR, thank-you, Blocks and public contacts.
+The old invoice settings page retains the logo and a link to the new editor.
 Reject malformed, missing, invalid-checksum, multiple-account or unconfirmed data;
 any recipient change invalidates the previous confirmation. Do not filter the
 native account option into a derived view: the editor and update_option must see

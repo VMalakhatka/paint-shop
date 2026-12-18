@@ -16,6 +16,8 @@ $settings=['name'=>'Fixture recipient — not a real account','tax_id'=>'0000000
 $valid=$settings;
 $legacy_account=['account_name'=>'LEGACY PAYEE','account_number'=>'LEGACY ACCOUNT','bank_name'=>'LEGACY BANK','sort_code'=>'999999','iban'=>$legacy_iban,'bic'=>'LEGACY BIC'];
 $legacy_settings=$legacy_account+['enabled'=>'yes','title'=>'Fixture bank transfer','description'=>'LEGACY DESCRIPTION '.$legacy_iban,'instructions'=>'LEGACY INSTRUCTIONS '.$legacy_iban];
+$wholesale_filter=static fn()=>[];
+add_filter('pre_option_pc_folio_wholesale_recipients',$wholesale_filter);
 $raw_accounts_override=null;
 $canonical_filter=static function()use(&$settings,&$raw_accounts_override){return $raw_accounts_override ?? [pc_payment_fixture_account($settings)];};
 $legacy_filter=static function()use($legacy_account){return ['name'=>$legacy_account['account_name'],'tax_id'=>'00000000','iban'=>$legacy_account['iban'],'bank'=>$legacy_account['bank_name'],'mfo'=>'999999','confirmed'=>true,'logo_id'=>73];};
@@ -59,7 +61,7 @@ try {
     $assert($accounts[0]['account_number']==='' && $accounts[0]['bic']==='','Deprecated number and BIC are empty, with no legacy fallback');
     $assert(apply_filters('woocommerce_bacs_accounts',[$legacy_account],$order->get_id())===pc_folio_bacs_accounts(),'Runtime account filter replaces cached gateway details');
     $projection=pc_folio_invoice_settings();
-    $assert($projection['iban']===$canonical_iban && $projection['name']===$settings['name'] && $projection['logo_id']===73,'Invoices project finance from Woo and only the logo from legacy settings');
+    $assert($projection===['logo_id'=>73],'No fallback to Woo or legacy recipient for unverified wholesale invoices');
     $blocks=apply_filters('option_woocommerce_bacs_settings',$legacy_settings);
     $assert($blocks['iban']===$canonical_iban && $blocks['account_name']===$settings['name'] && $blocks['enabled']==='yes' && $blocks['title']===$legacy_settings['title'],'Raw settings filter used by Blocks normalizes account fields while preserving payment configuration');
     $absent(wp_json_encode($blocks));
@@ -133,6 +135,7 @@ try {
 } finally {
     foreach($orders as $id){$fixture_order=wc_get_order($id);if($fixture_order)$fixture_order->delete(true);}
     $gateway->instructions=$old_gateway[0];$gateway->account_details=$old_gateway[1];pc_folio_bacs_remove_native_output($registry);
+    remove_filter('pre_option_pc_folio_wholesale_recipients',$wholesale_filter);
     remove_filter('pre_option_pc_folio_invoice_settings',$legacy_filter,PHP_INT_MAX);
     remove_filter('pre_option_woocommerce_bacs_accounts',$canonical_filter,PHP_INT_MAX);
     remove_filter('woocommerce_bacs_accounts',$old_accounts_filter,PHP_INT_MAX-1);

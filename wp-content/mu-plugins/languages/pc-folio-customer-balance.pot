@@ -1407,10 +1407,6 @@ msgid "Payment recipient"
 msgstr ""
 
 #: inc/bacs-settings.php
-msgid "This single verified WooCommerce bank account is used for bank transfers, Folio invoices, customer emails and the payment details on the contacts page."
-msgstr ""
-
-#: inc/bacs-settings.php
 msgid "Confirm the intended recipient here before customers can see bank details. Previous invoice settings are not used for payments."
 msgstr ""
 
@@ -1424,10 +1420,6 @@ msgstr ""
 
 #: inc/bacs-settings.php
 msgid "When recipient details change, confirm them again before saving. Saving unchanged details keeps their existing verification."
-msgstr ""
-
-#: inc/customer-invoice.php
-msgid "Payment recipient details are configured only in WooCommerce → Settings → Payments → Direct bank transfer. This page controls the invoice logo only."
 msgstr ""
 
 #: inc/bacs-settings.php
@@ -1631,4 +1623,58 @@ msgid "Your combined payment invoice is attached. The first Excel sheet shows th
 msgstr ""
 
 msgid "The selected invoices have changed. Reload the document list and select them again."
+msgstr ""
+
+msgid "Wholesale payment details"
+msgstr ""
+
+msgid "Choose a default recipient for Folio invoices."
+msgstr ""
+
+msgid "Check the payment recipient fields."
+msgstr ""
+
+msgid "The bank code (MFO) must match the IBAN."
+msgstr ""
+
+msgid "This IBAN is already in the recipient list."
+msgstr ""
+
+msgid "The recipient list could not be verified. Payment invoices are blocked. Contact the administrator."
+msgstr ""
+
+msgid "The recipient list has changed. Reload this page and check the details again."
+msgstr ""
+
+msgid "Check and confirm the payment recipient."
+msgstr ""
+
+msgid "The default recipient is used for all customers on single and combined Folio payment invoices and confirmations with payment details. WooCommerce bank transfers and the contacts page have separate settings."
+msgstr ""
+
+msgid "Default recipient"
+msgstr ""
+
+msgid "Edit recipient or change default"
+msgstr ""
+
+msgid "Add recipient"
+msgstr ""
+
+msgid "Use by default on all Folio payment invoices"
+msgstr ""
+
+msgid "Save recipient"
+msgstr ""
+
+msgid "Permission denied."
+msgstr ""
+
+msgid "Could not verify the saved recipient. Reload the page before trying again."
+msgstr ""
+
+msgid "Set the logo here. Choose the payment recipient for all Folio invoices in Wholesale payment details."
+msgstr ""
+
+msgid "This verified account is used for WooCommerce transfers, order emails, QR codes and contacts. Folio payment invoices use Wholesale payment details in Lavka."
 msgstr ""

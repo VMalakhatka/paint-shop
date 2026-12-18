@@ -23,13 +23,13 @@ function pc_folio_delivery_history_key(array $context, array $doc): string {
 }
 
 /** Bind the opened document to the current session, owner and historical lines. Ignore changing catalogue data. */
-function pc_folio_delivery_token(array $context, array $doc): string {
+function pc_folio_delivery_token(array $context, array $doc, array $invoice = []): string {
     $fields = array_flip(['sku', 'name', 'quantity', 'price', 'amount', 'returnLine']);
     $lines = [];
     foreach (($doc['items'] ?? []) as $item) $lines[] = array_intersect_key($item, $fields);
     return wp_create_nonce('pc_folio_export_' . hash('sha256', wp_json_encode([
         $context['user_id'], pc_folio_delivery_history_key($context, $doc),
-        $doc['totalAmount'] ?? null, $doc['payerName'] ?? '', $doc['warehouseId'] ?? '', $lines,
+        $doc['totalAmount'] ?? null, $doc['payerName'] ?? '', $doc['warehouseId'] ?? '', $lines, $invoice,
     ])));
 }
 
@@ -48,7 +48,12 @@ function pc_folio_delivery_history(int $user, string $key): array {
 
 function pc_folio_delivery_preview(array $context, array $doc): array {
     if (!pc_folio_delivery_personal($context)) return ['blocked' => true];
-    return [
+    $invoice = pc_folio_invoice_settings();
+    $payment = !empty($invoice['confirmed']) ? [
+        'paymentToken' => pc_folio_delivery_token($context, $doc, $invoice),
+        'payee' => $invoice['name'], 'bank' => $invoice['bank'], 'ibanEnd' => substr($invoice['iban'], -4),
+    ] : [];
+    return $payment + [
         'token' => pc_folio_delivery_token($context, $doc),
         'history' => pc_folio_delivery_history($context['user_id'], pc_folio_delivery_history_key($context, $doc)),
     ];

@@ -1487,10 +1487,6 @@ msgid "Payment recipient"
 msgstr "Одержувач платежу"
 
 #: inc/bacs-settings.php
-msgid "This single verified WooCommerce bank account is used for bank transfers, Folio invoices, customer emails and the payment details on the contacts page."
-msgstr "Цей єдиний перевірений рахунок WooCommerce використовується для банківських переказів, рахунків ФОЛІО, листів клієнтам і реквізитів на сторінці контактів."
-
-#: inc/bacs-settings.php
 msgid "Confirm the intended recipient here before customers can see bank details. Previous invoice settings are not used for payments."
 msgstr "Підтвердьте тут потрібного одержувача, щоб клієнти могли бачити банківські реквізити. Попередні налаштування рахунків не використовуються для оплати."
 
@@ -1505,10 +1501,6 @@ msgstr "Податковий номер нижче підставлено з п�
 #: inc/bacs-settings.php
 msgid "When recipient details change, confirm them again before saving. Saving unchanged details keeps their existing verification."
 msgstr "Якщо реквізити одержувача змінюються, підтвердьте їх повторно перед збереженням. Збереження незмінених реквізитів залишає чинним попереднє підтвердження."
-
-#: inc/customer-invoice.php
-msgid "Payment recipient details are configured only in WooCommerce → Settings → Payments → Direct bank transfer. This page controls the invoice logo only."
-msgstr "Реквізити одержувача налаштовуються лише у WooCommerce → Налаштування → Платежі → Прямий банківський переказ. На цій сторінці налаштовується лише логотип рахунка."
 
 #: inc/bacs-settings.php
 msgid "Payment recipient settings are being saved by another administrator. Wait a moment, then reload the page before trying again."
@@ -1726,3 +1718,57 @@ msgstr "Зведений рахунок на оплату додано до ли
 
 msgid "The selected invoices have changed. Reload the document list and select them again."
 msgstr "Вибрані накладні змінилися. Оновіть список документів і виберіть їх знову."
+
+msgid "Wholesale payment details"
+msgstr "Реквізити ОПТ"
+
+msgid "Choose a default recipient for Folio invoices."
+msgstr "Виберіть основного одержувача для рахунків ФОЛІО."
+
+msgid "Check the payment recipient fields."
+msgstr "Перевірте поля одержувача платежу."
+
+msgid "The bank code (MFO) must match the IBAN."
+msgstr "МФО банку має збігатися з кодом банку в IBAN."
+
+msgid "This IBAN is already in the recipient list."
+msgstr "Цей IBAN уже є у списку одержувачів."
+
+msgid "The recipient list could not be verified. Payment invoices are blocked. Contact the administrator."
+msgstr "Не вдалося перевірити список одержувачів. Формування рахунків на оплату зупинено. Зверніться до адміністратора."
+
+msgid "The recipient list has changed. Reload this page and check the details again."
+msgstr "Список одержувачів змінився. Оновіть сторінку та ще раз звірте реквізити."
+
+msgid "Check and confirm the payment recipient."
+msgstr "Перевірте й підтвердьте одержувача платежу."
+
+msgid "The default recipient is used for all customers on single and combined Folio payment invoices and confirmations with payment details. WooCommerce bank transfers and the contacts page have separate settings."
+msgstr "Основний одержувач діє для всіх клієнтів в окремих і зведених рахунках на оплату з ФОЛІО та в підтвердженнях із реквізитами. Банківські перекази WooCommerce і сторінка контактів мають окремі налаштування."
+
+msgid "Default recipient"
+msgstr "Основний одержувач"
+
+msgid "Edit recipient or change default"
+msgstr "Редагувати реквізити або змінити основного одержувача"
+
+msgid "Add recipient"
+msgstr "Додати одержувача"
+
+msgid "Use by default on all Folio payment invoices"
+msgstr "Використовувати за замовчуванням для всіх рахунків на оплату з ФОЛІО"
+
+msgid "Save recipient"
+msgstr "Зберегти одержувача"
+
+msgid "Permission denied."
+msgstr "Доступ заборонено."
+
+msgid "Could not verify the saved recipient. Reload the page before trying again."
+msgstr "Не вдалося перевірити збережені реквізити. Оновіть сторінку перед повторною спробою."
+
+msgid "Set the logo here. Choose the payment recipient for all Folio invoices in Wholesale payment details."
+msgstr "Тут можна змінити логотип. Одержувача платежу для всіх рахунків ФОЛІО виберіть у розділі «Реквізити ОПТ»."
+
+msgid "This verified account is used for WooCommerce transfers, order emails, QR codes and contacts. Folio payment invoices use Wholesale payment details in Lavka."
+msgstr "Цей рахунок використовується для переказів WooCommerce, листів про замовлення, QR-кодів і контактів. Для рахунків на оплату з ФОЛІО відкрийте «Лавка → Реквізити ОПТ»."

@@ -1267,10 +1267,6 @@ msgstr "Банківський переказ і рахунок на оплат�
 msgid "If payment details in an earlier combined confirmation are hidden because they changed or could not be verified, ask the manager for an updated confirmation before paying. Do not use an earlier email or file."
 msgstr "Якщо реквізити у попередньому зведеному підтвердженні приховані через зміну або неможливість перевірки, попросіть менеджера оновити підтвердження перед оплатою. Не використовуйте попередній лист або файл."
 
-#: wp-content/mu-plugins/pc-wholesale-help.php
-msgid "Bank transfers, payment invoices and the contacts page use the same verified recipient details. Check the recipient name and IBAN shown for the order. If the site says the details await verification, contact your manager before paying. Previously sent emails and downloaded files do not update automatically."
-msgstr "Банківський переказ, рахунок на оплату та сторінка контактів використовують однакові перевірені реквізити отримувача. Перевірте ім’я отримувача та IBAN у замовленні. Якщо сайт повідомляє, що реквізити очікують перевірки, зверніться до менеджера перед оплатою. Раніше надіслані листи та завантажені файли автоматично не оновлюються."
-
 msgid "Open Cooperation in the site footer and choose For makers to see materials and individual cooperation terms. The list opens with a click or with Enter or Space on the keyboard."
 msgstr "Унизу сайту відкрийте «Співпраця» та виберіть «Для майстрів», щоб переглянути матеріали й індивідуальні умови співпраці. Список відкривається натисканням або клавішами Enter чи Пробіл."
 
@@ -1495,3 +1491,6 @@ msgstr "Приклад збереженої позиції без залишку
 
 msgid "For several shipments, ask your manager for one payment invoice in Excel. The first sheet shows bank details and all products, their quantities, prices and amounts. The second shows each original line with its expense invoice number, date and warehouse. Check earlier payments before paying."
 msgstr "Якщо вам потрібен один рахунок за кілька відвантажень, попросіть менеджера надіслати зведений рахунок у форматі Excel. На першому аркуші є реквізити й усі товари з кількістю, цінами та сумами. На другому кожен рядок має номер накладної, дату й склад. Перед оплатою перевірте попередні платежі в балансі."
+
+msgid "For a Folio invoice, use the recipient and IBAN on the latest invoice. They can differ from the WooCommerce order email, QR code or contacts page. If the details differ for the same order, check with your manager before paying. Previously sent emails and downloaded files do not update automatically."
+msgstr "Для оплати рахунка ФОЛІО використовуйте одержувача та IBAN з останнього рахунка. Вони можуть відрізнятися від реквізитів у листі WooCommerce, QR-коді чи на сторінці контактів. Якщо для одного замовлення вказано різні реквізити, перед оплатою уточніть їх у менеджера. Раніше надіслані листи й завантажені файли не оновлюються автоматично."

@@ -1245,10 +1245,6 @@ msgstr ""
 msgid "If payment details in an earlier combined confirmation are hidden because they changed or could not be verified, ask the manager for an updated confirmation before paying. Do not use an earlier email or file."
 msgstr ""
 
-#: wp-content/mu-plugins/pc-wholesale-help.php
-msgid "Bank transfers, payment invoices and the contacts page use the same verified recipient details. Check the recipient name and IBAN shown for the order. If the site says the details await verification, contact your manager before paying. Previously sent emails and downloaded files do not update automatically."
-msgstr ""
-
 msgid "Open Cooperation in the site footer and choose For makers to see materials and individual cooperation terms. The list opens with a click or with Enter or Space on the keyboard."
 msgstr ""
 
@@ -1465,4 +1461,7 @@ msgid "Example of a saved item with no stock at the selected warehouse"
 msgstr ""
 
 msgid "For several shipments, ask your manager for one payment invoice in Excel. The first sheet shows bank details and all products, their quantities, prices and amounts. The second shows each original line with its expense invoice number, date and warehouse. Check earlier payments before paying."
+msgstr ""
+
+msgid "For a Folio invoice, use the recipient and IBAN on the latest invoice. They can differ from the WooCommerce order email, QR code or contacts page. If the details differ for the same order, check with your manager before paying. Previously sent emails and downloaded files do not update automatically."
 msgstr ""

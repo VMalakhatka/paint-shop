@@ -20,13 +20,9 @@ function pc_folio_bacs_source_settings(): array {
     ];
 }
 
-/**
- * Bank transfer and payment invoices share one explicitly confirmed recipient.
- * Woo's one verified bank account is authoritative; legacy invoice fields and
- * deprecated single-account gateway settings are never an alternative source.
- */
+// WooCommerce checkout, order emails, QR and public contacts always use the verified BACS account.
 function pc_folio_payment_details(): array {
-    $settings = pc_folio_invoice_settings();
+    $settings = pc_folio_bacs_source_settings();
     if (is_wp_error(pc_folio_invoice_validate_settings($settings))) return [];
     foreach (['name', 'tax_id', 'bank', 'mfo'] as $key) $settings[$key] = (string) ($settings[$key] ?? '');
     $settings['iban'] = strtoupper(preg_replace('/\s+/', '', (string) $settings['iban']));

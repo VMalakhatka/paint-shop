@@ -336,7 +336,7 @@ Managers can preview, download or email one payment workbook for 2–20 accounte
 EXPENSE documents from one personal customer and payer. Keep this selection
 separate from ACCOUNT confirmation. Check the full amounts against earlier
 payments. Reopen the same selection for its masked email history. The grouped
-workflow uses verified Woo BACS details and creates no Folio document.
+workflow uses the verified wholesale default and creates no Folio document.
 Keep the same product list in the preview and on the first payment sheet.
 Combine only identical nonempty SKUs with matching names and historical prices.
 Sum charged line amounts in kopecks. Preserve each source line, invoice number,

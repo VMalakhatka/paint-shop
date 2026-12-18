@@ -39,7 +39,7 @@ $documents[8]['partner']['shortName'] = 'OTHER';
 check(!invoke([], true)->ok, 'Cross-customer detail rejected');
 $documents[8] = $second;
 $confirmed = false;
-check(!invoke([], true)->ok, 'No combined invoice without confirmed BACS');
+check(!invoke([], true)->ok, 'No combined invoice without a verified wholesale recipient, even with valid BACS');
 $confirmed = true;
 $preview = invoke([], true);
 check($preview->ok && !$mails && !$meta, 'Read-only combined preview');
@@ -65,8 +65,8 @@ check($out->ok && count($mails) === 1 && $mails[0][0] === 'client@example.invali
 check(str_contains($mails[0][4], '907.50') && !str_contains($mails[0][4], '00042'), 'Email points to the itemized workbook and gives a single total');
 $summary = $reopen($mails[0][3]);
 $details = $summary->getParent()->getSheet(1);
-check($summary->getCell('C8')->getValue() === test_bank()[0]['iban'] && $summary->getCell('C6')->getValue() === 'Test payee',
-    'Workbook uses confirmed WooCommerce payment settings');
+check($summary->getCell('C8')->getValue() === pc_folio_wholesale_default()['iban'] && $summary->getCell('C6')->getValue() === 'Test payee',
+    'Workbook uses confirmed wholesale payment settings');
 check($summary->getParent()->getActiveSheetIndex() === 0 && $summary->getCell('B13')->getValue() === __('SKU')
     && $summary->getCell('B14')->getValue() === 'XX-0001' && $summary->getCell('D14')->getValue() === $doc['items'][0]['name']
     && $summary->getCell('E14')->getValue() == 3 && $summary->getCell('F14')->getValue() == 62.50

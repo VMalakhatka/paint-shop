@@ -24,7 +24,7 @@ const views = JSON.parse(execFileSync('php', [join(__dirname, 'document-delivery
                  if(!id && post.customer_id)messages.push('wrong customer');
                  let result;
                  if(op==='pc_folio_customer_documents')result={documents:[doc,{...doc,documentType:'ACCOUNT',documentId:8},{...doc,documentType:'PAYMENT',documentId:9},{...doc,documentId:10,returnDocument:true}]};
-                 else if(op==='pc_folio_customer_document_detail')result={document:{...doc,documentType:post.document_type,documentId:+post.document_id,returnDocument:post.document_id==='10',warehouseLabel:'Одеса'},export:{token:'fixture',history:[]}};
+                 else if(op==='pc_folio_customer_document_detail')result={document:{...doc,documentType:post.document_type,documentId:+post.document_id,returnDocument:post.document_id==='10',warehouseLabel:'Одеса'},export:{token:'fixture',paymentToken:'payment',payee:'Test wholesale',ibanEnd:'0000',bank:'Fixture',history:[]}};
                  else if(op==='pc_folio_customer_invoice'){
                       operations.push(post);
                       if(post.mode==='download')return r.fulfill({contentType:post.format==='expense_pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',body:'example'});
@@ -53,6 +53,8 @@ const views = JSON.parse(execFileSync('php', [join(__dirname, 'document-delivery
                      await block.locator('button[type=button]').click();
                      assert((await dl).suggestedFilename().endsWith(fmt==='expense_pdf'?'.pdf':'.xlsx'));
                      assert.equal(operations.at(-1).format,fmt);
+                     assert.equal(operations.at(-1).preview,fmt==='invoice_xlsx'?'payment':'fixture');
+                     if(fmt==='invoice_xlsx')assert((await block.textContent()).includes('Test wholesale'));
                 }
                 await block.locator('[value=expense_pdf]').check();
                 await block.locator('button[type=submit]').click();

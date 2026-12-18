@@ -14,3 +14,12 @@ function pc_payment_fixture_account(array $settings): array {
     }
     return $row;
 }
+
+function pc_payment_fixture_wholesale(array $settings): array {
+    $id='00000000-0000-4000-8000-000000000001';
+    if(empty($settings['confirmed'])) return [];
+    $row=array_intersect_key($settings,array_flip(['name','tax_id','iban','bank','mfo']));
+    if(empty($row['mfo'])) $row['mfo']='000000';
+    $data=pc_folio_wholesale_pack([$id=>$row],$id);
+    return is_wp_error($data) ? [] : $data;
+}

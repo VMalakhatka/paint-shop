@@ -167,7 +167,7 @@ function pc_folio_bacs_account_field_html($html, $key, $data, $gateway): string 
     }
     ob_start();
     echo '<tr><th>' . esc_html__('Payment recipient', 'pc-folio-customer-balance') . '</th><td>';
-    echo '<p>' . esc_html__('This single verified WooCommerce bank account is used for bank transfers, Folio invoices, customer emails and the payment details on the contacts page.', 'pc-folio-customer-balance') . '</p>';
+    echo '<p>' . esc_html__('This verified account is used for WooCommerce transfers, order emails, QR codes and contacts. Folio payment invoices use Wholesale payment details in Lavka.', 'pc-folio-customer-balance') . '</p>';
     if (!current_user_can('manage_options')) {
         echo '<p>' . esc_html__('Only an administrator can change payment recipient details.', 'pc-folio-customer-balance') . '</p></td></tr>';
         return (string) ob_get_clean();

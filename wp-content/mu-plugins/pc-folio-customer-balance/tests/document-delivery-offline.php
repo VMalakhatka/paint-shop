@@ -42,7 +42,7 @@ function wp_unslash($v) {return $v;}
 function sanitize_key($v) {return strtolower($v);}
 function get_theme_mod($key) {return 0;}
 function wp_check_filetype($file) {return ["ext"=>pathinfo($file, PATHINFO_EXTENSION)];}
-function get_option($key,$default=[]) {if ($key==='woocommerce_bacs_accounts') return test_bank();return $GLOBALS['options'][$key]??$default;}
+function get_option($key,$default=[]) {if ($key==='woocommerce_bacs_accounts') return test_bank();if ($key===PC_FOLIO_WHOLESALE_OPTION) return test_wholesale();return $GLOBALS['options'][$key]??$default;}
 function maybe_serialize($v) {return serialize($v);}
 function wp_cache_delete(...$args) {}
 $wpdb=new class {
@@ -70,9 +70,16 @@ function update_user_meta($id,$key,$v,$prev) {
 function pc_folio_balance_user_context() {return $GLOBALS['context'];}
 function pc_folio_balance_valid_date($d) {return $d==='2026-02-01';}
 function test_bank() {
-    $row=['account_name'=>'Test payee','tax_id'=>'0000000000','bank_name'=>$GLOBALS['bankName'] ?? 'Test bank','sort_code'=>'','iban'=>'UA89'.str_repeat('0',25)];
-    if ($GLOBALS['confirmed']) $row['pc_folio_confirmed_hash']=pc_folio_bacs_confirmation_hash($row);
+    $row=['account_name'=>'Retail recipient','tax_id'=>'0000000000','bank_name'=>'Retail bank','sort_code'=>'000000','iban'=>'UA89'.str_repeat('0',25)];
+    $row['pc_folio_confirmed_hash']=pc_folio_bacs_confirmation_hash($row);
     return [$row];
+}
+function test_wholesale() {
+    if (isset($GLOBALS['savedWholesale'])) return $GLOBALS['savedWholesale'];
+    if (empty($GLOBALS['confirmed'])) return null;
+    $key='00000000-0000-4000-8000-000000000001';
+    $row=['name'=>'Test payee','tax_id'=>'0000000000','iban'=>'UA89'.str_repeat('0',25),'bank'=>$GLOBALS['bankName'] ?? 'Test bank','mfo'=>'000000'];
+    return pc_folio_wholesale_pack([$key=>$row],$key);
 }
 function add_query_arg($args,$url) {return $url.'?'.http_build_query($args);}
 function lps_java_get($url,$args) {
@@ -179,7 +186,13 @@ $reopen=function ($bytes) use ($xlsx) {
 $sheet=$reopen($mails[1][3]);
 check($sheet->getCell('G21')->getValue()==813.75 && $sheet->getCell('C6')->getValue()==='Одеса' && !$sheet->getCell('C8')->getValue(),'Historical amount, warehouse, no bank details');
 $options=[]; $confirmed=true;
-check(invoke(['format'=>'invoice_xlsx'])->ok && $reopen($mails[2][3])->getCell('C6')->getValue()==='Test payee','Payment XLSX uses verified BACS');
+$paymentPreview=pc_folio_delivery_preview($context,$doc);
+check($paymentPreview['payee']==='Test payee' && pc_folio_payment_details()['name']==='Retail recipient','Verified wholesale and BACS recipients are independent');
+check(!invoke(['format'=>'invoice_xlsx'])->ok,'Expense token cannot authorize a payment invoice');
+$bankName='Changed wholesale bank';
+check(!invoke(['format'=>'invoice_xlsx','preview'=>$paymentPreview['paymentToken']])->ok,'Stale single-invoice payment preview blocked');
+unset($bankName);
+check(invoke(['format'=>'invoice_xlsx','preview'=>$paymentPreview['paymentToken']])->ok && $reopen($mails[2][3])->getCell('C6')->getValue()==='Test payee','Payment XLSX uses verified wholesale default');
 $options=[]; $fail='throw';
 $retry=['request_key'=>'00000000-0000-4000-8000-000000000002','format'=>'expense_xlsx'];
 $out=invoke($retry);

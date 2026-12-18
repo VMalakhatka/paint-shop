@@ -37,8 +37,8 @@ final class ApprovalBundle {
         $snapshot = ['bundle' => true, 'title' => __('Combined account confirmation', 'pc-order-import-export'),
             'items' => $items, 'total' => number_format($total / 100, 2, '.', ''), 'currency' => 'UAH', 'documents' => $documents];
         if (($source['include_payment'] ?? '0') === '1') {
-            if (!function_exists('pc_folio_invoice_settings') || !function_exists('pc_folio_invoice_validate_settings')) throw new \RuntimeException(__('Payment details are unavailable.', 'pc-order-import-export'));
-            $settings = pc_folio_invoice_settings(); $valid = pc_folio_invoice_validate_settings($settings);
+            if (!function_exists('pc_folio_wholesale_default') || !function_exists('pc_folio_invoice_validate_settings')) throw new \RuntimeException(__('Payment details are unavailable.', 'pc-order-import-export'));
+            $settings = pc_folio_wholesale_default(); $valid = pc_folio_invoice_validate_settings($settings);
             if (is_wp_error($valid)) throw new \RuntimeException($valid->get_error_message());
             $snapshot['payment_details'] = array_intersect_key($settings, array_flip(['name', 'tax_id', 'iban', 'bank', 'mfo']));
         }
@@ -64,8 +64,8 @@ final class ApprovalBundle {
 
     /** Keep the historical snapshot, but never present an obsolete recipient for payment. */
     private static function payment_is_current($saved): bool {
-        if (!is_array($saved) || !function_exists('pc_folio_payment_details')) return false;
-        try { $current = pc_folio_payment_details(); }
+        if (!is_array($saved) || !function_exists('pc_folio_wholesale_default')) return false;
+        try { $current = pc_folio_wholesale_default(); }
         catch (\Throwable $e) { return false; }
         if (!$current) return false;
         foreach (array_keys(self::payment_labels()) as $key) {

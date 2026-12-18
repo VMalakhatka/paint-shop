@@ -13,6 +13,7 @@ $account=pc_payment_fixture_account($fixture);
 $state=[
     'woocommerce_bacs_accounts'=>[$account],
     'woocommerce_bacs_settings'=>['enabled'=>'yes','title'=>'Synthetic transfer','instructions'=>'','description'=>''],
+    'pc_folio_wholesale_recipients'=>[],
     'pc_folio_invoice_settings'=>['name'=>'Legacy recipient','tax_id'=>'11111111','iban'=>'LEGACY IBAN','bank'=>'Legacy bank','mfo'=>'111111','confirmed'=>true,'logo_id'=>0],
 ];
 $get=static function($pre,$option)use(&$state){return array_key_exists($option,$state)?$state[$option]:$pre;};
@@ -98,7 +99,7 @@ try {
     $input=$post();$invoke($input,true);$saved=$state['woocommerce_bacs_accounts'];$only=$account_writes();
     $assert(count($only)===1 && count($saved)===1,'One save writes the complete canonical account once');
     $assert($saved[0]['tax_id']==='00000000' && $saved[0]['account_name']==='Updated synthetic recipient' && $saved[0]['pc_folio_confirmed_hash']===pc_folio_bacs_confirmation_hash($saved[0]),'Native Woo save retains tax ID and confirmation proof');
-    $assert(pc_folio_payment_details()['name']==='Updated synthetic recipient','Saved Woo account immediately supplies invoices and customer output');
+    $assert(pc_folio_payment_details()['name']==='Updated synthetic recipient','Saved Woo account immediately supplies BACS and customer output');
     $input=$post();unset($input['pc_folio_bank_confirmed']);$invoke($input);
     $assert($state['woocommerce_bacs_accounts']===$saved && pc_folio_payment_details()!==[],'Unchanged account keeps its verified proof when other Woo settings are saved');
     $input=$post();unset($input['pc_folio_bank_confirmed']);$input['pc_folio_bank_account']['account_name']='Unconfirmed new recipient';$invoke($input);
@@ -109,7 +110,7 @@ try {
     $assert($state['woocommerce_bacs_accounts']===$bank_before && $account_writes()===[],'Legacy invoice submission cannot change canonical finance');
     $expected=$legacy_before;$expected['logo_id']=73;
     $assert($state['pc_folio_invoice_settings']===$expected,'Legacy invoice save changes only the logo and ignores posted finance');
-    $assert(pc_folio_invoice_settings()['logo_id']===73 && pc_folio_invoice_settings()['name']===$bank_before[0]['account_name'],'Invoice projection combines Woo finance with the saved logo');
+    $assert(pc_folio_invoice_settings()===['logo_id'=>73],'Invoice logo does not enable Woo bank details for wholesale');
     $assert($http_calls===0 && $mail_calls===0,'Settings handlers never call external APIs or send email');
     echo "PASS: $checks Woo BACS settings checks; all option writes intercepted\n";
 } finally {
