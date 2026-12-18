@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.7.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.8.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,22 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Compact consent and order coverage (0.8.0)
+
+The first prompt has two equal choices. Customize reveals details and the
+separate support checkbox. Closing the prompt leaves the current choice intact.
+A blocked cookie cannot start analytics. A focused catalog search or open
+suggestions hide the floating controls. The wholesale guide section is supplied
+by `pc_wholesale_help_after_sections` with a role-gated link from the panel.
+
+The existing summary uses all original classic checkout orders. The sum of
+segment counts includes the unknown segment and gives the number with a consent
+snapshot. Compare that with known devices. No new tracking, database fields
+or Google configuration are required. See the [coverage guide](../../../docs/CUSTOMER_ANALYTICS.md#consent-coverage).
+Run PHP tests `model.php` and `checkout-report.php`, then `tests/consent.cjs`,
+`tests/browser.cjs`, `tests/issues.cjs` and `scripts/test-wholesale-cart.cjs`
+from the repository with Chrome and Playwright.
 
 ## Script fault categories and search waits (0.7.0)
 

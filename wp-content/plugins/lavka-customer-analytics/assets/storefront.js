@@ -17,7 +17,9 @@
         remove: function (key) { try { sessionStorage.removeItem(key); } catch (_) {} }
     };
     function cookie() {
-        var match = document.cookie.match(/(?:^|;\s*)lca_consent=(granted_v2|granted|denied)(?:;|$)/);
+        var value;
+        try { value = document.cookie; } catch (_) { return ''; }
+        var match = value.match(/(?:^|;\s*)lca_consent=(granted_v2|granted|denied)(?:;|$)/);
         return match ? match[1] : '';
     }
     function permitted() { return ['granted', 'granted_v2'].includes(cookie()); }
@@ -75,8 +77,10 @@
         } catch (_) { /* A missing diagnostic cannot interrupt shopping. */ }
     }
     function supportChoice(allowed) {
-        document.cookie = 'lca_support=' + (allowed ? 'allow2;Max-Age=15552000' : ';Max-Age=0') +
-            ';Path=/;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
+        try {
+            document.cookie = 'lca_support=' + (allowed ? 'allow2;Max-Age=15552000' : ';Max-Age=0') +
+                ';Path=/;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
+        } catch (_) { allowed = false; }
         if (!allowed) clearFlow();
     }
     function referrer() {
@@ -373,13 +377,28 @@
     }
     function choose(state, support) {
         granted = state === 'granted';
-        document.cookie = 'lca_consent=' + (granted ? 'granted_v2' : 'denied') + ';Path=/;Max-Age=15552000;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
+        var choice = granted ? 'granted_v2' : 'denied';
+        try {
+            document.cookie = 'lca_consent=' + choice + ';Path=/;Max-Age=15552000;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
+        } catch (_) { /* Cookies may be blocked. Never start the tag on a failed grant. */ }
+        var saved = cookie() === choice;
+        granted = granted && saved;
+        if (!saved) {
+            var box = document.querySelector('.lca-consent');
+            if (box && !box.querySelector('[role="status"]')) {
+                var note = document.createElement('p');
+                note.setAttribute('role', 'status');
+                note.textContent = c.labels.blocked;
+                box.appendChild(note);
+            }
+        }
         supportChoice(granted && support === true);
         observeStock();
-        var banner = document.querySelector('.lca-consent'); if (banner) banner.remove();
+        if (saved) closeBanner();
         if (granted) start();
         else {
-            fetch(c.url, {method:'POST', credentials:'same-origin', body:new URLSearchParams({action:'lca_events', nonce:c.nonce})}).catch(function () {});
+            // Clear a previously enabled session's queue on withdrawal only.
+            if (started && saved) fetch(c.url, {method:'POST', credentials:'same-origin', body:new URLSearchParams({action:'lca_events', nonce:c.nonce})}).catch(function () {});
             if (ux) { ux.stop(); ux = null; }
             storage.remove('lca_ux_clock');
             problems.clear();
@@ -390,7 +409,9 @@
             window['ga-disable-' + c.id] = true;
             if (started) window.gtag('consent', 'update', {analytics_storage:'denied'});
             // Delete only this module's GA cookies; do not touch cart/login cookies.
-            document.cookie.split(';').forEach(function (row) {
+            var cookies;
+            try { cookies = document.cookie; } catch (_) { return; }
+            cookies.split(';').forEach(function (row) {
                 var name = row.trim().split('=')[0];
                 if (name === '_ga' || name === '_ga_' + c.id.slice(2)) {
                     ['', location.hostname, '.' + location.hostname].forEach(function (domain) {
@@ -400,10 +421,58 @@
             });
         }
     }
-    function banner() {
+    function closeBanner() {
+        var box = document.querySelector('.lca-consent');
+        if (!box) return;
+        var returnFocus = box.contains(document.activeElement);
+        box.remove();
+        preferences.hidden = false;
+        if (returnFocus) preferences.focus({preventScroll:true});
+    }
+    function banner(expanded) {
         if (document.querySelector('.lca-consent')) return;
-        var box = document.createElement('section'); box.className = 'lca-consent'; box.setAttribute('aria-label', c.labels.settings);
-        var text = document.createElement('p'); text.textContent = c.labels.message; box.appendChild(text);
+        var box = document.createElement('section');
+        box.className = 'lca-consent';
+        box.setAttribute('aria-label', c.labels.settings);
+        function button(parent, text, action) {
+            var control = document.createElement('button');
+            control.type = 'button';
+            control.textContent = text;
+            control.addEventListener('click', action);
+            parent.appendChild(control);
+            return control;
+        }
+        function paragraph(parent, text) {
+            var p = document.createElement('p');
+            p.textContent = text;
+            parent.appendChild(p);
+        }
+        var close = button(box, '×', closeBanner);
+        close.className = 'lca-close';
+        close.setAttribute('aria-label', c.labels.close);
+        box.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') { e.preventDefault(); closeBanner(); }
+        });
+        paragraph(box, c.labels.message);
+        var links = document.createElement('div');
+        links.className = 'lca-links';
+        var details = document.createElement('div');
+        details.id = 'lca-details';
+        var toggle = button(links, c.labels.customize, function () { showDetails(details.hidden); });
+        toggle.setAttribute('aria-controls', details.id);
+        function showDetails(visible) {
+            details.hidden = !visible;
+            toggle.setAttribute('aria-expanded', String(visible));
+        }
+        if (c.privacy) {
+            var link = document.createElement('a');
+            link.href = c.privacy;
+            link.textContent = c.labels.privacy;
+            links.appendChild(link);
+        }
+        box.append(links, details);
+        if (cookie() === 'granted') paragraph(details, c.labels.legacy);
+        if (c.labels.details) paragraph(details, c.labels.details);
         var option;
         if (c.labels.support) {
             var label = document.createElement('label');
@@ -413,23 +482,29 @@
             // Keep earlier log consent valid for its original scope only.
             option.checked = supportAllowed() && /(?:^|;\s*)lca_support=allow2(?:;|$)/.test(document.cookie);
             if (supportAllowed() && !option.checked && c.labels.earlierSupport) {
-                var earlier = document.createElement('p');
-                earlier.textContent = c.labels.earlierSupport;
-                box.appendChild(earlier);
+                paragraph(details, c.labels.earlierSupport);
             }
             label.append(option, document.createTextNode(c.labels.support));
-            box.appendChild(label);
+            details.appendChild(label);
         }
-        ['allow', 'deny'].forEach(function (label) {
-            var button = document.createElement('button'); button.type = 'button'; button.textContent = c.labels[label];
-            button.addEventListener('click', function () { window['ga-disable-' + c.id] = label !== 'allow'; choose(label === 'allow' ? 'granted' : 'denied', option && option.checked); });
-            box.appendChild(button);
-        });
-        if (c.privacy) { var link = document.createElement('a'); link.href = c.privacy; link.textContent = c.labels.privacy; box.appendChild(link); }
-        if (inlineConsent) {
-            box.classList.add('lca-inline');
-            preferences.after(box);
-        } else document.body.appendChild(box);
+        if (c.help && c.labels.help) {
+            var help = document.createElement('a');
+            help.href = c.help;
+            help.textContent = c.labels.help;
+            var guide = document.createElement('p');
+            guide.appendChild(help);
+            details.appendChild(guide);
+        }
+        showDetails(!!expanded);
+        var actions = document.createElement('div');
+        actions.className = 'lca-actions';
+        button(actions, c.labels.allow, function () { choose('granted', option && option.checked); });
+        button(actions, c.labels.deny, function () { choose('denied'); });
+        box.appendChild(actions);
+        preferences.hidden = true;
+        if (inlineConsent) box.classList.add('lca-inline');
+        preferences.after(box);
+        if (expanded) toggle.focus();
     }
     window.lavkaAnalyticsConsent = choose;
     var checkoutForm = document.querySelector('form.checkout');
@@ -466,13 +541,8 @@
         }
     }
     var preferences = document.createElement('button'); preferences.type = 'button'; preferences.className = 'lca-preferences';
-    preferences.textContent = c.labels.settings; preferences.addEventListener('click', function () {
-        banner();
-        if (inlineConsent) {
-            var box = document.querySelector('.lca-consent');
-            (box.querySelector('input') || box.querySelector('button')).focus();
-        }
-    });
+    preferences.textContent = c.labels.settings;
+    preferences.addEventListener('click', function () { banner(true); });
     if (inlineConsent) {
         preferences.classList.add('lca-inline');
         // Outside Woo forms, totals and fragments replaced by AJAX, even on an empty cart.

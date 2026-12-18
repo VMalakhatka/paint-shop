@@ -14,11 +14,14 @@ function is_checkout_pay_page() { return false; }
 function sanitize_key($key) { return $key; }
 function wc_get_product($id) { return new WC_Product; }
 function wp_generate_uuid4() { static $n=0; return 'fixture-' . ++$n; }
-function add_action(...$args) {}
+function add_action(...$args) {
+    if ($args[0] === 'pc_wholesale_help_after_sections') $GLOBALS['guide_callback'] = $args[1];
+}
 function add_filter(...$args) {}
 function get_option($key, $default = false) { global $options; return $options[$key] ?? $default; }
 function current_user_can($cap) { global $caps; return !empty($caps[$cap]); }
-function wp_get_current_user() { return (object) ['roles' => $GLOBALS['fixture_roles'] ?? ['customer']]; }
+class WP_User { public function __construct(public int $ID, public array $roles) {} }
+function wp_get_current_user() { return new WP_User(get_current_user_id(), $GLOBALS['fixture_roles'] ?? ['customer']); }
 function wp_parse_url(...$args) { return parse_url(...$args); }
 function wc_get_price_excluding_tax($p) { return $p->price; }
 function get_woocommerce_currency() { return 'UAH'; }
@@ -119,12 +122,15 @@ check(!Lavka_Customer_Analytics::collection_request(), 'Checkout emptying is not
 unset($_REQUEST['wc-ajax']);
 Lavka_Customer_Analytics::emptied();
 check(count($wc->session->data['lca_event_queue'])===4, 'Customer import/draft cart replacement emits old cart removal');
+$_POST['lca_attribution'] = json_encode(['device'=>'mobile','source'=>'catalog']);
 $sample = new WC_Order(19);
 Lavka_Customer_Analytics::snapshot($sample);
 check(!$sample->meta_exists('_lca_kind'), 'Legacy consent only');
 $_COOKIE['lca_consent']='granted_v2';
 Lavka_Customer_Analytics::snapshot($sample);
 check($sample->get_meta('_lca_kind')==='guest', 'Guest');
+check($sample->get_meta('_lca_consent')==='granted' && $sample->get_meta('_lca_device')==='mobile', 'Checkout carries consent and device');
+unset($_POST['lca_attribution']);
 $fixture_user=1; $fixture_roles=['schule']; $fixture_group='schools-studios';
 Lavka_Customer_Analytics::snapshot($sample);
 check($sample->get_meta('_lca_kind')==='schule' && $sample->get_meta('_lca_segment')==='wholesale','School and wholesale');
@@ -153,7 +159,7 @@ function home_url($p) { return $p; }
 function get_post_status($id) { return 'publish'; }
 function get_permalink($id) { return '/notice/'; }
 function __($s, $domain) { return $s; }
-function plugins_url($p,$f) { return $p; }
+function plugins_url($p,$f='') { return $p; }
 function wp_enqueue_script(...$a) {}
 function wp_enqueue_style(...$a) {}
 function wp_json_encode($v,$flags) { return json_encode($v,$flags); }
@@ -165,6 +171,7 @@ function get_the_ID() { return $GLOBALS['notice_id']; }
 function esc_html__($s,$domain) { return $s; }
 function esc_html_e($s,$domain) { echo $s; }
 ob_start(); Lavka_Customer_Analytics::help(); $help = ob_get_clean();
+check(str_contains($help, 'Customize opens the optional support log setting'), 'Optional diagnostics help');
 check(str_contains($help, 'id="analytics-preferences"') && str_contains($help, 'appear below the cart'), 'Inline consent help');
 check(str_contains($help, 'Customer roles and manager groups stay in the store.'), 'Customer help matches expanded notice');
 $admin=false; $notice_id=76;
@@ -174,8 +181,32 @@ check(str_contains(Lavka_Customer_Analytics::notice('Original'),'Store diagnosti
 $checkout_fixture=false;
 $_GET=['catalog_search'=>'private@example.invalid','product_cat'=>'test'];
 Lavka_Customer_Analytics::assets();
+check(str_contains($inline, '"customize":"Customize"') && str_contains($inline, '"close":"Close without changes"'), 'Compact controls translated in config');
 check(!str_contains($inline,'TEST-SKU') && !str_contains($inline,'private@example.invalid') && str_contains($inline,'"filtered":true'),'No cart payload or search term on shop');
 $_GET=[]; $checkout_fixture=true;
 Lavka_Customer_Analytics::assets();
 check(substr_count($inline,'TEST-SKU')===1 && str_contains($inline,'begin_checkout'), 'Cart encoded only once at checkout');
+// Render the role-gated account endpoint with the plugin's actual section hook.
+function apply_filters($key, $value) { return $value; }
+function sanitize_html_class($s) { return $s; }
+function get_page_by_path($path) { return null; }
+function wc_get_account_endpoint_url($slug) { return '/account/' . $slug . '/'; }
+function wc_get_page_permalink($page) { return '/' . $page . '/'; }
+function add_query_arg($key,$value,$url) { return $url . '?' . $key . '=' . $value; }
+function content_url($path) { return $path; }
+function esc_html($s) { return htmlspecialchars($s); }
+function esc_attr($s) { return esc_html($s); }
+function esc_attr_e($s, $domain) { echo esc_attr($s); }
+function esc_url($s) { return $s; }
+function do_action($hook) { if ($hook === 'pc_wholesale_help_after_sections') ($GLOBALS['guide_callback'])(); }
+require dirname(__DIR__, 3) . '/mu-plugins/pc-wholesale-help.php';
+$fixture_roles = ['opt'];
+Lavka_Customer_Analytics::assets();
+check(str_contains($inline,'#analytics-preferences'), 'Wholesale preferences link to guide');
+ob_start(); pc_wholesale_help_render_endpoint(); $guide = ob_get_clean();
+check(substr_count($guide, 'id="analytics-preferences"') === 1 && str_contains($guide,'analytics-consent-mobile.png') && str_contains($guide,'Customize opens'), 'One analytics section for wholesale');
+$fixture_roles = ['customer'];
+Lavka_Customer_Analytics::assets();
+ob_start(); pc_wholesale_help_render_endpoint(); $guide = ob_get_clean();
+check($guide === '' && !str_contains($inline, '#analytics-preferences'), 'Retail does not see gated guide');
 echo "PASS: $n model assertions\n";

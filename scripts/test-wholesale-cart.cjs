@@ -71,9 +71,9 @@ async function test(browser, width) {
         window.wc_cart_params = {wc_ajax_url:'/?wc-ajax=%%endpoint%%'};
         window.pcCartGuardUpdate={ajaxUrl:'/ajax',nonce:'test',updating:'Updating',continuing:'Continuing'};
         window.lavkaAnalyticsConfig={surface:'cart',events:[],segment:'wholesale',id:'G-TEST1234',url:'/analytics',
-            journalNonce:'test',labels:{message:'Дозволити аналітику покупок, швидкості, помилок і повторних натискань?',
+            journalNonce:'test',labels:{message:'Дозволити Google Analytics аналізувати пошук, покупки й помилки? Ваш вибір не впливає на замовлення.',
                 support:'Додатково дозволити магазину протягом 14 днів пов’язувати проблеми з обліковим записом і замовленням.',
-                allow:'Дозволити аналітику',deny:'Відмовитися від аналітики',settings:'Налаштування аналітики'}};
+                allow:'Дозволити аналітику',deny:'Відмовитися від аналітики',customize:'Налаштувати',close:'Закрити без змін',settings:'Налаштування аналітики'}};
         window.transitions=0;
         window.addEventListener('hashchange',()=>window.transitions++);
     });
@@ -88,7 +88,7 @@ async function test(browser, width) {
         assert.equal(await page.locator('.lca-support input').isChecked(),false);
         assert.equal(await page.locator('form .lca-consent, .cart_totals .lca-preferences').count(),0);
         const ok=await checkout.evaluate(button=>{
-            const controls=[...document.querySelectorAll('.lca-consent,.lca-preferences')];
+            const controls=[...document.querySelectorAll('.lca-consent,.lca-preferences:not([hidden])')];
             if (document.documentElement.scrollWidth>innerWidth ||
                 controls.some(e=>getComputedStyle(e).position!=='static'||e.getBoundingClientRect().top<button.getBoundingClientRect().bottom)) return false;
             return [0.2,0.5,0.81,0.93].every(f=>{
@@ -150,6 +150,7 @@ async function test(browser, width) {
     if (width===1280) {
         // With existing permission, detect a newly unavailable row on a totals-only update.
         allowed=true;
+        await page.locator('.lca-links button').click();
         await page.locator('.lca-support input').check();
         await page.getByText('Дозволити аналітику',{exact:true}).click();
     }
@@ -177,6 +178,7 @@ async function test(browser, width) {
         });
         assert.equal(await page.evaluate(()=>sessionStorage.getItem('lca_flow')),null);
         allowed=true;
+        await page.locator('.lca-links button').click();
         await page.locator('.lca-support input').check();
         await page.getByText('Дозволити аналітику',{exact:true}).click();
         await refresh(fixture.single);

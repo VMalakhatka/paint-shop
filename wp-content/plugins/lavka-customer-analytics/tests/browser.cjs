@@ -29,7 +29,7 @@ const base = path.resolve(__dirname, '..');
                 window.dataLayer = [];
                 window.lavkaAnalyticsConfig = {id:'G-TEST1234',segment:'retail',url:'/admin-ajax.php',nonce:'test',page:'https://store.invalid/shop/',
                     events:[{name:'purchase',params:{currency:'UAH',value:20,transaction_id:'woo-1',items:[{item_id:'SKU',price:10,quantity:2}]}}],
-                    cart:{currency:'UAH',value:20,items:[]}, currency:'UAH', labels:{settings:'Preferences',message:'Allow analytics?',allow:'Allow',deny:'Refuse',privacy:'Privacy'}};
+                    cart:{currency:'UAH',value:20,items:[]}, currency:'UAH', labels:{settings:'Preferences',close:'Close',customize:'Customize',message:'Allow analytics?',allow:'Allow',deny:'Refuse',privacy:'Privacy'}};
             });
             await page.addScriptTag({content:fs.readFileSync(path.join(base,'assets/storefront.js'),'utf8')});
             for (const selector of ['.lca-consent', '.lca-preferences']) {
@@ -40,6 +40,7 @@ const base = path.resolve(__dirname, '..');
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true,'No mobile overflow'); tests++;
             await page.getByRole('button',{name:'Refuse',exact:true}).click();
             assert.equal(google,0,'No Google after refusal'); tests++;
+            assert.equal(flushes,0,'No queue fetch on initial refusal'); tests++;
             await page.getByRole('button',{name:'Preferences',exact:true}).click();
             await page.getByRole('button',{name:'Allow',exact:true}).click();
             await page.waitForFunction(() => window.dataLayer.some(a => a[0]==='event' && a[1]==='add_to_cart'));

@@ -90,6 +90,8 @@ $report = [
 ];
 $report[0]['events']['mobile'] += ['ux_blocked_checkout'=>4, 'ux_cart_watch'=>10, 'ux_cart_retry'=>5, 'ux_cart_auto'=>4,
     'ux_cart_failed'=>7, 'ux_cart_unconfirmed'=>3, 'ux_cart_manual'=>2];
+$report[0]['orders']['segments']['unknown'] = 1;
+$report[0]['orders']['with_device'] = 6;
 $report[0]['orders']['mobile'] += ['failed'=>1,'cancelled'=>2];
 $report[0]['orders']['states'] = ['pending'=>0,'on-hold'=>1,'failed'=>0,'cancelled'=>2,'other'=>7];
 ob_start(); include dirname(__DIR__) . '/checkout-report-view.php'; $html = ob_get_clean();
@@ -98,6 +100,7 @@ check(str_contains($html,'could not be loaded') && str_contains($html,'—') && 
 check(array_keys($activityLabels) === Lavka_Checkout_Report::ACTIVITY, 'Every requested event has a label');
 check(array_keys($devices) === Lavka_Checkout_Report::DEVICES, 'Header order');
 check(array_keys($statusNames) === Lavka_Checkout_Report::ORDER_STATES, 'Every status has a translated label');
+check(preg_match('~<td>10</td>\s*<td>9 \(90.0%\)</td>\s*<td>1</td>\s*<td>3</td>~', $html), 'Consent includes unknown categories and differs from device coverage');
 check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===12, 'Coverage and tables');
 check(str_contains($html,'On hold') && preg_match('~<td>0</td>\s*<td>1</td>\s*<td>0</td>\s*<td>2</td>\s*<td>7</td>~', $html), 'Root states including zero');
 check($activity['Search result views'] === [42,0,0,'—','—','—'] && $activity['Filtered or sorted catalog views'][2] === 17, 'Devices, zero and unavailable GA4');

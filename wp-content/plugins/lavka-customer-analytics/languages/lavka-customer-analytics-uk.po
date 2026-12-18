@@ -583,3 +583,48 @@ msgstr "Помилки JavaScript за сторінкою, скриптом і �
 
 msgid "Up to three different errors per page view. A dash means no recorded signal. The browser may hide the source. No messages or stack traces are sent."
 msgstr "До трьох різних помилок за перегляд сторінки. Риска означає, що сигнал не зафіксовано. Браузер може приховати джерело. Тексти помилок і стеки викликів не передаються."
+
+msgid "Allow Google Analytics to measure searches, purchases and errors? Your choice will not affect your order."
+msgstr "Дозволити Google Analytics аналізувати пошук, покупки й помилки? Ваш вибір не впливає на замовлення."
+
+msgid "We also measure page speed and repeated clicks. The store can group orders by customer category. We do not send your search text or form entries to Google Analytics."
+msgstr "Ми також вимірюємо швидкість сторінок і рахуємо повторні натискання. Магазин може групувати замовлення за категорією покупця. Текст запитів і вміст полів форм у Google Analytics не передаємо."
+
+msgid "Customize"
+msgstr "Налаштувати"
+
+msgid "Close without changes"
+msgstr "Закрити без змін"
+
+msgid "About cookies"
+msgstr "Про cookies"
+
+msgid "Your earlier choice allows basic analytics only. Choose Allow analytics to include the measurements described here."
+msgstr "Попередня згода діє лише для базової аналітики. Виберіть «Дозволити аналітику», щоб увімкнути описані тут вимірювання."
+
+msgid "Choose Allow analytics or Refuse analytics on the storefront. Customize opens the optional support log setting. Closing the panel keeps your previous choice. You can shop without making a choice."
+msgstr "На вітрині виберіть «Дозволити аналітику» або «Відмовитися від аналітики». У розділі «Налаштувати» можна окремо ввімкнути журнал підтримки. Закриття вікна зберігає попередній вибір. Купувати можна й без відповіді."
+
+msgid "Orders with analytics consent"
+msgstr "Замовлення зі згодою на аналітику"
+
+msgid "No consent recorded"
+msgstr "Немає запису про згоду"
+
+msgid "Consent recorded, device missing"
+msgstr "Є згода, пристрій невідомий"
+
+msgid "A missing consent record does not prove refusal. If consent is recorded but the device is missing, check the checkout form. GA4 counts a purchase only on an eligible confirmation page. The customer account is excluded."
+msgstr "Відсутність запису про згоду не означає відмову. Якщо згода є, а пристрій невідомий, перевірте форму оформлення. GA4 враховує покупку лише на сторінці підтвердження після перевірки доступу. В особистому кабінеті ця аналітика вимкнена."
+
+msgid "Analytics is off because this browser did not save your choice. You can continue shopping."
+msgstr "Аналітика вимкнена, бо браузер не зберіг вибір. Ви можете продовжити покупки."
+
+msgid "Guide to analytics preferences"
+msgstr "Як налаштувати аналітику"
+
+msgid "Analytics choices on a phone"
+msgstr "Вибір налаштувань аналітики на телефоні"
+
+msgid "Open Customize to review the optional support log. To enable it, check the box and choose Allow analytics."
+msgstr "Відкрийте «Налаштувати», щоб прочитати про журнал підтримки. Щоб увімкнути журнал, поставте позначку й виберіть «Дозволити аналітику»."

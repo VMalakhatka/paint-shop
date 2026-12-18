@@ -183,10 +183,13 @@ foreach ($report as $period) {
 <?php endif; ?>
 <h2><?php echo esc_html(__('All web orders and category coverage', 'lavka-customer-analytics')); ?></h2>
 <p><?php echo esc_html(__('This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified.', 'lavka-customer-analytics')); ?></p>
-<div style="overflow-x:auto"><table class="widefat striped" style="min-width:785px">
+<div style="overflow-x:auto"><table class="widefat striped" style="min-width:1040px">
 <thead><tr>
 <th scope="col"><?php esc_html_e('Period', 'lavka-customer-analytics'); ?></th>
 <th scope="col"><?php esc_html_e('Web orders', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('Orders with analytics consent', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('No consent recorded', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('Consent recorded, device missing', 'lavka-customer-analytics'); ?></th>
 <th scope="col"><?php echo esc_html(__('Retail and guests', 'lavka-customer-analytics')); ?></th>
 <th scope="col"><?php echo esc_html(__('Wholesale, partners and schools', 'lavka-customer-analytics')); ?></th>
 <th scope="col"><?php echo esc_html(__('No category recorded', 'lavka-customer-analytics')); ?></th>
@@ -198,10 +201,16 @@ foreach ($report as $period) {
     $retail = $period['orders']['segments']['retail'] ?? 0;
     $wholesale = $period['orders']['segments']['wholesale'] ?? 0;
     $known = $retail + $wholesale;
+    // Every consented root contributes one segment, including 'unknown', before filtering.
+    $consented = isset($period['orders']['segments']) ? array_sum($period['orders']['segments']) : null;
+    $devicesKnown = $period['orders']['with_device'] ?? null;
     ?>
     <tr>
     <th scope="row"><?php echo esc_html($period['range']['startDate'] . ' – ' . $period['range']['endDate']); ?></th>
     <td><?php echo esc_html((string) ($all ?? '—')); ?></td>
+    <td><?php echo esc_html($all === null || $consented === null ? '—' : $ratio($consented, $all)); ?></td>
+    <td><?php echo esc_html($all === null || $consented === null ? '—' : (string) ($all - $consented)); ?></td>
+    <td><?php echo esc_html($consented === null || $devicesKnown === null ? '—' : (string) ($consented - $devicesKnown)); ?></td>
     <td><?php echo esc_html((string) $retail); ?></td>
     <td><?php echo esc_html((string) $wholesale); ?></td>
     <td><?php echo esc_html($all === null ? '—' : (string) ($all - $known)); ?></td>
@@ -210,6 +219,7 @@ foreach ($report as $period) {
     </tr>
 <?php endforeach; ?>
 </tbody></table></div>
+<p><?php esc_html_e('A missing consent record does not prove refusal. If consent is recorded but the device is missing, check the checkout form. GA4 counts a purchase only on an eligible confirmation page. The customer account is excluded.', 'lavka-customer-analytics'); ?></p>
 <p><?php echo esc_html(__('GA4 groups actions by the role at that moment. WooCommerce uses the category saved at checkout. The same visitor can change groups after signing in.', 'lavka-customer-analytics')); ?></p>
 <h3><?php esc_html_e('Current status of web orders', 'lavka-customer-analytics'); ?></h3>
 <p><?php esc_html_e('Each original order appears once, in the period when it was created. This summary covers all customer groups. A hold or cancellation alone does not establish a payment error.', 'lavka-customer-analytics'); ?></p>

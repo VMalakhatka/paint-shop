@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.7.0
+ * Version: 0.8.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.7.0';
+    const VERSION = '0.8.0';
     const QUEUE = 'lca_event_queue';
 
     public static function settings(): array {
@@ -269,9 +269,20 @@ final class Lavka_Customer_Analytics {
             'events' => $events, 'currency' => get_woocommerce_currency(),
             'privacy' => $settings['notice_page_id'] && get_post_status($settings['notice_page_id']) === 'publish'
                 ? get_permalink($settings['notice_page_id']) : get_privacy_policy_url(), 'labels' => [
-                'message' => __('Allow analytics for shopping, speed, errors and repeated clicks? The store can also group orders by customer category. Refusal does not affect your order.', 'lavka-customer-analytics'),
-                'allow' => __('Allow analytics', 'lavka-customer-analytics'), 'deny' => __('Refuse analytics', 'lavka-customer-analytics'),
-                'settings' => __('Analytics preferences', 'lavka-customer-analytics'), 'privacy' => __('Privacy policy', 'lavka-customer-analytics')]];
+                'message' => __('Allow Google Analytics to measure searches, purchases and errors? Your choice will not affect your order.', 'lavka-customer-analytics'),
+                'details' => __('We also measure page speed and repeated clicks. The store can group orders by customer category. We do not send your search text or form entries to Google Analytics.', 'lavka-customer-analytics'),
+                'allow' => __('Allow analytics', 'lavka-customer-analytics'),
+                'deny' => __('Refuse analytics', 'lavka-customer-analytics'),
+                'customize' => __('Customize', 'lavka-customer-analytics'),
+                'close' => __('Close without changes', 'lavka-customer-analytics'),
+                'privacy' => __('About cookies', 'lavka-customer-analytics'),
+                'legacy' => __('Your earlier choice allows basic analytics only. Choose Allow analytics to include the measurements described here.', 'lavka-customer-analytics'),
+                'blocked' => __('Analytics is off because this browser did not save your choice. You can continue shopping.', 'lavka-customer-analytics'),
+                'settings' => __('Analytics preferences', 'lavka-customer-analytics')]];
+        if (function_exists('pc_wholesale_customer_can_access') && function_exists('pc_wholesale_help_url') && pc_wholesale_customer_can_access()) {
+            $config['help'] = pc_wholesale_help_url('analytics-preferences');
+            $config['labels']['help'] = __('Guide to analytics preferences', 'lavka-customer-analytics');
+        }
         if (Lavka_Shopper_Issues::ready()) {
             $config['labels']['support'] = __('Optional: let the store link issues, SKUs, quantities and warehouse changes to my account and order for 14 days. Only administrators see this log.', 'lavka-customer-analytics');
             $config['labels']['earlierSupport'] = __('Your earlier choice covers the original support log. Check the box to include warehouse events, or save with the box clear to turn off the log.', 'lavka-customer-analytics');
@@ -326,8 +337,14 @@ final class Lavka_Customer_Analytics {
     public static function help(): void {
         if (!self::enabled()) { return; }
         echo '<section class="pc-help-section" id="analytics-preferences"><h2>' . esc_html__('Analytics preferences', 'lavka-customer-analytics') . '</h2><p>';
-        echo esc_html__('When analytics is enabled, choose Allow analytics or Refuse analytics on the storefront. Refusal does not change prices, the cart or ordering access.', 'lavka-customer-analytics');
-        echo '</p><p>' . esc_html__('In the cart, Analytics preferences appear below the cart. At checkout, they appear below the form. You can continue without making a choice.', 'lavka-customer-analytics');
+        echo esc_html__('Choose Allow analytics or Refuse analytics on the storefront. Customize opens the optional support log setting. Closing the panel keeps your previous choice. You can shop without making a choice.', 'lavka-customer-analytics');
+        echo '</p>';
+        if (function_exists('pc_wholesale_help_image')) {
+            pc_wholesale_help_image('analytics-consent-mobile.png',
+                __('Analytics choices on a phone', 'lavka-customer-analytics'),
+                __('Open Customize to review the optional support log. To enable it, check the box and choose Allow analytics.', 'lavka-customer-analytics'));
+        }
+        echo '<p>' . esc_html__('In the cart, Analytics preferences appear below the cart. At checkout, they appear below the form. You can continue without making a choice.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
             . ' ' . esc_html__('For script errors the store counts the page type, a known script code and the error category. The store does not send exception messages or stack traces.', 'lavka-customer-analytics')

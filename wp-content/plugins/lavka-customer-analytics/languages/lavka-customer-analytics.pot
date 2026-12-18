@@ -582,3 +582,48 @@ msgstr ""
 
 msgid "Up to three different errors per page view. A dash means no recorded signal. The browser may hide the source. No messages or stack traces are sent."
 msgstr ""
+
+msgid "Allow Google Analytics to measure searches, purchases and errors? Your choice will not affect your order."
+msgstr ""
+
+msgid "We also measure page speed and repeated clicks. The store can group orders by customer category. We do not send your search text or form entries to Google Analytics."
+msgstr ""
+
+msgid "Customize"
+msgstr ""
+
+msgid "Close without changes"
+msgstr ""
+
+msgid "About cookies"
+msgstr ""
+
+msgid "Your earlier choice allows basic analytics only. Choose Allow analytics to include the measurements described here."
+msgstr ""
+
+msgid "Choose Allow analytics or Refuse analytics on the storefront. Customize opens the optional support log setting. Closing the panel keeps your previous choice. You can shop without making a choice."
+msgstr ""
+
+msgid "Orders with analytics consent"
+msgstr ""
+
+msgid "No consent recorded"
+msgstr ""
+
+msgid "Consent recorded, device missing"
+msgstr ""
+
+msgid "A missing consent record does not prove refusal. If consent is recorded but the device is missing, check the checkout form. GA4 counts a purchase only on an eligible confirmation page. The customer account is excluded."
+msgstr ""
+
+msgid "Analytics is off because this browser did not save your choice. You can continue shopping."
+msgstr ""
+
+msgid "Guide to analytics preferences"
+msgstr ""
+
+msgid "Analytics choices on a phone"
+msgstr ""
+
+msgid "Open Customize to review the optional support log. To enable it, check the box and choose Allow analytics."
+msgstr ""
