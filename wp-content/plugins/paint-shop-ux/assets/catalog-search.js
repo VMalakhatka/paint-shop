@@ -120,7 +120,7 @@
         timer = setTimeout(() => search(version), 300);
     }
     input.addEventListener('input', schedule);
-    input.addEventListener('focus', schedule);
+    input.addEventListener('focus', () => { if (!pending) schedule(); });
     form.addEventListener('change', event => { if (event.target !== input) close(); });
     input.addEventListener('keydown', event => {
         if (event.key === 'Escape') { event.preventDefault(); close(); return; }
@@ -139,7 +139,43 @@
     host.addEventListener('focusout', event => { if (!host.contains(event.relatedTarget)) close(); });
     // Keep focus on the combobox until the link's click has been dispatched.
     list.addEventListener('mousedown', event => event.preventDefault());
-    form.addEventListener('submit', close);
+    // Keep the native GET with its selected filters and keyboard behaviour.
+    // Avoid disabled controls: the browser still has to serialize the form.
+    const submit = form.querySelector('button[type="submit"]');
+    const label = submit && submit.textContent;
+    let pending = false, releaseTimer;
+    function release() {
+        if (!pending) return;
+        pending = false;
+        clearTimeout(releaseTimer);
+        form.removeAttribute('aria-busy');
+        submit.removeAttribute('aria-disabled');
+        submit.textContent = label;
+        progress.textContent = '';
+    }
+    // A live region inside an aria-busy form may be deferred until navigation.
+    const progress = document.createElement('span');
+    progress.className = 'psu-search-progress';
+    progress.setAttribute('role', 'status');
+    form.after(progress);
+    form.addEventListener('submit', event => {
+        close();
+        if (!submit || event.defaultPrevented || !config.submitting) return;
+        if (pending) { event.preventDefault(); return; }
+        pending = true;
+        submit.setAttribute('aria-disabled', 'true');
+        submit.textContent = config.submitting;
+        progress.textContent = config.submitting;
+        form.setAttribute('aria-busy', 'true');
+        // Canceled navigation and Back must never leave the form locked.
+        releaseTimer = setTimeout(release, 12000);
+        setTimeout(() => { if (event.defaultPrevented) release(); }, 0);
+    });
+    form.addEventListener('input', release);
+    form.addEventListener('change', event => { if (event.target !== input) release(); });
+    form.addEventListener('reset', release);
+    window.addEventListener('pageshow', release);
+    window.addEventListener('pagehide', release);
     window.addEventListener('resize', layout);
     window.addEventListener('scroll', layout, {capture:true, passive:true});
     if (window.visualViewport) window.visualViewport.addEventListener('resize', layout);

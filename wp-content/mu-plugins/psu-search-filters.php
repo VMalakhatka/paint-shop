@@ -2,7 +2,7 @@
 /*
 Plugin Name: PSU Search & Filters
 Description: Базовые фильтры для витрин Woo (location / in_stock). Поиск — Relevanssi.
-Version: 1.6.3
+Version: 1.6.4
 Author: PaintCore
 Text Domain: psu-search-filters
 Domain Path: /languages
@@ -356,23 +356,77 @@ add_action('wp_enqueue_scripts', function () {
     ');
 });
 
-function psu_find_exact_identifier_product_ids(string $needle): array {
-    global $wpdb;
+/**
+ * Cache only the raw equality probes shared by a suggestion and its following GET.
+ * Re-resolve parents and all storefront constraints on every request. Never persist
+ * customer input, even as a Redis key, or create a transient per search in options.
+ */
+final class PSU_Identifier_Lookup {
+    private const GROUP = 'psu_identifier_candidates';
 
+    public static function changed($meta_id, $post_id, $key): void {
+        if (in_array(strtolower((string) $key), psu_searchable_identifier_meta_keys(), true)) {
+            wp_cache_set_last_changed(self::GROUP);
+        }
+    }
+
+    public static function matches(string $needle): array {
+        global $wpdb;
+        $version = wp_cache_get_last_changed(self::GROUP);
+        $key = hash_hmac('sha256', $wpdb->postmeta . '|' . $version . '|' . $needle, wp_salt('nonce'));
+        $ids = wp_cache_get($key, self::GROUP);
+        if (is_array($ids)) return $ids;
+        $ids = self::query($needle);
+        if (!$wpdb->last_error) wp_cache_set($key, $ids, self::GROUP, 120);
+        return $ids;
+    }
+
+    private static function query(string $needle): array {
+        global $wpdb;
+        // Separate equality probes let MySQL use the meta_key index for each code family.
+        $probes = [];
+        foreach (psu_searchable_identifier_meta_keys() as $key) {
+            $probes[] = $wpdb->prepare(
+                "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s",
+                $key, $needle
+            );
+        }
+        $sql = 'SELECT DISTINCT post_id FROM (' . implode(' UNION ALL ', $probes)
+            . ') AS identifier_matches LIMIT 50';
+        return array_map('intval', (array) $wpdb->get_col($sql));
+    }
+}
+foreach (['added_post_meta','updated_post_meta','deleted_post_meta'] as $psu_identifier_hook) {
+    add_action($psu_identifier_hook, [PSU_Identifier_Lookup::class, 'changed'], 10, 3);
+}
+
+// Single-site Relevanssi free reads numeric post IDs but its batch loader uses
+// "blog|id". Reuse those rows for the current search instead of up to 500 get_post
+// round trips. Leave the plugin's own keys, visibility checks and ranking intact.
+function psu_catalog_reuse_search_post($post) {
+    global $relevanssi_post_array;
+    if (($post->post_type ?? '') === 'product' && !isset($relevanssi_post_array[$post->ID])) {
+        $relevanssi_post_array[$post->ID] = new WP_Post(sanitize_post(clone $post, 'raw'));
+    }
+    return $post;
+}
+add_filter('relevanssi_search_params', static function ($params, WP_Query $query) {
+    if (!is_multisite() && !function_exists('relevanssi_premium_get_post')
+        && ($query->get('_psu_suggest') || ($query->is_main_query() && $query->get('_psu_catalog_query')))) {
+        add_filter('relevanssi_cached_post_object', 'psu_catalog_reuse_search_post', PHP_INT_MAX);
+    }
+    return $params;
+}, 30, 2);
+add_filter('relevanssi_hits_filter', static function ($data) {
+    remove_filter('relevanssi_cached_post_object', 'psu_catalog_reuse_search_post', PHP_INT_MAX);
+    return $data;
+}, 1);
+
+function psu_find_exact_identifier_product_ids(string $needle): array {
     $needle = trim($needle);
     if ($needle === '' || strlen($needle) > 128) return [];
 
-    // Separate equality probes let MySQL use the meta_key index for each code family.
-    $probes = [];
-    foreach (psu_searchable_identifier_meta_keys() as $key) {
-        $probes[] = $wpdb->prepare(
-            "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s",
-            $key, $needle
-        );
-    }
-    $sql = 'SELECT DISTINCT post_id FROM (' . implode(' UNION ALL ', $probes)
-        . ') AS identifier_matches LIMIT 50';
-    $matched_ids = array_map('intval', (array) $wpdb->get_col($sql));
+    $matched_ids = PSU_Identifier_Lookup::matches($needle);
     $product_ids = [];
 
     foreach ($matched_ids as $matched_id) {

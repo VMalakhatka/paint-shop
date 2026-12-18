@@ -34,6 +34,7 @@ $signalLabels = [
     'quiet_checkout'=>__('No response observed after submit click', 'lavka-customer-analytics'),
     'quiet_search'=>__('No response observed after search click', 'lavka-customer-analytics'),
     'blocked_checkout'=>__('Order button pressed while updating the total', 'lavka-customer-analytics'),
+    'search_wait'=>__('Search still loading after three seconds', 'lavka-customer-analytics'),
 ];
 $cartLabels = [
     'cart_watch'=>__('Pages with a quantity update request', 'lavka-customer-analytics'),
@@ -276,6 +277,38 @@ $table(__('Product to purchase', 'lavka-customer-analytics'),
 $table(__('Catalog and cart activity', 'lavka-customer-analytics'),
     __('GA4 events include repeated actions. Lists are sent in batches of up to 200 items. Device categories in GA4 and WooCommerce can differ.', 'lavka-customer-analytics'), $activity);
 $table(__('Storefront diagnostics', 'lavka-customer-analytics'), __('New signals require updated consent. Counts refer to pages, once per type on each page. A rapid repeat is within one second. No observed response within three seconds is a signal to investigate, not proof of failure.', 'lavka-customer-analytics'), $signals);
+// Show only observed, recognized combinations. Never render a raw GA4 event name.
+$pages = ['item'=>__('Product page', 'lavka-customer-analytics'), 'catalog'=>__('Catalog and search', 'lavka-customer-analytics'),
+    'cart'=>__('Cart', 'lavka-customer-analytics'), 'checkout'=>__('Checkout', 'lavka-customer-analytics'), 'other'=>__('Other page', 'lavka-customer-analytics')];
+$scripts = ['unknown'=>__('Unknown script', 'lavka-customer-analytics'), 'external'=>__('External script', 'lavka-customer-analytics'),
+    'inline'=>__('Inline script', 'lavka-customer-analytics')];
+foreach (Lavka_Checkout_Report::SCRIPTS as $code=>$file) {
+    $scripts[$code] = match ($code) {
+        'nova'=>'Nova Poshta / checkout.js', 'wccheck'=>'WooCommerce / checkout.js',
+        default=>basename($file),
+    };
+}
+$errors = Lavka_Checkout_Report::FAULTS;
+$errors['load'] = __('Script load error', 'lavka-customer-analytics');
+$errors['promise'] = __('Unhandled promise rejection', 'lavka-customer-analytics');
+$faultRows = [];
+foreach ($report as $i=>$period) {
+    foreach (array_keys($devices) as $j=>$device) {
+        foreach ($period['events'][$device] ?? [] as $event=>$count) {
+            $parts = Lavka_Checkout_Report::script_fault($event);
+            if (!$parts || !$count) continue;
+            [$area,$source,$type] = $parts;
+            $title = $pages[$area] . ' · ' . $scripts[$source] . ' · ' . $errors[$type];
+            $faultRows[$title] ??= array_fill(0, count($headers), '—');
+            $faultRows[$title][$i * count($devices) + $j] = $count;
+        }
+    }
+}
+if ($faultRows) {
+    ksort($faultRows);
+    $table(__('JavaScript errors by page, script and type', 'lavka-customer-analytics'),
+        __('Up to three different errors per page view. A dash means no recorded signal. The browser may hide the source. No messages or stack traces are sent.', 'lavka-customer-analytics'), $faultRows);
+}
 $table(__('Cart updates and recovery', 'lavka-customer-analytics'),
     __('GA4 counts each outcome once per cart page. One page can have several outcomes. Do not add or subtract these rows. A dash means no coverage. A failed request does not prove that the shopper left. See order statuses below.', 'lavka-customer-analytics'), $cartOutcomes);
 $table(__('Speed and time between steps', 'lavka-customer-analytics'), __('Three counts per cell, from shortest to longest. Page load ends at the load event. Up to three successful recalculations per type per page. Steps must occur in the same tab and segment within 30 minutes. Times include shopper pauses.', 'lavka-customer-analytics'), $timings);

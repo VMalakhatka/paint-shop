@@ -126,6 +126,13 @@
   подтверждённый GTIN из `_wc_gtin_code` или совместимых barcode keys; значения
   проходят проверку длины и контрольной цифры. В catalog loop штрихкод не
   выводится.
+- 18.12.2026, локальные тесты поиска. При обновлении Relevanssi проверяй
+  `relevanssi_cached_post_object` и ключи пакетной загрузки в одиночной установке.
+  Не кэшируй HTML, цены или отфильтрованный ответ. При обходе WP metadata API
+  обнови версию группы `psu_identifier_candidates` после записи кодов.
+  [Замеры и откат](../../../../docs/OPERATIONS_RUNBOOK.md#catalog-search-1218).
+  Коды ошибок скриптов ограничены `Lavka_Checkout_Report::SCRIPTS` и `FAULTS`.
+  Сверяй новые файлы с тестами согласия и отчёта. URL и сообщения ошибок не отправляй.
 - Поиск обслуживает Relevanssi. При изменении SKU/visibility/content выполняй reindex через API Relevanssi.
   Проверено локально 2026-09-24: `paint-shop-ux/inc/catalog-search.php` добавляет
   подсказки в основное поле фильтров, скрывает дублирующий sidebar search только

@@ -27,7 +27,20 @@ try {
         if ($kind === 'barcode') update_post_meta($id, '_gtin', '0012345678905');
         relevanssi_insert_edit($id);
     }
+    // A previous miss must not hide a new code. Edits and removal invalidate hits.
+    $probe = 'QA-00921-X';
+    $check(!psu_find_exact_identifier_product_ids($probe), 'First miss');
+    global $wpdb;
+    $before = $wpdb->num_queries;
+    $check(!psu_find_exact_identifier_product_ids($probe) && $before === $wpdb->num_queries, 'Reuse a cached miss without another query');
+    update_post_meta($ids['barcode'], '_ean', $probe);
+    $check(psu_find_exact_identifier_product_ids($probe) === [$ids['barcode']], 'Added identifier replaces miss');
+    update_post_meta($ids['barcode'], '_ean', $probe.'2');
+    $check(!psu_find_exact_identifier_product_ids($probe) && psu_find_exact_identifier_product_ids($probe.'2') === [$ids['barcode']], 'Moved identifier');
+    delete_post_meta($ids['barcode'], '_ean');
+    $check(!psu_find_exact_identifier_product_ids($probe.'2'), 'Removed identifier');
     $result = $find(['product_cat'=>'psusearch-parent']);
+    $check(!has_filter('relevanssi_cached_post_object','psu_catalog_reuse_search_post'), 'Search does not affect secondary queries');
     $found = array_column($result, 'id');
     $check($found[0] === $ids['exact'], 'Exact SKU first');
     $check(in_array($ids['description'], $found, true), 'Description indexed by Relevanssi');
@@ -65,6 +78,12 @@ try {
     $check(!$find(['catalog_search'=>['invalid']]) && !$find(['catalog_search'=>'x']), 'Malformed and short search rejected');
     $product = wc_get_product($ids['description']); $product->set_stock_status('outofstock'); $product->save();
     $check(!in_array($ids['description'], array_column($find(['in_stock'=>'1']), 'id'), true), 'Availability intersection');
+    $product = wc_get_product($ids['exact']);
+    $check(in_array($ids['exact'], array_column($find([]),'id'), true), 'Warm the exact match');
+    $product->set_catalog_visibility('hidden'); $product->save();
+    $check(!in_array($ids['exact'], array_column($find([]),'id'), true), 'A warm code cannot expose a newly hidden product');
+    $product->set_catalog_visibility('visible'); $product->save();
+    $check(in_array($ids['exact'], array_column($find([]),'id'), true), 'Reinstated product uses the same lookup');
     $users = get_users(['role__in'=>pc_wholesale_customer_roles(),'number'=>1]);
     $check((bool)$users, 'Wholesale user available locally');
     $user = $users[0];

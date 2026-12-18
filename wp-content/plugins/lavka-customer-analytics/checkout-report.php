@@ -9,10 +9,43 @@ final class Lavka_Checkout_Report {
     const SEGMENTS = ['all', 'retail', 'wholesale'];
     const KINDS = ['guest','member','partner','opt','opt_osn','schule','other'];
     const CART_SIGNALS = ['cart_watch','cart_retry','cart_auto','cart_unconfirmed','cart_manual','cart_reload'];
+    // The browser sends a fixed code only. Neither paths nor exception data
+    // are accepted as report labels. Keep names under GA4's 40-character limit.
+    const SCRIPTS = [
+        'search'=>'plugins/paint-shop-ux/assets/catalog-search.js',
+        'context'=>'plugins/paint-shop-ux/assets/catalog-context.js',
+        'menu'=>'plugins/paint-shop-ux/assets/category-menu.js',
+        'entry'=>'plugins/paint-shop-ux/assets/category-entry.js',
+        'visibility'=>'plugins/paint-shop-ux/assets/category-visibility.js',
+        'header'=>'plugins/paint-shop-ux/assets/site-header.js',
+        'item'=>'plugins/paint-shop-ux/assets/single-product.js',
+        'comfort'=>'plugins/paint-shop-ux/assets/checkout-comfort.js',
+        'mobile'=>'plugins/paint-shop-ux/assets/mobile-cart.js',
+        'qty'=>'plugins/paint-core/assets/js/catalog-qty.js',
+        'add'=>'plugins/paint-core/assets/js/single-ajax-add-to-cart.js',
+        'analytics'=>'plugins/lavka-customer-analytics/assets/storefront.js',
+        'nova'=>'plugins/paint-nova-poshta-multishipping/assets/checkout.js',
+        'jquery'=>'wp-includes/js/jquery/jquery.js',
+        'wcadd'=>'plugins/woocommerce/assets/js/frontend/add-to-cart.js',
+        'wccart'=>'plugins/woocommerce/assets/js/frontend/cart.js',
+        'wccheck'=>'plugins/woocommerce/assets/js/frontend/checkout.js',
+        'wcvar'=>'plugins/woocommerce/assets/js/frontend/add-to-cart-variation.js',
+    ];
+    const FAULTS = ['type'=>'TypeError', 'reference'=>'ReferenceError', 'syntax'=>'SyntaxError',
+        'range'=>'RangeError', 'quota'=>'QuotaExceededError', 'security'=>'SecurityError',
+        'error'=>'Error', 'promise'=>'Unhandled rejection', 'load'=>'Script load error'];
+
+    public static function script_fault(string $name): ?array {
+        if (strlen($name) > 40 || !preg_match('/^ux_jsd_(catalog|item|cart|checkout|other)_([a-z]+)_([a-z]+)$/D', $name, $m)) return null;
+        if ((!isset(self::SCRIPTS[$m[2]]) && !in_array($m[2], ['unknown','inline','external'], true))
+            || !isset(self::FAULTS[$m[3]])) return null;
+        return [$m[1], $m[2], $m[3]];
+    }
+
     const TIMERS = ['load','cart','review','item_add','add_checkout','checkout_done'];
     const SIGNALS = ['js_item','js_catalog','js_cart','js_checkout','js_other','cart_failed','review_failed',
         'empty_filtered','empty_plain','search_recovered','repeat_add','repeat_checkout','repeat_search',
-        'quiet_add','quiet_checkout','quiet_search','blocked_checkout'];
+        'quiet_add','quiet_checkout','quiet_search','blocked_checkout','search_wait'];
     const STEPS = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'];
     const ISSUES = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
 
@@ -52,7 +85,7 @@ final class Lavka_Checkout_Report {
         $stream = (string) ($config['stream_id'] ?? $config['view_id'] ?? '');
         $out = ['funnel'=>null, 'events'=>null, 'limited'=>false];
         if (!ctype_digit($property) || !ctype_digit($stream) || !class_exists('RankMath\\Google\\Api')) return $out;
-        $key = 'lca_funnel_v5_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
+        $key = 'lca_funnel_v6_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
         $cached = get_transient($key);
         if (is_array($cached)) return $cached;
         $api = \RankMath\Google\Api::get();
@@ -91,7 +124,10 @@ final class Lavka_Checkout_Report {
         foreach (self::TIMERS as $timer) {
             foreach (['fast','mid','slow'] as $band) $names[] = 'ux_' . $timer . '_' . $band;
         }
-        $conditions[] = ['filter'=>['fieldName'=>'eventName', 'inListFilter'=>['values'=>$names]]];
+        $conditions[] = ['orGroup'=>['expressions'=>[
+            ['filter'=>['fieldName'=>'eventName', 'inListFilter'=>['values'=>$names]]],
+            ['filter'=>['fieldName'=>'eventName', 'stringFilter'=>['matchType'=>'BEGINS_WITH','value'=>'ux_jsd_']]],
+        ]]];
         $report = $api->http_post($base . 'v1beta/properties/' . $property . ':runReport', [
             'dateRanges'=>[$range], 'dimensions'=>[['name'=>'eventName'], ['name'=>'deviceCategory'], ['name'=>'customEvent:search_empty']],
             'metrics'=>[['name'=>'eventCount']],
@@ -105,7 +141,7 @@ final class Lavka_Checkout_Report {
                 || !empty($report['metadata']['dataLossFromOtherRow']) || !empty($report['metadata']['samplingMetadatas']);
             foreach ($report['rows'] ?? [] as $row) {
                 [$name, $device, $empty] = array_pad(array_column($row['dimensionValues'], 'value'), 3, '');
-                if (!in_array($device, self::DEVICES, true) || !in_array($name, $names, true)) continue;
+                if (!in_array($device, self::DEVICES, true) || (!in_array($name, $names, true) && !self::script_fault($name))) continue;
                 $count = (int) $row['metricValues'][0]['value'];
                 $out['events'][$device][$name] = ($out['events'][$device][$name] ?? 0) + $count;
                 if ($name === 'view_search_results' && in_array($empty, ['true','false','1','0'], true)) {

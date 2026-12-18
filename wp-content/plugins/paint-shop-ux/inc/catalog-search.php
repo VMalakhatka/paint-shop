@@ -23,11 +23,12 @@ final class PSU_Catalog_Search {
 
     public static function assets() {
         if (!self::context()) return;
-        wp_enqueue_style('psu-catalog-search', plugins_url('../assets/catalog-search.css', __FILE__), [], '1.0.0');
-        wp_enqueue_script('psu-catalog-search', plugins_url('../assets/catalog-search.js', __FILE__), [], '1.0.0', true);
+        wp_enqueue_style('psu-catalog-search', plugins_url('../assets/catalog-search.css', __FILE__), [], '1.1.0');
+        wp_enqueue_script('psu-catalog-search', plugins_url('../assets/catalog-search.js', __FILE__), [], '1.1.0', true);
         wp_localize_script('psu-catalog-search', 'psuCatalogSearch', [
             'url'=>admin_url('admin-ajax.php'),
             'loading'=>__('Searching...', 'paint-shop-ux'),
+            'submitting'=>__('Searching for products…', 'paint-shop-ux'),
             'empty'=>__('No matching products.', 'paint-shop-ux'),
             'error'=>__('Suggestions are unavailable. You can still submit your search.', 'paint-shop-ux'),
             'results'=>__('Product suggestions', 'paint-shop-ux'),
@@ -98,14 +99,23 @@ final class PSU_Catalog_Search {
             if (function_exists('relevanssi_do_query')) {
                 $query = new WP_Query();
                 $query->parse_query($search_args);
+                // Suggestions never render highlighted excerpts. Ask for IDs so
+                // Relevanssi can skip expensive excerpt generation and highlighting.
+                $query->set('fields', 'ids');
                 relevanssi_do_query($query);
             } else {
                 $query = new WP_Query($search_args);
             }
-            $ids = array_merge($ids, wp_list_pluck($query->posts, 'ID'));
+            foreach ($query->posts as $match) {
+                $ids[] = (int) (is_object($match) ? $match->ID : $match);
+            }
         }
+        $ids = array_values(array_unique(array_filter($ids)));
+        if ($ids) _prime_post_caches($ids, true, true);
+        $images = array_filter(array_map(static fn($id) => (int) get_post_thumbnail_id($id), $ids));
+        if ($images) _prime_post_caches(array_unique($images), false, true);
         $result = [];
-        foreach (array_unique($ids) as $id) {
+        foreach ($ids as $id) {
             $product = wc_get_product($id);
             if (!$product || $product->get_status() !== 'publish' || get_post_field('post_password', $id) !== ''
                 || in_array($product->get_catalog_visibility(), ['hidden','catalog'], true)) continue;

@@ -3,6 +3,9 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..');
+const fs = require('node:fs');
+const faults = fs.readFileSync(path.join(root,'assets/script-faults.js'),'utf8') +
+    '(' + JSON.stringify({search:'plugins/paint-shop-ux/assets/catalog-search.js', item:'plugins/paint-shop-ux/assets/single-product.js'}) + ');';
 
 (async () => {
     const browser = await chromium.launch({channel:'chrome',headless:true});
@@ -25,6 +28,11 @@ const root = path.resolve(__dirname, '..');
             });
             async function visit(surface,events=[],extra={}) {
                 await page.goto('https://store.invalid/shop/?key=sensitive',{waitUntil:'load'});
+                await page.addScriptTag({content:faults});
+                if (extra.earlyFault) await page.evaluate(() => {
+                    const url = location.origin + '/wp-content/plugins/paint-shop-ux/assets/catalog-search.js?private=sensitive';
+                    for (let n=0;n<3;n++) window.dispatchEvent(new ErrorEvent('error',{filename:url,error:new TypeError('sensitive')}));
+                });
                 await page.addScriptTag({path:process.env.WP_JQUERY || path.resolve(root,'../../../wp-includes/js/jquery/jquery.js')});
                 await page.evaluate(({surface,events,extra}) => {
                     window.lavkaAnalyticsConfig = {id:'G-TEST1234', segment:'wholesale', surface, events, url:'/local-queue',
@@ -38,15 +46,27 @@ const root = path.resolve(__dirname, '..');
                 for (let i=0;i<2;i++) window.dispatchEvent(new ErrorEvent('error',{message:'sensitive',filename:'https://private.invalid/'}));
                 window.dispatchEvent(new Event('unhandledrejection'));
             });
-            await visit('catalog');
+            await visit('catalog',[],{earlyFault:true});
             await fault(); assert.deepEqual(external,[]); assert.deepEqual(await names(),[]);
             await page.evaluate(() => {document.cookie = 'lca_consent=granted;Path=/';});
             await visit('checkout'); await fault();
             await page.evaluate(() => jQuery(document.body).trigger('psu_review_blocked'));
             assert.deepEqual(await names(),[], 'Old grant keeps legacy scope');
             await page.evaluate(() => window.lavkaAnalyticsConsent('granted'));
-            await visit('item',[{name:'view_item',params:{}}]);
+            await visit('item',[{name:'view_item',params:{}}],{earlyFault:true});
+            await page.evaluate(() => {
+                const event = new Event('unhandledrejection');
+                event.reason = {name:'ReferenceError', stack:'fn@https://store.invalid/wp-content/plugins/paint-shop-ux/assets/single-product.js?private=sensitive:14:2'};
+                window.dispatchEvent(event);
+                const image = document.createElement('img');
+                document.body.appendChild(image);
+                image.dispatchEvent(new Event('error'));
+                window.dispatchEvent(new ErrorEvent('error',{filename:'https://private.invalid/wp-content/plugins/paint-shop-ux/assets/catalog-search.js', error:{name:'sensitive'}}));
+            });
             await fault();
+            assert.deepEqual((await names()).filter(n=>n.startsWith('ux_jsd_')),[
+                'ux_jsd_item_search_type','ux_jsd_item_item_reference','ux_jsd_item_external_error'
+            ],'Early fault, Safari promise frame, cross-origin fallback, deduplication and cap');
             await page.locator('.single_add_to_cart_button').dblclick();
             await page.locator('#place_order').click();
             await page.evaluate(() => jQuery(document.body).trigger('psu_terms_blocked'));
@@ -60,6 +80,19 @@ const root = path.resolve(__dirname, '..');
             const json = JSON.stringify(await metrics());
             assert(!/sensitive|private\.invalid|stack|filename/.test(json));
             assert((await metrics()).every(e=>e[1].customer_segment==='wholesale'));
+            await visit('catalog');
+            await page.evaluate(() => {
+                const script = document.createElement('script');
+                script.type = 'application/json';
+                script.src = '/wp-content/plugins/paint-shop-ux/assets/catalog-search.min.js?token=sensitive';
+                document.body.appendChild(script);
+                script.dispatchEvent(new Event('error'));
+                document.getElementById('psu-catalog-search').form.setAttribute('aria-busy','true');
+            });
+            await page.locator('button[type=submit]').click();
+            await page.waitForTimeout(3150);
+            assert((await names()).includes('ux_jsd_catalog_search_load'));
+            assert((await names()).includes('ux_search_wait') && !(await names()).includes('ux_quiet_search'));
             await visit('cart',[{name:'add_to_cart',params:{}},{name:'view_search_results',params:{search_empty:true}}],{filtered:true});
             await page.evaluate(() => {
                 const request = (url,data,status=200,statusText='OK') => {
@@ -107,6 +140,7 @@ const root = path.resolve(__dirname, '..');
             await page.evaluate(()=>window.lavkaAnalyticsConsent('granted'));
             await page.evaluate(()=>window.lavkaAnalyticsConsent('denied'));
             const paused=await names();
+            await fault();
             await page.evaluate(()=>document.dispatchEvent(new CustomEvent('pc_cart_diagnostic',{detail:{code:'manual'}})));
             assert.deepEqual(await names(),paused);
             await visit('other'); await fault(); assert.deepEqual(await names(),[]);

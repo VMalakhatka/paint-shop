@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.6.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.7.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,16 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Script fault categories and search waits (0.7.0)
+
+`assets/script-faults.js` runs inline before jQuery for eligible storefront pages.
+The updated analytics grant enables classification of up to three distinct
+script and error pairs. Only fixed codes leave the browser. The device report
+uses the existing Rank Math connection and also separates a busy search from
+a click with no observed response. No support record or raw stack is sent.
+See [diagnostics](../../../docs/CUSTOMER_ANALYTICS.md) and run
+`tests/shop-diagnostics.cjs` plus `tests/checkout-report.php`.
 
 ## Cart and device report (0.5.1)
 

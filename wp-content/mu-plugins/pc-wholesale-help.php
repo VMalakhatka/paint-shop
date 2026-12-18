@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.6
+ * Version: 1.2.7
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -335,6 +335,8 @@ function pc_wholesale_help_render_endpoint(): void {
             <p><?php esc_html_e('Choose 12, 24 or 48 products per page. Changing this number returns to page one and keeps your filters. Resizing the screen does not reload the catalogue or change your selection.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('On a phone or computer, open Additional filters to choose supplier, unit, warehouses, availability or price. The active count stays visible when collapsed. Search, Apply filters and Reset remain available; collapsing does not clear your choices.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('Use the single search above the filters for names, SKUs, barcodes and other indexed fields. From two characters, suggestions show a photo, your price and warehouse availability. An exact SKU comes first. Suggestions respect the current category and filters. Open a suggestion or press Enter without selecting one for normal search; normal search also works when suggestions are unavailable.', 'pc-wholesale-help'); ?></p>
+            <p><?php esc_html_e('While the search button says “Searching for products…”, wait for the results. You can edit the query to start a different search.', 'pc-wholesale-help'); ?></p>
+            <a class="pc-help-inline-action" href="<?php echo esc_url(pc_wholesale_help_asset_url('images/catalog-search-progress.png')); ?>" target="_blank" rel="noopener"><?php esc_html_e('Search progress on a phone', 'pc-wholesale-help'); ?></a>
             <p><?php esc_html_e('Catalogue titles occupy three lines; longer names end with an ellipsis. SKUs remain visible on phones, with three products per row. Short names are used only in the final subgroup with no visible child categories; search and broader sections use complete names. Open a product to read its full name. Warehouse names are uppercase: the warehouse selected or used first is bold green, and other stock is lighter. Labels and the total are omitted; both warehouses and their quantities share one line.', 'pc-wholesale-help'); ?></p>
             <a class="pc-help-inline-action" href="<?php echo esc_url(pc_wholesale_help_asset_url('images/catalog-cards-mobile-2026-10-07.jpg')); ?>" target="_blank" rel="noopener"><?php esc_html_e('Compact catalogue on a phone', 'pc-wholesale-help'); ?></a>
             <p><?php esc_html_e('When a final subgroup has a short shared product name below its heading, that line stays at the top while you scroll through its products. It keeps the series name visible beside the shortened colour or variant names on the cards.', 'pc-wholesale-help'); ?></p>

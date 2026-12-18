@@ -1465,3 +1465,9 @@ msgstr ""
 
 msgid "For a Folio invoice, use the recipient and IBAN on the latest invoice. They can differ from the WooCommerce order email, QR code or contacts page. If the details differ for the same order, check with your manager before paying. Previously sent emails and downloaded files do not update automatically."
 msgstr ""
+
+msgid "While the search button says “Searching for products…”, wait for the results. You can edit the query to start a different search."
+msgstr ""
+
+msgid "Search progress on a phone"
+msgstr ""

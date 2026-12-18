@@ -540,3 +540,45 @@ msgstr ""
 
 msgid "Your earlier choice covers the original support log. Check the box to include warehouse events, or save with the box clear to turn off the log."
 msgstr ""
+
+msgid "For script errors the store counts the page type, a known script code and the error category. The store does not send exception messages or stack traces."
+msgstr ""
+
+msgid "Search still loading after three seconds"
+msgstr ""
+
+msgid "Product page"
+msgstr ""
+
+msgid "Catalog and search"
+msgstr ""
+
+msgid "Cart"
+msgstr ""
+
+msgid "Checkout"
+msgstr ""
+
+msgid "Other page"
+msgstr ""
+
+msgid "Unknown script"
+msgstr ""
+
+msgid "External script"
+msgstr ""
+
+msgid "Inline script"
+msgstr ""
+
+msgid "Script load error"
+msgstr ""
+
+msgid "Unhandled promise rejection"
+msgstr ""
+
+msgid "JavaScript errors by page, script and type"
+msgstr ""
+
+msgid "Up to three different errors per page view. A dash means no recorded signal. The browser may hide the source. No messages or stack traces are sent."
+msgstr ""

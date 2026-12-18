@@ -367,3 +367,6 @@ msgstr "Не удалось обновить сумму. Проверьте со
 
 msgid "Update total"
 msgstr "Обновить сумму"
+
+msgid "Searching for products…"
+msgstr "Ищем товары…"

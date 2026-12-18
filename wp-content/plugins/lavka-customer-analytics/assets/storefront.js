@@ -144,8 +144,16 @@
         if (document.readyState === 'complete') loadTick();
         else window.addEventListener('load', loadTick, {once:true});
         function fault() { once('js_' + page); }
-        window.addEventListener('error', fault);
-        window.addEventListener('unhandledrejection', fault);
+        const faults = window.lavkaScriptFaults;
+        if (faults) {
+            faults.start(function (pair) {
+                fault();
+                once('jsd_' + page + '_' + pair);
+            });
+        } else {
+            window.addEventListener('error', fault);
+            window.addEventListener('unhandledrejection', fault);
+        }
 
         // A tab-local clock starts at the first observed step, with a 30-minute
         // expiry and no link between retail and wholesale or different tabs.
@@ -212,6 +220,10 @@
             if (pending.has(key)) return;
             pending.set(key, setTimeout(function () {
                 pending.delete(key);
+                if (key === 'search' && !document.hidden && el.isConnected && el.form && el.form.getAttribute('aria-busy') === 'true') {
+                    once('search_wait');
+                    return;
+                }
                 if (document.hidden || !el.isConnected || el.disabled || el.matches('.loading,.added,[aria-busy="true"]') ||
                     el.closest('.processing,[aria-busy="true"]') || (el.form && el.form.querySelector(':invalid'))) return;
                 once('quiet_' + key);
@@ -266,6 +278,7 @@
             active = false;
             reset();
             window.removeEventListener('load', loadTick);
+            if (faults) faults.stop();
             window.removeEventListener('error', fault);
             window.removeEventListener('unhandledrejection', fault);
             window.removeEventListener('pagehide', reset);

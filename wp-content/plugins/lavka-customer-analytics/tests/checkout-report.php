@@ -109,4 +109,15 @@ check(array_keys($cartLabels)===Lavka_Checkout_Report::CART_SIGNALS, 'Cart outco
 check(array_column(array_values($cartOutcomes),1)===[10,5,4,3,2,0], 'Recovery is observed, not inferred');
 check($cartOutcomes['Automatic retry succeeded']===['—',4,'—','—','—','—'], 'No inferred failures before coverage');
 check($orders['Orders with status Failed'][1]===1 && $orders['Orders with status Cancelled'][1]===2, 'Woo outcomes separate from AJAX');
+check(!Lavka_Checkout_Report::script_fault('ux_jsd_catalog_secret_type') && !Lavka_Checkout_Report::script_fault('ux_jsd_item_search_custom'), 'Only known codes');
+foreach (Lavka_Checkout_Report::SCRIPTS as $key=>$path) {
+    foreach (Lavka_Checkout_Report::FAULTS as $type=>$name) {
+        check(Lavka_Checkout_Report::script_fault("ux_jsd_checkout_{$key}_{$type}")===['checkout',$key,$type], 'GA4 event length and dictionary');
+    }
+}
+$report[0]['events']['mobile'] += ['ux_jsd_catalog_search_type'=>3, 'ux_jsd_item_private_type'=>8,
+    'ux_jsd_checkout_nova_load'=>1, 'ux_jsd_checkout_wccheck_load'=>4];
+ob_start(); include dirname(__DIR__).'/checkout-report-view.php'; $details = ob_get_clean();
+check($faultRows['Catalog and search · catalog-search.js · TypeError'] === ['—',3,'—','—','—','—'], 'JS detail columns');
+check(count($faultRows)===3 && !str_contains($details,'private') && str_contains($details,'Nova Poshta / checkout.js'), 'Bounded source and distinct same-name checkout scripts');
 echo "Checkout report assertions passed\n";

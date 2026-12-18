@@ -452,3 +452,6 @@ msgstr ""
 
 msgid "Update total"
 msgstr ""
+
+msgid "Searching for products…"
+msgstr ""

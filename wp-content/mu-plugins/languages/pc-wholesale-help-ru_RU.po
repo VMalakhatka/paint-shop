@@ -1493,3 +1493,9 @@ msgstr "Если вам нужен один счёт на несколько о�
 
 msgid "For a Folio invoice, use the recipient and IBAN on the latest invoice. They can differ from the WooCommerce order email, QR code or contacts page. If the details differ for the same order, check with your manager before paying. Previously sent emails and downloaded files do not update automatically."
 msgstr "Для оплаты счёта ФОЛИО используйте получателя и IBAN из последнего счёта. Они могут отличаться от реквизитов в письме WooCommerce, QR-коде или на странице контактов. Если для одного заказа указаны разные реквизиты, уточните их у менеджера до оплаты. Отправленные письма и скачанные файлы не обновляются автоматически."
+
+msgid "While the search button says “Searching for products…”, wait for the results. You can edit the query to start a different search."
+msgstr "Когда на кнопке появится «Ищем товары…», дождитесь результатов. Чтобы начать другой поиск, измените запрос."
+
+msgid "Search progress on a phone"
+msgstr "Индикатор поиска на телефоне"
