@@ -53,12 +53,24 @@ class PriceList
     public static function stock(\WC_Product $product, array $locations): ?float
     {
         if (!$locations) return null;
+        return self::stock_total($locations, $product->get_id(), self::stock_parent($product),
+            static fn($id, $key) => get_post_meta($id, $key, true));
+    }
+
+    public static function stock_parent(\WC_Product $product): int
+    {
+        return $product->is_type('variation') && $product->get_manage_stock() === 'parent'
+            ? (int) $product->get_parent_id() : 0;
+    }
+
+    /** The account export and the mailing snapshot use identical warehouse and inheritance rules. */
+    public static function stock_total(array $locations, int $id, int $parent, callable $read): ?float
+    {
         $total = 0.0;
         foreach ($locations as $location) {
-            $raw = get_post_meta($product->get_id(), '_stock_at_' . $location, true);
-            if ($raw === '' && $product->is_type('variation') && $product->get_manage_stock() === 'parent') {
-                $raw = get_post_meta($product->get_parent_id(), '_stock_at_' . $location, true);
-            }
+            $key = '_stock_at_' . $location;
+            $raw = $read($id, $key);
+            if ($raw === '' && $parent) $raw = $read($parent, $key);
             if ($raw === '' || !is_numeric($raw)) return null;
             $total += max(0, (float) $raw);
         }
@@ -111,7 +123,7 @@ class PriceList
     }
 
     /** Build a compact tree before writing cells; keep no WC_Product objects between batches. */
-    public static function catalogue_rows(iterable $products, array $locations): \Generator
+    public static function catalogue_rows(iterable $products, array $locations, ?array $frozenStock = null): \Generator
     {
         if (!class_exists('PSU_Category_Menu')) throw new \RuntimeException('Category visibility unavailable');
         $visibility = \PSU_Category_Menu::index();
@@ -170,7 +182,7 @@ class PriceList
                     $product->get_name(), implode(', ', wp_list_pluck($brands, 'name')),
                     implode(' / ', array_map(static fn($id) => $index[$id]->name, $paths[$category] ?? [])),
                     $price !== '' && is_numeric($price) ? wc_get_price_to_display($product, ['price'=>(float)$price]) : null,
-                    self::stock($product, $locations), null,
+                    $frozenStock === null ? self::stock($product, $locations) : ($frozenStock[$product->get_id()] ?? null), null,
                     $product->is_type('variation') ? $product->get_permalink() : get_permalink($parent_id),
                 ],
                 'brand_ids' => wp_list_pluck($brands, 'term_id'),

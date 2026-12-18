@@ -2,7 +2,7 @@
 namespace PaintCore\PCOE;
 defined('ABSPATH') || exit;
 
-/** Explicit preview/start; durable per-recipient outcomes. Never sends on a GET. */
+/** Explicit review or a manager-authorized standard price list. Durable per-recipient outcomes. Never sends on a GET. */
 final class Broadcasts {
     public const HOOK='pcoe_broadcast_tick';
     public const PREPARE_HOOK='pcoe_broadcast_prepare';
@@ -63,6 +63,12 @@ final class Broadcasts {
         return ['rows'=>$rows,'skipped'=>$skipped,'customer_group_filter'=>$groupFilter,
             'customer_group_labels'=>array_intersect_key($directory['customer_group_labels'],array_flip(array_column($rows,'customer_group')))];
     }
+    /** Only an explicit opt-in on a new full standard price list authorizes a background start. */
+    private static function automatic(array $data): bool {
+        return ($data['kind'] ?? '') === 'price' && ($data['format'] ?? '') === 'price'
+            && ($data['auto_send'] ?? false) === true && ($data['pricing_version'] ?? 0) === 2;
+    }
+
     public static function create(array $input): int {
         if(!current_user_can('manage_woocommerce'))throw new \RuntimeException('Forbidden');
         $key=(string)($input['request_key']??'');
@@ -73,6 +79,10 @@ final class Broadcasts {
             $kind=(string)($input['kind']??'');$subject=trim(sanitize_text_field($input['subject']??''));$text=trim(sanitize_textarea_field($input['message']??''));
             if(!in_array($kind,['text','price','arrival'],true) || !$subject || !$text || mb_strlen($subject)>180 || mb_strlen($text)>10000)throw new \RuntimeException(__('Enter a subject and message, and select the mailing type.','pc-order-import-export'));
             $options=CommercialOffer::options($kind==='text'?[]:$input);
+            $automatic = ['pricing_version'=>2, 'auto_send'=>($input['auto_send'] ?? '') === '1'];
+            if (isset($input['auto_send']) && !self::automatic($automatic + ['kind'=>$kind, 'format'=>$input['format'] ?? ''])) {
+                throw new \RuntimeException(__('Automatic sending is available only for a full standard price list.', 'pc-order-import-export'));
+            }
             $audience=CustomerSubscriptions::campaign($input,$kind);
             $recipients=self::recipients($input);$catalogue=BroadcastSources::products($kind,$input);$groups=[];$selections=[];
             if($kind!=='text' && !$catalogue['ids'])throw new \RuntimeException(__('No published products are available for this mailing.','pc-order-import-export'));
@@ -93,7 +103,7 @@ final class Broadcasts {
                 if($keyGroup)$groups[$keyGroup]['count']++;
             }
             if(!$recipients['rows'])throw new \RuntimeException(__('No selected customer subscribes to this topic and product selection.','pc-order-import-export'));
-            $data=array_merge($catalogue,$options,['status'=>$groups?'preparing':'ready','subject'=>$subject,'message'=>$text,'kind'=>$kind,
+            $data=array_merge($catalogue,$options,$automatic,['status'=>$groups?'preparing':'ready','subject'=>$subject,'message'=>$text,'kind'=>$kind,
                 'customer_group_filter'=>$recipients['customer_group_filter'],'customer_group_labels'=>$recipients['customer_group_labels'],
                 'subscription_audience'=>$audience,'actor'=>get_current_user_id(),'created_at'=>time(),'ready_at'=>$groups?0:time(),'recipients'=>$recipients['rows'],'skipped'=>$recipients['skipped'],'groups'=>$groups,'error'=>'']);
             if ($selections) $data['selections']=$selections;
@@ -121,6 +131,7 @@ final class Broadcasts {
                 }
                 $d['status']='running';
             }else throw new \RuntimeException(__('This action is unavailable for the current mailing state.','pc-order-import-export'));
+            if ($d['status'] === 'cancelled') unset($d['stock_snapshot']);
             BroadcastStore::save($id,$d);if($d['status']==='cancelled')BroadcastPhotos::delete($id,$d);if($d['status']==='running')self::schedule($id);
         });
     }
@@ -147,6 +158,12 @@ final class Broadcasts {
             if(!user_can($d['actor'],'manage_woocommerce')){$d['status']='paused';$d['error']=__('The sending manager no longer has access.','pc-order-import-export');BroadcastStore::save($id,$d);return;}
             if($d['status']==='preparing'){
                 if(($d['format']??'price')==='offer' && !BroadcastPhotos::prepare($id,$d))return;
+                if (($d['pricing_version'] ?? 0) === 2 && !isset($d['stock_snapshot'])) {
+                    if (isset($d['stock_at'])) throw new \RuntimeException(__('Could not capture stock for the mailing. No emails were sent.', 'pc-order-import-export'));
+                    $d['stock_snapshot'] = BroadcastStock::capture($d['ids']);
+                    $d['stock_at'] = $d['stock_snapshot']['at'];
+                    BroadcastStore::save($id, $d);
+                }
                 $started=microtime(true);$checked=0;$prepared=[];
                 foreach($d['groups'] as $key=>$group)if($group['ready'] && !empty($group['signature']))$prepared[$group['signature']]=$key;
                 foreach(array_keys($d['groups']) as $key){
@@ -155,7 +172,7 @@ final class Broadcasts {
                     if(!empty($group['building']))throw new \RuntimeException(__('File preparation was interrupted. Create a new mailing.','pc-order-import-export'));
                     $d['groups'][$key]['building']=true;BroadcastStore::save($id,$d);
                     // This account supplies a shared price snapshot. Its mailing override is checked separately for delivery.
-                    if(!self::subscribed_customer($group['user']) || BroadcastPricing::group($group['user'])!==($group['pricing_context']??$key))throw new \RuntimeException(__('Customer pricing conditions changed. Create a new mailing.','pc-order-import-export'));
+                    if(!self::subscribed_customer($group['user']) || BroadcastPricing::group($group['user'], ($d['pricing_version'] ?? 0) === 2)!==($group['pricing_context']??$key))throw new \RuntimeException(__('Customer pricing conditions changed. Create a new mailing.','pc-order-import-export'));
                     $file=BroadcastPricing::file($group['user'],BroadcastSelection::group_ids($group,$d),$d,$prepared,($d['format']??'price')==='offer'?static fn($product)=>BroadcastPhotos::bytes($id,$product,$d):null);
                     if(isset($file['reuse'])){
                         $target=$file['reuse'];
@@ -167,16 +184,25 @@ final class Broadcasts {
                     }else{
                         BroadcastStore::put_file($id,$key,$file);
                         $d['groups'][$key]=array_merge($group,['building'=>false,'ready'=>true,'products'=>$file['count'],
-                            'photos'=>$file['photos'],'at'=>$file['at'],'signature'=>$file['signature']]);
+                            'comparison'=>$file['comparison'],'photos'=>$file['photos'],'at'=>$file['at'],'signature'=>$file['signature']]);
                         $prepared[$file['signature']]=$key;
                     }
                     BroadcastStore::save($id,$d);
                     if(++$checked>=10 || microtime(true)-$started>=20)break;
                 }
-                if(!array_filter($d['groups'],static fn($g)=>!$g['ready'])){$d['status']='ready';$d['ready_at']=time();}
+                if ($d['groups'] && !array_filter($d['groups'], static fn($g)=>!$g['ready'])) {
+                    $d['status'] = 'ready';
+                    $d['ready_at'] = time();
+                    unset($d['stock_snapshot']);
+                    if (self::automatic($d) && $d['ready_at'] - $d['created_at'] <= DAY_IN_SECONDS) {
+                        $d['status'] = 'running';
+                        $d['auto_started_at'] = $d['ready_at'];
+                    }
+                }
                 BroadcastStore::save($id,$d);
-                if($d['status']==='ready')BroadcastPhotos::delete($id,$d);
-                if($d['status']==='preparing')self::schedule($id);
+                if ($d['status'] !== 'preparing') BroadcastPhotos::delete($id,$d);
+                // Even a preparation-only click may finish the files. Only a separate delivery tick can send.
+                if (in_array($d['status'], ['preparing','running'], true)) self::schedule($id);
                 return;
             }
             self::deliver($id,$d);
@@ -211,7 +237,7 @@ final class Broadcasts {
                 if($recipient['status']!=='pending')continue;
                 if($quota['used']>=5)break;
                 $u=get_userdata($user);
-                if(!self::allowed($user) || !self::subscription_current($user,$recipient) || !$u || $u->user_email!==$recipient['email'] || ($recipient['group'] && BroadcastPricing::group($user)!==($recipient['pricing_context']??$recipient['group']))){
+                if(!self::allowed($user) || !self::subscription_current($user,$recipient) || !$u || $u->user_email!==$recipient['email'] || ($recipient['group'] && BroadcastPricing::group($user, ($d['pricing_version'] ?? 0) === 2)!==($recipient['pricing_context']??$recipient['group']))){
                     $recipient['status']='skipped';continue;
                 }
                 $attachments=[];

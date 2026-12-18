@@ -49,6 +49,11 @@ try{
         foreach($locations as $loc)$p->update_meta_data('_stock_at_'.$loc,4);$p->save();$products[]=$p;$skus[]=$p->get_sku();
     }
     $check(Pricing::group($a)===Pricing::group($b) && Pricing::group($a)!==Pricing::group($partner),'Role price conditions share one group, other prices separate');
+    // The audited Woo sale window is product-wide. Do not reinterpret older per-user keys.
+    $scheduleHook=['Automattic\\WooCommerce\\Internal\\ScheduledSalePriceReconciler','reconcile_price'];
+    add_filter('woocommerce_product_get_price',$scheduleHook,99,2);
+    $check(Pricing::group($a)===Pricing::group($b) && Pricing::group($a,false)!==Pricing::group($b,false),'Woo sale schedule is shared only on new campaigns');
+    remove_filter('woocommerce_product_get_price',$scheduleHook,99);
     $custom=static fn($price,$product)=>get_current_user_id()===$a?'63':$price;
     add_filter('woocommerce_product_get_price',$custom,1200,2);
     $check(Pricing::group($a)!==Pricing::group($b),'Unknown individual pricing provider isolates each customer');
@@ -64,6 +69,50 @@ try{
     $sourceMode='old';$deny(fn()=>Sources::products('arrival',$invoiceInput));
     $sourceMode='mismatch';$deny(fn()=>Sources::products('arrival',$invoiceInput));$sourceMode='ok';
     $base=['request_key'=>wp_generate_uuid4(),'search'=>$prefix,'role'=>'','city'=>'','users'=>[$a,$b,$partner],'kind'=>'arrival','subject'=>'Fixture arrival','message'=>"First line\nSecond line",'warehouse'=>7,'date'=>'2026-10-05','document'=>9001,'document_type'=>'all'];
+    $automatic = ['kind'=>'price','format'=>'price','auto_send'=>'1','request_key'=>wp_generate_uuid4()] + $base;
+    foreach ([['kind'=>'text'], ['kind'=>'arrival'], ['format'=>'offer'], ['auto_send'=>['1']]] as $bad) {
+        $deny(fn() => $create($bad + $automatic));
+    }
+    $autoId=$create($automatic);
+    $check($autoId===Mailings::create($automatic) && !count($mails),'Automatic request idempotent and POST never sends');
+    $frozen=Store::get($autoId);
+    $check(count($frozen['groups'])===2 && $frozen['auto_send']===true,'Equal conditions share one group');
+    // Simulate a worker restart after the single stock read and a concurrent catalogue sync.
+    $frozen['stock_snapshot']=\PaintCore\PCOE\BroadcastStock::capture($frozen['ids']);
+    $frozen['stock_at']=$frozen['stock_snapshot']['at'];
+    Store::save($autoId,$frozen);
+    $metaKey='_stock_at_'.$locations[0];
+    update_post_meta($products[0]->get_id(),$metaKey,91);
+    Mailings::tick($autoId,true);Mailings::tick($autoId,true);
+    $autoData=Store::get($autoId);
+    $check($autoData['status']==='running' && !count($mails) && isset($autoData['auto_started_at']) && !isset($autoData['stock_snapshot']),'Only complete files arm a separate delivery tick');
+    $check(count(Ui::split_reasons($autoData['groups']))>=1,'Different prices explained');
+    Mailings::control($autoId,'pause');Mailings::tick($autoId);
+    $check(!count($mails),'Automatic delivery respects pause');
+    Mailings::control($autoId,'resume');
+    update_user_meta($b,Mailings::OPT_OUT,'1');
+    delete_option('_pcoe_broadcast_quota');
+    Mailings::tick($autoId);Mailings::tick($autoId);
+    delete_user_meta($b,Mailings::OPT_OUT);
+    $check(count($mails)===2 && Store::get($autoId)['recipients'][$b]['status']==='skipped','No repeated mail and last-minute opt-out respected');
+    foreach ($mails as $mail) {
+        $match=array_values(array_filter($mail['file']['rows'],static fn($r)=>$r[0]===$skus[0]));
+        $check(count($match)===1 && (float)$match[0][5]===8.0,'Both price groups use the same pre-sync quantities after restart');
+    }
+    $check(PriceList::stock(wc_get_product($products[0]->get_id()),$locations)===95.0,'Account export still sees live stock');
+    update_post_meta($products[0]->get_id(),$metaKey,4);
+    $mails=[];
+    $late=$create(['request_key'=>wp_generate_uuid4()]+$automatic);
+    $prior=Store::get($late);$prior['created_at']-=DAY_IN_SECONDS+5;Store::save($late,$prior);
+    Mailings::tick($late);Mailings::tick($late);
+    $check(Store::get($late)['status']==='ready' && !count($mails),'Expired automatic intent requires review');
+    $stopped=$create(['request_key'=>wp_generate_uuid4()]+$automatic);
+    Mailings::control($stopped,'cancel');Mailings::tick($stopped);
+    $check(Store::get($stopped)['status']==='cancelled' && !count($mails),'Cancelled auto mailing never starts');
+    $badAuto=$create(['request_key'=>wp_generate_uuid4()]+$automatic);
+    $prior=Store::get($badAuto);$prior['groups'][array_key_first($prior['groups'])]['building']=true;Store::save($badAuto,$prior);
+    Mailings::tick($badAuto);Mailings::tick($badAuto);
+    $check(Store::get($badAuto)['status']==='error' && !count($mails),'An interrupted workbook cannot start delivery');
     $id=$create($base);$check(Mailings::create($base)===$id,'Repeated preparation request is idempotent');
     $data=Store::get($id);$check($data['ids']===[$products[0]->get_id()] && count($data['missing'])===1,'Only receipt SKUs selected; missing item is shown, duplicate removed');
     $check(count($data['groups'])===2 && count($mails)===0,'Two files for three recipients; preview sends no emails');
@@ -87,7 +136,7 @@ try{
     foreach([$a=>80,$b=>80,$partner=>70] as $user=>$price){
         $mail=$by[get_userdata($user)->user_email];$rows=array_values(array_filter($mail['file']['rows'],static fn($r)=>$r[0]===$skus[0]));
         $expected=Pricing::scope($user,fn()=>wc_get_price_to_display(wc_get_product($products[0]->get_id())));
-        $check(count($rows)===1 && (float)$rows[0][5]===(float)$expected,'Each recipient gets their site price: '.json_encode([$rows,$expected]));
+        $check(count($rows)===1 && (float)$rows[0][4]===(float)$expected,'Each recipient gets their site price: '.json_encode([$rows,$expected]));
         $check(Pricing::scope($user,fn()=>(float)wc_get_product($products[0]->get_id())->get_price())===(float)$price,'Role price correct');
         $check(!str_contains(json_encode($mail['file']['rows']),$skus[1]),'Unrelated product absent from mini price');
         $check(!is_file($mail['file']['path']),'Temporary email copy deleted');
@@ -200,6 +249,11 @@ try{
     $different=$base;$different['users']=[$a,$b];$different['request_key']=wp_generate_uuid4();
     $split=$create($different);Mailings::tick($split);Mailings::tick($split);$splitData=Store::get($split);
     $check($splitData['status']==='ready' && count($splitData['groups'])===2,'Different individual prices cannot merge despite identical roles');
+    $check(Ui::split_reasons($splitData['groups'])===[__('Different customer prices for the same products','pc-order-import-export')],'Individual prices explained even when role labels match');
+    $facts=array_values($splitData['groups']);
+    $facts[1]['comparison']['products']='different';
+    $check(Ui::split_reasons($facts)===[__('Different product selections, including customer interests','pc-order-import-export')],'Different selections alone never imply different prices');
+    $check(count(Ui::split_reasons([[],[]]))===1 && Ui::split_reasons([[]])===[],'Legacy comparisons and single group');
     remove_filter('woocommerce_product_get_price',$custom,1200);
     wp_set_current_user($a);$deny(fn()=>Mailings::create($base));$deny(fn()=>Mailings::control($id,'retry'));$deny(fn()=>Sources::request('/warehouses'));wp_set_current_user($manager);
     $check(!wp_next_scheduled(Mailings::HOOK,[$id]),'Test fixtures never schedule a real delivery');

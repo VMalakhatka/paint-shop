@@ -636,6 +636,15 @@ prices, supplier identities or financial totals are read for the attachment.
 `PriceList::from_rows()` shares the existing taxonomy tree, safe cell types,
 customer display prices and Kyiv/Odesa stock layout with the self-service export.
 
+New campaigns use a single location-stock read via BroadcastStock before building
+the first workbook. The same captured quantities (including null and inherited
+stock) survive worker restarts and are released when the files are complete or the
+campaign is cancelled. Only the timestamp remains. Legacy campaigns retain their
+original price keys and attachments. A manager can explicitly authorize automatic
+delivery at creation for a full standard price list only. The default is review.
+If preparation takes more than 24 hours it requires review. A preparation-only
+worker never sends an email.
+
 `BroadcastPricing` temporarily scopes the current user/customer/locale and clears
 the manager session from price calculation, restoring everything in `finally`.
 Group keys include ordered roles, locale, currency, tax settings/address/VAT.
@@ -647,7 +656,7 @@ per recipient. Unknown price providers require matching effective file inputs be
 
 `BroadcastStore` owns private `pcoe-mailing` posts, meta and a MariaDB named lock.
 `Broadcasts` owns bounded WP-Cron batches, a global five-attempts/minute quota,
-durable sending claims, an explicitly reviewed start and failed-only retries.
+durable sending claims, a manager-authorized start and failed-only retries.
 The manual preparation button queues a preparation-only cron event. Full-catalogue groups inherit the campaign product list. Groups with filtered selections reference a shared ordered subset. Legacy inline selections are compacted on the next state write. Finish or cancel active filtered campaigns before downgrading to a worker that cannot read these references.
 Request UUID prevents repeated preparation. Recovery is scheduled before work;
 a fatal sending interruption becomes unknown, an interrupted workbook becomes

@@ -436,8 +436,15 @@ email профиля владельца, после прежних nonce/capabil
   Follow WordPress `docs/OPERATIONS_RUNBOOK.md` email-mailings section and
   `docs/MANAGER_CUSTOMER_GUIDE_UK.md#mailings`; API contract is Java
   `docs/api/FOLIO_RECEIPT_CATALOGUE_API.md`.
-- Implementing or previewing a campaign does not authorize sending it. Real mail
-  requires the manager's explicit start after reviewing recipients/text/files.
+- Implementing or previewing a campaign does not authorize sending it. By default
+  require the manager's reviewed start. For a new full standard price list only,
+  an explicit auto_send selection at creation authorizes a separate delivery tick
+  after all files succeed within 24 hours. Never infer consent from an old draft.
+- Use one BroadcastStock snapshot per new campaign. Preserve null quantities and
+  parent-stock inheritance across workers. The audited Woo sale date reconciler
+  can share pricing contexts in version 2. Keep legacy grouping for older jobs.
+  The UI compares file facts for explanations only. Require the complete
+  signature before merging independently calculated workbooks.
 - Same pricing context/locale shares one private XLSX. Keep conservative
   per-customer initial contexts for unknown price/tax filters. Equal effective file
   signatures may merge during preparation before XLSX/photo/packaging work (2026-10-10).

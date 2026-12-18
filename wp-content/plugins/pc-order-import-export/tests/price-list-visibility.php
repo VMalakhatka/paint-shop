@@ -36,6 +36,7 @@ class WC_Product {
     function __construct(private int $id, private int $parent = 0) {}
     function get_id() { return $this->id; }
     function get_parent_id() { return $this->parent; }
+    function get_manage_stock() { return $this->parent ? 'parent' : false; }
     function get_sku() { return '000-SKU-' . $this->id; }
     function get_name() { return 'Product ' . $this->id; }
     function get_price() { return '73.12'; }
@@ -50,6 +51,10 @@ require __DIR__ . '/../../paint-shop-ux/inc/category-menu.php';
 require __DIR__ . '/../inc/PriceList.php';
 use PaintCore\PCOE\PriceList;
 function check($condition, $message) { if (!$condition) throw new RuntimeException($message); }
+$stock = [1=>['_stock_at_5'=>'8','_stock_at_7'=>'11'], 2=>['_stock_at_7'=>'-3']];
+$read = static fn($id,$key) => $stock[$id][$key] ?? '';
+check(PriceList::stock_total([5,7],2,PriceList::stock_parent(new WC_Product(2,1)),$read) === 8.0, 'Use parent for missing location only and clamp negative stock');
+check(PriceList::stock_total([5,7],2,0,$read) === null, 'Missing location remains unknown');
 $terms = [];
 foreach ([[1,0,'A Hidden',1],[2,1,'Hidden child',1],[3,0,'B Visible',0],[4,3,'Visible child',1],[5,4,'Visible leaf',1],[6,0,'C Empty',0],[7,0,'D Visible',1]] as [$id,$parent,$name,$count]) {
     $terms[] = (object)['term_id'=>$id, 'parent'=>$parent, 'name'=>$name, 'count'=>$count];

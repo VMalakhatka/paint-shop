@@ -18,7 +18,20 @@ $hasGroupSnapshot=isset($d['customer_group_labels']);
 <div style="white-space:pre-wrap;overflow-wrap:anywhere"><?php echo esc_html($d['message']); ?></div>
 <?php if($d['kind']!=='text'): ?><p><?php echo esc_html(CommercialOffer::format_label($d['format']??'price')); ?></p><?php endif; ?>
 <?php if($d['source']): ?><p><?php echo esc_html(sprintf(__('Document selection: warehouse %1$s, date %2$s, document ID %3$s','pc-order-import-export'),$d['source']['warehouse'],$d['source']['date'],$d['source']['document'])); ?></p><?php endif; ?>
-<p><?php echo esc_html(sprintf(__('Prepared price groups: %s. Customers with the same pricing conditions share one file.','pc-order-import-export'),count($d['groups']))); ?></p>
+<?php if (!empty($d['auto_send'])): ?>
+<p><strong><?php echo esc_html($d['status'] === 'ready'
+    ? __('Automatic start expired after 24 hours. Review the files and start manually.', 'pc-order-import-export')
+    : __('Automatic sending selected for this price list', 'pc-order-import-export')); ?></strong></p>
+<?php endif; ?>
+<?php if (!empty($d['stock_at'])): ?>
+<p><?php echo esc_html(sprintf(__('Stock fixed for all files on %s', 'pc-order-import-export'), wp_date(get_option('date_format').' H:i', $d['stock_at']))); ?></p>
+<?php endif; ?>
+<?php if ($d['groups']): ?>
+<p><?php echo esc_html(sprintf(__('Price groups: %d', 'pc-order-import-export'), count($d['groups']))); ?></p>
+<?php if (count($d['groups']) > 1 && !array_filter($d['groups'], static fn($g)=>empty($g['ready']))): ?>
+<p><strong><?php esc_html_e('Why there are several files', 'pc-order-import-export'); ?></strong><br>
+<?php echo implode('<br>', array_map('esc_html', BroadcastUi::split_reasons($d['groups']))); ?></p>
+<?php endif; endif; ?>
 <?php if($d['status']==='preparing'): ?><p><?php esc_html_e('During preparation, groups with identical file contents are merged. The group count may decrease; each recipient still receives a separate email.','pc-order-import-export'); ?></p><?php endif; ?>
 <?php if(isset($d['photo_progress'])): $progress=$d['photo_progress']; ?><p><?php echo esc_html(sprintf(__('Photos checked: %1$s of %2$s. Unavailable after retry: %3$s.','pc-order-import-export'),count($progress['done']),$progress['total'],count(array_filter($progress['done'],static fn($s)=>$s==='unavailable')))); ?></p><?php endif; ?>
 <?php foreach($d['groups'] as $key=>$group): ?>
@@ -109,7 +122,7 @@ $groupKey=(string)get_user_meta($u->ID,CustomerGroups::META,true); ?>
 <p><?php esc_html_e('For an attachment, the brand and category limit the product list. Each recipient\'s interests can narrow it further. For a message without a file, choose what the message is about.','pc-order-import-export'); ?></p>
 <p><label><?php esc_html_e('Catalogue brand','pc-order-import-export'); ?> <?php CustomerSubscriptions::select('mail_brand',CustomerSubscriptions::brands(),0,__('No brand specified','pc-order-import-export')); ?></label></p>
 <p><label><?php esc_html_e('Category','pc-order-import-export'); ?> <?php CustomerSubscriptions::select('mail_category',CustomerSubscriptions::categories(),0,__('No category specified','pc-order-import-export')); ?></label></p>
-<p><?php esc_html_e('Customers who do not match are excluded before preparation. Changed preferences are checked again before sending. Review the recipient count and file previews before starting.','pc-order-import-export'); ?></p>
+<p><?php esc_html_e('Customers who do not match are excluded before preparation. Preferences are checked again before sending.','pc-order-import-export'); ?></p>
 </fieldset>
 <div id="pcoe-broadcast-file-options" hidden>
 <p><label><?php esc_html_e('Excel format','pc-order-import-export'); ?><br><select name="format" id="pcoe-broadcast-format"><?php foreach(['price','offer'] as $format): ?><option value="<?php echo esc_attr($format); ?>"><?php echo esc_html(CommercialOffer::format_label($format)); ?></option><?php endforeach; ?></select></label></p>
@@ -126,8 +139,11 @@ $groupKey=(string)get_user_meta($u->ID,CustomerGroups::META,true); ?>
 <p id="pcoe-broadcast-source-status" role="status"></p></div>
 <p><label><?php esc_html_e('Email subject','pc-order-import-export'); ?><br><input type="text" name="subject" maxlength="180" class="large-text" required></label></p>
 <p><label><?php esc_html_e('Message to customers','pc-order-import-export'); ?><br><textarea name="message" rows="8" maxlength="10000" class="large-text" required></textarea></label></p>
-<p><?php esc_html_e('Prepare a preview first. No email is sent until you review the recipients and files and explicitly start the mailing.','pc-order-import-export'); ?></p>
-<button type="submit" class="button button-primary"><?php esc_html_e('Prepare mailing preview','pc-order-import-export'); ?></button>
+<p id="pcoe-auto-send-option" hidden><label><input type="checkbox" name="auto_send" value="1" autocomplete="off" disabled>
+<strong><?php esc_html_e('Send automatically after preparation without another confirmation', 'pc-order-import-export'); ?></strong></label><br>
+<?php esc_html_e('Check the recipients and message now. When all standard price lists are ready, the queue will send the emails even if you close this page.', 'pc-order-import-export'); ?></p>
+<p id="pcoe-review-note"><?php esc_html_e('Prepare a preview first. No email is sent until you review the recipients and files and explicitly start the mailing.','pc-order-import-export'); ?></p>
+<button type="submit" class="button button-primary" data-auto-label="<?php esc_attr_e('Prepare and send automatically', 'pc-order-import-export'); ?>"><?php esc_html_e('Prepare mailing preview','pc-order-import-export'); ?></button>
 </form></section>
 <h3><?php esc_html_e('Recent mailings','pc-order-import-export'); ?></h3><ul>
 <?php foreach(get_posts(['post_type'=>BroadcastStore::TYPE,'post_status'=>'private','numberposts'=>30]) as $p):$d=BroadcastStore::get($p->ID); ?>

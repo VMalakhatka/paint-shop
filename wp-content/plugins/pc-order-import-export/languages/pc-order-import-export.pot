@@ -5059,3 +5059,59 @@ msgstr ""
 #: inc/ManagerQuickOrder.php
 msgid "Retry order creation now"
 msgstr ""
+
+msgid "Could not capture stock for the mailing. No emails were sent."
+msgstr ""
+
+msgid "Automatic sending is available only for a full standard price list."
+msgstr ""
+
+msgid "Earlier files were saved without comparison details. Download them to compare."
+msgstr ""
+
+msgid "Different product selections, including customer interests"
+msgstr ""
+
+msgid "Different file languages"
+msgstr ""
+
+msgid "Different currencies"
+msgstr ""
+
+msgid "Different price list headings or customer roles"
+msgstr ""
+
+msgid "Different customer prices for the same products"
+msgstr ""
+
+msgid "Other product details or file contents differ"
+msgstr ""
+
+msgid "Automatic start expired after 24 hours. Review the files and start manually."
+msgstr ""
+
+msgid "Automatic sending selected for this price list"
+msgstr ""
+
+#, php-format
+msgid "Stock fixed for all files on %s"
+msgstr ""
+
+#, php-format
+msgid "Price groups: %d"
+msgstr ""
+
+msgid "Why there are several files"
+msgstr ""
+
+msgid "Send automatically after preparation without another confirmation"
+msgstr ""
+
+msgid "Check the recipients and message now. When all standard price lists are ready, the queue will send the emails even if you close this page."
+msgstr ""
+
+msgid "Prepare and send automatically"
+msgstr ""
+
+msgid "Customers who do not match are excluded before preparation. Preferences are checked again before sending."
+msgstr ""

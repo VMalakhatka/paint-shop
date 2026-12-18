@@ -13,6 +13,28 @@ final class BroadcastUi {
             'group_changed'=>__('Skipped: the customer no longer belongs to the selected group.','pc-order-import-export'),
             'skipped'=>__('Skipped: address, subscription or pricing conditions changed','pc-order-import-export')][$key]??$key;
     }
+    /** Different assortments alone do not prove a price difference. */
+    public static function split_reasons(array $groups): array {
+        if (count($groups) < 2) return [];
+        $reasons = [];
+        $seen = [];
+        $prices = [];
+        foreach ($groups as $group) {
+            $facts = $group['comparison'] ?? [];
+            if (!$facts) return [__('Earlier files were saved without comparison details. Download them to compare.', 'pc-order-import-export')];
+            foreach (['locale', 'currency', 'products', 'headers'] as $field) $seen[$field][$facts[$field]] = true;
+            $prices[$facts['products']][$facts['prices']] = true;
+        }
+        if (count($seen['products']) > 1) $reasons[] = __('Different product selections, including customer interests', 'pc-order-import-export');
+        if (count($seen['locale']) > 1) $reasons[] = __('Different file languages', 'pc-order-import-export');
+        if (count($seen['currency']) > 1) $reasons[] = __('Different currencies', 'pc-order-import-export');
+        if (count($seen['headers']) > 1 && count($seen['locale']) === 1 && count($seen['currency']) === 1) {
+            $reasons[] = __('Different price list headings or customer roles', 'pc-order-import-export');
+        }
+        if (max(array_map('count', $prices)) > 1) $reasons[] = __('Different customer prices for the same products', 'pc-order-import-export');
+        return $reasons ?: [__('Other product details or file contents differ', 'pc-order-import-export')];
+    }
+
     public static function hidden(string $key,$value): void { echo '<input type="hidden" name="'.esc_attr($key).'" value="'.esc_attr((string)$value).'">'; }
     public static function action(int $id,string $operation,string $label,bool $confirm=false): void {
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="margin:10px 0">';wp_nonce_field('pcoe_broadcast');

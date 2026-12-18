@@ -5253,3 +5253,59 @@ msgstr "Для цього замовлення вибрано надсиланн
 #: inc/ManagerQuickOrder.php
 msgid "Retry order creation now"
 msgstr "Повторити оформлення зараз"
+
+msgid "Could not capture stock for the mailing. No emails were sent."
+msgstr "Не вдалося зафіксувати залишки для розсилки. Листи не надіслано."
+
+msgid "Automatic sending is available only for a full standard price list."
+msgstr "Автоматичне надсилання доступне лише для повного прайсу у стандартному форматі."
+
+msgid "Earlier files were saved without comparison details. Download them to compare."
+msgstr "Для цієї розсилки дані порівняння не зберігалися. Завантажте файли для перевірки."
+
+msgid "Different product selections, including customer interests"
+msgstr "Відрізняються переліки товарів з урахуванням інтересів клієнтів"
+
+msgid "Different file languages"
+msgstr "Різні мови файлів"
+
+msgid "Different currencies"
+msgstr "Різні валюти"
+
+msgid "Different price list headings or customer roles"
+msgstr "Різні заголовки прайсів або ролі клієнтів"
+
+msgid "Different customer prices for the same products"
+msgstr "Різні ціни клієнтів на ті самі товари"
+
+msgid "Other product details or file contents differ"
+msgstr "Відрізняються інші дані про товари або вміст файлів"
+
+msgid "Automatic start expired after 24 hours. Review the files and start manually."
+msgstr "Минуло 24 години. Перевірте файли та запустіть розсилку вручну."
+
+msgid "Automatic sending selected for this price list"
+msgstr "Для цього прайсу вибрано автоматичне надсилання"
+
+#, php-format
+msgid "Stock fixed for all files on %s"
+msgstr "Залишки для всіх файлів зафіксовано %s"
+
+#, php-format
+msgid "Price groups: %d"
+msgstr "Цінових груп: %d"
+
+msgid "Why there are several files"
+msgstr "Чому сформовано кілька файлів"
+
+msgid "Send automatically after preparation without another confirmation"
+msgstr "Надіслати автоматично після підготовки без додаткового підтвердження"
+
+msgid "Check the recipients and message now. When all standard price lists are ready, the queue will send the emails even if you close this page."
+msgstr "Перевірте одержувачів і текст зараз. Коли всі стандартні прайси будуть готові, черга надішле листи, навіть якщо ви закриєте сторінку."
+
+msgid "Prepare and send automatically"
+msgstr "Підготувати й надіслати автоматично"
+
+msgid "Customers who do not match are excluded before preparation. Preferences are checked again before sending."
+msgstr "Клієнтів, які не відповідають умовам, виключено до підготовки. Підписки перевіряються ще раз перед надсиланням."

@@ -23,19 +23,19 @@ final class BroadcastPricing {
         }
     }
 
-    public static function group(int $user): string {
-        return self::scope($user,static function()use($user){
+    public static function group(int $user, bool $saleSchedule = true): string {
+        return self::scope($user,static function()use($user,$saleSchedule){
             $context=[wp_get_current_user()->roles,get_user_locale($user),get_woocommerce_currency(),
                 WC()->customer->get_is_vat_exempt(),wc_tax_enabled()?WC()->customer->get_taxable_address():[],
                 get_option('woocommerce_tax_display_shop'),get_option('woocommerce_prices_include_tax')];
             // The reviewed providers depend on roles, not the user ID. Unknown extensions
             // get their own file rather than risking a different customer's prices.
-            if(!self::shared_providers())$context[]=$user;
+            if(!self::shared_providers($saleSchedule))$context[]=$user;
             return hash('sha256',wp_json_encode($context));
         });
     }
 
-    private static function shared_providers(): bool {
+    private static function shared_providers(bool $saleSchedule): bool {
         global $wp_filter;
         $allowed=['Automattic\\WooCommerce\\Blocks\\Shipping\\ShippingController::filter_taxable_address','vp_role_price_override','WC_Deprecated_Filter_Hooks::maybe_handle_deprecated_hook',
             'Wpcpu_Frontend::get_price','Wpcpu_Frontend::get_regular_price','Wpcpu_Frontend::get_sale_price'];
@@ -49,6 +49,9 @@ final class BroadcastPricing {
         foreach($hooks as $hook)foreach(($wp_filter[$hook]->callbacks??[]) as $callbacks)foreach($callbacks as $callback){
             $fn=$callback['function'];
             $name=is_string($fn)?$fn:(is_array($fn)?(is_object($fn[0])?get_class($fn[0]):$fn[0]).'::'.$fn[1]:'unknown');
+            // Woo checks the product's sale dates, with no customer dependency. Legacy keys must stay reproducible.
+            if ($saleSchedule && $hook === 'woocommerce_product_get_price'
+                && $name === 'Automattic\\WooCommerce\\Internal\\ScheduledSalePriceReconciler::reconcile_price') continue;
             if(!in_array($name,$allowed,true))return false;
         }
         return true;
@@ -108,6 +111,21 @@ final class BroadcastPricing {
         return hash_final($hash);
     }
 
+    /** Small comparisons for the manager. Only the complete signature can authorize file reuse. */
+    private static function comparison(array $rows): array {
+        $prices = [];
+        foreach ($rows as $row) {
+            if (isset($row['product_id'])) $prices[$row['product_id']] = $row['values'][5];
+        }
+        ksort($prices, SORT_NUMERIC);
+        return [
+            'products' => hash('sha256', wp_json_encode(array_keys($prices))),
+            'prices' => hash('sha256', wp_json_encode($prices)),
+            'locale' => get_locale(), 'currency' => get_woocommerce_currency(),
+            'headers' => hash('sha256', wp_json_encode(PriceList::headers())),
+        ];
+    }
+
     /** A ZIP containing only visible rows' JPEGs is smaller than the complete workbook. */
     private static function check_photo_size(array $rows, callable $photos): void {
         $stream = fopen('php://temp/maxmemory:131072', 'w+b');
@@ -137,18 +155,24 @@ final class BroadcastPricing {
     public static function file(int $user,array $ids,array $options=[], array $prepared=[], ?callable $photos=null): array {
         // A narrowed campaign may retain a larger total. Check its actual output rows before rejecting.
         $check_photos = $photos !== null && ($options['photo_progress']['jpeg_bytes'] ?? PHP_INT_MAX) > self::MAX_ATTACHMENT_BYTES;
+        $snapshot = $options['stock_snapshot'] ?? null;
+        if (($options['pricing_version'] ?? 0) === 2 &&
+            (empty($snapshot['locations']) || !is_array($snapshot['values'] ?? null) || array_diff_key(array_fill_keys($ids, true), $snapshot['values']))) {
+            throw new \RuntimeException(__('Could not capture stock for the mailing. No emails were sent.', 'pc-order-import-export'));
+        }
         $options=CommercialOffer::options($options);
-        return self::scope($user,static function()use($ids,$options,$prepared,$photos,$check_photos){
+        return self::scope($user,static function()use($ids,$options,$prepared,$photos,$check_photos,$snapshot){
             if(!ApprovalWorkbook::available())throw new \RuntimeException(__('Excel export is unavailable. Contact the site administrator.','pc-order-import-export'));
-            $locations=PriceList::location_ids();
+            $locations=$snapshot['locations']??PriceList::location_ids();
             if(!$locations)throw new \RuntimeException(__('Selling warehouses are not mapped.','pc-order-import-export'));
             wp_raise_memory_limit('admin');wc_set_time_limit(180);
-            $rows=iterator_to_array(PriceList::catalogue_rows(self::products($ids),$locations),false);
+            $rows=iterator_to_array(PriceList::catalogue_rows(self::products($ids),$locations,$snapshot['values']??null),false);
             $count=count(array_filter($rows,static fn($row)=>isset($row['values'])));
             if(!$count)throw new \RuntimeException(__('No published products are available for this mailing.','pc-order-import-export'));
             $signature=self::signature($rows,$options['format']);
             if(isset($prepared[$signature]))return ['reuse'=>$prepared[$signature]];
             if ($options['format']==='offer' && $check_photos) self::check_photo_size($rows,$photos);
+            $comparison=self::comparison($rows);
             $offer=$options['format']==='offer'?CommercialOffer::workbook($rows,$options['quantity'],$photos):null;
             $book=$offer?$offer['book']:PriceList::from_rows(PriceList::headers(),$rows);
             unset($rows);
@@ -161,7 +185,7 @@ final class BroadcastPricing {
                 if($size>self::MAX_ATTACHMENT_BYTES)throw new \RuntimeException(__('The attachment exceeds the 8 MB mailing limit.','pc-order-import-export'));
                 $bytes=file_get_contents($path);
                 if($bytes===false || strlen($bytes)!==$size)throw new \RuntimeException(__('The prepared file is unavailable. Create a new mailing.','pc-order-import-export'));
-                return ['signature'=>$signature,'content'=>base64_encode($bytes),'sha256'=>hash('sha256',$bytes),'count'=>$count,'photos'=>$offer['photos']??0,'at'=>gmdate('c')];
+                return ['signature'=>$signature,'comparison'=>$comparison,'content'=>base64_encode($bytes),'sha256'=>hash('sha256',$bytes),'count'=>$count,'photos'=>$offer['photos']??0,'at'=>gmdate('c')];
             } finally {
                 if(is_file($path))unlink($path);
                 if($photos)foreach($book->getAllSheets() as $sheet)foreach($sheet->getDrawingCollection() as $drawing){

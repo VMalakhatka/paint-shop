@@ -20,7 +20,20 @@
         applyState();
     }
     const fileOptions=document.querySelector('#pcoe-broadcast-file-options'),format=document.querySelector('#pcoe-broadcast-format'),offerOptions=document.querySelector('#pcoe-broadcast-offer-options');
-    const changeFormat=()=>{fileOptions.hidden=kind.value==='text';offerOptions.hidden=fileOptions.hidden||format.value!=='offer';};
+    const autoOption=document.querySelector('#pcoe-auto-send-option'),auto=autoOption.querySelector('input');
+    const review=document.querySelector('#pcoe-review-note'),submit=compose.querySelector('button[type="submit"]');
+    const previewLabel=submit.textContent;
+    const changeFormat=()=>{
+        fileOptions.hidden=kind.value==='text';
+        offerOptions.hidden=fileOptions.hidden||format.value!=='offer';
+        const eligible=kind.value==='price'&&format.value==='price';
+        autoOption.hidden=auto.disabled=!eligible;
+        if(!eligible)auto.checked=false;
+        review.hidden=auto.checked;
+        submit.textContent=auto.checked?submit.dataset.autoLabel:previewLabel;
+    };
+    auto.addEventListener('change',changeFormat);
+    window.addEventListener('pageshow',()=>{auto.checked=false;changeFormat();});
     format.addEventListener('change',changeFormat);
     const box=document.querySelector('#pcoe-broadcast-receipt'),warehouse=document.querySelector('#pcoe-broadcast-warehouse'),date=document.querySelector('#pcoe-broadcast-date'),type=document.querySelector('#pcoe-broadcast-document-type'),doc=document.querySelector('#pcoe-broadcast-document'),more=document.querySelector('#pcoe-broadcast-more'),status=document.querySelector('#pcoe-broadcast-source-status'),reload=document.querySelector('#pcoe-broadcast-reload');
     let cursor=0,version=0,loaded=false,loadingWarehouses=false;
