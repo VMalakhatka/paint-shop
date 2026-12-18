@@ -201,6 +201,13 @@ misclassify the new document type. See manager guide, one-action draft section.
 
 ## WayForPay
 
+Для 0.10.0 разделяй сообщения, повторные попытки, восстановление пересчёта,
+успех ответа Woo и создание заказа. Сводка lca-issues с отдельным разрешением
+считает коды вкладок. Без связанного заказа через 30 минут исход остаётся
+неподтверждённым. Не восстанавливай личности по GA4 и не выводи число уходов
+вычитанием событий. Канон — docs/CUSTOMER_ANALYTICS.md#checkout-retries,
+проверка — tests/mobile-checkout.cjs в lavka-customer-analytics.
+
 Для аналитики с версии 0.9.0 считай оформление по успешному ответу классического
 checkout до перехода в кабинет. Для подтверждённой оплаты используй проверку
 `pc_folio_order_has_verified_wayforpay_payment()` исходного заказа. Не суммируй

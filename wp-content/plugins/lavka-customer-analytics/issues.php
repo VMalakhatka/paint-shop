@@ -86,7 +86,10 @@ final class Lavka_Shopper_Issues {
 
     public static function fields(array $input): ?array {
         $code = $input['code'] ?? '';
-        if (in_array($code, Lavka_Checkout_Report::ISSUES, true)) return ['code'=>$code];
+        if (in_array($code, Lavka_Checkout_Report::ORIGINAL_ISSUES, true)) return ['code'=>$code];
+        if ($code === 'retry' || in_array($code, Lavka_Checkout_Report::ISSUES, true)) {
+            return ($_COOKIE['lca_support'] ?? '') === 'allow2' ? ['code'=>$code] : null;
+        }
         if (in_array($code, self::WAREHOUSE, true)) {
             if (($_COOKIE['lca_support'] ?? '') !== 'allow2' || !get_current_user_id()
                 || Lavka_Customer_Analytics::segment() !== 'wholesale') return null;
@@ -183,6 +186,36 @@ final class Lavka_Shopper_Issues {
         return array_map('intval', $summary[0]);
     }
 
+    /** One affected tab per server-side actor/reference. Count orders only from Woo.
+     * Repeated reasons and retry rows never become extra abandoned checkouts. */
+    private static function checkout_summary(string $segment, int $now): array {
+        global $wpdb;
+        $table = self::table();
+        // These are static, allowlisted codes. Never interpolate a browser value.
+        $codes = "'" . implode("','", Lavka_Checkout_Report::ISSUES) . "'";
+        $where = $segment === 'all' ? '' : $wpdb->prepare(' AND i.segment=%s', $segment);
+        $sql = "SELECT device, COUNT(*) AS affected,
+            SUM(CASE WHEN retried=1 THEN 1 ELSE 0 END) AS retries,
+            SUM(CASE WHEN placed=1 THEN 1 ELSE 0 END) AS created,
+            SUM(CASE WHEN placed=0 AND latest>%d THEN 1 ELSE 0 END) AS waiting,
+            SUM(CASE WHEN placed=0 AND latest<=%d THEN 1 ELSE 0 END) AS missing
+          FROM (
+            SELECT x.*,
+              EXISTS(SELECT 1 FROM $table o WHERE o.flow_key=x.flow_key AND o.code='order' AND o.order_id>0
+                AND o.occurred BETWEEN x.earliest-15 AND x.latest+1800) AS placed,
+              EXISTS(SELECT 1 FROM $table r WHERE r.flow_key=x.flow_key AND r.code='retry'
+                AND r.occurred BETWEEN x.earliest-15 AND x.latest+1800) AS retried
+            FROM (
+              SELECT i.flow_key, MIN(i.occurred) AS earliest, MAX(i.occurred) AS latest,
+                 CASE WHEN MIN(i.device)=MAX(i.device) THEN MIN(i.device) ELSE '' END AS device
+              FROM $table i WHERE i.occurred >= %d AND i.code IN ($codes) $where GROUP BY i.flow_key
+            ) x
+          ) flows GROUP BY device ORDER BY affected DESC";
+        $summary = $wpdb->get_results($wpdb->prepare($sql, $now-1800, $now-1800, self::cutoff()), ARRAY_A);
+        if ($wpdb->last_error || !is_array($summary)) wp_die(esc_html__('The support journal is unavailable. Check analytics settings and the database upgrade.', 'lavka-customer-analytics'));
+        return $summary;
+    }
+
     public static function screen(): void {
         if (!current_user_can('manage_options')) wp_die(esc_html__('Access denied.', 'lavka-customer-analytics'));
         if (!self::ready()) {
@@ -203,6 +236,8 @@ final class Lavka_Shopper_Issues {
         if ($wpdb->last_error || !is_array($rows)) wp_die(esc_html__('The support journal is unavailable. Check analytics settings and the database upgrade.', 'lavka-customer-analytics'));
         $more = count($rows) > 50;
         $rows = array_slice($rows, 0, 50);
+        $now = time();
+        $checkout = self::checkout_summary($segment, $now);
         $warehouse = $segment === 'retail' ? [] : self::warehouse_summary();
         include __DIR__ . '/issues-view.php';
     }

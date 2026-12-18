@@ -32,10 +32,20 @@ check($errors->codes['terms'] === ['id'=>'terms'], 'No consent');
 Lavka_Customer_Analytics::$collect = true;
 Lavka_Checkout_Report::tag_errors([], $errors);
 check($errors->codes['terms'] === ['id'=>'terms', 'lca-issue'=>'terms'], 'Keep Woo field reference');
-check(array_column(array_values($errors->codes),'lca-issue') === ['terms','city','contact','other','address'], 'Only bounded categories');
+check(array_column(array_values($errors->codes),'lca-issue') === ['terms','city','phone','other','postcode'], 'Only bounded categories');
+$errors->codes = array_fill_keys(['shipping_phone_required','billing_email_required','billing_email_validation',
+    'billing_last_name_required','pnpm_saved_address','pnpm_quote_missing','pnpm_point_required','pnpm_address_required',
+    'psu_cod_unavailable','pc_wfp_unavailable','pnpm_external_number','pnpm_recipient_phone','billing_city_required'], null);
+Lavka_Checkout_Report::tag_errors([], $errors);
+check(array_column(array_values($errors->codes),'lca-issue') === ['phone_missing','email_missing','email','name',
+    'saved_address','quote','point','courier','cod','wayforpay','ttn','phone','address'], 'Typed checkout error sources');
+check(array_keys(Lavka_Checkout_Report::issue_labels()) === Lavka_Checkout_Report::ISSUES, 'Consistent issue labels');
+foreach (Lavka_Checkout_Report::ISSUES as $code) {
+    check(strlen($code) <= 20 && strlen('checkout_resumed_'.$code)<=40 && preg_match('/^[a-z_]+$/D',$code), 'Bounded issue code');
+}
 // All orders contribute to the operational denominator. Only consented, known
 // devices can contribute to device/payment attribution. No Google API in tests.
-function get_option($key, $fallback) { return $fallback; }
+function get_option($key, $fallback) { return $GLOBALS["mockConfig"] ?? $fallback; }
 function wc_get_order_statuses() {
     return ['wc-pending'=>'Pending', 'wc-on-hold'=>'On hold', 'wc-failed'=>'Failed',
         'wc-cancelled'=>'Cancelled', 'wc-completed'=>'Completed'];
@@ -94,13 +104,25 @@ $outcomes = [
 $filtered = Lavka_Checkout_Report::collect([$ranges[0]],'wholesale')[0]['orders'];
 check($filtered['desktop']['failed']===1 && $filtered['desktop']['cancelled']===1 && !isset($filtered['mobile']), 'Consented root failures by segment and device');
 unset($outcomes);
+$gaTable = ['metricHeaders'=>[['name'=>'funnelStepAbandonments'],['name'=>'activeUsers']],
+    'rows'=>[['dimensionValues'=>[['value'=>'1. problem'],['value'=>'mobile']], 'metricValues'=>[['value'=>'1'],['value'=>'4']]],
+        ['dimensionValues'=>[['value'=>'1. problem'],['value'=>'RESERVED_TOTAL']], 'metricValues'=>[['value'=>'1'],['value'=>'4']]],
+        ['dimensionValues'=>[['value'=>'2. recovered'],['value'=>'mobile']], 'metricValues'=>[['value'=>'3'],['value'=>'3']]]]];
+$retries=Lavka_Checkout_Report::retry_users($gaTable);
+check($retries===['mobile'=>['users'=>4,'completed'=>3,'missing'=>1]],'Closed funnel counts users only once');
+check(Lavka_Checkout_Report::retry_users(['metadata'=>['subjectToThresholding'=>true]]+$gaTable)===null,'Thresholded funnel is unavailable');
+check(Lavka_Checkout_Report::retry_users([])===null,'No headers means no reliable retry report');
+$gaTable['rows'][0]['metricValues'][0]['value']='5';
+check(Lavka_Checkout_Report::retry_users($gaTable)===[],'Invalid abandonment count is hidden');
 $snapshot = true;
 $common = ['orders'=>['total_created'=>10,'segments'=>['wholesale'=>1,'retail'=>7],'mobile'=>['created'=>8,'card'=>4,'verified'=>3]], 'limited'=>false];
 $report = [
     ['range'=>$ranges[0], 'events'=>['desktop'=>['view_search_results'=>42,'empty'=>7,'found'=>35,'ux_load_fast'=>8,'ux_load_slow'=>2,'ux_js_catalog'=>1], 'tablet'=>['catalog_filter'=>17], 'mobile'=>['checkout_diag_ready'=>6,'checkout_issue_point'=>3,'checkout_resumed_point'=>2]], 'funnel'=>['mobile'=>['view_item'=>20,'add_to_cart'=>5]]]+$common,
     ['range'=>$ranges[1], 'events'=>null, 'funnel'=>null]+$common,
 ];
-$report[0]['events']['mobile'] += ['ux_blocked_checkout'=>4, 'ux_cart_watch'=>10, 'ux_cart_retry'=>5, 'ux_cart_auto'=>4,
+$report[0]['retries']=$retries;
+$report[0]['events']['mobile'] += ['checkout_diag_v2'=>3,'checkout_retry'=>2,'checkout_recovered'=>1,
+    'checkout_issue_phone'=>2,'checkout_resumed_phone'=>1,'ux_blocked_checkout'=>4, 'ux_cart_watch'=>10, 'ux_cart_retry'=>5, 'ux_cart_auto'=>4,
     'ux_cart_failed'=>7, 'ux_cart_unconfirmed'=>3, 'ux_cart_manual'=>2];
 $report[0]['orders']['segments']['unknown'] = 1;
 $report[0]['orders']['with_device'] = 6;
@@ -109,13 +131,16 @@ $report[0]['events']['desktop'] += ['purchase'=>3,'payment_confirmed'=>1];
 $report[0]['orders']['mobile'] += ['failed'=>1,'cancelled'=>2];
 $report[0]['orders']['states'] = ['pending'=>0,'on-hold'=>1,'failed'=>0,'cancelled'=>2,'other'=>7];
 ob_start(); include dirname(__DIR__) . '/checkout-report-view.php'; $html = ob_get_clean();
+check($recovery['Invalid phone number'][1]==='2 / 1' && $recovery['Invalid phone number'][0]==='—', 'Only measured diagnostics show zeros');
+check($diagnostics['Submissions after a problem'][1]===2 && $diagnostics['Orders accepted after a problem'][1]===1, 'Multiple retries versus eventual order');
 check(str_contains($html,'3 / 2') && str_contains($html,'5 (25.0%)') && str_contains($html,'3 (75.0%)'), 'Distinct denominators');
 check(str_contains($html,'could not be loaded') && str_contains($html,'—') && !str_contains($html,'<form'), 'Missing data and static snapshot');
 check(array_keys($activityLabels) === Lavka_Checkout_Report::ACTIVITY, 'Every requested event has a label');
 check(array_keys($devices) === Lavka_Checkout_Report::DEVICES, 'Header order');
 check(array_keys($statusNames) === Lavka_Checkout_Report::ORDER_STATES, 'Every status has a translated label');
 check(preg_match('~<td>10</td>\s*<td>9 \(90.0%\)</td>\s*<td>1</td>\s*<td>3</td>~', $html), 'Consent includes unknown categories and differs from device coverage');
-check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===13, 'Coverage and tables');
+check(str_contains($html,'8 (80.0%)') && substr_count($html,'<table')===14, 'Coverage and tables');
+check($retryUsers['No acceptance observed within 30 minutes']===['—','1 (25.0%)','—','—','—','—'],'User funnel rendered separately from event counts');
 check(str_contains($html,'2 (40.0%)') && str_contains($html,'652.12'), 'Gross confirmed amount and card denominator');
 check($activity['Orders placed in GA4 (purchase)'][0]===3 && $activity['Payments observed in GA4 (payment_confirmed)'][0]===1, 'GA order and confirmation events independent');
 check(str_contains($html,'On hold') && preg_match('~<td>0</td>\s*<td>1</td>\s*<td>0</td>\s*<td>2</td>\s*<td>7</td>~', $html), 'Root states including zero');
@@ -139,4 +164,36 @@ $report[0]['events']['mobile'] += ['ux_jsd_catalog_search_type'=>3, 'ux_jsd_item
 ob_start(); include dirname(__DIR__).'/checkout-report-view.php'; $details = ob_get_clean();
 check($faultRows['Catalog and search · catalog-search.js · TypeError'] === ['—',3,'—','—','—','—'], 'JS detail columns');
 check(count($faultRows)===3 && !str_contains($details,'private') && str_contains($details,'Nova Poshta / checkout.js'), 'Bounded source and distinct same-name checkout scripts');
+// Exercise the live query builder with fake GA4 responses and a period without errors.
+class OfflineGA {
+    public static array $calls=[];
+    public static bool $interrupted=true;
+    static function get(){return new self();}
+    function is_success(){return true;}
+    function http_post($url,$body){
+        self::$calls[]=$body;
+        if (str_ends_with($url,':runReport')) {
+            return ['dimensionHeaders'=>[], 'rows'=>self::$interrupted ? [
+                ['dimensionValues'=>[['value'=>'checkout_interrupted'],['value'=>'mobile'],['value'=>'']],
+                 'metricValues'=>[['value'=>'5']]]] : []];
+        }
+        return ['funnelTable'=>['dimensionHeaders'=>[], 'metricHeaders'=>[['name'=>'activeUsers'],['name'=>'funnelStepAbandonments']],
+          'rows'=>[['dimensionValues'=>[['value'=>'1. problem'],['value'=>'mobile']],
+                    'metricValues'=>[['value'=>'3'],['value'=>'2']]]]]];
+    }
+}
+class_alias(OfflineGA::class,'RankMath\\Google\\Api');
+$GLOBALS['mockConfig']=['property_id'=>'123','stream_id'=>'456'];
+function get_transient($key){return false;}
+function is_admin(){return false;}
+$metrics=Lavka_Checkout_Report::collect([$ranges[0]],'retail')[0];
+check($metrics['retries']['mobile']===['users'=>3,'completed'=>1,'missing'=>2], 'Report uses users, not the five recorded interruptions');
+$retryQuery=OfflineGA::$calls[2];
+check(count(OfflineGA::$calls)===3 && $retryQuery['dimensionFilter']===OfflineGA::$calls[0]['dimensionFilter']
+    && count($retryQuery['dimensionFilter']['andGroup']['expressions'])===2, 'Preserve stream and shopper filters only');
+check($retryQuery['funnel']['isOpenFunnel']===false && $retryQuery['funnel']['steps'][1]['withinDurationFromPriorStep']==='1800s'
+    && $retryQuery['funnel']['steps'][1]['filterExpression']['funnelEventFilter']['eventName']==='checkout_recovered', 'Closed recovery window');
+OfflineGA::$calls=[];
+OfflineGA::$interrupted=false;
+check(Lavka_Checkout_Report::collect([$ranges[0]])[0]['retries']===null && count(OfflineGA::$calls)===2, 'Skip calls without eligible signals');
 echo "Checkout report assertions passed\n";

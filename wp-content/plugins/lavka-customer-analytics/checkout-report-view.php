@@ -76,18 +76,7 @@ $stages = [
     'begin_checkout'=>__('Began checkout', 'lavka-customer-analytics'),
     'purchase'=>__('Purchase observed by GA4', 'lavka-customer-analytics'),
 ];
-$issues = [
-    'terms'=>__('Store terms', 'lavka-customer-analytics'),
-    'contact'=>__('Contact details', 'lavka-customer-analytics'),
-    'address'=>__('Address fields', 'lavka-customer-analytics'),
-    'city'=>__('Nova Poshta city', 'lavka-customer-analytics'),
-    'point'=>__('Nova Poshta branch or locker', 'lavka-customer-analytics'),
-    'directory'=>__('Nova Poshta directory failed to load', 'lavka-customer-analytics'),
-    'shipping'=>__('Shipping method or quote', 'lavka-customer-analytics'),
-    'payment'=>__('Payment method unavailable', 'lavka-customer-analytics'),
-    'connection'=>__('Checkout request failed', 'lavka-customer-analytics'),
-    'other'=>__('Unclassified checkout error', 'lavka-customer-analytics'),
-];
+$issues = Lavka_Checkout_Report::issue_labels();
 $headers = [];
 foreach ($report as $period) {
     foreach ($devices as $device=>$name) $headers[] = $name . ' · ' . $period['range']['startDate'] . ' – ' . $period['range']['endDate'];
@@ -106,7 +95,7 @@ $table = static function (string $title, string $note, array $rows) use ($header
 $ratio = static function (int $a, int $b): string {
     return $b > 0 ? $a . ' (' . number_format_i18n(100 * $a / $b, 1) . '%)' : (string) $a;
 };
-$cartOutcomes = $signals = $timings = $activity = $funnel = $diagnostics = $recovery = $orders = [];
+$retryUsers = $cartOutcomes = $signals = $timings = $activity = $funnel = $diagnostics = $recovery = $orders = [];
 foreach ($report as $period) {
     foreach ($devices as $device=>$unused) {
         $previous = 0;
@@ -134,6 +123,11 @@ foreach ($report as $period) {
             foreach (['fast','mid','slow'] as $band) $values[] = $events['ux_' . $key . '_' . $band] ?? 0;
             $timings[$label][] = array_sum($values) ? implode(' / ', $values) : '—';
         }
+        $counts = $period['retries'][$device] ?? null;
+        $retryUsers[__('GA4 users with a problem', 'lavka-customer-analytics')][] = $counts['users'] ?? '—';
+        $retryUsers[__('Order accepted within 30 minutes', 'lavka-customer-analytics')][] = $counts ? $ratio($counts['completed'], $counts['users']) : '—';
+        $retryUsers[__('No acceptance observed within 30 minutes', 'lavka-customer-analytics')][] = $counts ? $ratio($counts['missing'], $counts['users']) : '—';
+        $detailed = !empty($events['checkout_diag_v2']);
         $measured = !empty($events['checkout_diag_ready']);
         foreach ([
             'checkout_diag_ready'=>__('Checkout page with detailed diagnostics', 'lavka-customer-analytics'),
@@ -146,10 +140,19 @@ foreach ($report as $period) {
             $legacy = in_array($key, ['checkout_submit','checkout_error'], true);
             $diagnostics[$label][] = $period['events'] === null || (!$measured && !$legacy) ? '—' : ($events[$key] ?? 0);
         }
+        foreach ([
+            'checkout_diag_v2'=>__('Checkout diagnostics with retry tracking', 'lavka-customer-analytics'),
+            'checkout_retry'=>__('Submissions after a problem', 'lavka-customer-analytics'),
+            'checkout_recovered'=>__('Orders accepted after a problem', 'lavka-customer-analytics'),
+            'checkout_review_fixed'=>__('Total updated after a failed recalculation', 'lavka-customer-analytics'),
+        ] as $key=>$label) {
+            $diagnostics[$label][] = $detailed ? ($events[$key] ?? 0) : '—';
+        }
         foreach ($issues as $code=>$label) {
             $seen = $events['checkout_issue_' . $code] ?? 0;
             $continued = $events['checkout_resumed_' . $code] ?? 0;
-            $recovery[$label][] = $measured ? $seen . ' / ' . $continued : '—';
+            $covered = $detailed || ($measured && in_array($code, Lavka_Checkout_Report::ORIGINAL_ISSUES, true));
+            $recovery[$label][] = $covered || $seen || $continued ? $seen . ' / ' . $continued : '—';
         }
         $woo = $period['orders'][$device] ?? [];
         $orders[__('Orders created', 'lavka-customer-analytics')][] = $woo['created'] ?? 0;
@@ -354,8 +357,10 @@ $table(__('Cart updates and recovery', 'lavka-customer-analytics'),
 $table(__('Speed and time between steps', 'lavka-customer-analytics'), __('Three counts per cell, from shortest to longest. Page load ends at the load event. Up to three successful recalculations per type per page. Steps must occur in the same tab and segment within 30 minutes. Times include shopper pauses.', 'lavka-customer-analytics'), $timings);
 $table(__('Checkout activity', 'lavka-customer-analytics'),
     __('Event counts include repeat attempts. A dash means unavailable data or no detailed coverage observed. A card redirect is the next step offered by the shop.', 'lavka-customer-analytics'), $diagnostics);
+$table(__('Users after a checkout problem · 30 minutes', 'lavka-customer-analytics'),
+    __('GA4 counts users in sequence, including those without a support log. A dash means no reliable measurement. Lost signals and the end of a reporting period can hide a successful retry. Check WooCommerce before concluding that a sale was lost.', 'lavka-customer-analytics'), $retryUsers);
 $table(__('What interrupted checkout', 'lavka-customer-analytics'),
-    __('Each cell shows checkouts with this problem / checkouts subsequently accepted on the same page. Each cause counts once until success or reload. A checkout can have several causes. Events are dated when observed.', 'lavka-customer-analytics'), $recovery);
+    __('Problems / subsequent acceptances by cause. With updated consent, the same tab can match a retry across reloads for up to 30 minutes. Several causes can affect one checkout. Missing acceptance does not prove abandonment.', 'lavka-customer-analytics'), $recovery);
 $table(__('Orders and card payments', 'lavka-customer-analytics'),
     __('WooCommerce checkout orders with analytics consent and a known device, by creation date. Warehouse children are excluded. The percentage uses card orders. A signed confirmation is counted even when the buyer closes the bank page.', 'lavka-customer-analytics')
     . ' ' . __('The current WooCommerce status can change. A cancellation does not identify who cancelled the order. Unsubmitted carts have no order status.', 'lavka-customer-analytics'), $orders);

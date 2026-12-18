@@ -138,17 +138,11 @@ msgstr "Кількість подій включає повторні спроб
 msgid "What interrupted checkout"
 msgstr "Що завадило оформленню"
 
-msgid "Each cell shows checkouts with this problem / checkouts subsequently accepted on the same page. Each cause counts once until success or reload. A checkout can have several causes. Events are dated when observed."
-msgstr "У комірці наведено кількість оформлень із цією проблемою та через риску кількість оформлень, успішно завершених на тій самій сторінці після помилки. До успіху або перезавантаження сторінки кожна причина враховується один раз. В одному оформленні може бути кілька причин. Дата події відповідає моменту її фіксації."
-
 msgid "Orders and card payments"
 msgstr "Замовлення та оплати карткою"
 
 msgid "WooCommerce checkout orders with analytics consent and a known device, by creation date. Warehouse children are excluded. The percentage uses card orders. A signed confirmation is counted even when the buyer closes the bank page."
 msgstr "Замовлення WooCommerce зі згодою на аналітику й відомим пристроєм, за датою створення. Дочірні замовлення за складами виключено. Відсоток розраховано від замовлень з оплатою карткою. Підтвердження WayForPay враховується, навіть якщо покупець закрив сторінку банку."
-
-msgid "With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories."
-msgstr "За вашою згодою на аналітику магазин фіксує тип труднощів під час оформлення й чи вдалося завершити замовлення на тій самій сторінці. Ці події містять лише заздалегідь визначені категорії."
 
 msgid "Tablet"
 msgstr "Планшет"
@@ -661,3 +655,111 @@ msgstr "За вашою згодою на аналітику магазин мо
 
 msgid "Only the original WooCommerce order counts towards the total. The card confirmation rate uses WayForPay orders as its denominator."
 msgstr "До підсумку входить лише початкове замовлення WooCommerce. Частку підтверджених оплат розраховано від кількості замовлень WayForPay."
+
+msgid "Phone number missing"
+msgstr "Не вказано номер телефону"
+
+msgid "Invalid phone number"
+msgstr "Некоректний номер телефону"
+
+msgid "Email address missing"
+msgstr "Не вказано електронну адресу"
+
+msgid "Invalid email address"
+msgstr "Некоректна електронна адреса"
+
+msgid "First or last name"
+msgstr "Ім’я або прізвище"
+
+msgid "Postal code"
+msgstr "Поштовий індекс"
+
+msgid "Saved delivery address"
+msgstr "Збережена адреса доставки"
+
+msgid "Courier street or building"
+msgstr "Вулиця або будинок для кур’єра"
+
+msgid "Shipping cost unavailable"
+msgstr "Немає розрахунку доставки"
+
+msgid "Customer waybill or shipment plan"
+msgstr "ТТН клієнта або план відправлення"
+
+msgid "Payment on delivery unavailable"
+msgstr "Післяплата недоступна"
+
+msgid "WayForPay unavailable at checkout"
+msgstr "WayForPay недоступний під час оформлення"
+
+msgid "Order total update failed"
+msgstr "Не вдалося оновити суму замовлення"
+
+msgid "Store error during submission (5xx)"
+msgstr "Помилка магазину під час надсилання (5xx)"
+
+msgid "Order submission timed out"
+msgstr "Час очікування відповіді минув"
+
+msgid "Invalid checkout response"
+msgstr "Некоректна відповідь під час оформлення"
+
+msgid "Checkout request rejected (4xx)"
+msgstr "Запит на оформлення відхилено (4xx)"
+
+msgid "Checkout diagnostics with retry tracking"
+msgstr "Оформлення з діагностикою повторних спроб"
+
+msgid "Submissions after a problem"
+msgstr "Повторні спроби після проблеми"
+
+msgid "Orders accepted after a problem"
+msgstr "Замовлення, прийняті після проблеми"
+
+msgid "Total updated after a failed recalculation"
+msgstr "Суму оновлено після невдалого перерахунку"
+
+msgid "Checkout retry"
+msgstr "Повторна спроба оформлення"
+
+msgid "Checkout after an error · 14 days"
+msgstr "Оформлення після помилки за 14 днів"
+
+msgid "Device"
+msgstr "Пристрій"
+
+msgid "Checkouts with problems"
+msgstr "Оформлення з проблемами"
+
+msgid "Retried"
+msgstr "Повторили спробу"
+
+msgid "Waiting for an order"
+msgstr "Очікуємо на замовлення"
+
+msgid "No linked order after 30 minutes"
+msgstr "За 30 хвилин немає пов’язаного замовлення"
+
+msgid "One checkout per support reference, even with multiple errors. Retries may lead to any outcome. The last three columns count created orders, open cases and cases with no linked order 30 minutes after the last problem. A later order or a different tab may be missed."
+msgstr "Одне оформлення на код журналу, навіть за кількох помилок. Повторна спроба може мати будь-який результат. Останні три стовпці показують створені замовлення, відкриті випадки та випадки без пов’язаного замовлення через 30 хвилин після останньої проблеми. Пізніше замовлення або замовлення в іншій вкладці може не потрапити до звіту."
+
+msgid "Problems / subsequent acceptances by cause. With updated consent, the same tab can match a retry across reloads for up to 30 minutes. Several causes can affect one checkout. Missing acceptance does not prove abandonment."
+msgstr "Проблеми / подальші успішні оформлення за причинами. За оновленою згодою повторну спробу в цій вкладці можна пов’язати навіть після перезавантаження протягом 30 хвилин. Одне оформлення може мати кілька причин. Відсутність підтвердження не доводить відмову."
+
+msgid "With updated analytics consent, this tab can remember checkout problem categories for up to 30 minutes to count retries and successful orders after errors. We do not save field values or error messages in diagnostics. Linking problems to an account or order requires separate support log permission."
+msgstr "За оновленою згодою на аналітику ця вкладка може зберігати категорії проблем оформлення до 30 хвилин, щоб врахувати повторні спроби та успішні замовлення після помилок. Діагностика не зберігає значення полів і тексти помилок. Для зв’язку з акаунтом або замовленням потрібна окрема згода на журнал підтримки."
+
+msgid "Users after a checkout problem · 30 minutes"
+msgstr "Покупці після проблеми з оформленням · 30 хвилин"
+
+msgid "GA4 users with a problem"
+msgstr "Користувачі GA4 з проблемою"
+
+msgid "Order accepted within 30 minutes"
+msgstr "Замовлення прийнято за 30 хвилин"
+
+msgid "No acceptance observed within 30 minutes"
+msgstr "За 30 хвилин прийняття не зафіксовано"
+
+msgid "GA4 counts users in sequence, including those without a support log. A dash means no reliable measurement. Lost signals and the end of a reporting period can hide a successful retry. Check WooCommerce before concluding that a sale was lost."
+msgstr "GA4 враховує користувачів за послідовністю подій, зокрема без журналу підтримки. Риска означає, що немає надійного вимірювання. Втрата сигналів або кінець періоду звіту можуть приховати успішну спробу. Перш ніж вважати продаж втраченим, перевірте WooCommerce."

@@ -11,19 +11,9 @@ $devices = [
     'mobile'=>__('Phone', 'lavka-customer-analytics'),
     'tablet'=>__('Tablet', 'lavka-customer-analytics'),
 ];
-$issues = [
-    'terms'=>__('Store terms', 'lavka-customer-analytics'),
-    'contact'=>__('Contact details', 'lavka-customer-analytics'),
-    'address'=>__('Address fields', 'lavka-customer-analytics'),
-    'city'=>__('Nova Poshta city', 'lavka-customer-analytics'),
-    'point'=>__('Nova Poshta branch or locker', 'lavka-customer-analytics'),
-    'directory'=>__('Nova Poshta directory failed to load', 'lavka-customer-analytics'),
-    'shipping'=>__('Shipping method or quote', 'lavka-customer-analytics'),
-    'payment'=>__('Payment method unavailable', 'lavka-customer-analytics'),
-    'connection'=>__('Checkout request failed', 'lavka-customer-analytics'),
-    'other'=>__('Unclassified checkout error', 'lavka-customer-analytics'),
-];
+$issues = Lavka_Checkout_Report::issue_labels();
 $issues += [
+    'retry'=>__('Checkout retry', 'lavka-customer-analytics'),
     'stock_blocked'=>__('Unavailable at selected warehouse (first affected SKU)', 'lavka-customer-analytics'),
     'stock_switch'=>__('Changed warehouse with unavailable items', 'lavka-customer-analytics'),
     'warehouse_change'=>__('Changed warehouse', 'lavka-customer-analytics'),
@@ -56,6 +46,28 @@ $url = admin_url('admin.php?page=lca-issues');
 <?php endforeach; ?></select></label>
 <button class="button"><?php esc_html_e('Filter', 'lavka-customer-analytics'); ?></button>
 </form>
+<h2><?php esc_html_e('Checkout after an error · 14 days', 'lavka-customer-analytics'); ?></h2>
+<p><?php esc_html_e('One checkout per support reference, even with multiple errors. Retries may lead to any outcome. The last three columns count created orders, open cases and cases with no linked order 30 minutes after the last problem. A later order or a different tab may be missed.', 'lavka-customer-analytics'); ?></p>
+<div tabindex="0" style="overflow:auto">
+<table class="widefat striped" style="min-width:720px"><thead><tr>
+<th scope="col"><?php esc_html_e('Device', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('Checkouts with problems', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('Retried', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('Order created', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('Waiting for an order', 'lavka-customer-analytics'); ?></th>
+<th scope="col"><?php esc_html_e('No linked order after 30 minutes', 'lavka-customer-analytics'); ?></th>
+</tr></thead><tbody>
+<?php if (!$checkout): ?>
+<tr><td colspan="6"><?php esc_html_e('No matching events recorded.', 'lavka-customer-analytics'); ?></td></tr>
+<?php endif; ?>
+<?php foreach ($checkout as $case): ?>
+<tr><th scope="row"><?php echo esc_html($devices[$case['device']] ?? '—'); ?></th>
+<?php foreach (['affected','retries','created','waiting','missing'] as $metric): ?>
+<td><?php echo (int) $case[$metric]; ?></td>
+<?php endforeach; ?></tr>
+<?php endforeach; ?>
+</tbody></table>
+</div>
 <?php if ($warehouse): ?>
 <h2><?php esc_html_e('Wholesale cart · unique accounts in 14 days', 'lavka-customer-analytics'); ?></h2>
 <p><?php echo esc_html(sprintf(__('Changed warehouse in the cart: %d. Saw an availability warning: %d.', 'lavka-customer-analytics'), $warehouse['switches'], $warehouse['blocked'])); ?></p>
@@ -95,8 +107,9 @@ $url = admin_url('admin.php?page=lca-issues');
     $user = $id && current_user_can('list_users') ? get_userdata($id) : false;
     $code = $row['code'];
     $group = match ($code) {
-        'contact','address','terms','city','point'=>'input',
-        'directory','connection','cart_failed'=>'technical',
+        'contact','address','terms','city','point','phone','phone_missing','name','email','email_missing',
+        'saved_address','courier','postcode','ttn'=>'input',
+        'directory','connection','cart_failed','review','server','timeout','bad_response','rejected'=>'technical',
         'changed','adjusted','stock_blocked','stock_switch','warehouse_change','stock_removed','stock_mode'=>'stock',
         'manual','recovered','stock_cleared'=>'repair',
         default=>'check',
@@ -118,6 +131,10 @@ $url = admin_url('admin.php?page=lca-issues');
 <td><?php if ($order): ?>
 <a href="<?php echo esc_url($order->get_edit_order_url()); ?>"><?php echo esc_html('#' . $order->get_order_number()); ?></a>
 <br><?php echo esc_html(wc_get_order_status_name($order->get_status())); ?>
+<?php elseif (!$row['linked'] && in_array($code, Lavka_Checkout_Report::ISSUES, true)): ?>
+<?php echo esc_html((int) $row['occurred'] > $now-1800
+    ? __('Waiting for an order', 'lavka-customer-analytics')
+    : __('No linked order after 30 minutes', 'lavka-customer-analytics')); ?>
 <?php else: ?>
 <?php echo esc_html($row['linked'] ? __('Order created', 'lavka-customer-analytics') : __('No order confirmed', 'lavka-customer-analytics')); ?>
 <?php endif; ?></td></tr>

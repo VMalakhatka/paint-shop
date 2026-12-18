@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.9.0
+ * Version: 0.10.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.9.0';
+    const VERSION = '0.10.0';
     const QUEUE = 'lca_event_queue';
 
     public static function settings(): array {
@@ -238,7 +238,7 @@ final class Lavka_Customer_Analytics {
         // already contain one event with the ecommerce payload.
         $surface = is_product() ? 'item' : (is_cart() ? 'cart' : (is_checkout() ? 'checkout' :
             (is_shop() || is_product_taxonomy() || is_search() || $query !== '' ? 'catalog' : 'other')));
-        $config = ['surface'=>$surface, 'filtered'=>!empty($_GET['product_cat']) || (bool) array_diff($filters, ['orderby']), 'id' => $settings['measurement_id'], 'debug' => $settings['debug'], 'segment' => self::segment(),
+        $config = ['surface'=>$surface, 'issueCodes'=>is_checkout() ? Lavka_Checkout_Report::ISSUES : [], 'filtered'=>!empty($_GET['product_cat']) || (bool) array_diff($filters, ['orderby']), 'id' => $settings['measurement_id'], 'debug' => $settings['debug'], 'segment' => self::segment(),
             'url' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('lca_events'), 'receipt' => $receipt,
             'page' => $receipt ? home_url('/analytics/order-receipt/') : home_url(self::public_path((string) ($_SERVER['REQUEST_URI'] ?? '/'))),
             'events' => $events, 'currency' => get_woocommerce_currency(),
@@ -296,6 +296,10 @@ final class Lavka_Customer_Analytics {
         add_action('pc_wholesale_help_after_sections', [self::class, 'help']);
     }
 
+    private static function retry_notice(): string {
+        return esc_html__('With updated analytics consent, this tab can remember checkout problem categories for up to 30 minutes to count retries and successful orders after errors. We do not save field values or error messages in diagnostics. Linking problems to an account or order requires separate support log permission.', 'lavka-customer-analytics');
+    }
+
     private static function order_notice(): string {
         return esc_html__('With analytics consent, the store can report a placed order before opening the account or bank page. A verified WayForPay payment is recorded separately. For up to 30 minutes the store can check recent orders in this shopping session when you return to the storefront. No bank details are sent to Google Analytics.', 'lavka-customer-analytics');
     }
@@ -304,7 +308,7 @@ final class Lavka_Customer_Analytics {
         if (is_admin() || !is_page() || !in_the_loop() || !is_main_query() || !self::enabled()
             || get_the_ID() !== self::settings()['notice_page_id']) return $html;
         return $html . '<h2>' . esc_html__('Store diagnostics', 'lavka-customer-analytics') . '</h2><p>'
-            . self::order_notice() . '</p><p>'
+            . self::order_notice() . '</p><p>' . self::retry_notice() . '</p><p>'
             . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
             . ' ' . esc_html__('For script errors the store counts the page type, a known script code and the error category. The store does not send exception messages or stack traces.', 'lavka-customer-analytics')
             . ' ' . esc_html__('This includes attempts to press the order button while the total is updating. No tap coordinates are recorded.', 'lavka-customer-analytics') . '</p><p>'
@@ -325,8 +329,7 @@ final class Lavka_Customer_Analytics {
                 __('Open Customize to review the optional support log. To enable it, check the box and choose Allow analytics.', 'lavka-customer-analytics'));
         }
         echo '<p>' . esc_html__('In the cart, Analytics preferences appear below the cart. At checkout, they appear below the form. You can continue without making a choice.', 'lavka-customer-analytics');
-        echo '</p><p>' . self::order_notice();
-        echo '</p><p>' . esc_html__('With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories.', 'lavka-customer-analytics');
+        echo '</p><p>' . self::order_notice() . '</p><p>' . self::retry_notice();
         echo '</p><p>' . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
             . ' ' . esc_html__('For script errors the store counts the page type, a known script code and the error category. The store does not send exception messages or stack traces.', 'lavka-customer-analytics')
             . ' ' . esc_html__('This includes attempts to press the order button while the total is updating. No tap coordinates are recorded.', 'lavka-customer-analytics');

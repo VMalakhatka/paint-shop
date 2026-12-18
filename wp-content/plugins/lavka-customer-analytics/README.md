@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.9.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.10.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,33 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Checkout retries and order outcomes (0.10.0)
+
+The server maps Woo validation codes to a fixed vocabulary shared by the two
+reports. Checkout sends only these codes. The browser never parses the text of
+notices or the contents of checkout fields. A failed recalculation and a failed
+submission have different outcomes. A superseded request is ignored.
+
+With granted_v2, lca_problems holds a start time, shopper segment and bounded
+cause codes in tab storage. The next checkout in the same segment can resume
+the chain until 30 minutes from the first problem. Success or withdrawal clears
+it. Basic consent keeps the previous document-only scope. The additional
+checkout_diag_v2, checkout_interrupted, checkout_retry, checkout_review_fixed
+and checkout_recovered events require updated consent. Every accepted checkout still follows Woo's
+normal redirect without waiting for analytics.
+
+Only periods with a checkout_interrupted event trigger an additional closed GA4
+user funnel in the admin report. The first step counts affected users. The second
+requires checkout_recovered within 1800 seconds. Use GA's first-step abandonment
+metric for missing acceptances. Missing or limited data stays unavailable.
+
+With separate support log permission the existing lca_issues table groups
+checkout issues by actor and tab reference. Only Woo can mark order creation.
+The new retry marker requires allow2. The report distinguishes waiting from
+no matching order after 30 minutes. A missing match cannot prove abandonment.
+There is no new database schema or Google dimension. See the
+[report guide](../../../docs/CUSTOMER_ANALYTICS.md#checkout-retries).
 
 ## Checkout and payment evidence (0.9.0)
 
@@ -220,10 +247,11 @@ The funnel is closed and sequential; independent checkout events count occurrenc
 The Woo card percentage uses eligible WayForPay orders as its denominator.
 
 `checkout_diag_ready` measures coverage. A finite `checkout_issue_*` event is sent
-once per cause per checkout document until success, reload or withdrawal.
-`checkout_resumed_*` requires a subsequent successful Woo response in that same
-document. `checkout_terms_checked` is a correction, `checkout_accepted` an accepted
-submission, and `checkout_card_continue` a successful WayForPay checkout response
+once per cause until success or reset. With updated consent the retry window
+can span a reload in the same tab. A successful Woo response generates one
+checkout_resumed_* per recorded cause. The terms checkbox signal is a correction.
+The checkout_accepted event records acceptance. The checkout_card_continue
+event records a successful WayForPay checkout response
 with a redirect. No URL, field value, server error message, customer identifier or bank
 form is sent by these signals. Existing `checkout_error` and `checkout_submit` remain
 available for comparison. Case categories use event names and need no GA custom
@@ -268,6 +296,7 @@ node wp-content/plugins/lavka-customer-analytics/tests/order-events.cjs
 php wp-content/plugins/lavka-customer-analytics/tests/sales-report.php
 node wp-content/plugins/lavka-customer-analytics/tests/browser.cjs
 node wp-content/plugins/lavka-customer-analytics/tests/checkout-diagnostics.cjs
+node wp-content/plugins/lavka-customer-analytics/tests/mobile-checkout.cjs
 node wp-content/plugins/lavka-customer-analytics/tests/shop-diagnostics.cjs
 wp eval-file wp-content/plugins/lavka-customer-analytics/tests/runtime.php
 ```

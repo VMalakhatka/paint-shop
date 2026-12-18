@@ -27,7 +27,7 @@ const notice = folio.split('function pc_folio_render_checkout_processing_message
             await page.addScriptTag({path: path.resolve(root, '../paint-shop-ux/assets/checkout-comfort.js')});
             await page.evaluate(() => {
                 window.lavkaAnalyticsConfig = {id:'G-TEST1234', segment:'retail', events:[], cart:{}, url:'/local-queue',
-                    page:'https://store.invalid/checkout/', labels:{allow:'Allow',deny:'Refuse',settings:'Preferences',message:'Analytics?'}};
+                    page:'https://store.invalid/checkout/', issueCodes:['terms','contact','address','point','directory','other','connection','review','phone','timeout','rejected'], labels:{allow:'Allow',deny:'Refuse',settings:'Preferences',message:'Analytics?'}};
             });
             await page.addScriptTag({path: path.join(root,'assets/storefront.js')});
             await page.waitForFunction(() => jQuery.isReady);
@@ -79,6 +79,34 @@ const notice = folio.split('function pc_folio_render_checkout_processing_message
             await page.waitForTimeout(20);
             assert.equal(await page.evaluate(() => dataLayer.filter(e=>e[1]==='checkout_issue_connection').length),1);
             assert.equal(await page.evaluate(() => dataLayer.filter(e=>e[1]==='checkout_issue_other').length),0);
+            // Error messages, form contents and identifiers must never control event names.
+            await phase('denied');
+            assert.equal(await page.evaluate(()=>sessionStorage.getItem('lca_problems')), null);
+            await phase('granted');
+            await page.evaluate(()=>{
+                const $=jQuery;
+                $(document.body).trigger('pnpm_directory_failed');
+                $('form.checkout').triggerHandler('checkout_place_order');
+                $(document).trigger('ajaxError',[{status:0,statusText:'abort'},{url:'/?wc-ajax=checkout'},'abort']);
+                $(document).trigger('ajaxError',[{status:0,statusText:'timeout'},{url:'/?wc-ajax=checkout'},'timeout']);
+                $(document).trigger('ajaxError',[{status:403,statusText:'error'},{url:'/?wc-ajax=checkout'},'error']);
+                $('.woocommerce-NoticeGroup-checkout').html('<li data-id="billing_email">Private input</li><li data-lca-issue="raw">raw</li>');
+                $(document.body).trigger('checkout_error');
+            });
+            const outcomeNames = await page.evaluate(()=>dataLayer.filter(e=>e[0]==='event').map(e=>e[1]));
+            for (const reason of ['timeout','rejected','contact']) assert(outcomeNames.includes('checkout_issue_'+reason));
+            assert(!outcomeNames.includes('checkout_issue_raw'));
+            assert(!JSON.stringify(await page.evaluate(()=>dataLayer)).includes('Private input'));
+            assert.equal(outcomeNames.filter(n=>n==='checkout_retry').length,1,'First submit after directory trouble is not a retry');
+            assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('lca_problems')).codes.includes('raw')),false);
+            await page.evaluate(()=>{
+                const now=Date.now;
+                Date.now=()=>now()+1800001;
+                jQuery('form.checkout').triggerHandler('checkout_place_order_success',[{result:'success'}]);
+                Date.now=now;
+            });
+            assert.equal(await page.evaluate(()=>dataLayer.filter(e=>e[1]==='checkout_resumed_timeout').length),0,'Expired cause cannot match a new order');
+            assert.equal(await page.evaluate(()=>sessionStorage.getItem('lca_problems')),null);
             assert.deepEqual(errors,[]);
             await page.close();
             console.log(width + 'px checkout diagnostics passed');

@@ -99,7 +99,7 @@ check(!str_contains(report(),'#123'),'split and guest isolated');
 Lavka_Shopper_Issues::created(new WC_Order());
 $_POST['code']='connection';postIssue(200);
 $html=report();
-check(substr_count($html,'#123')===2 && substr_count($html,'No order confirmed')===1,'correlation or late arrival');
+check(substr_count($html,'#123')===2 && substr_count($html,'Waiting for an order')===2,'correlation or late arrival');
 check(str_contains($html,'&lt;tester&gt;') && str_contains($html,'&lt;test-sku&gt;'),'escaping');
 $_GET['segment']='wholesale';check(str_contains(report(),'No matching events recorded.'),'segment');
 $_GET=[];
@@ -115,6 +115,29 @@ $wpdb->query('UPDATE test_lca_issues SET occurred=0');
 check(str_contains(report(),'No matching events recorded.'),'age visibility');
 Lavka_Shopper_Issues::prune();
 check(!$wpdb->get_var('SELECT COUNT(*) FROM test_lca_issues'),'purge');
+// A late order can precede a keepalive problem by a few seconds. A retry or a cart
+// adjustment alone is not a failed checkout. Different tabs cannot repair each other.
+check(!Lavka_Shopper_Issues::fields(['code'=>'phone']) && !Lavka_Shopper_Issues::fields(['code'=>'retry']), 'Earlier log permission');
+$_COOKIE['lca_support']='allow2';
+check(Lavka_Shopper_Issues::fields(['code'=>'phone','raw'=>'private'])===['code'=>'phone'], 'Code only');
+$time=time();
+$summary = new ReflectionMethod(Lavka_Shopper_Issues::class, 'checkout_summary');
+$summary->setAccessible(true);
+$fixture = function($tab,$code,$age,$device='mobile',$segment='retail') use ($time,$wpdb) {
+    $wpdb->insert('test_lca_issues',['flow_key'=>$tab,'occurred'=>$time-$age,'user_id'=>27,
+        'segment'=>$segment,'device'=>$device,'code'=>$code,'order_id'=>$code==='order'?123:0]);
+};
+$fixture('a','phone',2000); $fixture('a','email',2000); $fixture('a','retry',1980); $fixture('a','retry',1970);
+$fixture('a','order',1960); $fixture('b','terms',1800); $fixture('c','phone',1799);
+$fixture('d','order',10); $fixture('d','connection',1); $fixture('e','retry',30);
+$fixture('f','quote',2200); $fixture('f','order',1); $fixture('g','cart_failed',2000);
+$fixture('h','server',2400,'desktop','wholesale'); $fixture('i','order',2300,'desktop','wholesale');
+$result=$summary->invoke(null,'all',$time);
+check(count($result)===2 && $result[0]['device']==='mobile' && array_map('intval',array_slice(array_values($result[0]),1))===[5,1,2,1,2], 'Affected journeys, repeats, orders, waiting, missing');
+check($result[1]['missing']==1 && count($summary->invoke(null,'retail',$time))===1, 'Device, segment and tab boundaries');
+check(str_contains(report(),'No linked order after 30 minutes') && str_contains(report(),'Invalid phone number'), 'Outcome renderer');
+$wpdb->query('DELETE FROM test_lca_issues');
+$_COOKIE['lca_support']='allow1';
 // Distinguish consent versions, real actions in the affected flow, repeat
 // accounts and an order created in another tab. The report counts accounts.
 $kind='wholesale';

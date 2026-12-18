@@ -49,18 +49,64 @@ final class Lavka_Checkout_Report {
         'empty_filtered','empty_plain','search_recovered','repeat_add','repeat_checkout','repeat_search',
         'quiet_add','quiet_checkout','quiet_search','blocked_checkout','search_wait'];
     const STEPS = ['view_item', 'add_to_cart', 'begin_checkout', 'purchase'];
-    const ISSUES = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
+    const ORIGINAL_ISSUES = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
+
+    const ISSUES = [...self::ORIGINAL_ISSUES,
+        'phone_missing', 'phone', 'email_missing', 'email', 'name', 'postcode', 'saved_address', 'courier', 'quote',
+        'ttn', 'cod', 'wayforpay', 'review', 'server', 'timeout', 'bad_response', 'rejected'];
+    const OUTCOMES = ['checkout_interrupted', 'checkout_diag_v2', 'checkout_retry', 'checkout_recovered', 'checkout_review_fixed'];
+
+    public static function issue_labels(): array {
+        return [
+            'terms'=>__('Store terms', 'lavka-customer-analytics'),
+            'contact'=>__('Contact details', 'lavka-customer-analytics'),
+            'address'=>__('Address fields', 'lavka-customer-analytics'),
+            'city'=>__('Nova Poshta city', 'lavka-customer-analytics'),
+            'point'=>__('Nova Poshta branch or locker', 'lavka-customer-analytics'),
+            'directory'=>__('Nova Poshta directory failed to load', 'lavka-customer-analytics'),
+            'shipping'=>__('Shipping method or quote', 'lavka-customer-analytics'),
+            'payment'=>__('Payment method unavailable', 'lavka-customer-analytics'),
+            'connection'=>__('Checkout request failed', 'lavka-customer-analytics'),
+            'other'=>__('Unclassified checkout error', 'lavka-customer-analytics'),
+            'phone_missing'=>__('Phone number missing', 'lavka-customer-analytics'),
+            'phone'=>__('Invalid phone number', 'lavka-customer-analytics'),
+            'email_missing'=>__('Email address missing', 'lavka-customer-analytics'),
+            'email'=>__('Invalid email address', 'lavka-customer-analytics'),
+            'name'=>__('First or last name', 'lavka-customer-analytics'),
+            'postcode'=>__('Postal code', 'lavka-customer-analytics'),
+            'saved_address'=>__('Saved delivery address', 'lavka-customer-analytics'),
+            'courier'=>__('Courier street or building', 'lavka-customer-analytics'),
+            'quote'=>__('Shipping cost unavailable', 'lavka-customer-analytics'),
+            'ttn'=>__('Customer waybill or shipment plan', 'lavka-customer-analytics'),
+            'cod'=>__('Payment on delivery unavailable', 'lavka-customer-analytics'),
+            'wayforpay'=>__('WayForPay unavailable at checkout', 'lavka-customer-analytics'),
+            'review'=>__('Order total update failed', 'lavka-customer-analytics'),
+            'server'=>__('Store error during submission (5xx)', 'lavka-customer-analytics'),
+            'timeout'=>__('Order submission timed out', 'lavka-customer-analytics'),
+            'bad_response'=>__('Invalid checkout response', 'lavka-customer-analytics'),
+            'rejected'=>__('Checkout request rejected (4xx)', 'lavka-customer-analytics'),
+        ];
+    }
 
     public static function tag_errors(array $data, WP_Error $errors): void {
         if (!Lavka_Customer_Analytics::enabled() || !Lavka_Customer_Analytics::consent() || Lavka_Customer_Analytics::staff()) return;
         $known = ['terms'=>'terms', 'pnpm_city_required'=>'city', 'pnpm_point_required'=>'point',
-            'pnpm_recipient_phone'=>'contact', 'pnpm_address_required'=>'address', 'pnpm_quote_missing'=>'shipping',
-            'pnpm_quote_error'=>'shipping', 'shipping'=>'shipping', 'payment'=>'payment',
-            'pc_wfp_unavailable'=>'payment', 'psu_cod_unavailable'=>'payment'];
+            'shipping'=>'shipping', 'payment'=>'payment',
+            'pnpm_recipient_phone'=>'phone', 'pnpm_saved_address'=>'saved_address',
+            'pnpm_address_required'=>'courier', 'pnpm_quote_missing'=>'quote', 'pnpm_quote_error'=>'quote',
+            'pc_wfp_unavailable'=>'wayforpay', 'psu_cod_unavailable'=>'cod', 'pnpm_external_cod'=>'cod',
+        ];
         foreach ($errors->get_error_codes() as $code) {
             $category = $known[$code] ?? 'other';
-            if (preg_match('/^(billing|shipping)_(first_name|last_name|phone|email)_(required|validation)$/D', $code)) $category = 'contact';
-            if (preg_match('/^(billing|shipping)_(address_[12]|city|country|state|postcode)_(required|validation)$/D', $code)) $category = 'address';
+            if (preg_match('/^pnpm_external_(locked|denied|confirm|plan|number|duplicate)$/D', $code)) $category = 'ttn';
+            if (preg_match('/^(billing|shipping)_(first_name|last_name|phone|email|address_[12]|city|country|state|postcode)_(required|validation)$/D', $code, $field)) {
+                $category = match ($field[2]) {
+                    'first_name','last_name'=>'name',
+                    'phone','email'=>$field[2] . ($field[3] === 'required' ? '_missing' : ''),
+                    'postcode'=>'postcode',
+                    default=>'address',
+                };
+            }
             $meta = $errors->get_error_data($code);
             if ($meta === null || is_array($meta)) $errors->add_data(array_merge($meta ?? [], ['lca-issue'=>$category]), $code);
         }
@@ -81,13 +127,34 @@ final class Lavka_Checkout_Report {
         return $periods;
     }
 
+    /** GA gives user-level abandonments for step 1. Never subtract event counts.
+     * Ignore totals, unexpected rows and data that could conceal a recovery. */
+    public static function retry_users(array $table): ?array {
+        if (!empty($table['metadata']['samplingMetadatas']) || !empty($table['metadata']['subjectToThresholding'])
+            || !empty($table['metadata']['dataLossFromOtherRow'])) return null;
+        $headers = array_column($table['metricHeaders'] ?? [], 'name');
+        $active = array_search('activeUsers', $headers, true);
+        $lost = array_search('funnelStepAbandonments', $headers, true);
+        if ($active === false || $lost === false) return null;
+        $result = [];
+        foreach ($table['rows'] ?? [] as $row) {
+            [$step, $device] = array_pad(array_column($row['dimensionValues'] ?? [], 'value'), 2, '');
+            if (!preg_match('/^(?:1\.\s*)?problem$/D', $step) || !in_array($device, self::DEVICES, true)) continue;
+            $n = (string) ($row['metricValues'][$active]['value'] ?? '');
+            $missing = (string) ($row['metricValues'][$lost]['value'] ?? '');
+            if (!ctype_digit($n) || !ctype_digit($missing) || $missing > $n || !$n) continue;
+            $result[$device] = ['users'=>(int) $n, 'completed'=>(int) $n - (int) $missing, 'missing'=>(int) $missing];
+        }
+        return $result;
+    }
+
     private static function ga(array $range, string $segment): array {
         $config = (array) get_option('rank_math_google_analytic_options', []);
         $property = (string) ($config['property_id'] ?? '');
         $stream = (string) ($config['stream_id'] ?? $config['view_id'] ?? '');
-        $out = ['funnel'=>null, 'events'=>null, 'limited'=>false];
+        $out = ['funnel'=>null, 'events'=>null, 'retries'=>null, 'limited'=>false];
         if (!ctype_digit($property) || !ctype_digit($stream) || !class_exists('RankMath\\Google\\Api')) return $out;
-        $key = 'lca_funnel_v7_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
+        $key = 'lca_funnel_v8_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
         $cached = get_transient($key);
         if (is_array($cached)) return $cached;
         $api = \RankMath\Google\Api::get();
@@ -117,7 +184,7 @@ final class Lavka_Checkout_Report {
         }
         $names = ['checkout_error','checkout_diag_ready','checkout_submit','checkout_accepted','checkout_card_continue','checkout_terms_checked'];
         // Count checkout and payment events outside the sequential user funnel as well.
-        $names = array_merge($names, self::ACTIVITY);
+        $names = array_merge($names, self::ACTIVITY, self::OUTCOMES);
         foreach (self::ISSUES as $issue) {
             $names[] = 'checkout_issue_' . $issue;
             $names[] = 'checkout_resumed_' . $issue;
@@ -126,6 +193,7 @@ final class Lavka_Checkout_Report {
         foreach (self::TIMERS as $timer) {
             foreach (['fast','mid','slow'] as $band) $names[] = 'ux_' . $timer . '_' . $band;
         }
+        $scope = $conditions;
         $conditions[] = ['orGroup'=>['expressions'=>[
             ['filter'=>['fieldName'=>'eventName', 'inListFilter'=>['values'=>$names]]],
             ['filter'=>['fieldName'=>'eventName', 'stringFilter'=>['matchType'=>'BEGINS_WITH','value'=>'ux_jsd_']]],
@@ -150,6 +218,21 @@ final class Lavka_Checkout_Report {
                     $key = in_array($empty, ['true','1'], true) ? 'empty' : 'found';
                     $out['events'][$device][$key] = ($out['events'][$device][$key] ?? 0) + $count;
                 }
+            }
+        }
+        // No extra API call on storefront requests or periods without a measured issue.
+        if (array_sum(array_column($out['events'] ?? [], 'checkout_interrupted')) > 0) {
+            $retry = $api->http_post($base . 'v1alpha/properties/' . $property . ':runFunnelReport', [
+                'dateRanges'=>[$range], 'dimensionFilter'=>['andGroup'=>['expressions'=>$scope]],
+                'funnel'=>['isOpenFunnel'=>false, 'steps'=>[
+                    ['name'=>'problem', 'filterExpression'=>['funnelEventFilter'=>['eventName'=>'checkout_interrupted']]],
+                    ['name'=>'recovered', 'withinDurationFromPriorStep'=>'1800s',
+                        'filterExpression'=>['funnelEventFilter'=>['eventName'=>'checkout_recovered']]],
+                ]],
+                'funnelBreakdown'=>['breakdownDimension'=>['name'=>'deviceCategory']],
+            ]);
+            if ($api->is_success() && isset($retry['funnelTable']['dimensionHeaders'])) {
+                $out['retries'] = self::retry_users($retry['funnelTable']);
             }
         }
         if (is_admin() && $out['funnel'] !== null && $out['events'] !== null) set_transient($key, $out, 15 * MINUTE_IN_SECONDS);

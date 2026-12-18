@@ -214,6 +214,9 @@ check(!str_contains($inline,'TEST-SKU') && !str_contains($inline,'private@exampl
 $_GET=[]; $checkout_fixture=true;
 Lavka_Customer_Analytics::assets();
 check(substr_count($inline,'TEST-SKU')===1 && str_contains($inline,'begin_checkout'), 'Cart encoded only once at checkout');
+check(str_contains($inline,'"issueCodes":') && str_contains($inline,'"phone_missing"'), 'Checkout cause allowlist');
+check(str_contains(Lavka_Customer_Analytics::notice('Original'),'checkout problem categories for up to 30 minutes') &&
+    str_contains($help,'checkout problem categories for up to 30 minutes'), 'Notice and guide cover retry scope');
 // Render the role-gated account endpoint with the plugin's actual section hook.
 function apply_filters($key, $value) { return $value; }
 function sanitize_html_class($s) { return $s; }

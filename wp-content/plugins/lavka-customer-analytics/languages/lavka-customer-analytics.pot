@@ -137,16 +137,10 @@ msgstr ""
 msgid "What interrupted checkout"
 msgstr ""
 
-msgid "Each cell shows checkouts with this problem / checkouts subsequently accepted on the same page. Each cause counts once until success or reload. A checkout can have several causes. Events are dated when observed."
-msgstr ""
-
 msgid "Orders and card payments"
 msgstr ""
 
 msgid "WooCommerce checkout orders with analytics consent and a known device, by creation date. Warehouse children are excluded. The percentage uses card orders. A signed confirmation is counted even when the buyer closes the bank page."
-msgstr ""
-
-msgid "With analytics consent, the shop records the type of checkout problem and whether the order was accepted on the same page. These events contain only predefined categories."
 msgstr ""
 
 msgid "Tablet"
@@ -659,4 +653,112 @@ msgid "With analytics consent, the store can report a placed order before openin
 msgstr ""
 
 msgid "Only the original WooCommerce order counts towards the total. The card confirmation rate uses WayForPay orders as its denominator."
+msgstr ""
+
+msgid "Phone number missing"
+msgstr ""
+
+msgid "Invalid phone number"
+msgstr ""
+
+msgid "Email address missing"
+msgstr ""
+
+msgid "Invalid email address"
+msgstr ""
+
+msgid "First or last name"
+msgstr ""
+
+msgid "Postal code"
+msgstr ""
+
+msgid "Saved delivery address"
+msgstr ""
+
+msgid "Courier street or building"
+msgstr ""
+
+msgid "Shipping cost unavailable"
+msgstr ""
+
+msgid "Customer waybill or shipment plan"
+msgstr ""
+
+msgid "Payment on delivery unavailable"
+msgstr ""
+
+msgid "WayForPay unavailable at checkout"
+msgstr ""
+
+msgid "Order total update failed"
+msgstr ""
+
+msgid "Store error during submission (5xx)"
+msgstr ""
+
+msgid "Order submission timed out"
+msgstr ""
+
+msgid "Invalid checkout response"
+msgstr ""
+
+msgid "Checkout request rejected (4xx)"
+msgstr ""
+
+msgid "Checkout diagnostics with retry tracking"
+msgstr ""
+
+msgid "Submissions after a problem"
+msgstr ""
+
+msgid "Orders accepted after a problem"
+msgstr ""
+
+msgid "Total updated after a failed recalculation"
+msgstr ""
+
+msgid "Checkout retry"
+msgstr ""
+
+msgid "Checkout after an error · 14 days"
+msgstr ""
+
+msgid "Device"
+msgstr ""
+
+msgid "Checkouts with problems"
+msgstr ""
+
+msgid "Retried"
+msgstr ""
+
+msgid "Waiting for an order"
+msgstr ""
+
+msgid "No linked order after 30 minutes"
+msgstr ""
+
+msgid "One checkout per support reference, even with multiple errors. Retries may lead to any outcome. The last three columns count created orders, open cases and cases with no linked order 30 minutes after the last problem. A later order or a different tab may be missed."
+msgstr ""
+
+msgid "Problems / subsequent acceptances by cause. With updated consent, the same tab can match a retry across reloads for up to 30 minutes. Several causes can affect one checkout. Missing acceptance does not prove abandonment."
+msgstr ""
+
+msgid "With updated analytics consent, this tab can remember checkout problem categories for up to 30 minutes to count retries and successful orders after errors. We do not save field values or error messages in diagnostics. Linking problems to an account or order requires separate support log permission."
+msgstr ""
+
+msgid "Users after a checkout problem · 30 minutes"
+msgstr ""
+
+msgid "GA4 users with a problem"
+msgstr ""
+
+msgid "Order accepted within 30 minutes"
+msgstr ""
+
+msgid "No acceptance observed within 30 minutes"
+msgstr ""
+
+msgid "GA4 counts users in sequence, including those without a support log. A dash means no reliable measurement. Lost signals and the end of a reporting period can hide a successful retry. Check WooCommerce before concluding that a sale was lost."
 msgstr ""
