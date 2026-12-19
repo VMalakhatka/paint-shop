@@ -1503,3 +1503,15 @@ msgstr "Индикатор поиска на телефоне"
 #: pc-wholesale-help.php
 msgid "To add a product, choose a quantity and press the cart button. Old add links from the catalogue leave your cart unchanged. If you see only a link with an arrow, follow it and choose your product. Without JavaScript, enter the quantity in the field and press the cart button."
 msgstr "Чтобы добавить товар, выберите количество и нажмите кнопку с корзиной. Старая ссылка добавления из каталога не меняет корзину. Если видите только ссылку со стрелкой, перейдите по ней и выберите товар. Без JavaScript введите количество в поле и нажмите кнопку с корзиной."
+
+#: pc-wholesale-help/messages-guide.php
+msgid "Open Cooperation and choose Get an individual discount. Sign in or register. The subject is ready. Describe your work, materials and quantities, then choose Send request once. Check Messages for a reply. The manager agrees on the discount with you."
+msgstr "Откройте «Сотрудничество» и нажмите «Получить индивидуальную скидку». Войдите или зарегистрируйтесь. Тема уже заполнена. Опишите свои изделия, нужные материалы и объёмы. Один раз нажмите «Отправить заявку». Проверьте ответ в «Сообщениях». Размер скидки согласуйте с менеджером."
+
+#: pc-wholesale-help/messages-guide.php
+msgid "Maker request with a prefilled subject"
+msgstr "Заявка мастера с заполненной темой"
+
+#: pc-wholesale-help/messages-guide.php
+msgid "Add your message and choose Send request once."
+msgstr "Введите сообщение и один раз нажмите «Отправить заявку»."

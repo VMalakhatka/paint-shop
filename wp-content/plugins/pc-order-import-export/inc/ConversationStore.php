@@ -99,19 +99,22 @@ final class ConversationStore {
         $ids=get_posts(['post_type'=>self::THREAD,'post_status'=>'private','name'=>$key,'numberposts'=>1,'fields'=>'ids']);
         return (int)($ids[0]??0);
     }
-    public static function start(int $customer, int $order_id, string $subject, string $text, string $request): int {
+    public static function start(int $customer, int $order_id, string $subject, string $text, string $request, bool $maker=false): int {
         if (!get_current_user_id() || !self::customer($customer) || (!self::manager() && $customer!==get_current_user_id())) self::deny();
+        if ($maker && ($order_id || self::manager())) self::deny();
         $order=$order_id ? wc_get_order($order_id) : false;
         if ($order_id && (!$order || (int)$order->get_customer_id()!==$customer)) self::deny();
         $text=self::text($text); $request=self::request($request);
         $subject=trim(sanitize_text_field($subject));
         if ($subject==='' || mb_strlen($subject)>160) throw new \RuntimeException(__('Enter a subject of 1–160 characters.', 'pc-order-import-export'));
         $key=hash('sha256',$customer.':'.($order_id ? 'order:'.$order_id : 'request:'.$request));
-        return self::lock('customer-team:'.$customer,static fn()=>self::lock('start:'.$key,static function() use($key,$customer,$order_id,$subject,$text,$request) {
+        return self::lock('customer-team:'.$customer,static fn()=>self::lock('start:'.$key,static function() use($key,$customer,$order_id,$subject,$text,$request,$maker) {
             $id=self::find($key);
             if (!$id) {
                 $id=self::save(['post_type'=>self::THREAD,'post_status'=>'private','post_author'=>$customer,'post_name'=>$key,'post_title'=>$subject]);
                 self::set($id,'_chat_order',$order_id);
+                // The first message and source commit together. Never relabel a thread on retry.
+                if ($maker) self::set($id,'_pcoe_maker_lead','1');
                 wp_cache_delete($customer,'user_meta');
                 [$primary,$secondary]=CustomerManagers::defaults($customer);
                 self::set($id,'_chat_assignee',$primary?: (self::manager()?get_current_user_id():0));

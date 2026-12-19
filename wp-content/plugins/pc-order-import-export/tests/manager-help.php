@@ -24,12 +24,16 @@ namespace {
     if (($argv[1]??'')==='--render') { $locale=$argv[2]??'uk'; echo render_help(); exit; }
     $canon=file_get_contents($root.'/docs/MANAGER_CUSTOMER_GUIDE_UK.md');
     $npOnly=($argv[1]??'')==='--np-preparation';
+    $makersOnly=($argv[1]??'')==='--makers';
     $documentsOnly=($argv[1]??'')==='--documents';
     foreach (['uk','ru_RU'] as $locale) {
         $html=render_help(); $sections=\PaintCore\PCOE\ManagerHelp::sections();
         if($documentsOnly && !isset($sections['documents'])) throw new \RuntimeException('Documents help missing');
-        if(!$npOnly && !$documentsOnly && count($sections)!==31) throw new \RuntimeException('Section count');
+        if ($makersOnly && !isset($sections['queue'])) throw new \RuntimeException('Maker help missing');
+        if(!$npOnly && !$documentsOnly && !$makersOnly && count($sections)!==31) throw new \RuntimeException('Section count');
         foreach($sections as $id=>[$title,$paragraphs]) {
+            if($makersOnly && $id!=='queue') continue;
+            if($makersOnly && !str_contains($html, $locale==='uk' ? 'Заявки майстрів' : 'Заявки мастеров')) throw new \RuntimeException('Maker help not translated');
             if($npOnly && $id!=='np-preparation') continue;
             if($documentsOnly && $id!=='documents') continue;
             if(substr_count($html,'id="'.$id.'"')!==1 || !str_contains($canon,'id="'.$id.'"')) throw new \RuntimeException('Anchor: '.$id);
@@ -47,6 +51,10 @@ namespace {
     $importUi=file_get_contents(PCOE_DIR.'/inc/FolioCustomerImportUi.php');
     foreach (['customer-import','customer-import-select','customer-import-fields','customer-import-preview','customer-import-apply','customer-import-results','customer-import-recovery'] as $anchor) {
         if (!isset($sections[$anchor]) || !str_contains($importUi,"'".$anchor."'")) throw new \RuntimeException('Import context link: '.$anchor);
+    }
+    if ($makersOnly) {
+        echo "PASS: Maker queue UK/RU, anchor, canonical parity and capability gate\n";
+        exit;
     }
     if ($documentsOnly) {
         echo "PASS: Documents UK/RU, anchor, canonical parity and capability gate\n";

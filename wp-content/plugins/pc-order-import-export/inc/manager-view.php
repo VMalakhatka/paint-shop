@@ -17,7 +17,7 @@ $form_fields = static function (string $operation) use ($customer_id, $order): v
 ?>
 <div class="wrap pcoe-manager">
 <h1><?php esc_html_e('Customer workspace', 'pc-order-import-export'); ?></h1>
-<?php ManagerHelp::link(); ?>
+<?php ManagerHelp::link(($_GET['view'] ?? '') === 'messages' ? 'queue' : 'overview'); ?>
 <p><?php esc_html_e('Select a customer, prepare a draft and review Folio accounts by warehouse.', 'pc-order-import-export'); ?></p>
 <?php $messages_tab = ($_GET['view'] ?? '') === 'messages'; $mailings_tab = ($_GET['view'] ?? '') === 'mailings'; $orders_tab = !$customer_id && ($_GET['view'] ?? '') === 'orders'; ?>
 <nav class="nav-tab-wrapper">
@@ -31,7 +31,11 @@ $form_fields = static function (string $operation) use ($customer_id, $order): v
 <?php if ($mailings_tab) { BroadcastUi::render(); echo '</div>'; return; } ?>
 <?php if (($_GET['view'] ?? '') === 'customer-import') { FolioCustomerImportUi::render(); echo '</div>'; return; } ?>
 <?php if (($_GET['view'] ?? '') === 'excel-contacts' && FolioCustomerImport::allowed()) { ContactImportUi::render(); echo '</div>'; return; } ?>
-<?php if ($messages_tab) { Conversations::render(); echo '</div>'; return; } ?>
+<?php if ($messages_tab) {
+    if (!apply_filters('pcoe_manager_messages_view', false)) Conversations::render();
+    echo '</div>';
+    return;
+} ?>
 <?php if ($orders_tab) { require __DIR__ . '/manager-orders-view.php'; echo '</div>'; return; } ?>
 <?php if ($error): ?><div class="notice notice-error"><p><?php echo esc_html($error); ?></p></div><?php endif; ?>
 <div id="pcoe-manager-status" role="status" aria-live="polite"></div>

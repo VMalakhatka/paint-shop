@@ -455,3 +455,35 @@ msgstr ""
 
 msgid "Searching for products…"
 msgstr ""
+
+#: inc/home-seo.php
+msgid "Lavka Khudozhnyka — art supplies and craft materials in Ukraine"
+msgstr ""
+
+#: inc/home-seo.php
+msgid "Artist paints, craft supplies and decorative materials from Pébéo, KREUL and Cernit. For artists, makers, studios and shops. Wholesale and retail. Delivery across Ukraine."
+msgstr ""
+
+#: inc/makers.php
+msgid "For makers and workshops"
+msgstr ""
+
+#: inc/makers.php
+msgid "Do you make pieces to order or in small batches?"
+msgstr ""
+
+#: inc/makers.php
+msgid "Get an individual discount"
+msgstr ""
+
+#: inc/makers.php
+msgid "After login or registration, the subject will be filled in. Describe your work and send your request. We will agree on your discount in the conversation."
+msgstr ""
+
+#: inc/makers.php
+msgid "Tell us about your work by email to discuss your individual discount."
+msgstr ""
+
+#: inc/makers.php
+msgid "Our team can take your request by email."
+msgstr ""

@@ -72,7 +72,7 @@ function psu_site_header_menu(): string {
         $url = function_exists('wc_get_page_permalink') ? wc_get_page_permalink($page) : ($page === 'shop' ? home_url('/') : '');
         if ($url && $url !== '-1') $html .= '<li><a href="' . esc_url($url) . '">' . ($page === 'cart' ? psu_site_header_cart_label() : esc_html($label)) . '</a></li>';
     }
-    return $html . '</ul>';
+    return psu_makers_menu_items($html) . '</ul>';
 }
 
 function psu_render_site_header(): void {

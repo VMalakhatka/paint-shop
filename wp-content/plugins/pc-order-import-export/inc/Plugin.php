@@ -52,6 +52,7 @@ class Plugin {
         DraftFolioWorkflow::hooks();
         ManagerWorkspace::hooks();
         Conversations::hooks();
+        MakerReport::boot();
         TelegramBridge::hooks();
         ManagerNotifications::hooks();
         CustomerApproval::hooks();

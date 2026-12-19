@@ -370,3 +370,35 @@ msgstr "Обновить сумму"
 
 msgid "Searching for products…"
 msgstr "Ищем товары…"
+
+#: inc/home-seo.php
+msgid "Lavka Khudozhnyka — art supplies and craft materials in Ukraine"
+msgstr "Лавка Художника — художественные материалы и товары для творчества в Украине"
+
+#: inc/home-seo.php
+msgid "Artist paints, craft supplies and decorative materials from Pébéo, KREUL and Cernit. For artists, makers, studios and shops. Wholesale and retail. Delivery across Ukraine."
+msgstr "Художественные краски, материалы для творчества и декора от Pébéo, KREUL, Cernit. Для художников, мастеров, студий и магазинов. Опт и розница. Доставка по Украине."
+
+#: inc/makers.php
+msgid "For makers and workshops"
+msgstr "Для мастеров и мастерских"
+
+#: inc/makers.php
+msgid "Do you make pieces to order or in small batches?"
+msgstr "Делаете изделия на заказ или небольшими сериями?"
+
+#: inc/makers.php
+msgid "Get an individual discount"
+msgstr "Получить индивидуальную скидку"
+
+#: inc/makers.php
+msgid "After login or registration, the subject will be filled in. Describe your work and send your request. We will agree on your discount in the conversation."
+msgstr "После входа или регистрации откроется обращение с готовой темой. Расскажите о своих изделиях и отправьте заявку. Скидку согласуем в переписке."
+
+#: inc/makers.php
+msgid "Tell us about your work by email to discuss your individual discount."
+msgstr "Напишите нам о своих изделиях, чтобы обсудить индивидуальную скидку."
+
+#: inc/makers.php
+msgid "Our team can take your request by email."
+msgstr "Отправьте заявку по электронной почте."

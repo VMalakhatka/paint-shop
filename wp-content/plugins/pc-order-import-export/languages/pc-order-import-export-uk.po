@@ -5309,3 +5309,119 @@ msgstr "Підготувати й надіслати автоматично"
 
 msgid "Customers who do not match are excluded before preparation. Preferences are checked again before sending."
 msgstr "Клієнтів, які не відповідають умовам, виключено до підготовки. Підписки перевіряються ще раз перед надсиланням."
+
+#: inc/Conversations.php
+msgid "Maker collaboration"
+msgstr "Співпраця з майстром"
+
+#: inc/Conversations.php
+msgid "Sign in or register to tell us about your work and request an individual discount."
+msgstr "Увійдіть або зареєструйтеся, щоб розповісти про свої вироби й подати заявку на індивідуальну знижку."
+
+#: inc/Conversations.php
+msgid "What do you make? Tell us which materials you need and the approximate size of your next batch. You can also add a link to your work."
+msgstr "Що ви створюєте? Напишіть, які матеріали потрібні та скільки виробів плануєте виготовити. Можете додати посилання на свої роботи."
+
+#: inc/Conversations.php
+msgid "Send request"
+msgstr "Надіслати заявку"
+
+#: inc/MakerReport.php
+msgid "Maker requests"
+msgstr "Заявки майстрів"
+
+#: inc/MakerReport.php
+msgid "All maker requests"
+msgstr "Усі заявки майстрів"
+
+#: inc/MakerReport.php
+msgid "Customer accounts"
+msgstr "Облікові записи покупців"
+
+#: inc/MakerReport.php
+msgid "Without a first reply"
+msgstr "Без першої відповіді"
+
+#: inc/MakerReport.php
+msgid "Each conversation started through the maker form counts once. Only a public reply from staff counts as a response."
+msgstr "Кожну розмову, розпочату через форму для майстрів, враховуємо один раз. Відповіддю вважаємо лише повідомлення працівника, видиме покупцеві."
+
+#: inc/MakerReport.php
+msgid "No maker requests yet."
+msgstr "Заявок майстрів поки немає."
+
+#: inc/MakerReport.php
+msgid "This page"
+msgstr "На цій сторінці"
+
+#: inc/MakerReport.php
+msgid "Requests followed by an order"
+msgstr "Заявки з подальшим замовленням"
+
+#: inc/MakerReport.php
+msgid "Median time to first reply (answered requests)"
+msgstr "Медіанний час до першої відповіді серед заявок із відповіддю"
+
+#: inc/MakerReport.php
+msgid "The first order placed on the site after a request belongs to the most recent request from that account. It may be unpaid or cancelled."
+msgstr "Перше замовлення на сайті після звернення відносимо до останньої заявки з цього облікового запису. Замовлення може бути неоплаченим або скасованим."
+
+#: inc/MakerReport.php
+msgid "Open conversation"
+msgstr "Відкрити розмову"
+
+#: inc/MakerReport.php
+msgid "First public reply"
+msgstr "Перша відповідь покупцеві"
+
+#: inc/MakerReport.php
+msgid "Time to reply (hh:mm:ss)"
+msgstr "Час до відповіді (гг:хх:сс)"
+
+#: inc/MakerReport.php
+msgid "First order after request"
+msgstr "Перше замовлення після заявки"
+
+#: inc/MakerReport.php
+msgid "No reply yet"
+msgstr "Ще немає відповіді"
+
+#: inc/MakerReport.php
+msgid "No order found"
+msgstr "Замовлення не знайдено"
+
+#: inc/MakerReport.php
+msgid "Order placed"
+msgstr "Замовлення оформлено"
+
+#: inc/MakerReport.php
+msgid "Order lookup incomplete"
+msgstr "Пошук замовлення не завершено"
+
+#: inc/MakerReport.php
+msgid "Split by warehouse"
+msgstr "Розподілено за складами"
+
+#: inc/MakerReport.php
+msgid "Could not load maker requests. Try again."
+msgstr "Не вдалося завантажити заявки майстрів. Спробуйте ще раз."
+
+#: inc/MakerReport.php
+msgid "Requests with incomplete order lookup are excluded from the order ratio."
+msgstr "Заявки з незавершеним пошуком замовлення не враховано в частці заявок із замовленням."
+
+#: inc/MakerReport.php
+msgid "Waiting for first reply"
+msgstr "Очікують першої відповіді"
+
+#: inc/MakerReport.php
+msgid "Waiting time (hh:mm:ss)"
+msgstr "Час очікування (гг:хх:сс)"
+
+#: inc/MakerReport.php
+msgid "Longest current wait for a first reply"
+msgstr "Найдовше очікування серед заявок без відповіді"
+
+#: inc/MakerReport.php
+msgid "All requests have received a reply."
+msgstr "На всі заявки вже відповіли."

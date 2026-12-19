@@ -1,0 +1,51 @@
+/* Home shop only. Contain the artwork and keep one clear tap target at any column width. */
+#main .psu-makers-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    margin: 0 0 14px;
+    padding: 18px 22px 18px 148px;
+    border: 1px solid #e6d3bf;
+    border-radius: 12px;
+    color: #44281f;
+    background: #fff3e1 url("makers-brushes.svg") no-repeat left center / 138px auto;
+    font: 15px/1.4 system-ui, sans-serif;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+#main .psu-makers-banner__copy { flex: 1 1 290px; }
+#main .psu-makers-banner__copy strong {
+    display: block;
+    margin-bottom: 5px;
+    color: #713525;
+    font: 500 28px/1.12 Georgia, "Times New Roman", serif;
+    letter-spacing: -.025em;
+}
+#main .psu-makers-banner__action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 46px;
+    padding: 10px 17px;
+    box-sizing: border-box;
+    background: #78382e;
+    color: white;
+    border-radius: 7px;
+    font: 600 14px/1.4 system-ui, sans-serif;
+}
+#main .psu-makers-banner__action span { font-size: 21px; line-height: 1; }
+#main .psu-makers-banner:is(:hover, :focus-visible) .psu-makers-banner__action { background: #542018; }
+#main .psu-makers-banner:focus-visible { outline: 3px solid #78382e; outline-offset: 3px; }
+@media (max-width: 1060px) {
+    #main .psu-makers-banner { padding: 14px 16px 14px 105px; background-size: 97px auto; font-size: 14px; }
+    #main .psu-makers-banner__copy strong { font-size: 25px; }
+}
+@media (max-width: 700px) {
+    #main .psu-makers-banner { padding: 13px 14px; background-position: left 25%; background-size: 72px auto; font-size: 13px; }
+    #main .psu-makers-banner__copy { flex-basis: 100%; padding-left: 63px; }
+    #main .psu-makers-banner__copy strong { font-size: 22px; }
+    #main .psu-makers-banner__action { flex: 1 1 auto; font-size: 13px; padding: 9px 12px; }
+}

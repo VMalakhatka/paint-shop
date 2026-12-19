@@ -128,6 +128,11 @@ try {
         $cart_item = (object) ['object' => 'page', 'object_id' => wc_get_page_id('cart')];
         $check(psu_site_header_menu_title('Original cart title', $cart_item, (object) ['menu_id' => 'footer']) === 'Original cart title', 'Other menu titles are preserved');
         $check(has_filter('wp_nav_menu_items', 'generate_menu_search_icon') === $search_filter_before, 'Theme search filter restored after rendering the own menu');
+        $makers = psu_makers_landing_url();
+        if ($makers && !in_array($makers, $expected_links, true)) {
+            $check(end($actual_links) === $makers, 'Published makers link follows native or fallback links');
+            array_pop($actual_links);
+        }
         if ($expected_links) {
             $check($actual_links === $expected_links, 'Saved primary links, order and role filters preserved');
         } else {

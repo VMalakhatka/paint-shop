@@ -5115,3 +5115,119 @@ msgstr ""
 
 msgid "Customers who do not match are excluded before preparation. Preferences are checked again before sending."
 msgstr ""
+
+#: inc/Conversations.php
+msgid "Maker collaboration"
+msgstr ""
+
+#: inc/Conversations.php
+msgid "Sign in or register to tell us about your work and request an individual discount."
+msgstr ""
+
+#: inc/Conversations.php
+msgid "What do you make? Tell us which materials you need and the approximate size of your next batch. You can also add a link to your work."
+msgstr ""
+
+#: inc/Conversations.php
+msgid "Send request"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Maker requests"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "All maker requests"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Customer accounts"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Without a first reply"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Each conversation started through the maker form counts once. Only a public reply from staff counts as a response."
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "No maker requests yet."
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "This page"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Requests followed by an order"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Median time to first reply (answered requests)"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "The first order placed on the site after a request belongs to the most recent request from that account. It may be unpaid or cancelled."
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Open conversation"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "First public reply"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Time to reply (hh:mm:ss)"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "First order after request"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "No reply yet"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "No order found"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Order placed"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Order lookup incomplete"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Split by warehouse"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Could not load maker requests. Try again."
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Requests with incomplete order lookup are excluded from the order ratio."
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Waiting for first reply"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Waiting time (hh:mm:ss)"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "Longest current wait for a first reply"
+msgstr ""
+
+#: inc/MakerReport.php
+msgid "All requests have received a reply."
+msgstr ""

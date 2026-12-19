@@ -15,6 +15,8 @@ final class Conversations {
         },10,2);
         add_filter('woocommerce_get_endpoint_url',[self::class,'endpoint'],10,4);
         add_action('template_redirect',[self::class,'route']);
+        add_filter('woocommerce_registration_auth_new_customer',[self::class,'maker_registration'],PHP_INT_MAX,2);
+        add_filter('woocommerce_login_redirect',[self::class,'maker_login'],20,2);
         add_action('woocommerce_order_details_after_order_table',[self::class,'order_link']);
     }
     public static function enabled(): bool { return get_option(self::OPTION)==='yes'; }
@@ -31,25 +33,65 @@ final class Conversations {
         return $items;
     }
     public static function endpoint($url,$endpoint,$value,$permalink) { return $endpoint==='pcoe-messages'?self::url([],false):$url; }
+    public static function maker_url(): string {
+        return self::url(['pcoe_maker'=>'1'],false).'#pcoe-maker-form';
+    }
+    private static function maker_route(): bool {
+        return ($_GET['pcoe_chat']??'')==='1' && ($_GET['pcoe_maker']??'')==='1'
+            && !array_intersect(['chat_id','new_order','pcoe_approval','pcoe_assortment','pcoe_catalog'],array_keys($_GET))
+            && !is_admin() && !is_wc_endpoint_url();
+    }
     public static function route(): void {
-        if (function_exists('is_account_page') && is_account_page() && isset($_GET['pcoe_chat']) && is_user_logged_in()) {
+        if (!isset($_GET['pcoe_chat']) || !function_exists('is_account_page') || !is_account_page()) return;
+        if (is_user_logged_in()) {
             nocache_headers();
             remove_action('woocommerce_account_content','woocommerce_account_content');
             add_action('woocommerce_account_content',[self::class,'render']);
+        } elseif (self::maker_route() && self::enabled()) {
+            nocache_headers();
+            add_action('woocommerce_before_customer_login_form',static function() {
+                echo '<p id="pcoe-maker-form" tabindex="-1">'.esc_html__('Sign in or register to tell us about your work and request an individual discount.','pc-order-import-export').'</p>';
+            });
+            // Woo handles these fields on both forms, including registrations with automatic login.
+            $destination=static function() {
+                echo '<input type="hidden" name="redirect" value="'.esc_url(self::maker_url()).'">';
+            };
+            add_action('woocommerce_login_form_end',$destination);
+            add_action('woocommerce_register_form_end',$destination);
         }
+    }
+    /** Remember only a new account whose registration requires a separate login (e.g. after a password email). */
+    public static function maker_registration($authenticate, $customer) {
+        if (!$authenticate && (int)$customer>0 && ($_POST['redirect']??'')===self::maker_url() && self::enabled()) {
+            set_transient('pcoe_maker_return_'.(int)$customer,'1',DAY_IN_SECONDS);
+        }
+        return $authenticate;
+    }
+    public static function maker_login($redirect, $user) {
+        // Skip established accounts. Consume once and never supersede checkout, payment or other deep links.
+        if (empty($user->ID) || strtotime($user->user_registered.' UTC')<time()-DAY_IN_SECONDS) return $redirect;
+        $key='pcoe_maker_return_'.(int)$user->ID;
+        if (!get_transient($key)) return $redirect;
+        delete_transient($key);
+        $root=wc_get_page_permalink('myaccount');
+        return in_array($redirect,[$root,wp_make_link_relative($root)],true) && self::enabled() ? self::maker_url() : $redirect;
     }
     public static function order_link($order): void {
         if (!self::enabled() || !$order instanceof \WC_Order || (int)$order->get_customer_id()!==get_current_user_id() || !ConversationStore::customer(get_current_user_id())) return;
         echo '<p><a class="button" href="'.esc_url(self::url(['new_order'=>$order->get_id()],false)).'">'.esc_html__('Discuss this order','pc-order-import-export').'</a></p>';
     }
-    private static function fields(string $operation,int $id=0): void {
-        echo '<input type="hidden" name="action" value="pcoe_chat"><input type="hidden" name="operation" value="'.esc_attr($operation).'"><input type="hidden" name="chat_id" value="'.esc_attr($id).'"><input type="hidden" name="request_id" value="'.esc_attr(wp_generate_uuid4()).'">';
+    private static function fields(string $operation,int $id=0,string $maker_request=''): void {
+        echo '<input type="hidden" name="action" value="pcoe_chat"><input type="hidden" name="operation" value="'.esc_attr($operation).'"><input type="hidden" name="chat_id" value="'.esc_attr($id).'"><input type="hidden" name="request_id" value="'.esc_attr($maker_request?:wp_generate_uuid4()).'">';
         wp_nonce_field('pcoe_chat');
+        if ($maker_request!=='') wp_nonce_field('pcoe_maker:'.$maker_request,'pcoe_maker_nonce',false);
     }
     public static function post(): void {
         if (!is_user_logged_in()) wp_die(esc_html__('Please sign in.','pc-order-import-export'),'',['response'=>403]);
         check_admin_referer('pcoe_chat');
         $op=sanitize_key($_POST['operation']??''); $id=absint($_POST['chat_id']??0);
+        $maker=$op==='start' && isset($_POST['pcoe_maker_nonce']);
+        $request=is_string($_POST['request_id']??null)?$_POST['request_id']:'';
+        if ($maker) check_admin_referer('pcoe_maker:'.$request,'pcoe_maker_nonce');
         try {
             if ($op==='enable' || $op==='disable') {
                 if (!current_user_can('manage_options')) ConversationStore::deny();
@@ -57,7 +99,7 @@ final class Conversations {
                 update_option(self::OPTION,$op==='enable'?'yes':'no',false);
             } else {
                 if (!self::enabled()) throw new \RuntimeException(__('Chat is not enabled.','pc-order-import-export'));
-                if ($op==='start') $id=ConversationStore::start(ConversationStore::manager()?absint($_POST['customer_id']??0):get_current_user_id(),absint($_POST['order_id']??0),(string)wp_unslash($_POST['subject']??''),(string)wp_unslash($_POST['message']??''),(string)($_POST['request_id']??''));
+                if ($op==='start') $id=ConversationStore::start(ConversationStore::manager()?absint($_POST['customer_id']??0):get_current_user_id(),absint($_POST['order_id']??0),(string)wp_unslash($_POST['subject']??''),(string)wp_unslash($_POST['message']??''),$request,$maker);
                 elseif ($op==='reply') ConversationStore::reply($id,(string)wp_unslash($_POST['message']??''),($_POST['visibility']??'')==='internal',(string)($_POST['request_id']??''));
                 elseif ($op==='assign') ConversationStore::assign($id,absint($_POST['assignee']??0),sanitize_key($_POST['state']??''),(string)($_POST['revision']??''),isset($_POST['secondary'])?absint($_POST['secondary']):null);
                 else ConversationStore::deny();
@@ -67,7 +109,9 @@ final class Conversations {
             // Keep typed text in the current form for a safe retry, without URL or persistent log copies.
             status_header(400); nocache_headers();
             echo '<!doctype html><html><meta charset="utf-8"><title>'.esc_html__('Message not saved','pc-order-import-export').'</title><body><h1>'.esc_html__('Message not saved','pc-order-import-export').'</h1><p>'.esc_html($e->getMessage()).'</p><p><a href="'.esc_url(self::url($id?['chat_id'=>$id]:[])).'">'.esc_html__('Return to messages','pc-order-import-export').'</a></p>';
-            if (in_array($op,['start','reply'],true)) {
+            if ($maker) {
+                self::maker_form($request,(string)wp_unslash($_POST['subject']??''),(string)wp_unslash($_POST['message']??''));
+            } elseif (in_array($op,['start','reply'],true)) {
                 echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
                 foreach (['action'=>'pcoe_chat','operation'=>$op,'chat_id'=>$id,'request_id'=>(string)($_POST['request_id']??''),'customer_id'=>absint($_POST['customer_id']??0),'order_id'=>absint($_POST['order_id']??0),'subject'=>(string)wp_unslash($_POST['subject']??''),'visibility'=>sanitize_key($_POST['visibility']??'')] as $k=>$v) echo '<input type="hidden" name="'.esc_attr($k).'" value="'.esc_attr($v).'">';
                 wp_nonce_field('pcoe_chat'); echo '<textarea name="message" rows="8" cols="60" maxlength="5000" required>'.esc_textarea(wp_unslash($_POST['message']??'')).'</textarea><p><button>'.esc_html__('Retry saving','pc-order-import-export').'</button></p></form>';
@@ -97,6 +141,12 @@ final class Conversations {
     public static function render(): void {
         if (!get_current_user_id() || (!ConversationStore::manager() && !ConversationStore::customer(get_current_user_id()))) { echo '<p>'.esc_html__('Conversation unavailable.','pc-order-import-export').'</p>'; return; }
         self::assets(); $admin=ConversationStore::manager();
+        if (!$admin && self::maker_route() && self::enabled()) {
+            echo '<div class="pcoe-chat">';
+            self::maker_form(wp_generate_uuid4());
+            echo '<p><a href="'.esc_url(self::url([],false)).'">'.esc_html__('Return to messages','pc-order-import-export').'</a></p></div>';
+            return;
+        }
         echo '<div class="pcoe-chat"><h2>'.esc_html($admin?__('Customer conversations','pc-order-import-export'):__('Messages','pc-order-import-export')).'</h2>';
         if (!self::enabled()) echo '<p>'.esc_html__('Chat is not enabled.','pc-order-import-export').'</p>';
         if ($admin && current_user_can('manage_options')) {
@@ -126,6 +176,16 @@ final class Conversations {
             echo '<p>'.esc_html(($admin && $owner?$owner->display_name.' · ':'').(self::states()[$meta['state']]??'').' · '.($manager?$manager->display_name:__('Unassigned','pc-order-import-export')).($secondary?' + '.$secondary->display_name:'')).'</p><small>'.esc_html(get_date_from_gmt($post->post_modified_gmt,'d.m.Y H:i')).'</small></article>';
         }
         self::pages($page,(int)$q->max_num_pages,'chat_page',['chat_filter'=>$filter]);
+    }
+    private static function maker_form(string $request, ?string $subject=null, string $message=''): void {
+        $title=__('Maker collaboration','pc-order-import-export');
+        echo '<section id="pcoe-maker-form" class="pcoe-chat-card" tabindex="-1"><h2>'.esc_html($title).'</h2>';
+        echo '<p id="pcoe-maker-hint">'.esc_html__('What do you make? Tell us which materials you need and the approximate size of your next batch. You can also add a link to your work.','pc-order-import-export').'</p>';
+        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
+        self::fields('start',0,$request);
+        echo '<label>'.esc_html__('Subject','pc-order-import-export').'<input type="text" name="subject" maxlength="160" required value="'.esc_attr($subject??$title).'"></label>';
+        echo '<label>'.esc_html__('Message','pc-order-import-export').'<textarea name="message" aria-describedby="pcoe-maker-hint" maxlength="5000" rows="5" required>'.esc_textarea($message).'</textarea></label>';
+        echo '<button class="button button-primary" type="submit">'.esc_html__('Send request','pc-order-import-export').'</button></form></section>';
     }
     private static function new_form(): void {
         $admin=ConversationStore::manager();$customer=$admin?absint($_GET['new_customer']??0):get_current_user_id();$order=absint($_GET['new_order']??0);

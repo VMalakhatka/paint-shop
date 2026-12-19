@@ -1475,3 +1475,15 @@ msgstr ""
 #: pc-wholesale-help.php
 msgid "To add a product, choose a quantity and press the cart button. Old add links from the catalogue leave your cart unchanged. If you see only a link with an arrow, follow it and choose your product. Without JavaScript, enter the quantity in the field and press the cart button."
 msgstr ""
+
+#: pc-wholesale-help/messages-guide.php
+msgid "Open Cooperation and choose Get an individual discount. Sign in or register. The subject is ready. Describe your work, materials and quantities, then choose Send request once. Check Messages for a reply. The manager agrees on the discount with you."
+msgstr ""
+
+#: pc-wholesale-help/messages-guide.php
+msgid "Maker request with a prefilled subject"
+msgstr ""
+
+#: pc-wholesale-help/messages-guide.php
+msgid "Add your message and choose Send request once."
+msgstr ""

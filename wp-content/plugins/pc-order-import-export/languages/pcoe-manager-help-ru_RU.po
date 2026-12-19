@@ -575,3 +575,7 @@ msgstr "Остатки фиксируются один раз для всех ф
 
 msgid "By default, click Prepare mailing preview. This does not send emails. Use Continue preparing files to queue background preparation and Refresh status to see the result. Check the recipients, message and each file. To make changes, cancel the preparation and create a new mailing."
 msgstr "По умолчанию нажмите «Подготовить рассылку для проверки». Письма при этом не отправляются. Кнопка «Продолжить подготовку файлов» ставит задание в очередь. Нажмите «Обновить статус», чтобы увидеть результат. Проверьте получателей, текст и каждый файл. Для изменений отмените подготовку и создайте новую рассылку."
+
+#: inc/ManagerHelp.php
+msgid "In Conversations, open Maker requests. Start with Waiting for first reply. Reply to the customer in the conversation. Internal notes do not stop the timer. Check the first subsequent order and its status separately from payment. The median and order ratio cover only the current page."
+msgstr "В разделе обращений откройте «Заявки мастеров». Начните с очереди «Ожидают первого ответа». Отправьте ответ покупателю в обращении. Внутренняя заметка не останавливает отсчёт. Проверьте первый заказ после заявки, его статус и отдельно оплату. Медиана и доля заявок с заказом относятся только к текущей странице."

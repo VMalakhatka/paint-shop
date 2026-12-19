@@ -1,5 +1,38 @@
 # Wholesale Price List
 
+<a id="maker-inquiries"></a>
+
+## Maker requests in Conversations
+
+The [makers page](../../../docs/MAKERS_LANDING.md) uses `Conversations::maker_url()`.
+Enable customer registration in My Account and the existing PCOE chat. The form
+requires an eligible signed-in customer, the chat nonce and a maker nonce bound
+to the request UUID. The original conversation transaction sets `_pcoe_maker_lead`
+only on creation. A retry with the same request ID reuses the thread. Ordinary
+conversations, previous subjects and contacts outside the form are excluded.
+The transient `pcoe_maker_return_{ID}` lasts up to one day only for a separate
+login after registration. No new table, scheduled job, sales role or coupon is needed.
+
+`MakerReport` is read on demand in `pcoe-customers&view=messages&maker_report=1`
+by users with `manage_woocommerce`. The waiting filter is `maker_waiting=1`.
+Count private marked threads, distinct customer IDs and missing replies globally.
+Use GMT for the first public staff response and elapsed seconds. Localize dates
+for display. Queue and page metrics use at most 20 threads, with oldest first in
+the waiting view. Refresh the report to update elapsed time.
+
+Woo CRUD reads up to 21 candidate orders per row from the request time (inclusive)
+to the next request by the same customer (exclusive), using Woo creation time.
+On equal timestamps the later request ID and earliest eligible order ID win.
+Only customer checkout and Store API parent orders count, with current status.
+Exclude unsent drafts, admin orders, execution copies and warehouse children.
+A split checkout parent now marked `pc-draft` with recorded child IDs still counts.
+Deleted orders and guest orders without the same customer ID cannot be attributed.
+Ambiguous or failed lookups stay unknown and are omitted from the page ratio.
+The report reads existing store records without copying conversation text into analytics.
+Run `php tests/maker-inquiry-offline.php` with and without `retry`, then
+`php tests/maker-report-offline.php` and `php tests/manager-help.php --makers`
+(the guide check also needs local WordPress core and the canonical guide).
+
 ## Customer assortment report
 
 Open **Assortment report** in My Account or from a wholesale customer's manager card. A personal Folio organisation and one current wholesale role are required. The report ranks public catalogue SKUs by the number of other organisations with positive net shipments over 30, 90, 180 or 365 days. The group uses linked Woo price roles. The network includes retail. Sources are published Paint_Ua movement facts and a private Java quantity supplement for remaining warehouses, including warehouses without economic snapshots. The period ends on the last common available day up to yesterday. Unavailable data prevents report creation. Archived document copies, orders, invoices and transfers are outside the sales calculation.

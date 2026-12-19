@@ -4,6 +4,11 @@ Ukrainian editorial content for the existing KREUL WordPress site. Operator guid
 publication state and rollback: [MAKERS_LANDING.md](../../docs/MAKERS_LANDING.md).
 This is not a new theme or plugin and does not need plugin activation.
 
+The two **Отримати індивідуальну знижку** links use the same maker request.
+The live 2026-11-03 block is adapted by `paint-shop-ux/inc/makers.php` during
+rendering. Deploy both storefront and PCOE changes together for this upgrade.
+No WordPress content update or image upload is required.
+
 ## Build
 
 ```sh

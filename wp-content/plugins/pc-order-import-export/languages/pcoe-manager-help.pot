@@ -577,3 +577,7 @@ msgstr ""
 
 msgid "By default, click Prepare mailing preview. This does not send emails. Use Continue preparing files to queue background preparation and Refresh status to see the result. Check the recipients, message and each file. To make changes, cancel the preparation and create a new mailing."
 msgstr ""
+
+#: inc/ManagerHelp.php
+msgid "In Conversations, open Maker requests. Start with Waiting for first reply. Reply to the customer in the conversation. Internal notes do not stop the timer. Check the first subsequent order and its status separately from payment. The median and order ratio cover only the current page."
+msgstr ""

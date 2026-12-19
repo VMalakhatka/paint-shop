@@ -3,7 +3,7 @@
 Plugin Name: Paint Shop UX
 Description: UX improvements for WooCommerce catalog: compact titles, square thumbnails, per-page switcher, graceful fallbacks.
 Author: Volodymyr
-Version: 1.9.13
+Version: 1.10.0
 Text Domain: paint-shop-ux
 Domain Path: /languages
 */
@@ -25,6 +25,8 @@ require_once __DIR__ . '/inc/single-product.php';
 require_once __DIR__ . '/inc/store-presentation.php';
 require_once __DIR__ . '/inc/storefront-styles.php';
 require_once __DIR__ . '/inc/public-pages.php';
+require_once __DIR__ . '/inc/home-seo.php';
+require_once __DIR__ . '/inc/makers.php';
 require_once __DIR__ . '/inc/site-footer.php';
 require_once __DIR__ . '/inc/site-header.php';
 require_once __DIR__ . '/inc/category-thumbnails.php';
