@@ -1,0 +1,28 @@
+/* Only the guest page reached from the maker offer. Woo still owns both forms. */
+#pcoe-maker-form.pcoe-maker-auth {
+    max-width: 34rem;
+    margin: 0 auto;
+    scroll-margin-top: 1rem;
+    overflow-wrap: anywhere;
+}
+.pcoe-maker-auth > h1 { margin: 0 0 .5rem; font-size: clamp(24px, 4vw, 32px); }
+.pcoe-maker-auth > p { margin: 0; }
+.pcoe-maker-auth .pcoe-maker-switch {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: .75rem;
+    color: var(--psu-accent, #743c2e);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    font-weight: 600;
+}
+.pcoe-maker-auth.is-register #customer_login > .u-column1,
+.pcoe-maker-auth.is-login #customer_login > .u-column2 { display: none; }
+.pcoe-maker-auth #customer_login > :is(.u-column1, .u-column2) { float: none; width: 100%; }
+.pcoe-maker-auth #customer_login h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
+.pcoe-maker-auth #customer_login form { margin: 0; padding: clamp(14px, 4vw, 24px); }
+.pcoe-maker-auth #customer_login input.input-text { font-size: 16px; }
+.pcoe-maker-auth #customer_login .woocommerce-privacy-policy-text { font-size: .9rem; }
+.pcoe-maker-auth #customer_login button[name="register"] { width: 100%; min-height: 46px; }
+#main .woocommerce .pcoe-maker-auth #customer_login form.register .form-row:last-of-type { margin-bottom: 0; }

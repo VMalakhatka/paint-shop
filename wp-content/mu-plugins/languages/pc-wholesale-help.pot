@@ -1487,3 +1487,12 @@ msgstr ""
 #: pc-wholesale-help/messages-guide.php
 msgid "Add your message and choose Send request once."
 msgstr ""
+
+msgid "Open Cooperation and choose Get an individual discount. Enter your email to register. If you have an account, choose Already have an account? Sign in. After sign-in, describe your work, materials and quantities under the prefilled subject. Choose Send request once. Check Messages for a reply and agree on your discount with the manager."
+msgstr ""
+
+msgid "Registration for makers"
+msgstr ""
+
+msgid "Use your existing account if you have one."
+msgstr ""

@@ -5423,3 +5423,102 @@ msgstr "Самое долгое ожидание среди заявок без 
 #: inc/MakerReport.php
 msgid "All requests have received a reply."
 msgstr "На все заявки уже ответили."
+
+msgid "Sign in to tell us about your work and request an individual discount."
+msgstr "Войдите, чтобы рассказать о своих изделиях и подать заявку на индивидуальную скидку."
+
+msgid "Enter your email to register. Then tell us about your work to request an individual discount."
+msgstr "Для регистрации укажите электронную почту. Затем расскажите о своих изделиях в заявке на индивидуальную скидку."
+
+msgid "New here? Register"
+msgstr "Впервые здесь? Зарегистрироваться"
+
+msgid "Already have an account? Sign in"
+msgstr "Уже есть аккаунт? Войти"
+
+msgid "Storefront events with analytics consent"
+msgstr "События на сайте с согласием на аналитику"
+
+msgid "Homepage banner views"
+msgstr "Показы баннера на главной"
+
+msgid "Homepage banner clicks"
+msgstr "Нажатия на баннер на главной"
+
+msgid "Top menu clicks"
+msgstr "Переходы из верхнего меню"
+
+msgid "Footer clicks"
+msgstr "Переходы из нижнего меню"
+
+msgid "Maker page views"
+msgstr "Просмотры страницы для мастеров"
+
+msgid "Discount button clicks at the top"
+msgstr "Нажатия на кнопку скидки вверху"
+
+msgid "Discount button clicks at the bottom"
+msgstr "Нажатия на кнопку скидки внизу"
+
+msgid "Registrations and requests"
+msgstr "Регистрации и заявки"
+
+msgid "Registrations through the maker offer"
+msgstr "Регистрации по предложению для мастеров"
+
+msgid "Requests with a public reply"
+msgstr "Заявки с ответом покупателю"
+
+msgid "Median time to first reply (hh:mm:ss)"
+msgstr "Медианное время до первого ответа (чч:мм:сс)"
+
+msgid "Accounts with a request in the period"
+msgstr "Покупатели, подавшие заявку за период"
+
+msgid "Placed an order"
+msgstr "Оформили заказ"
+
+msgid "Paid via WayForPay"
+msgstr "Оплатили через WayForPay"
+
+msgid "Placed at least two orders"
+msgstr "Оформили не менее двух заказов"
+
+msgid "Paid for at least two orders via WayForPay"
+msgstr "Оплатили не менее двух заказов через WayForPay"
+
+msgid "Cooperation results"
+msgstr "Результаты сотрудничества"
+
+msgid "Both periods include today. One person can trigger several events. Registrations and requests are counted separately from visits."
+msgstr "Оба периода включают сегодняшний день. Один человек может выполнить несколько действий. Регистрации и заявки считаем отдельно от посещений."
+
+msgid "Event and registration counts start on %s."
+msgstr "Первая запись о событиях или регистрациях за последние 30 дней — %s."
+
+msgid "Metric"
+msgstr "Показатель"
+
+msgid "Last 7 days"
+msgstr "Последние 7 дней"
+
+msgid "Last 30 days"
+msgstr "Последние 30 дней"
+
+msgid "Each account counts once per row. Orders count from its first request in the period. A warehouse split counts once. Payments require a verified WayForPay transaction. Cash on delivery and bank transfers are outside the payment totals."
+msgstr "Каждый аккаунт считаем один раз в каждой строке. Заказы учитываем с первой заявки за период. Заказ с нескольких складов считаем как один. Учитываем только подтверждённые оплаты через WayForPay. Наложенный платёж и банковские переводы в показатели оплаты не входят."
+
+msgid "Some records could not be checked or exceeded the report limit. Dashes replace incomplete results."
+msgstr "Часть записей не удалось проверить или превышен лимит отчёта. Вместо неполных результатов показаны прочерки."
+
+msgid "WayForPay verification is unavailable. Payment counts are unknown."
+msgstr "Проверка WayForPay недоступна. Количество оплат неизвестно."
+
+msgid "The first valid order belongs to the latest request from the account. It can be unpaid. Cancelled, failed and refunded orders are excluded."
+msgstr "Первый действительный заказ относим к последней заявке покупателя. Он может быть ещё не оплачен. Отменённые, неудачные и возвращённые заказы не учитываем."
+
+msgid "Share of applicants who ordered"
+msgstr "Доля заявителей, оформивших заказ"
+
+msgid "Share of applicants who paid via WayForPay"
+msgstr "Доля заявителей, оплативших через WayForPay"

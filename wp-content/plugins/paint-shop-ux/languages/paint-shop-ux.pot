@@ -487,3 +487,21 @@ msgstr ""
 #: inc/makers.php
 msgid "Our team can take your request by email."
 msgstr ""
+
+msgid "Your personal data will be used to support your experience throughout this website, to manage access to your account, and for other purposes described in our %s."
+msgstr ""
+
+msgid "%1$sResend%2$s"
+msgstr ""
+
+msgid "Your account is using a temporary password. We emailed you a link to change your password."
+msgstr ""
+
+msgid "Please wait a moment before requesting another link to change your password."
+msgstr ""
+
+msgid "Sorry, we were unable to resend the link. Please try again."
+msgstr ""
+
+msgid "We have emailed you a new link to change your password."
+msgstr ""

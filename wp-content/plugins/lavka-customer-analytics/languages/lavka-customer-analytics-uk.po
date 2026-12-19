@@ -763,3 +763,9 @@ msgstr "За 30 хвилин прийняття не зафіксовано"
 
 msgid "GA4 counts users in sequence, including those without a support log. A dash means no reliable measurement. Lost signals and the end of a reporting period can hide a successful retry. Check WooCommerce before concluding that a sale was lost."
 msgstr "GA4 враховує користувачів за послідовністю подій, зокрема без журналу підтримки. Риска означає, що немає надійного вимірювання. Втрата сигналів або кінець періоду звіту можуть приховати успішну спробу. Перш ніж вважати продаж втраченим, перевірте WooCommerce."
+
+msgid "With your updated consent, the store and Google Analytics count views of the makers banner and page, and clicks on the offer, menu and footer links. These events do not include your contact details or messages."
+msgstr "За вашою оновленою згодою магазин і Google Analytics рахують перегляди банера й сторінки для майстрів, натискання на пропозицію та переходи з меню й нижньої частини сайту. Ці події не містять ваших контактних даних чи повідомлень."
+
+msgid "On the home page, the choice appears below the makers banner. On the makers page, look below the first discount button."
+msgstr "На головній сторінці налаштування аналітики розміщені під банером для майстрів. На сторінці для майстрів шукайте їх під першою кнопкою отримання знижки."

@@ -3,6 +3,13 @@ defined('ABSPATH') || exit;
 
 // Woo may have saved the English default as an option, bypassing its translated fallback.
 add_filter('woocommerce_get_privacy_policy_text', static function ($text, $type) {
+    if ($type === 'registration' && trim((string) $text) === 'Your personal data will be used to support your experience throughout this website, to manage access to your account, and for other purposes described in our [privacy_policy].') {
+        return sprintf(
+            /* translators: %s is the WooCommerce privacy policy link placeholder. */
+            __('Your personal data will be used to support your experience throughout this website, to manage access to your account, and for other purposes described in our %s.', 'paint-shop-ux'),
+            '[privacy_policy]'
+        );
+    }
     if ($type !== 'checkout' || trim((string) $text) !== 'Your personal data will be used to process your order, support your experience throughout this website, and for other purposes described in our [privacy_policy].') {
         return $text;
     }
@@ -12,6 +19,27 @@ add_filter('woocommerce_get_privacy_policy_text', static function ($text, $type)
         '[privacy_policy]'
     );
 }, 10, 2);
+
+// Woo's temporary-password messages can arrive before their language packs.
+add_action('wp', static function (): void {
+    if (!function_exists('is_account_page') || !is_account_page()) return;
+    add_filter('gettext_woocommerce', static function ($translation, $original) {
+        if ($translation !== $original) return $translation;
+        return match ($original) {
+            /* translators: %1$s and %2$s wrap the link to resend a password email. */
+            '%1$sResend%2$s' => __('%1$sResend%2$s', 'paint-shop-ux'),
+            'Your account is using a temporary password. We emailed you a link to change your password.' =>
+                __('Your account is using a temporary password. We emailed you a link to change your password.', 'paint-shop-ux'),
+            'Please wait a moment before requesting another link to change your password.' =>
+                __('Please wait a moment before requesting another link to change your password.', 'paint-shop-ux'),
+            'Sorry, we were unable to resend the link. Please try again.' =>
+                __('Sorry, we were unable to resend the link. Please try again.', 'paint-shop-ux'),
+            'We have emailed you a new link to change your password.' =>
+                __('We have emailed you a new link to change your password.', 'paint-shop-ux'),
+            default => $translation,
+        };
+    }, 10, 2);
+});
 
 /** Keep classic checkout on the existing, email-based guest account workflow. */
 add_filter('pre_option_woocommerce_enable_checkout_login_reminder', static function ($value) {

@@ -5425,3 +5425,102 @@ msgstr "Найдовше очікування серед заявок без в�
 #: inc/MakerReport.php
 msgid "All requests have received a reply."
 msgstr "На всі заявки вже відповіли."
+
+msgid "Sign in to tell us about your work and request an individual discount."
+msgstr "Увійдіть, щоб розповісти про свої вироби й подати заявку на індивідуальну знижку."
+
+msgid "Enter your email to register. Then tell us about your work to request an individual discount."
+msgstr "Для реєстрації вкажіть електронну адресу. Потім розкажіть про свої вироби в заявці на індивідуальну знижку."
+
+msgid "New here? Register"
+msgstr "Вперше тут? Зареєструватися"
+
+msgid "Already have an account? Sign in"
+msgstr "Вже є обліковий запис? Увійти"
+
+msgid "Storefront events with analytics consent"
+msgstr "Події на сайті за згодою на аналітику"
+
+msgid "Homepage banner views"
+msgstr "Покази банера на головній"
+
+msgid "Homepage banner clicks"
+msgstr "Натискання на банер на головній"
+
+msgid "Top menu clicks"
+msgstr "Переходи з верхнього меню"
+
+msgid "Footer clicks"
+msgstr "Переходи з нижнього меню"
+
+msgid "Maker page views"
+msgstr "Перегляди сторінки «Для майстрів»"
+
+msgid "Discount button clicks at the top"
+msgstr "Натискання на кнопку знижки вгорі"
+
+msgid "Discount button clicks at the bottom"
+msgstr "Натискання на кнопку знижки внизу"
+
+msgid "Registrations and requests"
+msgstr "Реєстрації та заявки"
+
+msgid "Registrations through the maker offer"
+msgstr "Реєстрації за пропозицією для майстрів"
+
+msgid "Requests with a public reply"
+msgstr "Заявки з відповіддю покупцеві"
+
+msgid "Median time to first reply (hh:mm:ss)"
+msgstr "Медіанний час до першої відповіді (гг:хх:сс)"
+
+msgid "Accounts with a request in the period"
+msgstr "Покупці, які подали заявку за період"
+
+msgid "Placed an order"
+msgstr "Оформили замовлення"
+
+msgid "Paid via WayForPay"
+msgstr "Оплатили через WayForPay"
+
+msgid "Placed at least two orders"
+msgstr "Оформили щонайменше два замовлення"
+
+msgid "Paid for at least two orders via WayForPay"
+msgstr "Оплатили щонайменше два замовлення через WayForPay"
+
+msgid "Cooperation results"
+msgstr "Результати співпраці"
+
+msgid "Both periods include today. One person can trigger several events. Registrations and requests are counted separately from visits."
+msgstr "Обидва періоди охоплюють сьогоднішній день. Одна людина може виконати кілька дій. Реєстрації та заявки рахуємо окремо від відвідувань."
+
+msgid "Event and registration counts start on %s."
+msgstr "Найраніший запис про події чи реєстрації за останні 30 днів — %s."
+
+msgid "Metric"
+msgstr "Показник"
+
+msgid "Last 7 days"
+msgstr "Останні 7 днів"
+
+msgid "Last 30 days"
+msgstr "Останні 30 днів"
+
+msgid "Each account counts once per row. Orders count from its first request in the period. A warehouse split counts once. Payments require a verified WayForPay transaction. Cash on delivery and bank transfers are outside the payment totals."
+msgstr "Кожен обліковий запис рахуємо один раз у кожному рядку. Замовлення враховуємо від першої заявки за період. Замовлення з кількох складів рахуємо як одне. Враховуємо лише підтверджені оплати через WayForPay. Післяплата й банківські перекази до показників оплати не входять."
+
+msgid "Some records could not be checked or exceeded the report limit. Dashes replace incomplete results."
+msgstr "Частину записів не вдалося перевірити або перевищено ліміт звіту. Замість неповних результатів показано прочерки."
+
+msgid "WayForPay verification is unavailable. Payment counts are unknown."
+msgstr "Перевірка WayForPay недоступна. Кількість оплат невідома."
+
+msgid "The first valid order belongs to the latest request from the account. It can be unpaid. Cancelled, failed and refunded orders are excluded."
+msgstr "Перше дійсне замовлення відносимо до останньої заявки покупця. Воно може бути ще не оплачене. Скасовані, невдалі та повернені замовлення не враховуємо."
+
+msgid "Share of applicants who ordered"
+msgstr "Частка заявників, які оформили замовлення"
+
+msgid "Share of applicants who paid via WayForPay"
+msgstr "Частка заявників, які оплатили через WayForPay"

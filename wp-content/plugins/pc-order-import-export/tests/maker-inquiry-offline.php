@@ -27,13 +27,14 @@ function add_filter($key,$fn) { add_action($key,$fn); }
 function remove_action($key,$fn) { unset($GLOBALS['hooks'][$key]); }
 function do_action($key,...$args) {
     if ($key==='pcoe_chat_message_saved') $GLOBALS['events'][]=get_post_meta($args[0],'_pcoe_maker_lead',true);
+    if ($key==='pcoe_maker_registered') $GLOBALS['registrations'][]=$args[0];
 }
 function get_current_user_id() { return $GLOBALS['uid']; }
 function is_user_logged_in() { return get_current_user_id()>0; }
 function get_userdata($id) { return (object)['roles'=>[$id===7?'customer':'shop_manager']]; }
 function current_user_can($permission) { return get_current_user_id()===9; }
 function get_user_meta() { return []; }
-function get_option($key) { return $GLOBALS['enabled']; }
+function get_option($key) { return $GLOBALS['options'][$key]??$GLOBALS['enabled']; }
 function set_transient($key,$value,$ttl) { $GLOBALS['temporary'][$key]=[$value,$ttl]; }
 function get_transient($key) { return $GLOBALS['temporary'][$key][0]??false; }
 function delete_transient($key) { unset($GLOBALS['temporary'][$key]); }
@@ -54,6 +55,7 @@ function wp_localize_script() {}
 function wp_style_is() { return true; }
 function wp_generate_uuid4() { return sprintf('00000000-0000-4000-8000-%012d',++$GLOBALS['serial']); }
 function wp_create_nonce($action) { return hash('sha256',get_current_user_id().':'.$action); }
+function wp_verify_nonce($nonce,$action) { return $nonce===wp_create_nonce($action); }
 function wp_nonce_field($action,$key='_wpnonce') { echo '<input name="'.$key.'" value="'.wp_create_nonce($action).'">'; }
 function check_admin_referer($action,$key='_wpnonce') {
     if (($_POST[$key]??'')!==wp_create_nonce($action)) throw new RuntimeException('Invalid token');
@@ -107,7 +109,7 @@ $wpdb=new class {
         return true;
     }
 };
-$uid=0; $serial=0; $enabled='yes'; $temporary=$posts=$meta=$events=[]; $fail='';
+$uid=0; $serial=0; $enabled='yes'; $temporary=$posts=$meta=$events=$registrations=$options=[]; $fail='';
 Chat::hooks();
 $root=wc_get_page_permalink('myaccount');
 $link=$root.'?pcoe_chat=1&pcoe_maker=1#pcoe-maker-form';
@@ -124,18 +126,42 @@ $enabled='yes'; Chat::route();
 foreach (['woocommerce_login_form_end','woocommerce_register_form_end'] as $hook) {
     expect(str_contains(output($hooks[$hook]),'name="redirect" value="'.esc_url($link).'"'),'Woo redirect in '.$hook);
 }
-expect(str_contains(output($hooks['woocommerce_before_customer_login_form']),'id="pcoe-maker-form"'),'Accessible guest anchor');
-$_POST=['redirect'=>$link];
+$guest=static fn()=>output($GLOBALS['hooks']['woocommerce_before_customer_login_form']);
+expect(str_contains($guest(),'id="pcoe-maker-form"') && str_contains($guest(),'is-register') && str_contains($guest(),'Enter your email'),'Email registration first');
+expect(str_contains($guest(),'pcoe_maker_login=1#pcoe-maker-form'),'Link to the login form without JS');
+$_GET['pcoe_maker_login']='1';
+expect(str_contains($guest(),'is-login') && str_contains($guest(),esc_url($link)),'Login can switch back to registration');
+unset($_GET['pcoe_maker_login']);
+$_POST=['login'=>'Login'];
+expect(str_contains($guest(),'is-login'),'Keep login after failed login');
+$options['woocommerce_registration_generate_username']='no';
+$_POST=[];
+expect(!str_contains($guest(),'Enter your email'),'Respect custom username settings');
+$options['woocommerce_enable_myaccount_registration']='no';
+expect(str_contains($guest(),'is-login') && !str_contains($guest(),'pcoe-maker-switch'),'Offer login only if signup is disabled');
+$options=[];
+$intent='pcoe_maker_registration_nonce';
+$token=wp_create_nonce('pcoe_maker_registration');
+expect(!str_contains(output($hooks['woocommerce_login_form_end']),$intent) && str_contains(output($hooks['woocommerce_register_form_end']),$token),'Only signup carries the marker');
+$signup=['register'=>'Register','redirect'=>$link,$intent=>$token];
 $register=$hooks['woocommerce_registration_auth_new_customer']; $login=$hooks['woocommerce_login_redirect'];
 $recent=(object)['ID'=>7,'user_registered'=>gmdate('Y-m-d H:i:s')];
-expect($register(true,7) && !$temporary,'Auto-login is unchanged');
-expect(!$register(false,7) && $temporary['pcoe_maker_return_7']===['1',DAY_IN_SECONDS],'One-day intent, no forced authentication');
+foreach ([['register'=>'Register','redirect'=>$link],[$intent=>'invalid']+$signup,[$intent=>[]]+$signup,['redirect'=>$root]+$signup,[$intent=>$token,'redirect'=>$link]] as $_POST) {
+    expect(!$register(false,7) && !$registrations && !$temporary,'Ignore missing or mismatched signup intent');
+}
+$_POST=$signup;
+$enabled='no';
+expect($register(true,7) && !$registrations,'Chat disabled');
+$enabled='yes';
+expect($register(true,8) && $register(true,8) && !$temporary && $registrations===[8],'Count auto-login once, do not force a second login');
+expect(!$register(false,7) && $temporary['pcoe_maker_return_7']===['1',DAY_IN_SECONDS] && $registrations===[8,7],'Count separate login once, keep one-day intent');
+expect(str_contains($guest(),'is-login'),'Switch to login when WC requires a separate login');
 expect($login($root,(object)['ID'=>8,'user_registered'=>$recent->user_registered])===$root,'No cross-user redirect');
 expect($login(wp_make_link_relative($root),$recent)===$link && $login($root,$recent)===$root,'One return after setting a password');
 $register(false,7);
 expect($login('/checkout/order-pay/123/',$recent)==='/checkout/order-pay/123/' && !$temporary,'Preserve explicit payment route');
 $_POST=[]; $register(false,7);
-expect(!$temporary,'Ordinary registration is unchanged');
+expect(!$temporary && $registrations===[8,7],'Ordinary registration is unchanged');
 
 $uid=7; Chat::route();
 $html=output($hooks['woocommerce_account_content']);

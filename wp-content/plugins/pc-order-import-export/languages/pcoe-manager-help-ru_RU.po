@@ -579,3 +579,9 @@ msgstr "По умолчанию нажмите «Подготовить расс
 #: inc/ManagerHelp.php
 msgid "In Conversations, open Maker requests. Start with Waiting for first reply. Reply to the customer in the conversation. Internal notes do not stop the timer. Check the first subsequent order and its status separately from payment. The median and order ratio cover only the current page."
 msgstr "В разделе обращений откройте «Заявки мастеров». Начните с очереди «Ожидают первого ответа». Отправьте ответ покупателю в обращении. Внутренняя заметка не останавливает отсчёт. Проверьте первый заказ после заявки, его статус и отдельно оплату. Медиана и доля заявок с заказом относятся только к текущей странице."
+
+msgid "Open Maker requests in Conversations. Start with Waiting for first reply. Reply in the conversation. Internal notes do not stop the timer. The queue summary covers the current list page."
+msgstr "В разделе «Обращения» откройте «Заявки мастеров». Начните с очереди «Ожидают первого ответа». Ответьте покупателю в обращении. Внутренняя заметка не останавливает отсчёт. Итоги очереди относятся к текущей странице списка."
+
+msgid "Open all maker requests to compare the last 7 and 30 days. Views and clicks require consent. Registrations and requests count separately. Check the first reply time, orders, verified WayForPay payments and repeat purchases. One buyer may take several actions."
+msgstr "В списке всех заявок мастеров сравните результаты за 7 и 30 дней. Просмотры и нажатия учитываем с согласия. Регистрации и заявки считаем отдельно. Проверьте время до первого ответа, заказы, подтверждённые оплаты WayForPay и повторные покупки. Один покупатель может совершить несколько действий."

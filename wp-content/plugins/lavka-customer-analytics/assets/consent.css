@@ -114,6 +114,20 @@ button.lca-preferences {
     margin: 12px 0;
 }
 .lca-preferences.lca-inline { max-width: 100%; min-height: 44px; font-size: 14px; }
+/* The close control must stay inside the static panel, including inside the hero. */
+.lca-consent.lca-inline button.lca-close {
+    position: static;
+    float: right;
+    margin: -10px -10px 0 4px;
+}
+.lca-consent.lca-inline > p:first-of-type { padding-right: 0; }
+.lavka-makers .lm-hero-copy { min-width: 0; }
+.lavka-makers .lca-consent.lca-inline { max-width: 100%; }
+body.psu-public-page #main .psu-page-prose .lavka-makers .lca-consent a {
+    color: #783f2d;
+    text-decoration: underline;
+}
+body.psu-public-page #main .psu-page-prose .lavka-makers #lca-details p { margin-bottom: 12px; }
 .lca-preferences[hidden], .lca-consent [hidden] { display: none; }
 body:has(#psu-catalog-search:focus, #psu-catalog-search[aria-expanded=true]) > :is(.lca-consent, .lca-preferences):not(.lca-inline) {
     display: none;

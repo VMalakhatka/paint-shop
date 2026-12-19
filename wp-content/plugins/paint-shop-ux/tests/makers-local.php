@@ -35,6 +35,14 @@ try {
     psu_makers_banner();
     $banner = ob_get_clean();
     $check(substr_count($banner, 'href="' . esc_url(get_permalink($maker_page)) . '"') === 1, 'One banner to the correct page');
+    $map = ['https://example.invalid/1500000001.jpg' => 1500000001, 'https://example.invalid/1500000003.jpg' => 0];
+    $matched = '<img src="https://example.invalid/1500000001.jpg" class="photo" alt="Sample">';
+    $rest = '<img src="https://example.invalid/1500000002.jpg"><img src="https://example.invalid/1500000003.jpg">'
+        . '<img src="https://example.invalid/1500000001.jpg" class="wp-image-999"><img src="https://other.invalid/image.jpg">';
+    $out = psu_makers_tag_photos($matched . $rest, $map);
+    $check(str_contains($out, 'photo wp-image-1500000001 size-full'), 'Matched full size with existing class');
+    $check(str_ends_with($out, $rest), 'Foreign, ambiguous and existing IDs unchanged');
+    $check(psu_makers_tag_photos($out, $map) === $out, 'Media tags are stable');
     $original = '<div class="lavka-makers" id="makers"><a class="lm-button" href="#lm-contact">Обговорити співпрацю <span>→</span></a>'
         . '<a class="lm-button" href="https://kreul.com.ua/my-account/?pcoe_chat=1">Написати з кабінету <span>→</span></a>'
         . '<p class="lm-account-help">Old instructions</p><a href="#lm-contact">Info</a></div>';

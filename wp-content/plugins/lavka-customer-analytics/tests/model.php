@@ -170,7 +170,20 @@ check(!$sample->meta_exists('_lca_group'),'Do not save arbitrary manager text');
 $_COOKIE['lca_consent']='denied'; $no = new WC_Order(21);
 Lavka_Customer_Analytics::snapshot($no);
 check(!$no->meta, 'No order attribution without consent');
+$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0';
+check(!Lavka_Customer_Analytics::maker_consent(), 'No maker event after refusal');
+$_COOKIE['lca_consent']='granted';
+check(!Lavka_Customer_Analytics::maker_consent(), 'Basic analytics excludes maker interaction events');
 $_COOKIE['lca_consent']='granted_v2';
+check(Lavka_Customer_Analytics::maker_consent(), 'Updated analytics permits anonymous maker counts');
+$caps['manage_woocommerce'] = true;
+check(!Lavka_Customer_Analytics::maker_consent(), 'Staff suppressed at collection');
+unset($caps['manage_woocommerce']);
+$_SERVER['HTTP_SEC_PURPOSE'] = 'prefetch;prerender';
+check(!Lavka_Customer_Analytics::maker_consent(), 'Skip speculative page loads');
+unset($_SERVER['HTTP_SEC_PURPOSE']);
+$_SERVER['HTTP_USER_AGENT'] = 'Googlebot/2.1';
+check(!Lavka_Customer_Analytics::maker_consent(), 'Skip crawler');
 // Inline configuration is produced once per page. Heavy cart contents must
 // stay off unrelated pages and appear only once at checkout.
 function is_account_page() { return false; }
@@ -181,6 +194,8 @@ function is_cart() { return false; }
 function is_checkout() { return $GLOBALS['checkout_fixture']; }
 function get_search_query($escaped) { return ''; }
 function admin_url($p) { return $p; }
+function has_action($action) { return $action === 'wp_ajax_nopriv_pcoe_maker_event' && $GLOBALS['maker_enabled']; }
+function psu_makers_landing_url() { return '/dlia-maistriv/'; }
 function wp_create_nonce($n) { return 'test'; }
 function home_url($p) { return $p; }
 function get_post_status($id) { return 'publish'; }
@@ -207,8 +222,21 @@ check(Lavka_Customer_Analytics::notice('Original')==='Original','Other pages unc
 $notice_id=77;
 check(str_contains(Lavka_Customer_Analytics::notice('Original'),'Store diagnostics'),'Notice extended');
 $checkout_fixture=false;
+$maker_enabled=true;
 $_GET=['catalog_search'=>'private@example.invalid','product_cat'=>'test'];
 Lavka_Customer_Analytics::assets();
+check(!str_contains($inline,'makerNonce'), 'No maker collector on bot render');
+$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0';
+$maker_enabled=false;
+Lavka_Customer_Analytics::assets();
+check(!str_contains($inline,'makerNonce'), 'No maker requests when PCOE collector is unavailable');
+$maker_enabled=true;
+$_SERVER['HTTP_SEC_PURPOSE']='prefetch';
+Lavka_Customer_Analytics::assets();
+check(str_contains($inline, '"makerNonce":"test"') && str_contains($inline, 'dlia-maistriv'), 'Config usable when a prefetched page is opened');
+unset($_SERVER['HTTP_SEC_PURPOSE']);
+foreach ([$inline, $help, Lavka_Customer_Analytics::notice('Original')] as $content)
+    check(str_contains($content, 'count views of the makers banner'), 'Maker measurement disclosure');
 check(str_contains($inline, '"customize":"Customize"') && str_contains($inline, '"close":"Close without changes"'), 'Compact controls translated in config');
 check(!str_contains($inline,'TEST-SKU') && !str_contains($inline,'private@example.invalid') && str_contains($inline,'"filtered":true'),'No cart payload or search term on shop');
 $_GET=[]; $checkout_fixture=true;

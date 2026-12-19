@@ -4,6 +4,7 @@ defined('ABSPATH') || exit;
 
 final class Conversations {
     const OPTION='pcoe_chat_enabled';
+    private static bool $awaiting_maker_login=false;
     public static function hooks(): void {
         add_action('init',[ConversationStore::class,'register']);
         add_action('admin_post_pcoe_chat',[self::class,'post']);
@@ -49,20 +50,57 @@ final class Conversations {
             add_action('woocommerce_account_content',[self::class,'render']);
         } elseif (self::maker_route() && self::enabled()) {
             nocache_headers();
-            add_action('woocommerce_before_customer_login_form',static function() {
-                echo '<p id="pcoe-maker-form" tabindex="-1">'.esc_html__('Sign in or register to tell us about your work and request an individual discount.','pc-order-import-export').'</p>';
+            add_action('wp_enqueue_scripts',static function() {
+                wp_enqueue_style('pcoe-maker-auth',PCOE_URL.'assets/maker-auth.css',[],filemtime(PCOE_DIR.'/assets/maker-auth.css'));
             });
+            // The fragment target must include Woo notices at priority 10, including failed login/registration.
+            add_action('woocommerce_before_customer_login_form',[self::class,'maker_guest'],4);
+            add_action('woocommerce_after_customer_login_form',static function() { echo '</section>'; },99);
             // Woo handles these fields on both forms, including registrations with automatic login.
             $destination=static function() {
                 echo '<input type="hidden" name="redirect" value="'.esc_url(self::maker_url()).'">';
             };
             add_action('woocommerce_login_form_end',$destination);
-            add_action('woocommerce_register_form_end',$destination);
+            add_action('woocommerce_register_form_end',static function() use ($destination) {
+                $destination();
+                wp_nonce_field('pcoe_maker_registration','pcoe_maker_registration_nonce',false);
+            });
         }
     }
-    /** Remember only a new account whose registration requires a separate login (e.g. after a password email). */
+    /** Keep native Woo forms, validation and password recovery. A normal link also works without JavaScript. */
+    public static function maker_guest(): void {
+        $signup=get_option('woocommerce_enable_myaccount_registration')==='yes';
+        $login=!$signup || self::$awaiting_maker_login || isset($_POST['login'])
+            || (!isset($_POST['register']) && ($_GET['pcoe_maker_login']??'')==='1');
+        echo '<section id="pcoe-maker-form" tabindex="-1" class="pcoe-maker-auth '.($login?'is-login':'is-register').'">';
+        echo '<h1>'.esc_html__('Maker collaboration','pc-order-import-export').'</h1>';
+        if ($login) {
+            $hint=__('Sign in to tell us about your work and request an individual discount.','pc-order-import-export');
+        } elseif (get_option('woocommerce_registration_generate_username')==='yes' && get_option('woocommerce_registration_generate_password')==='yes') {
+            $hint=__('Enter your email to register. Then tell us about your work to request an individual discount.','pc-order-import-export');
+        } else {
+            $hint=__('Sign in or register to tell us about your work and request an individual discount.','pc-order-import-export');
+        }
+        echo '<p>'.esc_html($hint).'</p>';
+        if ($signup) {
+            $url=$login?self::maker_url():self::url(['pcoe_maker'=>'1','pcoe_maker_login'=>'1'],false).'#pcoe-maker-form';
+            $label=$login?__('New here? Register','pc-order-import-export'):__('Already have an account? Sign in','pc-order-import-export');
+            echo '<a class="pcoe-maker-switch" href="'.esc_url($url).'">'.esc_html($label).'</a>';
+        }
+    }
+    /** Woo calls this only after a successful account creation, before optional automatic login. */
     public static function maker_registration($authenticate, $customer) {
-        if (!$authenticate && (int)$customer>0 && ($_POST['redirect']??'')===self::maker_url() && self::enabled()) {
+        static $recorded=[];
+        $nonce=$_POST['pcoe_maker_registration_nonce']??'';
+        if ((int)$customer<=0 || !isset($_POST['register']) || !is_string($nonce)
+            || !wp_verify_nonce($nonce,'pcoe_maker_registration') || ($_POST['redirect']??'')!==self::maker_url()
+            || !self::enabled() || get_option('woocommerce_enable_myaccount_registration')!=='yes') return $authenticate;
+        if (!isset($recorded[(int)$customer])) {
+            $recorded[(int)$customer]=true;
+            do_action('pcoe_maker_registered',(int)$customer);
+        }
+        if (!$authenticate) {
+            self::$awaiting_maker_login=true;
             set_transient('pcoe_maker_return_'.(int)$customer,'1',DAY_IN_SECONDS);
         }
         return $authenticate;

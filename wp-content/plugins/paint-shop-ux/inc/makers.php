@@ -56,6 +56,41 @@ add_action('wp', static function (): void {
     }, 120);
 });
 
+/** Bind only the exact full-size URLs from this page's release. This keeps Media Cloud
+ *  from reverse-looking up every URL in postmeta, without modifying saved HTML or media.
+ */
+function psu_makers_photo_ids(string $html, int $parent): string {
+    if ($parent < 1 || !str_contains($html, '<img')) return $html;
+    $photos = get_posts([
+        'post_type' => 'attachment', 'post_status' => 'inherit', 'post_parent' => $parent,
+        'post_mime_type' => 'image', 'posts_per_page' => 12, 'no_found_rows' => true,
+        'update_post_term_cache' => false,
+    ]);
+    $map = [];
+    foreach ($photos as $photo) {
+        if (get_post_meta($photo->ID, '_lavka_makers_release', true) !== 'makers-landing-20261103') continue;
+        $url = wp_get_attachment_url($photo->ID);
+        if (!$url) continue;
+        // Ambiguous mappings are left to WordPress, as are edited or external URLs.
+        $map[$url] = isset($map[$url]) ? 0 : (int) $photo->ID;
+    }
+    return psu_makers_tag_photos($html, $map);
+}
+
+function psu_makers_tag_photos(string $html, array $map): string {
+    if (!$map) return $html;
+    $tags = new WP_HTML_Tag_Processor($html);
+    while ($tags->next_tag('img')) {
+        $src = $tags->get_attribute('src');
+        if (!is_string($src) || empty($map[$src])) continue;
+        $classes = (string) $tags->get_attribute('class');
+        if (preg_match('/(?:^|\s)(wp-image-|size-)/', $classes)) continue;
+        $tags->add_class('wp-image-' . $map[$src]);
+        $tags->add_class('size-full');
+    }
+    return $tags->get_updated_html();
+}
+
 /** Upgrade only the two known actions in the published core/html block, before typography filters.
  *  Also supports the refreshed source bundle. No write to post_content, images or the editor.
  */
@@ -63,6 +98,7 @@ function psu_makers_actions(string $html): string {
     if (!str_contains($html, '<div class="lavka-makers" id="makers">') || is_admin() || is_feed()
         || !is_page('dlia-maistriv') || get_the_ID() !== get_queried_object_id()) return $html;
 
+    $html = psu_makers_photo_ids($html, (int) get_queried_object_id());
     $chat = is_callable([Conversations::class, 'maker_url']) && Conversations::enabled();
     $url = $chat ? Conversations::maker_url() : 'mailto:shop@paint.dn.ua';
     $label = esc_html__('Get an individual discount', 'paint-shop-ux');

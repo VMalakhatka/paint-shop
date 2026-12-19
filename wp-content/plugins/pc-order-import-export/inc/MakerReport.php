@@ -7,7 +7,6 @@ defined('ABSPATH') || exit;
 final class MakerReport
 {
     private const PAGE_SIZE = 20;
-    private const ORDER_LIMIT = 21;
 
     public static function boot(): void {
         if (is_admin()) add_filter('pcoe_manager_messages_view', [self::class, 'messages']);
@@ -34,8 +33,8 @@ final class MakerReport
         return Conversations::url($args, true);
     }
 
-    /** Count private threads, never messages or repeated copies of the marker. Only one page enters Woo. */
-    private static function leads(bool $waiting): array {
+    /** Shared request and first public reply criteria across the queue and both periods. */
+    private static function scope(): array {
         global $wpdb;
         $threads = "FROM {$wpdb->posts} t WHERE t.post_type=%s AND t.post_status='private'
             AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} tag WHERE tag.post_id=t.ID
@@ -45,6 +44,12 @@ final class MakerReport
             INNER JOIN {$wpdb->postmeta} v ON v.post_id=m.ID AND v.meta_key='_chat_visibility' AND v.meta_value='public'
             WHERE m.post_parent=t.ID AND m.post_type=%s AND m.post_status='private'
                 AND m.post_author<>t.post_author AND m.post_date_gmt>=t.post_date_gmt)";
+        return [$threads, $reply];
+    }
+
+    private static function leads(bool $waiting): array {
+        global $wpdb;
+        [$threads, $reply] = self::scope();
         $totals = $wpdb->get_row($wpdb->prepare(
             "SELECT COUNT(*) AS requests, COUNT(DISTINCT NULLIF(t.post_author,0)) AS accounts, COUNT($reply) AS answered $threads",
             ConversationStore::MESSAGE, ConversationStore::THREAD
@@ -76,47 +81,6 @@ final class MakerReport
         return [$totals, $rows, $page, $pages];
     }
 
-    /** One original checkout in [request, next request). Null means unknown, false means none. */
-    private static function firstOrder(int $customer, int $start, int $end) {
-        if ($customer < 1 || $start < 1) return null;
-        if ($start >= $end) return false;
-        try {
-            $statuses = ['pending','on-hold','processing','completed','cancelled','refunded','failed','pc-draft'];
-            $orders = wc_get_orders([
-                'type'=>'shop_order', 'customer_id'=>$customer, 'parent'=>0,
-                'status'=>array_map(static fn($s) => 'wc-' . $s, $statuses),
-                'date_created'=>$start . '...' . ($end - 1), 'orderby'=>'date', 'order'=>'ASC', 'limit'=>self::ORDER_LIMIT,
-            ]);
-            if (!is_array($orders)) return null;
-            $first = false;
-            foreach ($orders as $order) {
-                if (!$order instanceof \WC_Order || (int)$order->get_customer_id() !== $customer
-                    || !in_array($order->get_created_via(), ['checkout','store-api'], true) || $order->get_parent_id()
-                    || $order->get_meta('_folio_parent_order_id') || $order->get_meta('_folio_split_from_order_id')
-                    || $order->get_meta('_pcoe_execution_source_id') || !in_array($order->get_status(), $statuses, true)) continue;
-                // Folio can move an actual submitted parent into pc-draft after splitting by warehouse.
-                if ($order->get_status() === 'pc-draft') {
-                    $children = $order->get_meta('_folio_child_order_ids');
-                    if (!is_array($children) || !array_filter(array_map('absint', $children))) continue;
-                }
-                $date = $order->get_date_created();
-                if (!$date || $date->getTimestamp() < $start || $date->getTimestamp() >= $end) continue;
-                if (!$first || [$date->getTimestamp(), $order->get_id()] < [$first->get_date_created()->getTimestamp(), $first->get_id()]) {
-                    $first = $order;
-                }
-            }
-            // Do not assume a missing order or resolve an ambiguous timestamp at the scan boundary.
-            if (count($orders) >= self::ORDER_LIMIT) {
-                $last = end($orders);
-                if (!$first || !$last->get_date_created()
-                    || $last->get_date_created()->getTimestamp() <= $first->get_date_created()->getTimestamp()) return null;
-            }
-            return $first;
-        } catch (\Throwable $e) {
-            return null;
-        }
-    }
-
     private static function orderCell($order): string {
         if ($order === null) return esc_html__('Order lookup incomplete', 'pc-order-import-export');
         if (!$order) return esc_html__('No order found', 'pc-order-import-export');
@@ -127,10 +91,6 @@ final class MakerReport
             . esc_html($status) . '<br>' . esc_html(wp_date('d.m.Y H:i:s', $order->get_date_created()->getTimestamp()));
     }
 
-    private static function duration(int $seconds): string {
-        return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds, 60) % 60, $seconds % 60);
-    }
-
     private static function render(): void {
         $waiting = ($_GET['maker_waiting'] ?? '') === '1';
         [$totals, $rows, $page, $pages] = self::leads($waiting);
@@ -138,13 +98,14 @@ final class MakerReport
         $delays = $waits = [];
         $now = time();
         $end = $now + 1;
+        $orders = new MakerOrders();
         $body = '';
         foreach ($rows as $row) {
             $id = (int)$row['ID'];
             $customer = (int)$row['post_author'];
             $opened = strtotime($row['post_date_gmt'] . ' UTC');
             $until = $row['next_lead'] ? strtotime($row['next_lead'] . ' UTC') : $end;
-            $order = self::firstOrder($customer, $opened, min($end, $until));
+            $order = $orders->first($customer, $opened, min($end, $until));
             if ($order === null) ++$unknown;
             elseif ($order) ++$matched;
             $response = '<strong>' . esc_html__('No reply yet', 'pc-order-import-export') . '</strong>';
@@ -153,20 +114,18 @@ final class MakerReport
                 $at = strtotime($row['replied'] . ' UTC');
                 $delays[] = $at - $opened;
                 $response = esc_html(wp_date('d.m.Y H:i:s', $at));
-                $elapsed = self::duration($at - $opened);
+                $elapsed = MakerPeriods::duration($at - $opened);
             } else {
                 $age = max(0, $now - $opened);
                 $waits[] = $age;
-                $pending = self::duration($age);
+                $pending = MakerPeriods::duration($age);
             }
             $body .= '<tr><td><a href="' . esc_url(Conversations::url(['chat_id'=>$id], true)) . '">'
                 . esc_html__('Open conversation', 'pc-order-import-export') . ' #' . $id . '</a></td><td>'
                 . esc_html(wp_date('d.m.Y H:i:s', $opened)) . '</td><td>' . ($customer ? '#' . $customer : '—')
                 . '</td><td>' . $response . '</td><td>' . $elapsed . '</td><td>' . $pending . '</td><td>' . self::orderCell($order) . '</td></tr>';
         }
-        sort($delays, SORT_NUMERIC);
-        $n = count($delays);
-        $median = $n ? self::duration((int)round(($delays[intdiv($n - 1, 2)] + $delays[intdiv($n, 2)]) / 2)) : '—';
+        $median = MakerPeriods::median($delays);
         $known = count($rows) - $unknown;
         ?>
         <section class="pcoe-card" id="pcoe-maker-report">
@@ -181,6 +140,7 @@ final class MakerReport
                 <a class="button<?php if (!$waiting) echo ' button-primary'; ?>" <?php if (!$waiting) echo 'aria-current="page"'; ?> href="<?php echo esc_url(self::url()); ?>"><?php esc_html_e('All maker requests', 'pc-order-import-export'); ?></a>
                 <a class="button<?php if ($waiting) echo ' button-primary'; ?>" <?php if ($waiting) echo 'aria-current="page"'; ?> href="<?php echo esc_url(self::url(1, true)); ?>"><?php esc_html_e('Waiting for first reply', 'pc-order-import-export'); ?></a>
             </nav>
+            <?php if (!$waiting) MakerPeriods::render($now, ...self::scope()); ?>
             <?php if (!$rows): ?>
                 <p><?php echo $waiting && $totals['requests'] ? esc_html__('All requests have received a reply.', 'pc-order-import-export') : esc_html__('No maker requests yet.', 'pc-order-import-export'); ?></p>
             <?php else: ?>
@@ -188,9 +148,9 @@ final class MakerReport
                 <div class="pcoe-actions">
                     <span><?php esc_html_e('Requests followed by an order', 'pc-order-import-export'); ?> <strong><?php echo $known ? $matched . ' / ' . $known : '—'; ?></strong></span>
                     <?php if (!$waiting): ?><span><?php esc_html_e('Median time to first reply (answered requests)', 'pc-order-import-export'); ?> <strong><?php echo $median; ?></strong></span><?php endif; ?>
-                    <span><?php esc_html_e('Longest current wait for a first reply', 'pc-order-import-export'); ?> <strong><?php echo $waits ? self::duration(max($waits)) : '—'; ?></strong></span>
+                    <span><?php esc_html_e('Longest current wait for a first reply', 'pc-order-import-export'); ?> <strong><?php echo $waits ? MakerPeriods::duration(max($waits)) : '—'; ?></strong></span>
                 </div>
-                <p><?php esc_html_e('The first order placed on the site after a request belongs to the most recent request from that account. It may be unpaid or cancelled.', 'pc-order-import-export'); ?></p>
+                <p><?php esc_html_e('The first valid order belongs to the latest request from the account. It can be unpaid. Cancelled, failed and refunded orders are excluded.', 'pc-order-import-export'); ?></p>
                 <?php if ($unknown): ?><p class="pcoe-warning"><?php esc_html_e('Requests with incomplete order lookup are excluded from the order ratio.', 'pc-order-import-export'); ?></p><?php endif; ?>
                 <div class="pcoe-scroll"><table class="widefat striped">
                     <thead><tr>

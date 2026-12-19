@@ -6,7 +6,7 @@
     var basket = c.cart || c.events.find(function (e) {
         return e.name === 'view_cart' || e.name === 'begin_checkout';
     })?.params || {};
-    var granted = false, started = false, flushing = false, ux = null;
+    var granted = false, started = false, flushing = false, ux = null, stopMakers = null;
     // A finite cause set, never text, URLs, form values or the support reference.
     var problems = new Set(), diagnosticReady = false, attemptInTurn = false;
     var originalCategories = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
@@ -383,6 +383,81 @@
             }
         }).catch(function () {}).finally(function () { flushing = false; });
     }
+    // One of each step per document, including a return from the back/forward cache.
+    // No persistent identifiers or forwarding of link text, URL parameters or form data.
+    var makerSteps = new Set();
+    function observeMakers() {
+        var target;
+        try { target = new URL(c.makerUrl, location.href); } catch (_) { return; }
+        var pending = [], timer, observer, active = true;
+        function allowed() {
+            return active && granted && started && cookie() === 'granted_v2';
+        }
+        function submit() {
+            clearTimeout(timer);
+            if (!pending.length) return;
+            var events = pending.splice(0).join(',');
+            if (!allowed()) return;
+            var body = new URLSearchParams({action:'pcoe_maker_event', nonce:c.makerNonce, events:events});
+            // Never delay navigation or retry an uncertain increment.
+            fetch(c.url, {method:'POST', mode:'same-origin', credentials:'same-origin', referrerPolicy:'no-referrer',
+                keepalive:true, body:body}).catch(function () {});
+        }
+        function step(key, click) {
+            if (document.hidden || document.prerendering || makerSteps.has(key) || !allowed()) return;
+            makerSteps.add(key);
+            pending.push(key);
+            send('maker_' + key, {});
+            if (click) submit();
+            else if (pending.length === 1) timer = setTimeout(submit, 8000);
+        }
+        function click(e) {
+            if (!e.isTrusted || (e.type === 'auxclick' && e.button !== 1)) return;
+            var link = e.target.closest('a[href]');
+            if (!link) return;
+            if (makerPage && link.matches('.lavka-makers .lm-hero a.lm-button')) step('cta_top', true);
+            else if (makerPage && link.matches('.lavka-makers .lm-contact a.lm-button')) step('cta_bottom', true);
+            // The cooperation menu can also contain links for schools and retailers.
+            else if (link.origin === target.origin && link.pathname.replace(/\/$/, '') === target.pathname.replace(/\/$/, '')
+                && (!target.search || link.search === target.search)) {
+                if (link === makerBanner) step('banner_click', true);
+                else if (link.closest('.psu-makers-link, #psu-primary-menu')) step('menu_click', true);
+                else if (link.closest('.psu-site-footer__cooperation')) step('footer_click', true);
+            }
+        }
+        if (makerBanner && 'IntersectionObserver' in window) {
+            observer = new IntersectionObserver(function (entries) {
+                if (entries.some(function (entry) {
+                    return entry.isIntersecting && entry.intersectionRatio >= 0.5 && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0;
+                })) step('banner_view', false);
+                if (makerSteps.has('banner_view')) observer.disconnect();
+            }, {threshold:0.5});
+        }
+        function visibility() {
+            if (document.hidden || document.prerendering) {
+                if (observer) observer.disconnect();
+                submit();
+                return;
+            }
+            if (makerPage) step('landing_view', false);
+            if (observer && !makerSteps.has('banner_view')) observer.observe(makerBanner);
+        }
+        document.addEventListener('click', click, true);
+        document.addEventListener('auxclick', click, true);
+        document.addEventListener('visibilitychange', visibility);
+        window.addEventListener('pagehide', submit);
+        visibility();
+        return function () {
+            active = false;
+            pending.length = 0;
+            clearTimeout(timer);
+            if (observer) observer.disconnect();
+            document.removeEventListener('click', click, true);
+            document.removeEventListener('auxclick', click, true);
+            document.removeEventListener('visibilitychange', visibility);
+            window.removeEventListener('pagehide', submit);
+        };
+    }
     function start() {
         if (!granted) return;
         var source = campaign();
@@ -415,6 +490,9 @@
             send('page_view', {});
             c.events.forEach(deliver);
             lists();
+        }
+        if (!stopMakers && c.makerNonce && c.makerUrl && !c.receipt && cookie() === 'granted_v2') {
+            stopMakers = observeMakers();
         }
         if (checkoutForm && cookie() === 'granted_v2' && !detailsReady) {
             detailsReady = true;
@@ -473,6 +551,7 @@
             // Clear a previously enabled session's queue on withdrawal only.
             if (started && saved) fetch(c.url, {method:'POST', credentials:'same-origin', referrerPolicy:'no-referrer', body:new URLSearchParams({action:'lca_events', nonce:c.nonce})}).catch(function () {});
             if (ux) { ux.stop(); ux = null; }
+            if (stopMakers) { stopMakers(); stopMakers = null; }
             storage.remove('lca_ux_clock');
             resetProblems();
             diagnosticReady = detailsReady = false;
@@ -581,7 +660,10 @@
     }
     window.lavkaAnalyticsConsent = choose;
     var checkoutForm = document.querySelector('form.checkout');
-    var inlineConsent = checkoutForm || c.surface === 'cart' || c.surface === 'checkout' ||
+    var makerPage = document.querySelector('.lavka-makers');
+    var makerBanner = document.querySelector('a.psu-makers-banner');
+    var makerAnchor = makerPage ? makerPage.querySelector('.lm-hero .lm-actions, .lm-hero a.lm-button') || makerPage : makerBanner;
+    var inlineConsent = makerAnchor || checkoutForm || c.surface === 'cart' || c.surface === 'checkout' ||
         document.body.classList.contains('woocommerce-cart');
     if (c.journalNonce) {
         if (checkoutForm) supportFlow(false);
@@ -620,6 +702,7 @@
         preferences.classList.add('lca-inline');
         // Outside Woo forms, totals and fragments replaced by AJAX, even on an empty cart.
         if (checkoutForm) checkoutForm.after(preferences);
+        else if (makerAnchor) makerAnchor.after(preferences);
         else {
             var cart = document.querySelector('.woocommerce-cart-form, .cart-empty, .wc-block-cart');
             var wrapper = cart && cart.closest('.woocommerce');

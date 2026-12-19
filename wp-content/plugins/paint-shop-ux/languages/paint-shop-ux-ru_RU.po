@@ -402,3 +402,21 @@ msgstr "Напишите нам о своих изделиях, чтобы об�
 #: inc/makers.php
 msgid "Our team can take your request by email."
 msgstr "Отправьте заявку по электронной почте."
+
+msgid "Your personal data will be used to support your experience throughout this website, to manage access to your account, and for other purposes described in our %s."
+msgstr "Мы используем ваши персональные данные для удобства работы с сайтом, управления доступом к вашему аккаунту и в других целях, которые определяет наша %s."
+
+msgid "%1$sResend%2$s"
+msgstr "%1$sОтправить ещё раз%2$s"
+
+msgid "Your account is using a temporary password. We emailed you a link to change your password."
+msgstr "Сейчас у вас временный пароль. Мы отправили на вашу электронную почту ссылку для смены пароля."
+
+msgid "Please wait a moment before requesting another link to change your password."
+msgstr "Немного подождите, прежде чем снова запрашивать ссылку для смены пароля."
+
+msgid "Sorry, we were unable to resend the link. Please try again."
+msgstr "Не удалось повторно отправить ссылку. Попробуйте ещё раз."
+
+msgid "We have emailed you a new link to change your password."
+msgstr "Мы отправили на вашу электронную почту новую ссылку для смены пароля."

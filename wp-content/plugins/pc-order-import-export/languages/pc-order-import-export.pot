@@ -5231,3 +5231,102 @@ msgstr ""
 #: inc/MakerReport.php
 msgid "All requests have received a reply."
 msgstr ""
+
+msgid "Sign in to tell us about your work and request an individual discount."
+msgstr ""
+
+msgid "Enter your email to register. Then tell us about your work to request an individual discount."
+msgstr ""
+
+msgid "New here? Register"
+msgstr ""
+
+msgid "Already have an account? Sign in"
+msgstr ""
+
+msgid "Storefront events with analytics consent"
+msgstr ""
+
+msgid "Homepage banner views"
+msgstr ""
+
+msgid "Homepage banner clicks"
+msgstr ""
+
+msgid "Top menu clicks"
+msgstr ""
+
+msgid "Footer clicks"
+msgstr ""
+
+msgid "Maker page views"
+msgstr ""
+
+msgid "Discount button clicks at the top"
+msgstr ""
+
+msgid "Discount button clicks at the bottom"
+msgstr ""
+
+msgid "Registrations and requests"
+msgstr ""
+
+msgid "Registrations through the maker offer"
+msgstr ""
+
+msgid "Requests with a public reply"
+msgstr ""
+
+msgid "Median time to first reply (hh:mm:ss)"
+msgstr ""
+
+msgid "Accounts with a request in the period"
+msgstr ""
+
+msgid "Placed an order"
+msgstr ""
+
+msgid "Paid via WayForPay"
+msgstr ""
+
+msgid "Placed at least two orders"
+msgstr ""
+
+msgid "Paid for at least two orders via WayForPay"
+msgstr ""
+
+msgid "Cooperation results"
+msgstr ""
+
+msgid "Both periods include today. One person can trigger several events. Registrations and requests are counted separately from visits."
+msgstr ""
+
+msgid "Event and registration counts start on %s."
+msgstr ""
+
+msgid "Metric"
+msgstr ""
+
+msgid "Last 7 days"
+msgstr ""
+
+msgid "Last 30 days"
+msgstr ""
+
+msgid "Each account counts once per row. Orders count from its first request in the period. A warehouse split counts once. Payments require a verified WayForPay transaction. Cash on delivery and bank transfers are outside the payment totals."
+msgstr ""
+
+msgid "Some records could not be checked or exceeded the report limit. Dashes replace incomplete results."
+msgstr ""
+
+msgid "WayForPay verification is unavailable. Payment counts are unknown."
+msgstr ""
+
+msgid "The first valid order belongs to the latest request from the account. It can be unpaid. Cancelled, failed and refunded orders are excluded."
+msgstr ""
+
+msgid "Share of applicants who ordered"
+msgstr ""
+
+msgid "Share of applicants who paid via WayForPay"
+msgstr ""

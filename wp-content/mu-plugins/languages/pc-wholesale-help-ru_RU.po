@@ -1515,3 +1515,12 @@ msgstr "Заявка мастера с заполненной темой"
 #: pc-wholesale-help/messages-guide.php
 msgid "Add your message and choose Send request once."
 msgstr "Введите сообщение и один раз нажмите «Отправить заявку»."
+
+msgid "Open Cooperation and choose Get an individual discount. Enter your email to register. If you have an account, choose Already have an account? Sign in. After sign-in, describe your work, materials and quantities under the prefilled subject. Choose Send request once. Check Messages for a reply and agree on your discount with the manager."
+msgstr "Откройте «Сотрудничество» и нажмите «Получить индивидуальную скидку». Для регистрации укажите электронную почту. Если у вас есть аккаунт, нажмите «Уже есть аккаунт? Войти». После входа под готовой темой опишите свои изделия, нужные материалы и объёмы. Один раз нажмите «Отправить заявку». Проверьте ответ в «Сообщениях» и согласуйте скидку с менеджером."
+
+msgid "Registration for makers"
+msgstr "Регистрация для мастеров"
+
+msgid "Use your existing account if you have one."
+msgstr "Если вы уже зарегистрированы, войдите в свой кабинет."

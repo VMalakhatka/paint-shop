@@ -578,3 +578,9 @@ msgstr "За замовчуванням натисніть «Підготува�
 #: inc/ManagerHelp.php
 msgid "In Conversations, open Maker requests. Start with Waiting for first reply. Reply to the customer in the conversation. Internal notes do not stop the timer. Check the first subsequent order and its status separately from payment. The median and order ratio cover only the current page."
 msgstr "У «Зверненнях» відкрийте «Заявки майстрів». Почніть із черги «Очікують першої відповіді». Надішліть відповідь покупцеві у зверненні. Внутрішня нотатка не зупиняє відлік. Перевірте перше замовлення після заявки, його статус і окремо оплату. Медіана й частка заявок із замовленням стосуються лише поточної сторінки."
+
+msgid "Open Maker requests in Conversations. Start with Waiting for first reply. Reply in the conversation. Internal notes do not stop the timer. The queue summary covers the current list page."
+msgstr "У «Зверненнях» відкрийте «Заявки майстрів». Почніть із черги «Очікують першої відповіді». Надішліть відповідь покупцеві у зверненні. Внутрішня нотатка не зупиняє відлік. Підсумок черги стосується поточної сторінки списку."
+
+msgid "Open all maker requests to compare the last 7 and 30 days. Views and clicks require consent. Registrations and requests count separately. Check the first reply time, orders, verified WayForPay payments and repeat purchases. One buyer may take several actions."
+msgstr "У списку всіх заявок майстрів порівняйте результати за 7 і 30 днів. Перегляди й натискання враховуємо за згодою. Реєстрації та заявки рахуємо окремо. Перевірте час до першої відповіді, замовлення, підтверджені оплати WayForPay і повторні покупки. Один покупець може виконати кілька дій."

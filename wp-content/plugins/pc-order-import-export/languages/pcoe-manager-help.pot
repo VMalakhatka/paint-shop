@@ -581,3 +581,9 @@ msgstr ""
 #: inc/ManagerHelp.php
 msgid "In Conversations, open Maker requests. Start with Waiting for first reply. Reply to the customer in the conversation. Internal notes do not stop the timer. Check the first subsequent order and its status separately from payment. The median and order ratio cover only the current page."
 msgstr ""
+
+msgid "Open Maker requests in Conversations. Start with Waiting for first reply. Reply in the conversation. Internal notes do not stop the timer. The queue summary covers the current list page."
+msgstr ""
+
+msgid "Open all maker requests to compare the last 7 and 30 days. Views and clicks require consent. Registrations and requests count separately. Check the first reply time, orders, verified WayForPay payments and repeat purchases. One buyer may take several actions."
+msgstr ""

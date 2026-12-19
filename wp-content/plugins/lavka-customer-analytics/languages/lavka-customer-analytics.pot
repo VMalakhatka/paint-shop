@@ -762,3 +762,9 @@ msgstr ""
 
 msgid "GA4 counts users in sequence, including those without a support log. A dash means no reliable measurement. Lost signals and the end of a reporting period can hide a successful retry. Check WooCommerce before concluding that a sale was lost."
 msgstr ""
+
+msgid "With your updated consent, the store and Google Analytics count views of the makers banner and page, and clicks on the offer, menu and footer links. These events do not include your contact details or messages."
+msgstr ""
+
+msgid "On the home page, the choice appears below the makers banner. On the makers page, look below the first discount button."
+msgstr ""

@@ -14,7 +14,13 @@ function __($s, $domain) { return $s; }
 function esc_html__($s, $domain) { return esc_html($s); }
 function esc_html_e($s, $domain) { echo esc_html($s); }
 function esc_url($s) { return esc_html($s); }
-function wp_date($format, $time) { return gmdate($format, $time + 7200); }
+function wp_timezone() { return new DateTimeZone('Europe/Kyiv'); }
+function wp_date($format, $time) { return (new DateTimeImmutable('@' . $time))->setTimezone(wp_timezone())->format($format); }
+function apply_filters($name, $value, $from, $to) {
+    check($name === 'pcoe_maker_funnel_counts' && $value === [], 'local funnel counters only');
+    $GLOBALS['windows'][] = [$from, $to];
+    return array_shift($GLOBALS['funnel']) ?? [];
+}
 function absint($value) { return abs((int)$value); }
 function add_filter($hook, $handler) { $GLOBALS['hooks'][$hook] = $handler; }
 function is_admin() { return $GLOBALS['admin']; }
@@ -34,6 +40,8 @@ class WC_Order {
     function get_date_created() { return new DateTimeImmutable('@' . $this->timestamp); }
     function get_created_via() { return $this->via; }
     function get_meta($key) { return $this->meta[$key] ?? ''; }
+    function get_transaction_id() { return $this->meta['_transaction_id'] ?? ''; }
+    function get_currency() { return 'UAH'; }
     function get_status() { return $this->status; }
     function get_order_number() { return $this->id . '<bad>'; }
     function get_edit_order_url() {
@@ -41,14 +49,26 @@ class WC_Order {
         return '/wp-admin/admin.php?page=wc-orders&action=edit&id=' . $this->id;
     }
 }
+function wc_get_order($id) { return $GLOBALS['parts'][$id] ?? false; }
 function wc_get_orders($args) {
-    ++$GLOBALS['calls'];
-    check($args['type']==='shop_order' && $args['parent']===0 && $args['limit']===21 && $args['order']==='ASC'
-        && $args['orderby']==='date' && !in_array('wc-checkout-draft', $args['status'], true), 'bounded Woo lookup');
+    check($args['type']==='shop_order' && $args['parent']===0 && $args['order']==='ASC' &&
+        !array_intersect(['wc-checkout-draft','wc-cancelled','wc-failed','wc-refunded'], $args['status']), 'valid Woo statuses');
+    if (isset($args['customer'])) {
+        ++$GLOBALS['batchCalls'];
+        check(count($args['customer']) && !in_array(0, $args['customer']) && $args['limit']===50
+            && $args['orderby']==='ID' && $args['page']>0, 'bounded account cohort query');
+    } else {
+        ++$GLOBALS['calls'];
+        check($args['limit']===21 && $args['orderby']==='date', 'bounded Woo lookup');
+    }
     if ($GLOBALS['fail']) throw new RuntimeException('DO NOT DISCLOSE');
     [$start, $end] = array_map('intval', explode('...', $args['date_created']));
     // Leave status, relation and ownership checks to the report even for a misbehaving store adapter.
     $orders = array_filter($GLOBALS['orders'], fn($o) => $o->timestamp >= $start && $o->timestamp <= $end);
+    if (isset($args['customer'])) {
+        usort($orders, static fn($a, $b) => $a->id <=> $b->id);
+        return array_slice($orders, ($args['page'] - 1) * $args['limit'], $args['limit']);
+    }
     usort($orders, static fn($a, $b) => $a->timestamp <=> $b->timestamp);
     return array_slice($orders, 0, $args['limit']);
 }
@@ -87,6 +107,8 @@ final class Fixture {
 require __DIR__ . '/../inc/ConversationStore.php';
 require __DIR__ . '/../inc/Conversations.php';
 require __DIR__ . '/../inc/ManagerWorkspace.php';
+require __DIR__ . '/../inc/MakerOrders.php';
+require __DIR__ . '/../inc/MakerPeriods.php';
 require __DIR__ . '/../inc/MakerReport.php';
 function screen(bool $handled=true): string {
     ob_start();
@@ -96,7 +118,8 @@ function screen(bool $handled=true): string {
     return $html;
 }
 
-$checks = $calls = 0;
+$checks = $calls = $batchCalls = 0;
+$windows = $funnel = [];
 $admin = $manager = $edit = $fail = false;
 $hooks = $orders = [];
 $wpdb = new Fixture();
@@ -128,11 +151,16 @@ $wpdb->message(10,$t+60,'manager','public');
 $wpdb->message(10,$t+90,'manager','public');
 $wpdb->message(11,$t+330,'manager','internal');
 $wpdb->message(12,$t+180,'manager','public');
+$parts = [
+    204=>new WC_Order(204,5,$t+601,'processing','pc-folio-split',['_folio_split_from_order_id'=>203],203),
+    205=>new WC_Order(205,5,$t+601,'on-hold','pc-folio-split',['_folio_parent_order_id'=>203],203),
+];
 $orders = [
     new WC_Order(100,4,$t-1), new WC_Order(101,4,$t+1,'checkout-draft'), new WC_Order(102,4,$t+2,'pc-draft'),
     new WC_Order(103,4,$t+3,'completed','pcoe-manager'), new WC_Order(104,4,$t+4,'processing','checkout',['_folio_parent_order_id'=>55]),
     new WC_Order(105,4,$t+5,'processing','checkout',['_folio_split_from_order_id'=>55]),
     new WC_Order(106,4,$t+6,'processing','checkout',[],55), new WC_Order(107,6,$t+7),
+    new WC_Order(108,4,$t+8,'cancelled'), new WC_Order(109,4,$t+9,'failed'), new WC_Order(110,4,$t+10,'refunded'),
     new WC_Order(202,4,$t+300,'cancelled'), new WC_Order(201,4,$t+300,'pending'),
     new WC_Order(203,5,$t+600,'pc-draft','checkout',['_folio_child_order_ids'=>[204,205]]),
 ];
@@ -201,4 +229,121 @@ $_GET['maker_page']='2';
 $html = screen();
 check(str_contains($html,'chat_id=121') && !str_contains($html,'chat_id=120') && !str_contains($html,'chat_id=72')
     && str_contains($html,'maker_page=1&amp;maker_waiting=1'), 'queue filter precedes pagination');
+// Outcomes are independent of pagination, consent coverage and the number of requests per account.
+function row_values(string $html, string $name): array {
+    $pattern = '~<th scope="row">' . preg_quote($name, '~') . '</th>\s*<td>([^<]*)</td>\s*<td>([^<]*)</td>~';
+    if (!preg_match($pattern, $html, $m)) throw new RuntimeException('Missing summary row ' . $name);
+    return [$m[1], $m[2]];
+}
+$today = new DateTimeImmutable('today', wp_timezone());
+$from30 = $today->modify('-29 days')->getTimestamp();
+$from7 = $today->modify('-6 days')->getTimestamp();
+$end = $today->modify('+1 day')->getTimestamp();
+$wpdb = new Fixture();
+$wpdb->lead(1,7,$from30);
+$wpdb->lead(2,8,$from7-1);
+$wpdb->lead(3,7,$from7);
+$wpdb->lead(4,7,$from7+50);
+$wpdb->lead(5,9,$from7+60);
+$wpdb->lead(6,10,$from7+70);
+$wpdb->lead(7,11,$from7+80);
+$wpdb->lead(8,12,$from7+90);
+$wpdb->lead(9,13,$from30-1);
+$wpdb->lead(10,14,$end+1);
+$wpdb->lead(11,15,$from7,'trash');
+$wpdb->lead(12,16,$from7,'private','0');
+$wpdb->meta[] = "(4,'_pcoe_maker_lead','1')";
+$wpdb->message(1,$from30+180,'manager','public');
+$wpdb->message(2,$from7+119,'manager','public');
+$wpdb->message(3,$from7+60,'manager','public');
+$wpdb->message(4,$from7+55,'manager','internal');
+$wpdb->message(4,$from7+80,'manager','public');
+$wpdb->message(5,$from7+80,'customer','public',9);
+$wpdb->message(6,$from7+90,'manager','public',10);
+$wpdb->message(7,$from7+100,'manager','internal');
+$wpdb->message(8,$end+55,'manager','public');
+$_GET = ['maker_report'=>'1'];
+$orders = [new WC_Order(44,7,$from7,'processing')];
+$html = screen();
+check(str_contains($html, 'WayForPay verification is unavailable') &&
+    row_values($html, 'Paid via WayForPay') === ['—','—'], 'unavailable payment verifier is not zero');
+check(row_values($html, 'Homepage banner views') === ['—','—'], 'missing event service is not zero');
+
+// Test double for the shared verifier, whose full signature and amount checks are tested in analytics.
+if (!function_exists('pc_folio_order_has_verified_wayforpay_payment')) {
+    function pc_folio_order_has_verified_wayforpay_payment($order) {
+        return $order->get_transaction_id() && $order->get_meta('_pc_wfp_verified') === true;
+    }
+}
+function signed_meta($transaction) { return ['_pc_wfp_verified'=>true, '_transaction_id'=>'private-tx-' . $transaction]; }
+$parts = [
+    204=>new WC_Order(204,12,$from7+120,'processing','pc-folio-split',['_folio_split_from_order_id'=>203],203),
+    205=>new WC_Order(205,12,$from7+121,'on-hold','pc-folio-split',['_folio_parent_order_id'=>203],203),
+];
+$root = new WC_Order(203,12,$from7+110,'pc-draft','checkout',['_folio_child_order_ids'=>[204,205]] + signed_meta(11));
+$orders = [
+    new WC_Order(1,7,$from30-1,'completed','checkout',signed_meta(1)),
+    new WC_Order(2,7,$from30,'completed','checkout',signed_meta(2)),
+    new WC_Order(3,7,$from7+10,'completed','checkout',signed_meta(3)),
+    new WC_Order(4,8,$from7+10,'completed','checkout',signed_meta(4)),
+    new WC_Order(5,9,$from7+59,'processing','checkout',signed_meta(5)),
+    new WC_Order(6,9,$from7+60,'completed','store-api',signed_meta(6)),
+    new WC_Order(7,9,$from7+60,'completed','checkout',signed_meta(7)),
+    new WC_Order(8,10,$from7+80,'processing','checkout',['_transaction_id'=>'manual']),
+    new WC_Order(9,10,$from7+95,'pending','checkout'),
+    new WC_Order(10,11,$from7+100,'completed','checkout',['_pcoe_execution_source_id'=>8] + signed_meta(9)),
+    new WC_Order(11,11,$from7+100,'completed','admin',signed_meta(10)),
+    new WC_Order(12,11,$from7+100,'refunded','checkout',signed_meta(12)),
+    new WC_Order(13,11,$from7+100,'cancelled','checkout',signed_meta(13)),
+    new WC_Order(14,11,$from7+100,'failed','checkout',signed_meta(14)),
+    new WC_Order(15,13,$from7+100,'completed','checkout',signed_meta(15)),
+    $root, $root, $parts[204], $parts[205],
+];
+$windows = [];
+$funnel = [
+    ['since'=>'2026-03-01', 'banner_view'=>9, 'menu_click'=>2, 'registered'=>0],
+    ['since'=>'2026-03-01', 'banner_view'=>19, 'menu_click'=>3, 'registered'=>4],
+];
+$batchCalls = 0;
+$html = screen();
+check($windows === [[$from7, $end], [$from30, $end]], 'site-local boundaries including current day');
+check($batchCalls === 1 && !str_contains($html,'private-tx-'), 'one combined Woo query without transaction markup');
+check(str_contains($html, 'Event and registration counts start on 2026-03-01.'), 'start date of actual event coverage');
+check(row_values($html,'Homepage banner views') === ['9','19'] && row_values($html,'Top menu clicks') === ['2','3']
+    && row_values($html,'Registrations through the maker offer') === ['0','4'], 'event and registration counts');
+check(row_values($html,'Maker requests') === ['6','8'] && row_values($html,'Customer accounts') === ['5','6'], 'marked conversations versus account scope');
+check(row_values($html,'Requests with a public reply') === ['2','4'] && row_values($html,'Without a first reply') === ['4','4'], 'only public staff replies before now');
+check(row_values($html,'Median time to first reply (hh:mm:ss)') === ['00:00:45','00:01:30'], 'median for all answered leads in window');
+check(row_values($html,'Placed an order') === ['4','5'] && row_values($html,'Paid via WayForPay') === ['3','4'], 'first valid order versus verified payment');
+check(row_values($html,'Share of applicants who ordered') === ['80,0%','83,3%']
+    && row_values($html,'Share of applicants who paid via WayForPay') === ['60,0%','66,7%'], 'rates use distinct applicants');
+check(row_values($html,'Placed at least two orders') === ['2','3'] &&
+    row_values($html,'Paid for at least two orders via WayForPay') === ['1','2'], 'distinct purchases after first in-period request');
+
+$orders[] = new WC_Order(17,12,$from7+125,'completed','checkout',signed_meta(11));
+check(row_values(screen(),'Paid for at least two orders via WayForPay') === ['1','2'], 'a repeated transaction cannot count as two payments');
+array_pop($orders);
+$parts[204]->status = 'cancelled';
+check(row_values(screen(),'Paid via WayForPay') === ['2','3'], 'invalid split excluded');
+$parts[204]->owner = 13;
+$html = screen();
+check(row_values($html,'Placed an order') === ['—','—'] && row_values($html,'Maker requests') === ['6','8'] &&
+    str_contains($html,'Dashes replace incomplete results.'), 'invalid split linkage preserves request counts and warns');
+
+$orders = [];
+for ($i=0; $i<50; ++$i) $orders[] = new WC_Order($i+10,9,$from7+65,'pc-draft');
+$orders[] = new WC_Order(90,9,$from7+65,'completed','checkout',signed_meta(99));
+for ($i=0; $i<23; ++$i) $wpdb->lead(200+$i,7,$from7+900+$i);
+$_GET['maker_page'] = '2';
+$batchCalls = 0;
+$html = screen();
+check($batchCalls===2 && row_values($html, 'Maker requests') === ['29','31'] &&
+    row_values($html, 'Paid via WayForPay') === ['1','1'], 'full period metrics across request and order pages');
+$orders = array_fill(0,501,new WC_Order(88,9,$from7+65,'completed','checkout',signed_meta(100)));
+$html = screen();
+check(row_values($html, 'Paid via WayForPay') === ['—','—'] && str_contains($html, 'Dashes replace incomplete results.'), 'no truncated cohort results');
+$fail = true;
+$html = screen();
+check(row_values($html, 'Maker requests') === ['29','31'] && row_values($html, 'Placed an order') === ['—','—']
+    && !str_contains($html, 'DO NOT DISCLOSE'), 'Woo exception keeps other metrics');
 echo "PASS $checks maker report checks\n";

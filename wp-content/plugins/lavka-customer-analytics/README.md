@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.10.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.11.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,16 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Maker offer (0.11.0)
+
+Show consent and preferences inline below the shop banner or landing page hero
+actions. Require updated analytics consent for the seven
+[maker events](../../../docs/CUSTOMER_ANALYTICS.md#maker-events).
+Send GA4 events through the existing sanitized storefront path and batch just the
+keys to PCOE with a dedicated nonce and same-origin keepalive. Discard pending
+events on withdrawal. No new browser storage, account tracking or ad permissions.
+Test in offline Chrome with `node tests/makers.cjs` and run `php tests/model.php`.
 
 ## Checkout retries and order outcomes (0.10.0)
 

@@ -13,6 +13,30 @@ conversations, previous subjects and contacts outside the form are excluded.
 The transient `pcoe_maker_return_{ID}` lasts up to one day only for a separate
 login after registration. No new table, scheduled job, sales role or coupon is needed.
 
+Guest maker links open the native Woo registration first. The login switch works
+without JavaScript. Only a verified maker form on successful Woo registration fires
+`pcoe_maker_registered`. The shared signup, password and role policies stay intact.
+
+`MakerFunnel` accepts seven consented storefront keys from
+[`lavka-customer-analytics`](../../../docs/CUSTOMER_ANALYTICS.md#maker-events).
+Registration is a server-only counter. The private, non-autoloaded options
+`_pcoe_maker_day_YYYY-MM-DD_key` hold atomic totals by site day with no click IDs.
+Read them by prefix in the restricted report, never via cached `get_option`.
+The core daily `wp_scheduled_delete` hook prunes days older than today minus 29.
+No individual histories are backfilled.
+
+`MakerPeriods` compares the last 7 and 30 site-local calendar days including today.
+Read up to 1,000 marked requests in the longer period. For each period use the
+first request per account as the start of its order window. The order and payment
+rates use distinct applicants. Both windows share a paged Woo scan in batches of
+50, with 500 candidate parents and up to 500 child lookups, 20 per split.
+`MakerOrders` requires linked, same-account and same-currency active children
+on split checkouts. Exclude cancellations, failures and refunded orders.
+Only `pc_folio_order_has_verified_wayforpay_payment` supplies paid evidence.
+Two checkouts and two distinct verified transactions are separate outcomes.
+Unavailable or truncated results display a dash. The waiting view omits periods.
+Run `php tests/maker-funnel-offline.php` for the event collector and retention.
+
 `MakerReport` is read on demand in `pcoe-customers&view=messages&maker_report=1`
 by users with `manage_woocommerce`. The waiting filter is `maker_waiting=1`.
 Count private marked threads, distinct customer IDs and missing replies globally.

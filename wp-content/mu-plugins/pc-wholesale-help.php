@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.9
+ * Version: 1.2.10
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
