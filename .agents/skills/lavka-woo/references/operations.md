@@ -1,5 +1,10 @@
 # Операции и регламенты
 
+После выпуска витрины сравнивайте интервалы UTC по `docs/CUSTOMER_ANALYTICS.md#storefront-window`.
+Проверено 19.12.2026 по `scripts/storefront_window.py` и `scripts/storefront-window.php`.
+Источники — HTTP, Apache, Woo, журнал с отдельным согласием и опциональный GA4.
+Число AJAX POST не доказывает добавление товара, отметка заказа не доказывает оплату.
+
 Scheduled retail/role prices (`lavka-price-sync` 0.7.1, 2026-12-15): inspect
 `lps_price_sync_job`, its job-specific `lps_price_sync_continue` event and
 `sample_json.progress.confirmed`. Never reconstruct the frozen SKU cursor from
