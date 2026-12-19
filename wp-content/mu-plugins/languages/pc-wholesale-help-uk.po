@@ -1500,3 +1500,7 @@ msgstr "Коли на кнопці з’явиться «Шукаємо това
 
 msgid "Search progress on a phone"
 msgstr "Індикатор пошуку на телефоні"
+
+#: pc-wholesale-help.php
+msgid "To add a product, choose a quantity and press the cart button. Old add links from the catalogue leave your cart unchanged. If you see only a link with an arrow, follow it and choose your product. Without JavaScript, enter the quantity in the field and press the cart button."
+msgstr "Щоб додати товар, виберіть кількість і натисніть кнопку з кошиком. Старе посилання на додавання з каталогу не змінює кошик. Якщо бачите лише посилання зі стрілкою, перейдіть за ним і виберіть товар. Без JavaScript введіть кількість у поле та натисніть кнопку з кошиком."

@@ -95,7 +95,7 @@ const {execFileSync} = require('node:child_process');
                     assert.equal(count('page2'),1);
                 }
                 phase='size'+size;
-                await page.locator('.psu-per-page').getByRole('link',{name:String(size),exact:true}).click(); await settle();
+                await page.locator('.psu-per-page').getByRole('button',{name:String(size),exact:true}).click(); await settle();
                 assert.equal(count(phase),1,'One document per size selection');
                 assert.equal(await page.locator('li.type-product').count(),size);
                 const url=new URL(page.url());

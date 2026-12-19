@@ -35,6 +35,11 @@
 - `docs/BACKEND_GUIDE.md` — карта PHP/Java backend, окружений, API, разработки,
   запуска и восстановления.
 - `docs/OPERATIONS_RUNBOOK.md` — синхронизации, отчёты, результаты и ошибки.
+- `docs/OPERATIONS_RUNBOOK.md#catalog-actions` — проверка и откат защиты каталога.
+  В цикле Woo оставляйте добавление через POST в `paint-core/inc/catalog-qty-add-to-cart.php`,
+  выбор размера через форму в `paint-shop-ux/inc/catalog-page-size.php`.
+  Старые GET проверяет `mu-plugins/01-lavka-catalog-guard.php` до загрузки Woo.
+  При смене баз постоянных ссылок обновите также сводку HTTPS и тесты.
 - `docs/BOOTSTRAP_AND_RECOVERY.md` — локальный запуск, перенос и восстановление.
 - `docs/JAVA_DOCKER_RUNTIME.md` — Java Docker runtime, health, deploy и rollback.
 - `docs/SKILLS_CATALOG.md` — выбор и сочетание project/personal skills.

@@ -3,7 +3,7 @@
 Plugin Name: Paint Shop UX
 Description: UX improvements for WooCommerce catalog: compact titles, square thumbnails, per-page switcher, graceful fallbacks.
 Author: Volodymyr
-Version: 1.9.12
+Version: 1.9.13
 Text Domain: paint-shop-ux
 Domain Path: /languages
 */
@@ -41,26 +41,7 @@ add_action('init', function () {
     load_plugin_textdomain('paint-shop-ux', false, dirname(plugin_basename(__FILE__)) . '/languages');
 });
 
-/** =======================
- *  Per-page UI (12 / 24 / 48)
- *  ======================= */
-add_action('woocommerce_shop_loop_header', function () {
-    if (wc_get_loop_prop('is_shortcode')) return;
-    if (!is_shop() && !is_product_taxonomy() && !(is_search() && get_query_var('post_type') === 'product')) return;
-    if (!woocommerce_product_loop()) return;
-
-    $cur = function_exists('psufp_calc_per_page') ? psufp_calc_per_page() : (int) wc_get_loop_prop('per_page');
-
-    $base = remove_query_arg(['pp', 'per_page', 'paged', 'page'], get_pagenum_link(1, false));
-    $mk = fn($v) => esc_url(add_query_arg('pp', (int)$v, $base));
-
-    echo '<div class="psu-per-page" role="group" aria-label="' . esc_attr__('Products per page', 'paint-shop-ux') . '">';
-    echo '<span class="psu-per-page__label">' . esc_html__('Show:', 'paint-shop-ux') . '</span>';
-    foreach ([12, 24, 48] as $v) {
-        echo '<a class="psu-per-page__btn' . ($cur === $v ? ' is-active' : '') . '"' . ($cur === $v ? ' aria-current="true"' : '') . ' href="' . $mk($v) . '">' . $v . '</a>';
-    }
-    echo '</div>';
-}, 7);
+require_once __DIR__ . '/inc/catalog-page-size.php';
 
 /** =======================
  *  Compact catalog title

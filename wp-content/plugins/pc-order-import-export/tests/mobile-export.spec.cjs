@@ -13,9 +13,11 @@ const assert = require('node:assert/strict');
         await page.goto('http://paint.local/category/laki/',{waitUntil:'networkidle'});
         cartUrl = new URL(await page.locator('a').filter({hasText:/Кошик\(класик\)/}).first().getAttribute('href'), page.url()).href;
         // Only this fresh, anonymous local browser cart is changed, never an order.
-        const add = page.locator('li.product').filter({has:page.locator('.loop-qty-plus:not([disabled])')}).locator('a.ajax_add_to_cart').first();
-        const addUrl = new URL(await add.getAttribute('href'),page.url()).href;
-        await page.goto(addUrl,{waitUntil:'networkidle'});
+        const add = page.locator('li.product').filter({has:page.locator('.loop-qty-plus:not([disabled])')}).locator('button.ajax_add_to_cart').first();
+        await Promise.all([
+            page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).searchParams.get('wc-ajax') === 'add_to_cart' && r.ok()),
+            add.click()
+        ]);
         await page.goto(cartUrl,{waitUntil:'networkidle'});
         assert(await page.locator('.cart_item').count(),'Test product added to fresh cart');
         assert.equal(await page.locator('body.woocommerce-cart').count(),1,'Cart-only visibility scope is present');

@@ -53,7 +53,7 @@ const fs = require('node:fs');
             assert.equal(new URL(page.url()).searchParams.get('unit'),unit);
             const second = await page.locator('li.type-product').evaluateAll(nodes=>nodes.map(n=>n.className.match(/post-(\d+)/)[1]));
             assert(second.length && second.every(id=>!first.includes(id)));
-            await page.locator('.psu-per-page').getByRole('link',{name:'24',exact:true}).click();
+            await page.locator('.psu-per-page').getByRole('button',{name:'24',exact:true}).click();
             await page.waitForLoadState('load');
             assert.equal(new URL(page.url()).pathname,categoryPath);
             assert.equal(new URL(page.url()).searchParams.get('unit'),unit);

@@ -22,7 +22,7 @@ function setMax($wrap, newMax){
     if($view.length) $view.text('0');
     // по желанию: заблокировать кнопку
     var $btn = $wrap.closest('.product,li.product').find('.add_to_cart_button').first();
-    $btn.addClass('disabled').attr('aria-disabled', 'true');
+    $btn.addClass('disabled').attr('aria-disabled', 'true').filter('button').prop('disabled', true);
     return;
   }
 
@@ -33,6 +33,7 @@ function setMax($wrap, newMax){
   // если текущее значение > max — подрежем
   var cur = parseInt(String($inp.val()||'').replace(/\D+/g,''),10) || min;
   if(cur > newMax){ cur = newMax; $inp.val(String(cur)); }
+  setBtnQty($wrap, cur);
   if($view.length) $view.text(String(cur));
 }
   function readQtyFromButton($btn){

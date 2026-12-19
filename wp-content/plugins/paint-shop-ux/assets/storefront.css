@@ -142,7 +142,7 @@ body.psu-storefront :where(#content) :is(.button, button, input[type="submit"]):
 .psu-storefront #main .psu-catalog-filters__actions button:hover { background: var(--psu-accent-hover); }
 .psu-storefront #main .psu-per-page { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 16px 0 20px; font-size: 14px; }
 .psu-storefront #main .psu-per-page__label { margin-right: 6px; color: var(--psu-muted); }
-.psu-storefront #main .psu-per-page__btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 8px; border: 1px solid var(--psu-border); border-radius: 8px; text-decoration: none; }
+.psu-storefront #main .psu-per-page__btn { cursor: pointer; font: inherit; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 8px; border: 1px solid var(--psu-border); border-radius: 8px; text-decoration: none; }
 .psu-storefront #main .psu-per-page__btn.is-active { border-color: var(--psu-accent); background: var(--psu-accent); color: #fff; }
 .psu-storefront #main .psu-catalog-pagination ul.page-numbers li :is(a, span) { min-width: 44px; min-height: 44px; border-color: var(--psu-border); border-radius: 8px; }
 .psu-storefront #main .psu-catalog-pagination ul.page-numbers li .current { border-color: var(--psu-accent); background: var(--psu-accent); color: #fff; }

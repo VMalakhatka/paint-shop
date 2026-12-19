@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.7
+ * Version: 1.2.8
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -341,6 +341,7 @@ function pc_wholesale_help_render_endpoint(): void {
             <a class="pc-help-inline-action" href="<?php echo esc_url(pc_wholesale_help_asset_url('images/catalog-cards-mobile-2026-10-07.jpg')); ?>" target="_blank" rel="noopener"><?php esc_html_e('Compact catalogue on a phone', 'pc-wholesale-help'); ?></a>
             <p><?php esc_html_e('When a final subgroup has a short shared product name below its heading, that line stays at the top while you scroll through its products. It keeps the series name visible beside the shortened colour or variant names on the cards.', 'pc-wholesale-help'); ?></p>
             <?php pc_wholesale_help_image('catalog-context-sticky-mobile-2026-10-21.jpg', __('Shared subgroup name while scrolling', 'pc-wholesale-help'), __('Click the image to enlarge it.', 'pc-wholesale-help')); ?>
+            <p><?php esc_html_e('To add a product, choose a quantity and press the cart button. Old add links from the catalogue leave your cart unchanged. If you see only a link with an arrow, follow it and choose your product. Without JavaScript, enter the quantity in the field and press the cart button.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('The gap between SKU and price is halved. Quantity controls and the cart button stay together, with the cart immediately after +, including the count already in your cart. On phones, minus, plus and cart buttons have larger tap areas at least 32 px high. A category without its own photo uses a product photo from its branch, following the shop supplier order. Products without photos are skipped; if none have photos, the category name appears instead.', 'pc-wholesale-help'); ?></p>
             <a class="pc-help-inline-action" href="<?php echo esc_url(pc_wholesale_help_asset_url('images/catalog-search-mobile.png')); ?>" target="_blank" rel="noopener"><?php esc_html_e('Product suggestions', 'pc-wholesale-help'); ?></a>
             <p><?php esc_html_e('Choose units, suppliers and warehouses available in the current category and its subcategories. Equivalent unit spellings such as 50мл and 50 мл, or a trailing period after a unit, share one option and match all original spellings. Folio data is unchanged; volumes are not converted and units are not pack quantities. Products without a synced unit remain available when All units is selected.', 'pc-wholesale-help'); ?></p>

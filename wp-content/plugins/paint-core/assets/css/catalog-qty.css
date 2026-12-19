@@ -70,6 +70,12 @@
 .loop-buy-row{display:flex;align-items:center;gap:.5rem;margin-top:.35rem}
 .loop-buy-row .loop-qty-wrap{margin-bottom:0}
 
+.products form.pc-loop-buy{margin-bottom:0}
+@media (scripting: none){
+  .products .pc-loop-buy .loop-qty-btn,.products .pc-loop-buy .loop-qty-view{display:none}
+  .products .pc-loop-buy .loop-qty{display:inline-block !important}
+}
+
 /* Кнопка в ряду: центровка + зазор под знак (N) */
 .loop-buy-row .add_to_cart_button,
 .loop-qty-wrap + .add_to_cart_button,

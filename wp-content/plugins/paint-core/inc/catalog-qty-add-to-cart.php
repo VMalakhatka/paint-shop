@@ -147,14 +147,52 @@ add_filter( 'woocommerce_product_single_add_to_cart_text', function( $text ){
     return $qty > 0 ? sprintf($cfg['format_in_cart'], $qty) : ($cfg['format_zero'] ?? '');
 }, 10, 1 );
 
-/* ===== Количество + кнопки в каталоге ===== */
-add_action('woocommerce_after_shop_loop_item', function () {
-    global $product;
-    if (!($product instanceof \WC_Product)) return;
-    if ($product->is_sold_individually()) return;
-    if ($product->is_type('variable')) return; // упрощаем
+/* Keep catalogue actions out of hrefs. Use Woo's normal AJAX listener or a native POST. */
+function pcux_catalog_buy_row(string $html, $product, array $args = []): string {
+    if (!($product instanceof \WC_Product) || !doing_action('woocommerce_after_shop_loop_item')) return $html;
 
-    $available   = pcux_available_for_add($product);
+    $classes = $args['class'] ?? '';
+    $post = $product->is_type('simple') && in_array('add_to_cart_button', explode(' ', $classes), true);
+    $show_qty = !$product->is_sold_individually() && !$product->is_type('variable');
+    $qty_html = '';
+    $available = null;
+    if ($show_qty) {
+        $available = pcux_available_for_add($product);
+        ob_start();
+        pcux_render_loop_quantity($product, $available, $post);
+        $qty_html = ob_get_clean();
+    }
+    if (!$post) return $qty_html . $html;
+
+    $id = $product->get_id();
+    $attrs = $args['attributes'] ?? [];
+    unset($attrs['rel'], $attrs['role'], $attrs['href']);
+    if (isset($args['aria-describedby_text'])) {
+        $attrs['aria-describedby'] = 'woocommerce_loop_add_to_cart_link_describedby_' . $id;
+    }
+    if ($available !== null && $available <= 0) $attrs['disabled'] = 'disabled';
+    // Omit action to stay on this document. Only the clicked product is submitted.
+    return '<form method="post" class="loop-buy-row pc-loop-buy">'
+        . '<input type="hidden" name="pc_loop_buy" value="1">' . $qty_html
+        . '<button type="submit" name="add-to-cart" value="' . esc_attr($id) . '"'
+        . ' class="' . esc_attr($classes) . '" data-quantity="' . esc_attr($args['quantity'] ?? 1) . '" '
+        . wc_implode_html_attributes($attrs) . '>' . esc_html(wp_strip_all_tags($html)) . '</button></form>';
+}
+add_filter('woocommerce_loop_add_to_cart_link', __NAMESPACE__ . '\\pcux_catalog_buy_row', 10, 3);
+
+// Successful non-AJAX submissions must not add the product again on refresh.
+function pcux_loop_post_redirect($url) {
+    if ($url || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_POST['pc_loop_buy'] ?? '') !== '1'
+        || !isset($_POST['add-to-cart']) || wp_doing_ajax() || get_option('woocommerce_cart_redirect_after_add') === 'yes') {
+        return $url;
+    }
+    $target = wp_unslash($_SERVER['REQUEST_URI'] ?? '/');
+    if (!preg_match('~^/(?!/|\\\\)~', $target)) return home_url('/');
+    return remove_query_arg(['add-to-cart', 'quantity', 'pc_loop_buy'], $target);
+}
+add_filter('woocommerce_add_to_cart_redirect', __NAMESPACE__ . '\\pcux_loop_post_redirect', 99);
+
+function pcux_render_loop_quantity(\WC_Product $product, int $available, bool $post): void {
     $cfg         = $GLOBALS['wc_loop_cfg'] ?? [];
     $min         = max(1, (int)($cfg['min'] ?? 1));
     $pid         = $product->get_id();
@@ -171,6 +209,7 @@ add_action('woocommerce_after_shop_loop_item', function () {
     }
 
     echo '<input type="text" inputmode="numeric" pattern="[0-9]*" class="input-text qty text loop-qty" '
+        .($post ? 'name="quantity" ' : '')
         .'value="'.esc_attr($val).'" min="'.esc_attr($min).'" '
         .($max>0 ? 'max="'.esc_attr($max).'" ' : '')
         .'step="1" '.($is_disabled?'disabled':'').' />';
@@ -182,7 +221,7 @@ add_action('woocommerce_after_shop_loop_item', function () {
     }
 
     echo '</div>';
-}, 9);
+}
 
 /* ===== Маркер под ценой: показываем ТОЛЬКО "Нет в наличии" ===== */
 add_action('woocommerce_after_shop_loop_item_title', function () {

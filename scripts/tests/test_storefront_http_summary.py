@@ -57,6 +57,28 @@ class SummaryTest(unittest.TestCase):
         for token in ['secret', 'private', '124', 'sitemap19', 'outside']:
             self.assertNotIn(token, json.dumps(out))
 
+    def test_category_variants_are_separate_from_actual_post_actions(self):
+        data = (request(11, '/category/private/?add-to-cart=987654', 410) +
+                request(11, '/category/private/?pp=24&add-to-cart=987654', 302) +
+                request(11, '/category/private/?add-to-cart=987654&pp=12', 410, 'HEAD') +
+                request(11, '/category/private/?per_page=20&brand=secret', 503) +
+                request(11, '/category/private/?test=add-to-cart&notpp=20') +
+                request(11, '/category/private/?pp=24', 302, 'POST') +
+                request(11, '/p/private/?add-to-cart=987654', 410) +
+                request(11, '/brand/private/?add-to-cart=987654', 410) +
+                request(11, '/?wc-ajax=add_to_cart', 200, 'POST'))
+        out = http_summary.summarize(io.BytesIO(data), END, 1, 10240)
+        variants = out['catalog_variants']
+        self.assertEqual(variants['add']['410'], 1)
+        self.assertEqual(variants['add_size'], {'requests': 2, '3xx': 1, '302': 1, '4xx': 1, '410': 1})
+        self.assertEqual(variants['size']['503'], 1)
+        self.assertEqual(variants['product_add']['410'], 1)
+        self.assertEqual(variants['brand_add']['410'], 1)
+        self.assertEqual(variants['other']['requests'], 1)
+        self.assertEqual(out['routes']['add']['requests'], 1)
+        for token in ('private', 'secret', '987654'):
+            self.assertNotIn(token, json.dumps(out))
+
     def test_partial_tail_and_empty(self):
         data = b''.join(request(i, '/checkout/') for i in [9,10,11,12])
         for stream in [io.BytesIO(data), io.BytesIO(b'')]:

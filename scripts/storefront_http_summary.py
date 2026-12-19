@@ -14,6 +14,8 @@ MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
 # Do not capture the client, referer, user-agent or response body.
 LINE = re.compile(rb'\[(\d\d/[A-Za-z]{3}/\d{4}):[^\]]+\] "([A-Z]+) ([^ "]+) HTTP/[\d.]+" ([1-5]\d\d) ')
 AJAX = re.compile(rb'(?:^|&)wc-ajax=([a-z_]+)(?:&|$)')
+CART_LINK = re.compile(rb'(?:^|&)add-to-cart(?:=|&|$)')
+PAGE_SIZE = re.compile(rb'(?:^|&)(?:pp|per_page)=[^&]+')
 SEARCH = re.compile(rb'(?:^|&)(?:s|catalog_search)=[^&]+')
 FILTER = re.compile(rb'(?:^|&)(?:brand|unit|location|in_stock|min_price|max_price|orderby)=[^&]+')
 ACTIONS = {b'checkout': 'submit', b'update_order_review': 'recalculate',
@@ -73,6 +75,7 @@ def summarize(stream, end, days, max_bytes):
         dates.add(('%02d/%s/%04d' % (d.day, MONTHS[d.month-1], d.year)).encode('ascii'))
     totals = collections.defaultdict(collections.Counter)
     missing = collections.Counter()
+    variants = collections.defaultdict(collections.Counter)
     stop = stream.seek(0, os.SEEK_END)
     offset = max(0, stop - max_bytes)
     stream.seek(offset)
@@ -103,6 +106,23 @@ def summarize(stream, end, days, max_bytes):
         if day not in dates:
             continue
         hits.add(day)
+        # A separate breakdown, not extra requests in routes. No URLs, identifiers or query values.
+        kind = None
+        if match[2] in (b'GET', b'HEAD') and match[3].startswith((b'/category/', b'/p/', b'/brand/')):
+            path, _, query = match[3].partition(b'?')
+            cart = CART_LINK.search(query)
+            if path.startswith(b'/category/'):
+                size = PAGE_SIZE.search(query)
+                kind = ('add_size' if size else 'add') if cart else ('size' if size else 'other')
+            elif cart:
+                kind = 'product_add' if path.startswith(b'/p/') else 'brand_add'
+        if kind:
+            result = variants[kind]
+            result['requests'] += 1
+            status = int(match[4])
+            result[str(status // 100) + 'xx'] += 1
+            if status in (302, 410, 503):
+                result[str(status)] += 1
         bucket = route(match[2], match[3])
         if not bucket:
             continue
@@ -124,7 +144,7 @@ def summarize(stream, end, days, max_bytes):
             'first_scanned': date_label(first), 'last_scanned': date_label(last),
             'check_coverage': hits != dates or first is None or first in dates or last in dates,
             'scan_bytes': stop - offset, 'unparsed_in_scan': skipped, 'routes': totals,
-            'catalog_404': missing}
+            'catalog_404': missing, 'catalog_variants': variants}
 
 
 def main():

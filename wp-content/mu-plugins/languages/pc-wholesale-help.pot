@@ -1471,3 +1471,7 @@ msgstr ""
 
 msgid "Search progress on a phone"
 msgstr ""
+
+#: pc-wholesale-help.php
+msgid "To add a product, choose a quantity and press the cart button. Old add links from the catalogue leave your cart unchanged. If you see only a link with an arrow, follow it and choose your product. Without JavaScript, enter the quantity in the field and press the cart button."
+msgstr ""

@@ -30,10 +30,12 @@ foreach (['pp=12'=>12,'pp=24'=>24,'pp=48'=>48,'per_page=20'=>20] as $query=>$siz
     $check(str_contains($href,$path.'page/2/') && str_contains($href,$query), $query.' category and size preserved');
     [, $second] = $load($href);
     $check(!array_intersect($first,$products($second)) && count($products($second)) > 0, $query.' page two disjoint');
-    foreach ($second->query('//div[contains(@class,"psu-per-page")]//a') as $link) {
-        $link_url = $link->getAttribute('href');
-        $check(!str_contains($link_url,'page/2') && !str_contains($link_url,'per_page='), $query.' size switch resets page and alias');
-    }
+    $form = $second->query('//form[@class="psu-per-page" and @method="get"]')->item(0);
+    $check($form && parse_url($form->getAttribute('action'), PHP_URL_PATH) === $path
+        && !$second->query('.//a | .//input[@name="pp" or @name="per_page" or @name="paged"]', $form)->length
+        && $second->query('.//button[@name="pp"]', $form)->length === 3, $query.' form resets page and alias without size links');
+    $check(!$xp->query('//li[contains(@class,"type-product")]//a[contains(@href,"add-to-cart=")]')->length,
+        $query.' no cart action links on product cards');
     $key = explode('=', $query)[0];
     $check($second->query('//form[@class="psu-catalog-filters"]//input[@name="'.$key.'" and @value="'.$size.'"]')->length === 1, $query.' filter form preserves explicit selection');
 }
