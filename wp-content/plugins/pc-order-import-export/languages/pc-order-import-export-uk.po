@@ -5524,3 +5524,105 @@ msgstr "Частка заявників, які оформили замовле�
 
 msgid "Share of applicants who paid via WayForPay"
 msgstr "Частка заявників, які оплатили через WayForPay"
+
+msgid "Maker link views in categories"
+msgstr "Перегляди посилання для майстрів у категоріях"
+
+msgid "Maker link clicks in categories"
+msgstr "Натискання на посилання для майстрів у категоріях"
+
+msgid "Maker link views on product pages"
+msgstr "Перегляди посилання для майстрів на сторінках товарів"
+
+msgid "Maker link clicks on product pages"
+msgstr "Натискання на посилання для майстрів на сторінках товарів"
+
+msgid "Without registration"
+msgstr "Без реєстрації"
+
+msgid "Guest messages received, separate from accounts and orders"
+msgstr "Отримані повідомлення гостей, окремо від облікових записів та замовлень"
+
+msgid "Guest requests"
+msgstr "Заявки без реєстрації"
+
+msgid "Reply by email or phone, then mark the request as answered. Changing the status sends nothing. Requests are deleted after 30 days."
+msgstr "Дайте відповідь електронною поштою або телефоном, потім позначте заявку як опрацьовану. Зміна статусу не надсилає повідомлень. Заявки видаляються через 30 днів."
+
+msgid "Show all requests"
+msgstr "Показати всі заявки"
+
+msgid "Only awaiting reply"
+msgstr "Тільки без відповіді"
+
+msgid "No guest requests here."
+msgstr "У цьому списку заявок немає."
+
+msgid "Received"
+msgstr "Отримано"
+
+msgid "Marked as answered"
+msgstr "Позначено як опрацьовану"
+
+msgid "Reopen request"
+msgstr "Повернути в чергу"
+
+msgid "Mark as answered"
+msgstr "Позначити як опрацьовану"
+
+msgid "Delete request"
+msgstr "Видалити заявку"
+
+msgid "Permanently delete the message and contact"
+msgstr "Назавжди видалити повідомлення й контакт"
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Next"
+msgstr "Далі"
+
+msgid "Write without registering"
+msgstr "Написати без реєстрації"
+
+msgid "Please open the maker page and try again."
+msgstr "Відкрийте сторінку для майстрів і спробуйте ще раз."
+
+msgid "The form has been refreshed. Check your details and send again."
+msgstr "Форму оновлено. Перевірте дані й надішліть повідомлення ще раз."
+
+msgid "Enter a valid email address or phone number. For numbers outside Ukraine, include + and the country code."
+msgstr "Вкажіть правильну адресу електронної пошти або номер телефону. Для номерів за межами України додайте + і код країни."
+
+msgid "Enter a message of 1–600 characters."
+msgstr "Напишіть повідомлення від 1 до 600 символів."
+
+msgid "Please confirm we may contact you about this request."
+msgstr "Підтвердьте, що ми можемо зв’язатися з вами щодо цього звернення."
+
+msgid "We could not confirm receipt. Please try sending the same message again."
+msgstr "Не вдалося підтвердити отримання. Спробуйте надіслати те саме повідомлення ще раз."
+
+msgid "Too many requests. Please try again in 10 minutes."
+msgstr "Забагато звернень. Спробуйте ще раз за 10 хвилин."
+
+msgid "Thank you! We received your message and will reply by email or phone."
+msgstr "Дякуємо! Ми отримали ваше повідомлення й відповімо електронною поштою або зателефонуємо."
+
+msgid "Email or phone number"
+msgstr "Електронна пошта або телефон"
+
+msgid "What do you make and which materials do you need?"
+msgstr "Що ви створюєте та які матеріали вам потрібні?"
+
+msgid "I agree to the use of my details only to reply to this request."
+msgstr "Погоджуюся на обробку моїх даних лише для відповіді на це звернення."
+
+msgid "We delete guest requests after 30 days."
+msgstr "Звернення без реєстрації видаляємо через 30 днів."
+
+msgid "Privacy policy"
+msgstr "Політика конфіденційності"
+
+msgid "Send message"
+msgstr "Надіслати повідомлення"

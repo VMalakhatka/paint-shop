@@ -769,3 +769,6 @@ msgstr "За вашою оновленою згодою магазин і Google
 
 msgid "On the home page, the choice appears below the makers banner. On the makers page, look below the first discount button."
 msgstr "На головній сторінці налаштування аналітики розміщені під банером для майстрів. На сторінці для майстрів шукайте їх під першою кнопкою отримання знижки."
+
+msgid "With your updated consent, the store and Google Analytics count views of the makers banner and page, clicks on discount buttons, menu and footer links, and views and clicks on cooperation offers in categories and on product pages. We do not include contact details or messages in these events."
+msgstr "За вашою оновленою згодою магазин і Google Analytics рахують перегляди банера й сторінки для майстрів, натискання кнопок знижки та переходи з меню й нижньої частини сайту. У категоріях і на сторінках товарів ми також рахуємо перегляди пропозицій співпраці й натискання на них. Ці події не містять контактних даних чи повідомлень."

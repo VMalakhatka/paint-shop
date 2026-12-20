@@ -1525,3 +1525,12 @@ msgstr "Реєстрація для майстрів"
 
 msgid "Use your existing account if you have one."
 msgstr "Якщо ви вже зареєструвалися, увійдіть у свій кабінет."
+
+msgid "Without an account, choose Write without registering on the makers page. Enter your email or phone and a message of up to 600 characters. Give permission to reply, then choose Send message. The manager will use your contact details. To keep the conversation in Messages, sign in before applying."
+msgstr "Без облікового запису на сторінці для майстрів виберіть «Написати без реєстрації». Вкажіть email або телефон і напишіть до 600 символів. Дайте згоду на відповідь і натисніть «Надіслати повідомлення». Менеджер зв’яжеться з вами за вказаним контактом. Щоб зберегти листування в «Повідомленнях», увійдіть перед поданням заявки."
+
+msgid "Guest message form for makers"
+msgstr "Форма для майстрів без реєстрації"
+
+msgid "One contact method is enough."
+msgstr "Досить одного способу зв’язку."

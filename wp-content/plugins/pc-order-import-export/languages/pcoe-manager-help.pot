@@ -587,3 +587,6 @@ msgstr ""
 
 msgid "Open all maker requests to compare the last 7 and 30 days. Views and clicks require consent. Registrations and requests count separately. Check the first reply time, orders, verified WayForPay payments and repeat purchases. One buyer may take several actions."
 msgstr ""
+
+msgid "In Conversations, open Guest requests. The number shows how many are waiting. Open a request by number, reply by email or phone and choose Mark as answered. Reopen request returns it to the queue. The store sends nothing when you change the status. Guest requests are deleted after 30 days. They are counted separately from registrations and orders."
+msgstr ""

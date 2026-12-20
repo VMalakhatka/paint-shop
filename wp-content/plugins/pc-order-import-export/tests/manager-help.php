@@ -34,6 +34,7 @@ namespace {
         foreach($sections as $id=>[$title,$paragraphs]) {
             if($makersOnly && $id!=='queue') continue;
             if($makersOnly && !str_contains($html, $locale==='uk' ? 'Заявки майстрів' : 'Заявки мастеров')) throw new \RuntimeException('Maker help not translated');
+            if($makersOnly && !str_contains($html, $locale==='uk' ? 'Заявки без реєстрації' : 'Заявки без регистрации')) throw new \RuntimeException('Guest queue help not translated');
             if($npOnly && $id!=='np-preparation') continue;
             if($documentsOnly && $id!=='documents') continue;
             if(substr_count($html,'id="'.$id.'"')!==1 || !str_contains($canon,'id="'.$id.'"')) throw new \RuntimeException('Anchor: '.$id);

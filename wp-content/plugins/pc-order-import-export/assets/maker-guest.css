@@ -1,0 +1,78 @@
+/* Only the secondary, guest route on the makers landing. */
+.lavka-makers #pcoe-guest {
+    margin: 8px 0 0;
+    scroll-margin-top: 6rem;
+}
+.lavka-makers .pcoe-guest-link {
+    cursor: pointer;
+    width: fit-content;
+    padding: 11px 0;
+    font: 600 14px/1.6 Arial, sans-serif;
+    color: var(--lm-wine);
+}
+#main .lavka-makers .lm-contact a.pcoe-guest-link {
+    display: block;
+    text-decoration: underline;
+}
+.lavka-makers #pcoe-maker-guest {
+    margin: 6px 0 0;
+    padding: 18px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    border: 1px solid var(--lm-line);
+    background: #fff;
+    font: 14px/1.45 Arial, sans-serif;
+    scroll-margin-top: 6rem;
+    overflow-wrap: anywhere;
+}
+#pcoe-maker-guest label {
+    display: block;
+    margin: 0;
+    font-weight: 600;
+}
+#pcoe-maker-guest :is(input[type=text]:not([hidden]), textarea) {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 10px;
+    font: 16px/1.45 Arial, sans-serif;
+    color: var(--lm-ink);
+    background: #fff;
+    border: 1px solid #918a7f;
+}
+#pcoe-maker-guest textarea { resize: vertical; }
+#pcoe-maker-guest [hidden] { display: none; }
+#pcoe-maker-guest .pcoe-guest-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+    font-weight: 400;
+}
+#pcoe-maker-guest input[type=checkbox] {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--lm-wine);
+}
+#pcoe-maker-guest .pcoe-guest-note {
+    font-size: 13px;
+    color: var(--lm-muted);
+}
+#main #pcoe-maker-guest .pcoe-guest-note a { text-decoration: underline; }
+#pcoe-maker-guest button {
+    justify-self: start;
+    min-height: 44px;
+    padding: 10px 20px;
+    color: var(--lm-wine);
+    background: transparent;
+    border: 1px solid currentColor;
+    cursor: pointer;
+    font: 600 14px/1.4 Arial, sans-serif;
+}
+#pcoe-maker-guest button:hover { background: var(--lm-paper); }
+#pcoe-maker-guest :focus-visible { outline: 2px solid var(--lm-wine); outline-offset: 3px; }
+#pcoe-maker-guest [role=alert] { color: #962116; font-weight: 600; }

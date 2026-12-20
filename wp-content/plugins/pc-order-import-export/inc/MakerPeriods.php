@@ -82,7 +82,8 @@ final class MakerPeriods
             $totals[$days] ??= [];
             try {
                 $counts = apply_filters('pcoe_maker_funnel_counts', [], $start, $end);
-                foreach (['banner_view','banner_click','menu_click','footer_click','landing_view','cta_top','cta_bottom','registered'] as $key) {
+                foreach (['banner_view','banner_click','menu_click','footer_click','landing_view','cta_top','cta_bottom','registered',
+                    'category_view','category_click','product_view','product_click','guest_received'] as $key) {
                     if (isset($counts[$key]) && is_numeric($counts[$key])) $totals[$days][$key] = (int)$counts[$key];
                 }
                 if (!empty($counts['since'])) $since = (string)$counts['since'];
@@ -96,6 +97,10 @@ final class MakerPeriods
                 'banner_click'=>__('Homepage banner clicks', 'pc-order-import-export'),
                 'menu_click'=>__('Top menu clicks', 'pc-order-import-export'),
                 'footer_click'=>__('Footer clicks', 'pc-order-import-export'),
+                'category_view'=>__('Maker link views in categories', 'pc-order-import-export'),
+                'category_click'=>__('Maker link clicks in categories', 'pc-order-import-export'),
+                'product_view'=>__('Maker link views on product pages', 'pc-order-import-export'),
+                'product_click'=>__('Maker link clicks on product pages', 'pc-order-import-export'),
                 'landing_view'=>__('Maker page views', 'pc-order-import-export'),
                 'cta_top'=>__('Discount button clicks at the top', 'pc-order-import-export'),
                 'cta_bottom'=>__('Discount button clicks at the bottom', 'pc-order-import-export'),
@@ -106,6 +111,9 @@ final class MakerPeriods
                 'answered'=>__('Requests with a public reply', 'pc-order-import-export'),
                 'waiting'=>__('Without a first reply', 'pc-order-import-export'),
                 'median'=>__('Median time to first reply (hh:mm:ss)', 'pc-order-import-export'),
+            ],
+            __('Without registration', 'pc-order-import-export') => [
+                'guest_received'=>__('Guest messages received, separate from accounts and orders', 'pc-order-import-export'),
             ],
             __('Accounts with a request in the period', 'pc-order-import-export') => [
                 'accounts'=>__('Customer accounts', 'pc-order-import-export'),

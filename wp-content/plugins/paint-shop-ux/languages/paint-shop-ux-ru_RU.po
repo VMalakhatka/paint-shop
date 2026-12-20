@@ -420,3 +420,138 @@ msgstr "Не удалось повторно отправить ссылку. П
 
 msgid "We have emailed you a new link to change your password."
 msgstr "Мы отправили на вашу электронную почту новую ссылку для смены пароля."
+
+msgid "Already a maker partner. Hide the maker offer in categories and on product pages for this account."
+msgstr "Уже сотрудничает как мастер. Скрыть предложение для мастеров в категориях и на страницах товаров для этого аккаунта."
+
+msgid "This setting does not change the customer’s role, prices or discount."
+msgstr "Эта настройка не меняет роль, цены или скидку покупателя."
+
+msgid "Allow messages without registration on the makers page, independently of catalog links"
+msgstr "Разрешить обращения без регистрации на странице для мастеров независимо от показа ссылок в каталоге"
+
+msgid "Brands"
+msgstr "Бренды"
+
+msgid "Category pages"
+msgstr "Страницы категорий"
+
+msgid "Check the page, categories and brands. Settings were not saved."
+msgstr "Проверьте страницу, категории и бренды. Настройки не сохранены."
+
+msgid "Choose up to 100 categories. Their subcategories are included automatically."
+msgstr "Выберите до 100 категорий. Подкатегории включаются автоматически."
+
+msgid "Could not save the offer."
+msgstr "Не удалось сохранить предложение."
+
+msgid "Do you make pieces to order?"
+msgstr "Делаете изделия на заказ?"
+
+msgid "Enable this link"
+msgstr "Показывать эту ссылку"
+
+msgid "First 25 matches. Refine your search to see others."
+msgstr "Показаны первые 25 совпадений. Уточните поиск, чтобы увидеть остальные."
+
+msgid "For schools and studios"
+msgstr "Для школ и студий"
+
+msgid "Guests"
+msgstr "Гости"
+
+msgid "Missing term #%d. Uncheck to remove."
+msgstr "Элемент №%d не найден. Снимите отметку, чтобы удалить его."
+
+msgid "No matches found."
+msgstr "Совпадений нет."
+
+msgid "Optional. Selecting brands limits this link to matching product pages in the chosen categories and turns off category placement."
+msgstr "Необязательно. Если выбрать бренды, ссылка появится только на страницах товаров этих брендов в выбранных категориях. На страницах категорий она исчезнет."
+
+msgid "Product pages"
+msgstr "Страницы товаров"
+
+msgid "Retail customers"
+msgstr "Розничные покупатели"
+
+msgid "Search failed. Reload the page and try again."
+msgstr "Ошибка поиска. Обновите страницу и повторите попытку."
+
+msgid "Searching…"
+msgstr "Ищем…"
+
+msgid "Special offers"
+msgstr "Акции"
+
+msgid "Terms for makers"
+msgstr "Условия для мастеров"
+
+msgid "To enable a link, select a published page, at least one category, a placement and an audience."
+msgstr "Чтобы включить ссылку, выберите опубликованную страницу, хотя бы одну категорию, место показа и аудиторию."
+
+msgid "Wholesale customers"
+msgstr "Оптовые покупатели"
+
+msgid "Wholesale terms"
+msgstr "Условия для оптовых покупателей"
+
+msgid "Find by name, slug or ID"
+msgstr "Найти по названию, части URL или ID"
+
+msgid "Link activity with analytics consent"
+msgstr "Статистика ссылки с согласия на аналитику"
+
+msgid "Period through today"
+msgstr "Период с учётом сегодняшнего дня"
+
+msgid "Category impressions"
+msgstr "Показы в категориях"
+
+msgid "Category clicks"
+msgstr "Переходы из категорий"
+
+msgid "Product impressions"
+msgstr "Показы в карточках товаров"
+
+msgid "Product clicks"
+msgstr "Переходы из карточек товаров"
+
+msgid "%d days"
+msgstr "%d дней"
+
+msgid "Offer saved."
+msgstr "Предложение сохранено."
+
+msgid "Only the first matching link appears, in tab order. These settings do not change the home banner or navigation."
+msgstr "Ссылки проверяются в порядке вкладок. Появится только первая, которая подходит по условиям. Баннер на главной и меню останутся без изменений."
+
+msgid "Catalog link"
+msgstr "Ссылка в каталоге"
+
+msgid "Destination page"
+msgstr "Целевая страница"
+
+msgid "Select a published page"
+msgstr "Выберите опубликованную страницу"
+
+msgid "Link text"
+msgstr "Текст ссылки"
+
+msgid "Leave the text fields blank for translated defaults. Custom text is shown in all languages."
+msgstr "Оставьте текстовые поля пустыми для стандартных переводов. Введённый вручную текст будет одинаковым для всех языков."
+
+msgid "Show on"
+msgstr "Где показывать"
+
+msgid "Show to"
+msgstr "Кому показывать"
+
+msgid "Existing maker partners do not see this catalog link."
+msgstr "Мастера, которые уже сотрудничают с нами, не видят эту ссылку в каталоге."
+
+msgid "Makers page"
+msgstr "Страница для мастеров"
+
+msgid "Intro on desktop product pages"
+msgstr "Фраза перед ссылкой в карточке товара на компьютере"

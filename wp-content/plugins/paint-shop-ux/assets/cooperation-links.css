@@ -1,0 +1,67 @@
+#main a.psu-cooperation-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    font: 600 14px/1.35 -apple-system, system-ui, sans-serif;
+    color: #753e2f;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+#main .psu-cooperation-link span {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: #c49c90;
+}
+#main .psu-cooperation-link:hover span { text-decoration-color: currentColor; }
+#main .psu-cooperation-link svg { flex: none; }
+#main .psu-cooperation-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 9px;
+    margin-top: 16px;
+    border-top: 1px solid #e6dfd7;
+    padding-top: 12px;
+    font: 400 15px/1.4 -apple-system, system-ui, sans-serif;
+    color: #50453e;
+    overflow-wrap: anywhere;
+}
+#main .psu-cooperation-note a { font-size: 15px; }
+@media (max-width: 767px) {
+    #main .psu-cooperation-note { margin: 8px 0 -8px; padding: 0; border-top: 0; }
+    #main .psu-cooperation-note > span { display: none; }
+    #main .psu-cooperation-slot a { font-size: 13px; }
+}
+
+/* Reserve all the space the H1 needs. Only use the remaining width, never a new row. */
+#main .psu-cooperation-slot { display: none; }
+@supports (container-type: inline-size) and selector(:has(> h1)) {
+    #main .woocommerce-products-header:has(> h1 + .psu-cooperation-slot) {
+        display: grid;
+        grid-template-columns: fit-content(100%) minmax(0, 1fr);
+        align-items: center;
+    }
+    #main .woocommerce-products-header:has(> .psu-cooperation-slot) > :not(h1, .psu-cooperation-slot) {
+        grid-column: 1 / -1;
+    }
+    #main .woocommerce-products-header > h1 + .psu-cooperation-slot {
+        display: flex;
+        justify-content: flex-end;
+        container-type: inline-size;
+        min-width: 0;
+    }
+    #main .psu-cooperation-slot a { display: none; margin-block: -7px; }
+    @container (min-width: 182px) {
+        #main .psu-cooperation-slot a { display: inline-flex; max-width: calc(100% - 10px); }
+        #main .psu-cooperation-slot a span {
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            padding-bottom: 4px;
+            margin-bottom: -4px;
+        }
+    }
+}

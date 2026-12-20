@@ -505,3 +505,138 @@ msgstr ""
 
 msgid "We have emailed you a new link to change your password."
 msgstr ""
+
+msgid "Already a maker partner. Hide the maker offer in categories and on product pages for this account."
+msgstr ""
+
+msgid "This setting does not change the customer’s role, prices or discount."
+msgstr ""
+
+msgid "Allow messages without registration on the makers page, independently of catalog links"
+msgstr ""
+
+msgid "Brands"
+msgstr ""
+
+msgid "Category pages"
+msgstr ""
+
+msgid "Check the page, categories and brands. Settings were not saved."
+msgstr ""
+
+msgid "Choose up to 100 categories. Their subcategories are included automatically."
+msgstr ""
+
+msgid "Could not save the offer."
+msgstr ""
+
+msgid "Do you make pieces to order?"
+msgstr ""
+
+msgid "Enable this link"
+msgstr ""
+
+msgid "First 25 matches. Refine your search to see others."
+msgstr ""
+
+msgid "For schools and studios"
+msgstr ""
+
+msgid "Guests"
+msgstr ""
+
+msgid "Missing term #%d. Uncheck to remove."
+msgstr ""
+
+msgid "No matches found."
+msgstr ""
+
+msgid "Optional. Selecting brands limits this link to matching product pages in the chosen categories and turns off category placement."
+msgstr ""
+
+msgid "Product pages"
+msgstr ""
+
+msgid "Retail customers"
+msgstr ""
+
+msgid "Search failed. Reload the page and try again."
+msgstr ""
+
+msgid "Searching…"
+msgstr ""
+
+msgid "Special offers"
+msgstr ""
+
+msgid "Terms for makers"
+msgstr ""
+
+msgid "To enable a link, select a published page, at least one category, a placement and an audience."
+msgstr ""
+
+msgid "Wholesale customers"
+msgstr ""
+
+msgid "Wholesale terms"
+msgstr ""
+
+msgid "Find by name, slug or ID"
+msgstr ""
+
+msgid "Link activity with analytics consent"
+msgstr ""
+
+msgid "Period through today"
+msgstr ""
+
+msgid "Category impressions"
+msgstr ""
+
+msgid "Category clicks"
+msgstr ""
+
+msgid "Product impressions"
+msgstr ""
+
+msgid "Product clicks"
+msgstr ""
+
+msgid "%d days"
+msgstr ""
+
+msgid "Offer saved."
+msgstr ""
+
+msgid "Only the first matching link appears, in tab order. These settings do not change the home banner or navigation."
+msgstr ""
+
+msgid "Catalog link"
+msgstr ""
+
+msgid "Destination page"
+msgstr ""
+
+msgid "Select a published page"
+msgstr ""
+
+msgid "Link text"
+msgstr ""
+
+msgid "Leave the text fields blank for translated defaults. Custom text is shown in all languages."
+msgstr ""
+
+msgid "Show on"
+msgstr ""
+
+msgid "Show to"
+msgstr ""
+
+msgid "Existing maker partners do not see this catalog link."
+msgstr ""
+
+msgid "Makers page"
+msgstr ""
+
+msgid "Intro on desktop product pages"
+msgstr ""

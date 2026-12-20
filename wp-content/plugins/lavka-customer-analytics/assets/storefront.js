@@ -250,7 +250,7 @@
         function click(e) {
             if (!e.isTrusted || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !(e.target instanceof Element)) return;
             var el = e.target.closest('#place_order,.add_to_cart_button,.single_add_to_cart_button,.pc-qo-addall,button[type="submit"],input[type="submit"]');
-            if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+            if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('#pcoe-maker-guest')) return;
             var key = el.id === 'place_order' ? 'checkout' :
                 el.matches('.add_to_cart_button,.single_add_to_cart_button,.pc-qo-addall') ? 'add' :
                 el.form && el.form.querySelector('#psu-catalog-search') ? 'search' : '';
@@ -387,9 +387,20 @@
     // No persistent identifiers or forwarding of link text, URL parameters or form data.
     var makerSteps = new Set();
     function observeMakers() {
-        var target;
-        try { target = new URL(c.makerUrl, location.href); } catch (_) { return; }
+        var target = null;
+        if (c.makerUrl) {
+            try { target = new URL(c.makerUrl, location.href); } catch (_) { /* Other offers still work. */ }
+        }
         var pending = [], timer, observer, active = true;
+        // The server renders these links. Never forward a configurable URL, label or arbitrary data attribute.
+        var views = new Map();
+        if (target && makerBanner) views.set(makerBanner, 'banner_view');
+        document.querySelectorAll('a.psu-cooperation-link[href]').forEach(function (link) {
+            var offer = link.dataset.offer, placement = link.dataset.placement;
+            if (link.origin !== location.origin || !['makers','schools','wholesale','promotions'].includes(offer)
+                || !['category','product'].includes(placement)) return;
+            views.set(link, (offer === 'makers' ? 'maker' : offer) + '_' + placement + '_view');
+        });
         function allowed() {
             return active && granted && started && cookie() === 'granted_v2';
         }
@@ -403,18 +414,25 @@
             fetch(c.url, {method:'POST', mode:'same-origin', credentials:'same-origin', referrerPolicy:'no-referrer',
                 keepalive:true, body:body}).catch(function () {});
         }
-        function step(key, click) {
+        function step(key, click, offer) {
             if (document.hidden || document.prerendering || makerSteps.has(key) || !allowed()) return;
             makerSteps.add(key);
+            // Keep each comma-separated ASCII batch within the collector's 128-byte limit.
+            if (pending.join(',').length + 1 + key.length > 128) submit();
             pending.push(key);
-            send('maker_' + key, {});
+            send(offer ? key : 'maker_' + key, {});
             if (click) submit();
             else if (pending.length === 1) timer = setTimeout(submit, 8000);
         }
         function click(e) {
             if (!e.isTrusted || (e.type === 'auxclick' && e.button !== 1)) return;
             var link = e.target.closest('a[href]');
-            if (!link) return;
+            if (!link || link.closest('.pcoe-guest, .pcoe-guest-link')) return;
+            if (link.matches('.psu-cooperation-link')) {
+                if (views.has(link)) step(views.get(link).replace(/_view$/, '_click'), true, true);
+                return;
+            }
+            if (!target) return;
             if (makerPage && link.matches('.lavka-makers .lm-hero a.lm-button')) step('cta_top', true);
             else if (makerPage && link.matches('.lavka-makers .lm-contact a.lm-button')) step('cta_bottom', true);
             // The cooperation menu can also contain links for schools and retailers.
@@ -425,12 +443,15 @@
                 else if (link.closest('.psu-site-footer__cooperation')) step('footer_click', true);
             }
         }
-        if (makerBanner && 'IntersectionObserver' in window) {
+        if (views.size && 'IntersectionObserver' in window) {
             observer = new IntersectionObserver(function (entries) {
-                if (entries.some(function (entry) {
-                    return entry.isIntersecting && entry.intersectionRatio >= 0.5 && entry.intersectionRect.width > 0 && entry.intersectionRect.height > 0;
-                })) step('banner_view', false);
-                if (makerSteps.has('banner_view')) observer.disconnect();
+                entries.forEach(function (entry) {
+                    if (!entry.isIntersecting || entry.intersectionRatio < 0.5 ||
+                        !entry.intersectionRect.width || !entry.intersectionRect.height) return;
+                    var key = views.get(entry.target);
+                    step(key, false, entry.target !== makerBanner);
+                    if (makerSteps.has(key)) observer.unobserve(entry.target);
+                });
             }, {threshold:0.5});
         }
         function visibility() {
@@ -439,8 +460,10 @@
                 submit();
                 return;
             }
-            if (makerPage) step('landing_view', false);
-            if (observer && !makerSteps.has('banner_view')) observer.observe(makerBanner);
+            if (target && makerPage) step('landing_view', false);
+            if (observer) views.forEach(function (key, link) {
+                if (!makerSteps.has(key)) observer.observe(link);
+            });
         }
         document.addEventListener('click', click, true);
         document.addEventListener('auxclick', click, true);
@@ -491,7 +514,7 @@
             c.events.forEach(deliver);
             lists();
         }
-        if (!stopMakers && c.makerNonce && c.makerUrl && !c.receipt && cookie() === 'granted_v2') {
+        if (!stopMakers && c.makerNonce && !c.receipt && cookie() === 'granted_v2') {
             stopMakers = observeMakers();
         }
         if (checkoutForm && cookie() === 'granted_v2' && !detailsReady) {
@@ -662,7 +685,9 @@
     var checkoutForm = document.querySelector('form.checkout');
     var makerPage = document.querySelector('.lavka-makers');
     var makerBanner = document.querySelector('a.psu-makers-banner');
-    var makerAnchor = makerPage ? makerPage.querySelector('.lm-hero .lm-actions, .lm-hero a.lm-button') || makerPage : makerBanner;
+    // Keep both ways to contact the shop together, above the consent panel.
+    var makerAnchor = makerPage ? makerPage.querySelector('.lm-hero #pcoe-guest') ||
+        makerPage.querySelector('.lm-hero .lm-actions, .lm-hero a.lm-button') || makerPage : makerBanner;
     var inlineConsent = makerAnchor || checkoutForm || c.surface === 'cart' || c.surface === 'checkout' ||
         document.body.classList.contains('woocommerce-cart');
     if (c.journalNonce) {

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.11.0
+ * Version: 0.12.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.11.0';
+    const VERSION = '0.12.0';
     const QUEUE = 'lca_event_queue';
 
     public static function settings(): array {
@@ -220,6 +220,9 @@ final class Lavka_Customer_Analytics {
     }
 
     public static function assets(): void {
+        // Guest contact submissions render the reply on the same page. Keep those
+        // private responses completely out of the tag, even with prior consent.
+        if (isset($_POST['pcoe_guest_submit'])) return;
         if (!self::enabled() || self::staff() || !function_exists('is_shop') || is_admin()) { return; }
         $receipt = is_order_received_page();
         if (is_account_page() || is_checkout_pay_page() || (!is_shop() && !is_product_taxonomy() && !is_product() && !is_cart() && !is_checkout()
@@ -271,9 +274,10 @@ final class Lavka_Customer_Analytics {
                 'blocked' => __('Analytics is off because this browser did not save your choice. You can continue shopping.', 'lavka-customer-analytics'),
                 'settings' => __('Analytics preferences', 'lavka-customer-analytics')]];
         if (!$receipt && self::maker_browser() && has_action('wp_ajax_nopriv_pcoe_maker_event')
-            && function_exists('psu_makers_landing_url') && ($landing = psu_makers_landing_url())) {
+            && function_exists('psu_makers_landing_url')) {
             $config['makerNonce'] = wp_create_nonce('pcoe_maker_event');
-            $config['makerUrl'] = $landing;
+            // Other cooperation offers can be published independently.
+            $config['makerUrl'] = psu_makers_landing_url();
             $config['labels']['details'] .= ' ' . self::maker_notice();
         }
         if (function_exists('pc_wholesale_customer_can_access') && function_exists('pc_wholesale_help_url') && pc_wholesale_customer_can_access()) {
@@ -319,7 +323,7 @@ final class Lavka_Customer_Analytics {
     }
 
     private static function maker_notice(): string {
-        return __('With your updated consent, the store and Google Analytics count views of the makers banner and page, and clicks on the offer, menu and footer links. These events do not include your contact details or messages.', 'lavka-customer-analytics');
+        return __('With your updated consent, the store and Google Analytics count views of the makers banner and page, clicks on discount buttons, menu and footer links, and views and clicks on cooperation offers in categories and on product pages. We do not include contact details or messages in these events.', 'lavka-customer-analytics');
     }
 
     private static function retry_notice(): string {

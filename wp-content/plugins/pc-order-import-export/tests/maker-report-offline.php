@@ -301,8 +301,8 @@ $orders = [
 ];
 $windows = [];
 $funnel = [
-    ['since'=>'2026-03-01', 'banner_view'=>9, 'menu_click'=>2, 'registered'=>0],
-    ['since'=>'2026-03-01', 'banner_view'=>19, 'menu_click'=>3, 'registered'=>4],
+    ['since'=>'2026-03-01', 'banner_view'=>9, 'menu_click'=>2, 'registered'=>0, 'category_view'=>5, 'product_click'=>1, 'guest_received'=>2],
+    ['since'=>'2026-03-01', 'banner_view'=>19, 'menu_click'=>3, 'registered'=>4, 'category_view'=>17, 'product_click'=>3, 'guest_received'=>6],
 ];
 $batchCalls = 0;
 $html = screen();
@@ -311,6 +311,9 @@ check($batchCalls === 1 && !str_contains($html,'private-tx-'), 'one combined Woo
 check(str_contains($html, 'Event and registration counts start on 2026-03-01.'), 'start date of actual event coverage');
 check(row_values($html,'Homepage banner views') === ['9','19'] && row_values($html,'Top menu clicks') === ['2','3']
     && row_values($html,'Registrations through the maker offer') === ['0','4'], 'event and registration counts');
+check(row_values($html,'Maker link views in categories') === ['5','17']
+    && row_values($html,'Maker link clicks on product pages') === ['1','3']
+    && row_values($html,'Guest messages received, separate from accounts and orders') === ['2','6'], 'placements and guest messages');
 check(row_values($html,'Maker requests') === ['6','8'] && row_values($html,'Customer accounts') === ['5','6'], 'marked conversations versus account scope');
 check(row_values($html,'Requests with a public reply') === ['2','4'] && row_values($html,'Without a first reply') === ['4','4'], 'only public staff replies before now');
 check(row_values($html,'Median time to first reply (hh:mm:ss)') === ['00:00:45','00:01:30'], 'median for all answered leads in window');

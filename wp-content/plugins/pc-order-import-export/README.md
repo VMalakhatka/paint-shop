@@ -13,13 +13,30 @@ conversations, previous subjects and contacts outside the form are excluded.
 The transient `pcoe_maker_return_{ID}` lasts up to one day only for a separate
 login after registration. No new table, scheduled job, sales role or coupon is needed.
 
-Guest maker links open the native Woo registration first. The login switch works
+The primary maker buttons open the native Woo registration first. The login switch works
 without JavaScript. Only a verified maker form on successful Woo registration fires
 `pcoe_maker_registered`. The shared signup, password and role policies stay intact.
 
-`MakerFunnel` accepts seven consented storefront keys from
+The alternate guest form requires the PSU opt-in filter, a published makers page,
+the standard landing block and a signed-out visitor. `MakerGuest` checks origin,
+nonce, consent and one contact. Its hidden, private `pcoe_maker_guest` records
+store protected contact, message and consent fields in the existing WordPress
+tables. An opaque key deduplicates identical submissions for 24 hours.
+Hashed transient counters limit new requests per contact (3) and network
+address (8) with a ten-minute cooldown. A shared lock and InnoDB transaction
+protect the save. No outbound notification or customer is created.
+
+`MakerInbox` uses `view=messages&maker_guests=1` in the customer workspace.
+Require `manage_woocommerce` even for a detail page. Each status action also
+checks a nonce bound to the private request and current answer timestamp.
+The manager contacts the visitor directly. The daily `wp_scheduled_delete`
+action purges records after 30 days even when the form is off. Check
+`php tests/maker-guest-offline.php` and `php tests/maker-inbox-offline.php`.
+
+`MakerFunnel` accepts the seven existing keys plus four placement events for each
+of four offers, all with consent, from
 [`lavka-customer-analytics`](../../../docs/CUSTOMER_ANALYTICS.md#maker-events).
-Registration is a server-only counter. The private, non-autoloaded options
+Registration and guest receipt are server-only counters. The private, non-autoloaded options
 `_pcoe_maker_day_YYYY-MM-DD_key` hold atomic totals by site day with no click IDs.
 Read them by prefix in the restricted report, never via cached `get_option`.
 The core daily `wp_scheduled_delete` hook prunes days older than today minus 29.

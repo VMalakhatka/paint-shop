@@ -195,7 +195,7 @@ function is_checkout() { return $GLOBALS['checkout_fixture']; }
 function get_search_query($escaped) { return ''; }
 function admin_url($p) { return $p; }
 function has_action($action) { return $action === 'wp_ajax_nopriv_pcoe_maker_event' && $GLOBALS['maker_enabled']; }
-function psu_makers_landing_url() { return '/dlia-maistriv/'; }
+function psu_makers_landing_url() { return $GLOBALS['landing_url'] ?? '/dlia-maistriv/'; }
 function wp_create_nonce($n) { return 'test'; }
 function home_url($p) { return $p; }
 function get_post_status($id) { return 'publish'; }
@@ -236,10 +236,19 @@ Lavka_Customer_Analytics::assets();
 check(str_contains($inline, '"makerNonce":"test"') && str_contains($inline, 'dlia-maistriv'), 'Config usable when a prefetched page is opened');
 unset($_SERVER['HTTP_SEC_PURPOSE']);
 foreach ([$inline, $help, Lavka_Customer_Analytics::notice('Original')] as $content)
-    check(str_contains($content, 'count views of the makers banner'), 'Maker measurement disclosure');
+    check(str_contains($content, 'count views of the makers banner') && str_contains($content, 'cooperation offers in categories and on product pages'), 'Maker measurement disclosure');
 check(str_contains($inline, '"customize":"Customize"') && str_contains($inline, '"close":"Close without changes"'), 'Compact controls translated in config');
 check(!str_contains($inline,'TEST-SKU') && !str_contains($inline,'private@example.invalid') && str_contains($inline,'"filtered":true'),'No cart payload or search term on shop');
-$_GET=[]; $checkout_fixture=true;
+$_GET=[];
+$landing_url='';
+Lavka_Customer_Analytics::assets();
+check(str_contains($inline, '"makerNonce":"test"') && str_contains($inline, '"makerUrl":""'), 'Other offers independent of the makers page');
+unset($landing_url);
+$inline='';
+$_POST=['pcoe_guest_submit'=>'1', 'pcoe_guest_contact'=>'private@example.invalid'];
+Lavka_Customer_Analytics::assets();
+check($inline==='', 'No analytics or visitors tag on guest contact submission responses');
+$_POST=[]; $checkout_fixture=true;
 Lavka_Customer_Analytics::assets();
 check(substr_count($inline,'TEST-SKU')===1 && str_contains($inline,'begin_checkout'), 'Cart encoded only once at checkout');
 check(str_contains($inline,'"issueCodes":') && str_contains($inline,'"phone_missing"'), 'Checkout cause allowlist');

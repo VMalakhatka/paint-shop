@@ -5330,3 +5330,105 @@ msgstr ""
 
 msgid "Share of applicants who paid via WayForPay"
 msgstr ""
+
+msgid "Maker link views in categories"
+msgstr ""
+
+msgid "Maker link clicks in categories"
+msgstr ""
+
+msgid "Maker link views on product pages"
+msgstr ""
+
+msgid "Maker link clicks on product pages"
+msgstr ""
+
+msgid "Without registration"
+msgstr ""
+
+msgid "Guest messages received, separate from accounts and orders"
+msgstr ""
+
+msgid "Guest requests"
+msgstr ""
+
+msgid "Reply by email or phone, then mark the request as answered. Changing the status sends nothing. Requests are deleted after 30 days."
+msgstr ""
+
+msgid "Show all requests"
+msgstr ""
+
+msgid "Only awaiting reply"
+msgstr ""
+
+msgid "No guest requests here."
+msgstr ""
+
+msgid "Received"
+msgstr ""
+
+msgid "Marked as answered"
+msgstr ""
+
+msgid "Reopen request"
+msgstr ""
+
+msgid "Mark as answered"
+msgstr ""
+
+msgid "Delete request"
+msgstr ""
+
+msgid "Permanently delete the message and contact"
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Write without registering"
+msgstr ""
+
+msgid "Please open the maker page and try again."
+msgstr ""
+
+msgid "The form has been refreshed. Check your details and send again."
+msgstr ""
+
+msgid "Enter a valid email address or phone number. For numbers outside Ukraine, include + and the country code."
+msgstr ""
+
+msgid "Enter a message of 1–600 characters."
+msgstr ""
+
+msgid "Please confirm we may contact you about this request."
+msgstr ""
+
+msgid "We could not confirm receipt. Please try sending the same message again."
+msgstr ""
+
+msgid "Too many requests. Please try again in 10 minutes."
+msgstr ""
+
+msgid "Thank you! We received your message and will reply by email or phone."
+msgstr ""
+
+msgid "Email or phone number"
+msgstr ""
+
+msgid "What do you make and which materials do you need?"
+msgstr ""
+
+msgid "I agree to the use of my details only to reply to this request."
+msgstr ""
+
+msgid "We delete guest requests after 30 days."
+msgstr ""
+
+msgid "Privacy policy"
+msgstr ""
+
+msgid "Send message"
+msgstr ""

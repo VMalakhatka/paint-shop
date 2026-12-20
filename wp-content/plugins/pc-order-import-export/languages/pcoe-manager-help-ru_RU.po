@@ -585,3 +585,6 @@ msgstr "В разделе «Обращения» откройте «Заявки
 
 msgid "Open all maker requests to compare the last 7 and 30 days. Views and clicks require consent. Registrations and requests count separately. Check the first reply time, orders, verified WayForPay payments and repeat purchases. One buyer may take several actions."
 msgstr "В списке всех заявок мастеров сравните результаты за 7 и 30 дней. Просмотры и нажатия учитываем с согласия. Регистрации и заявки считаем отдельно. Проверьте время до первого ответа, заказы, подтверждённые оплаты WayForPay и повторные покупки. Один покупатель может совершить несколько действий."
+
+msgid "In Conversations, open Guest requests. The number shows how many are waiting. Open a request by number, reply by email or phone and choose Mark as answered. Reopen request returns it to the queue. The store sends nothing when you change the status. Guest requests are deleted after 30 days. They are counted separately from registrations and orders."
+msgstr "В «Обращениях» откройте «Заявки без регистрации». Число показывает, сколько заявок ждут ответа. Откройте заявку по номеру, ответьте по электронной почте или телефону и нажмите «Отметить как обработанную». Кнопка «Вернуть в очередь» возобновляет ожидание. Смена статуса не отправляет сообщение. Заявки гостей удаляются через 30 дней. Они учитываются отдельно от регистраций и заказов."

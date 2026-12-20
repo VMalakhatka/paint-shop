@@ -1524,3 +1524,12 @@ msgstr "Регистрация для мастеров"
 
 msgid "Use your existing account if you have one."
 msgstr "Если вы уже зарегистрированы, войдите в свой кабинет."
+
+msgid "Without an account, choose Write without registering on the makers page. Enter your email or phone and a message of up to 600 characters. Give permission to reply, then choose Send message. The manager will use your contact details. To keep the conversation in Messages, sign in before applying."
+msgstr "Без аккаунта на странице мастеров выберите «Написать без регистрации». Укажите email или телефон и напишите до 600 символов. Дайте согласие на ответ и нажмите «Отправить сообщение». Менеджер свяжется с вами по указанному контакту. Чтобы сохранить переписку в «Сообщениях», войдите перед подачей заявки."
+
+msgid "Guest message form for makers"
+msgstr "Форма для мастеров без регистрации"
+
+msgid "One contact method is enough."
+msgstr "Достаточно одного способа связи."

@@ -53,6 +53,8 @@ class Plugin {
         ManagerWorkspace::hooks();
         Conversations::hooks();
         MakerFunnel::boot();
+        MakerGuest::boot();
+        MakerInbox::boot();
         MakerReport::boot();
         TelegramBridge::hooks();
         ManagerNotifications::hooks();

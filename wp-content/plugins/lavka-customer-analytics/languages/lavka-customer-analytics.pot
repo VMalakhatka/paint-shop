@@ -768,3 +768,6 @@ msgstr ""
 
 msgid "On the home page, the choice appears below the makers banner. On the makers page, look below the first discount button."
 msgstr ""
+
+msgid "With your updated consent, the store and Google Analytics count views of the makers banner and page, clicks on discount buttons, menu and footer links, and views and clicks on cooperation offers in categories and on product pages. We do not include contact details or messages in these events."
+msgstr ""
