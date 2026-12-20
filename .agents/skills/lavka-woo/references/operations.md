@@ -1,9 +1,14 @@
 # Операции и регламенты
 
 После выпуска витрины сравнивайте интервалы UTC по `docs/CUSTOMER_ANALYTICS.md#storefront-window`.
-Проверено 19.12.2026 по `scripts/storefront_window.py` и `scripts/storefront-window.php`.
+Проверено 20.12.2026 по `scripts/storefront_window.py` и `scripts/storefront-window.php`.
 Источники — HTTP, Apache, Woo, журнал с отдельным согласием и опциональный GA4.
 Число AJAX POST не доказывает добавление товара, отметка заказа не доказывает оплату.
+
+Для FastCGI используйте `--last-hours 24 --fastcgi` и сопоставляйте размеры
+ответов главной с ошибками по минутам. Такая связь не устанавливает исход
+конкретного заказа. При проверке кабинета сначала проверьте сводку Woo,
+затем обе недели GA4. Доступ и согласие описаны в `docs/CUSTOMER_ANALYTICS.md`.
 
 Scheduled retail/role prices (`lavka-price-sync` 0.7.1, 2026-12-15): inspect
 `lps_price_sync_job`, its job-specific `lps_price_sync_continue` event and
@@ -11,11 +16,17 @@ Scheduled retail/role prices (`lavka-price-sync` 0.7.1, 2026-12-15): inspect
 legacy log totals. See “Автоматическое продолжение обмена продажных цен” in
 `docs/OPERATIONS_RUNBOOK.md`. This is independent of accounting prices.
 
-Scheduled full stock (`lavka-sync` 0.2.2, 2026-12-13): `inc/full-stock-job.php`
+Scheduled full stock (`lavka-sync` 0.2.3, 2026-12-20): `inc/full-stock-job.php`
 resumes through `lavka_full_stock_continue` with the shared lease and a fresh Java
 quantity query for a frozen SKU page. Never reconstruct a cursor from log counts
 or reuse the product-catalog job. See “Автоматическое продолжение полного обмена
 остатков” in `docs/OPERATIONS_RUNBOOK.md` and `tests/full-stock-recovery-wp.php`.
+
+After a warehouse import, compare filter status, the Woo stock index and
+`product_visibility/outofstock` separately. Use the read-only CLI audit from
+`docs/OPERATIONS_RUNBOOK.md#stock-index`. Never reconstruct warehouse quantities
+from the lookup table. A hidden SKU made visible again needs a current stock
+import before the catalogue cross-check. Do not change visibility to fix stock.
 
 `lavka-price-sync/inc/sync.php`: an absent or nonnumeric Folio value must not
 overwrite retail or role metadata. An explicit zero is a price. Release order

@@ -162,12 +162,23 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
             }
         }
     }
+    $index = [];
+    if (!$flags['dry'] && class_exists('Lavka_Stock_Index')) {
+        $targets = [];
+        foreach ($results as $r) {
+            if (!empty($r['product_id'])) $targets[$r['product_id']] = ['sku'=>$r['sku'], 'total'=>$r['total']];
+        }
+        if ($trace) $trace->stage('CHECK_STOCK_INDEX');
+        $index = Lavka_Stock_Index::reconcile($targets, !empty($flags['upd_status']), $guard);
+        if (!$trace) Lavka_Stock_Index::record($index);
+    }
     unset($items);
     unset($body);
     return [
         'ok'        => true,
         'dry'       => (bool)$flags['dry'],
         'processed' => count($results),
+        'index'     => $index,
         'not_found' => $notFound,
         'results'   => $results,
     ];

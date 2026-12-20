@@ -11,19 +11,22 @@ const base = path.resolve(__dirname, '..');
         for (const width of [1440, 390]) {
             const context = await browser.newContext({viewport:{width,height:800}});
             const page = await context.newPage();
-            let google = 0, flushes = 0;
+            let google = 0, flushes = 0, gate;
             await page.route('**/*', async route => {
                 const url = route.request().url();
                 if (url.includes('googletagmanager.com')) { google++; return route.fulfill({body:''}); }
                 if (url.includes('admin-ajax')) {
-                    flushes++;
+                    const batch=++flushes;
+                    if (gate) await gate;
                     return route.fulfill({contentType:'application/json', body:JSON.stringify({success:true,data:{events:[
-                        {id:'one',name:'add_to_cart',params:{currency:'UAH',value:20,items:[{item_id:'SKU',price:10,quantity:2}]}}
+                        {id:'one',name:'add_to_cart',params:{currency:'UAH',value:20,items:[{item_id:'SKU',price:10,quantity:2}]}},
+                        ...(batch===3 ? [{id:'two',name:'remove_from_cart',params:{currency:'UAH',value:10,items:[{item_id:'SKU',price:10,quantity:1}]}}] : [])
                     ]}})});
                 }
                 return route.fulfill({contentType:'text/html',body:'<html><head></head><body><form class="checkout"></form><li class="product"><a class="woocommerce-LoopProduct-link" href="/product/a/">Item</a><span hidden data-lca-item=\'{"item_id":"SKU","price":10,"quantity":1}\'></span></li></body></html>'});
             });
             await page.goto('https://store.invalid/shop/?s=person@example.com&key=secret&utm_source=google&utm_medium=organic');
+            await page.addScriptTag({path:process.env.WP_JQUERY || path.resolve(base,'../../../wp-includes/js/jquery/jquery.js')});
             await page.addStyleTag({content:fs.readFileSync(path.join(base,'assets/consent.css'),'utf8')});
             await page.evaluate(() => {
                 window.dataLayer = [];
@@ -53,6 +56,20 @@ const base = path.resolve(__dirname, '..');
             assert.equal(events.filter(e=>e[0]==='add_to_cart').length,1); tests++;
             assert(!JSON.stringify(events).includes('person@example.com') && !JSON.stringify(events).includes('secret'),'No sensitive URL/query'); tests++;
             assert.equal(await page.locator('input[name="lca_attribution"]').count(),1); tests++;
+            // Hold one response. A second Woo mutation while its request is still in
+            // flight must drain the queue again, once for all synchronous signals.
+            let release;
+            gate=new Promise(resolve=>{release=resolve;});
+            const mutation=()=>page.evaluate(()=>{
+                jQuery(document.body).trigger('added_to_cart').trigger('wc_fragments_refreshed');
+                jQuery(document).trigger('ajaxComplete',[{status:200},{url:'/?wc-ajax=add_to_cart'}]);
+            });
+            await Promise.all([page.waitForRequest('**/admin-ajax.php',{timeout:3000}),mutation()]);
+            await mutation();
+            release();
+            await page.waitForFunction(()=>dataLayer.some(e=>e[1]==='remove_from_cart'),null,{timeout:3000});
+            assert.equal(flushes,3,'Only one trailing collection'); tests++;
+            assert.equal(await page.evaluate(()=>dataLayer.filter(e=>e[1]==='add_to_cart').length),1); tests++;
             await page.evaluate(() => window.lavkaAnalyticsConsent('denied'));
             await page.evaluate(() => window.lavkaAnalyticsConsent('granted'));
             const names = await page.evaluate(() => window.dataLayer.filter(a=>a[0]==='event').map(a=>a[1]));

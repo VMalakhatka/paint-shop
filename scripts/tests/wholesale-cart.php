@@ -30,9 +30,11 @@ function get_term($id) { return (object)['name'=>[11=>'Kyiv',22=>'Odesa',33=>'OP
 function get_term_meta($id) { return [11=>2,22=>3,33=>1][$id]; }
 function is_wp_error($item) { return false; }
 function wp_get_object_terms() { return [11,22,33]; }
-function get_post_meta($id,$key) {
+function get_post_meta($id,$key='') {
     $stock = [11=>3,22=>5,33=>$id%4===0 ? 0 : 2];
-    return $key==='_stock' ? array_sum($stock) : $stock[(int)substr($key,10)];
+    $values = ['_stock'=>array_sum($stock), '_sku'=>'TEST-'.$id];
+    foreach ($stock as $term=>$quantity) $values['_stock_at_'.$term]=$quantity;
+    return $key==='' ? array_map(static fn($v)=>[$v],$values) : ($values[$key]??'');
 }
 function wc_stock_amount($q) { return (int)$q; }
 function wc_get_formatted_cart_item_data($item) {
@@ -65,7 +67,8 @@ class WC_Product {
     function get_id() { return $this->id; }
     function get_name() { return 'Paint '.$this->id; }
     function is_purchasable() { return true; }
-    function is_type($name) { return $name==='simple'; }
+    function is_type($name) { return in_array('simple',(array)$name,true); }
+    function get_stock_quantity($context='view') { return get_post_meta($this->id,'_stock'); }
     function get_max_purchase_quantity() { return -1; }
     function get_min_purchase_quantity() { return 1; }
 }
@@ -89,6 +92,7 @@ class WholesaleCart {
     function calculate_totals() { pc_cartguard_enforce_limits(); }
     function remove_cart_item($key) { unset($this->cart_contents[$key]); }
 }
+require dirname(__DIR__,2).'/wp-content/mu-plugins/pc-stock-availability.php';
 require dirname(__DIR__,2).'/wp-content/mu-plugins/stock-locations-ui.php';
 require dirname(__DIR__,2).'/wp-content/mu-plugins/pc-cart-guard.php';
 function verify_cart($ok,$label) { if (!$ok) throw new LogicException($label); }

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.13.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.14.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -773,4 +773,16 @@ msgid "On the home page, look below the makers banner. On the makers page, look 
 msgstr ""
 
 msgid "With your updated consent, the store and Google Analytics count views of the makers banner and page, clicks on discount buttons, menu and footer links, and views and clicks on cooperation offers in categories and on product pages. We do not include contact details or messages in these events."
+msgstr ""
+
+msgid "This report is already loading. Try again shortly."
+msgstr ""
+
+msgid "Loading GA4 data…"
+msgstr ""
+
+msgid "GA4 data could not be refreshed. Try again shortly."
+msgstr ""
+
+msgid "Load GA4 data"
 msgstr ""

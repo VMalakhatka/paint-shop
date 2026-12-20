@@ -2,14 +2,18 @@
 /**
  * Plugin Name: PC Stock Availability
  * Description: Keep signed warehouse balances separate from sellable WooCommerce stock.
- * Version: 1.0.0
+ * Version: 1.0.1
  */
 defined('ABSPATH') || exit;
 
 /** A quality hold follows the SKU even after re-import. Never change the warehouse ledger. */
 function pc_stock_sale_blocked(int $product_id): bool {
     if ($product_id <= 0) return false;
-    $sku = strtoupper(trim((string) get_post_meta($product_id, '_sku', true)));
+    return pc_stock_sku_held((string) get_post_meta($product_id, '_sku', true));
+}
+
+function pc_stock_sku_held(string $sku): bool {
+    $sku = strtoupper(trim($sku));
     return $sku !== '' && in_array($sku, (array) apply_filters('pc_stock_held_skus', ['P-050-014']), true);
 }
 

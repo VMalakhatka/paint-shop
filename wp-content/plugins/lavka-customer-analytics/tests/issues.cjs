@@ -41,7 +41,7 @@ const root = path.resolve(__dirname, '..');
             await check.check();
             await page.getByText('Allow',{exact:true}).click();
             assert.equal(journal.length,0);
-            const wait=()=>page.waitForResponse(r=>r.request().postData()?.includes('action=lca_issue'));
+            const wait=()=>page.waitForResponse(r=>r.request().postData()?.includes('action=lca_issue'),{timeout:3000});
             await Promise.all([wait(),adjustment()]);
             assert.equal(journal.length,1);
             const flow = journal[0].lca_flow;
@@ -71,9 +71,39 @@ const root = path.resolve(__dirname, '..');
             await check.uncheck();
             await page.getByText('Allow',{exact:true}).click();
             assert.equal(await input.count(),0);
-            await page.evaluate(()=>{jQuery(document.body).trigger('psu_terms_blocked');});
+            await page.evaluate(()=>{
+                jQuery('form.checkout').triggerHandler('checkout_place_order_success',[{result:'success'}]);
+                jQuery(document.body).trigger('psu_terms_blocked');
+            });
+            await issue();
             assert.equal(await page.evaluate(()=>sessionStorage.getItem('lca_flow')),null);
             assert.equal(journal.length,3);
+            // A previous analytics-only observation must not suppress a new incident
+            // after separate opt-in. The original observation must never be replayed.
+            await page.evaluate(()=>window.lavkaAnalyticsConsent('granted',true));
+            assert.equal(await input.count(),0,'No historical issue on opt-in');
+            await Promise.all([wait(),issue()]);
+            await issue();
+            assert.equal(journal[3].code,'city');
+            assert.notEqual(journal[3].lca_flow,journal[2].lca_flow);
+            assert.equal(await page.evaluate(()=>dataLayer.filter(e=>e[1]==='checkout_issue_city').length),3,
+                'GA deduplication is independent of support permission');
+            // With cookies but unavailable tab storage, correlate within this document only.
+            await page.evaluate(()=>{
+                window.lavkaAnalyticsConsent('denied');
+                Object.defineProperty(window,'sessionStorage',{get(){throw new DOMException('disabled','SecurityError');}});
+                window.lavkaAnalyticsConsent('granted',true);
+            });
+            await Promise.all([wait(),issue()]);
+            const inMemory=await input.inputValue();
+            await Promise.all([wait(),page.evaluate(()=>{jQuery('form.checkout').triggerHandler('checkout_place_order');})]);
+            assert.equal(await input.inputValue(),inMemory);
+            assert.deepEqual(journal.slice(3).map(e=>e.code),['city','city','retry']);
+            assert.equal(journal[4].lca_flow,inMemory);
+            assert.equal(journal[5].lca_flow,inMemory);
+            await page.evaluate(()=>window.lavkaAnalyticsConsent('granted',false));
+            assert.equal(await input.count(),0);
+            assert.equal(await page.evaluate(f=>JSON.stringify(dataLayer).includes(f),inMemory),false);
             assert.deepEqual(errors,[]);
             await page.close();
             console.log(width+'px support consent, withdrawal, correlation and isolation passed');

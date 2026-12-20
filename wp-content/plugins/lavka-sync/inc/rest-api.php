@@ -405,34 +405,38 @@ function lavka_sync_java_movement_apply_loop(array $args = []): array {
         $serverFrom = $d['serverFrom'] ?? $serverFrom;
         $serverTo   = $d['serverTo']   ?? $serverTo;
 
-        $skus = array_values(array_filter(array_map(
+        $skus = lavka_stock_query_skus(array_map(
             fn($x)=> (string)($x['sku'] ?? ''), (array)($d['items'] ?? [])
-        )));
+        ));
 
         if ($skus) {
             $emptyStreak = 0;
             $res = lavka_sync_java_query_and_apply($skus, ['dry'=>$dry]);
 
-            if (!empty($res['ok'])) {
-                $updated  += (int)($res['processed'] ?? 0);
-                $notFound += (int)($res['not_found'] ?? 0);
+            // Do not advance the movement cursor past a rejected stock write.
+            if (empty($res['ok']) || ($res['processed'] ?? 0) !== count($skus)
+                || array_diff($skus, array_column($res['results'] ?? [], 'sku'))) {
+                return ['ok'=>false, 'error'=>$res['diagnostic'] ?? 'INCOMPLETE_PAGE', 'page'=>$p,
+                    'pages'=>$pages, 'updated'=>$updated, 'not_found'=>$notFound, 'dry'=>$dry];
+            }
+            $updated  += (int)($res['processed'] ?? 0);
+            $notFound += (int)($res['not_found'] ?? 0);
 
-                // Сбор деталей
-                foreach (($res['results'] ?? []) as $row) {
-                    $sku = (string)($row['sku'] ?? '');
-                    if ($sku === '') continue;
+            // Сбор деталей
+            foreach (($res['results'] ?? []) as $row) {
+                $sku = (string)($row['sku'] ?? '');
+                if ($sku === '') continue;
 
-                    if (!empty($row['found'])) {
-                        if (count($updatedRows) < $TRUNCATE_LIMIT) {
-                            $total = $row['total'] ?? null;
-                            $lines = isset($row['lines']) ? wp_json_encode($row['lines']) : '';
-                            $updatedRows[] = [$sku, $total, $lines];
-                        } else { $truncated = true; }
-                    } else {
-                        if (count($notFoundRows) < $TRUNCATE_LIMIT) {
-                            $notFoundRows[] = [$sku];
-                        } else { $truncated = true; }
-                    }
+                if (!empty($row['found'])) {
+                    if (count($updatedRows) < $TRUNCATE_LIMIT) {
+                        $total = $row['total'] ?? null;
+                        $lines = isset($row['lines']) ? wp_json_encode($row['lines']) : '';
+                        $updatedRows[] = [$sku, $total, $lines];
+                    } else { $truncated = true; }
+                } else {
+                    if (count($notFoundRows) < $TRUNCATE_LIMIT) {
+                        $notFoundRows[] = [$sku];
+                    } else { $truncated = true; }
                 }
             }
         } else {

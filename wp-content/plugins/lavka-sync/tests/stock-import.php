@@ -44,7 +44,7 @@ function wp_json_encode($v) { return json_encode($v); }
 function wp_remote_retrieve_response_code($v) { return 200; }
 function wp_remote_retrieve_body($v) { return $v; }
 function wp_remote_post($url, $args) {
-    return json_encode(['items'=>[['sku'=>'ITEM', 'total'=>-14, 'lines'=>$GLOBALS['java']]]]);
+    return json_encode(['items'=>[['sku'=>json_decode($args['body'], true)['skus'][0], 'total'=>-14, 'lines'=>$GLOBALS['java']]]]);
 }
 function apply_filters($key, $value) { return $value; }
 function taxonomy_exists($tax) { return false; }
@@ -63,15 +63,15 @@ function csv(array $lines, array $opts = []) {
     ]);
 }
 $reject = false;
-$meta = ['_stock_at_right'=>'99', '_stock_at_99'=>'99', '_stock_at_0'=>'99'];
+$meta = ['_sku'=>'ITEM', '_stock_at_right'=>'99', '_stock_at_99'=>'99', '_stock_at_0'=>'99'];
 $writes = $reads = $attachments = [];
 $java = [['id'=>11, 'qty'=>-18], ['id'=>22, 'qty'=>4]];
 $r = lavka_sync_java_query_and_apply(['ITEM'], ['dry'=>true]);
-check($r['results'][0]['total'] === 4.0 && !$reads && !$writes && !$attachments, 'full Java preview, no reads/writes');
+check($r['results'][0]['total'] === 4.0 && $reads === ['_sku'] && !$writes && !$attachments, 'full Java preview validates identity without writes');
 $r = lavka_sync_java_query_and_apply(['ITEM']);
 check($meta['_stock'] === '4.000' && $meta['_stock_status'] === 'instock', 'standalone Java positive total');
 check($meta['_stock_at_11'] === '-18.000' && $meta['_stock_at_22'] === '4.000', 'preserve signed values');
-check(!$reads && $attachments === [[11,22]], 'full batch uses mapped locations once');
+check(!array_diff($reads, ['_sku']) && $attachments === [[11,22]], 'full batch uses mapped locations once');
 $r = lavka_write_stock_for_sku('ITEM', [['location_slug'=>'left','qty'=>2.25]], []);
 check($r['total'] === 6.25 && $meta['_stock_at_0'] === '99', 'partial slug import, ignore stale and duplicate keys');
 $r = csv([['left',-1], ['unknown',90]]);
@@ -102,14 +102,17 @@ check($meta['_stock'] === '7.000' && $meta['_stock_status'] === 'outofstock', 'C
 $meta['_sku'] = 'P-050-014';
 $meta['_stock_status'] = 'instock';
 $writes = $attachments = [];
-$r = lavka_sync_java_query_and_apply(['ITEM'], ['dry'=>true]);
+$r = lavka_sync_java_query_and_apply(['P-050-014'], ['dry'=>true]);
 $c = csv([['right',20]], ['dry'=>true]);
 check(!$writes && !$attachments && !$wpdb->deleted, 'preview does not mutate data');
 check($c['sum_by_sku']['ITEM'] === 0.0 && $r['results'][0]['total'] === 0.0, 'preview respects a sales ban');
-$r = lavka_sync_java_query_and_apply(['ITEM']);
+$r = lavka_sync_java_query_and_apply(['P-050-014']);
 $c = csv([['right',20]]);
 check($c['sum_by_sku']['ITEM'] === 0.0 && $r['results'][0]['total'] === 0.0, 'publish returns blocked total');
 check($meta['_stock'] === '0.000' && $meta['_stock_status'] === 'outofstock' && $meta['_stock_at_22'] === '20.000', 'hold keeps signed balances and prevents sale');
+$writes = [];
+$r = lavka_sync_java_query_and_apply(['ITEM']);
+check(!$r['ok'] && !$writes, 'mismatched lookup identity never receives another warehouse write');
 $reject = true;
 $meta['_sku'] = 'ITEM';
 $writes = $attachments = [];

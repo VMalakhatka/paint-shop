@@ -33,12 +33,13 @@ class DB {
             $p=array_shift($params);return $m[0]==='%d'?(int)$p:$this->db->quote($p);
         },$sql);
     }
-    function get_var($sql){return $this->db->query($sql)->fetchColumn();}
+    function get_var($sql){return !empty($GLOBALS['failRead']) ? null : $this->db->query($sql)->fetchColumn();}
     function get_results($sql,$mode){return $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);}
     function query($sql){return $this->db->exec($sql);}
     function insert($table,$row){
+        if (!empty($GLOBALS['failInsert'])) return false;
         $q=$this->db->prepare("INSERT INTO $table (".implode(',',array_keys($row)).') VALUES ('.implode(',',array_fill(0,count($row),'?')).')');
-        $q->execute(array_values($row));
+        return $q->execute(array_values($row)) ? $q->rowCount() : false;
     }
 }
 $wpdb=new DB();
@@ -86,6 +87,14 @@ $_COOKIE=['lca_consent'=>'granted_v2'];
 postIssue(400);
 $_COOKIE['lca_support']='allow1';
 Lavka_Customer_Analytics::$staff=true;postIssue(400);Lavka_Customer_Analytics::$staff=false;
+$failRead=true;
+postIssue(500);
+$failRead=false;
+$failInsert=true;
+postIssue(500);
+Lavka_Shopper_Issues::created(new WC_Order());
+check(!$wpdb->get_var('SELECT COUNT(*) FROM test_lca_issues'),'Failed writes create no confirmation, checkout continues');
+$failInsert=false;
 postIssue(200);
 $r=$wpdb->get_results('SELECT * FROM test_lca_issues',ARRAY_A)[0];
 check($r['user_id']===27 && $r['order_id']===0 && !str_contains(json_encode($r),'private'),'untrusted fields');

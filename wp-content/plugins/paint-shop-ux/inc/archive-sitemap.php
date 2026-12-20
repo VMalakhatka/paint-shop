@@ -36,6 +36,17 @@ final class PSU_Archive_Sitemap {
         return self::$branches[$site] = ['ids' => $ids, 'relations' => $relations];
     }
 
+    /** Narrow maintenance to visible catalogue items. Missing exclusions mean no writes. */
+    public static function stock_scope(string $where): ?string {
+        global $wpdb;
+        $flags = PSU_Hidden_Products::flags();
+        if (!self::branch() || !$flags) return null;
+        $archive = implode(',', self::branch()['relations']);
+        $catalog = (int) $flags[0];
+        return $where . " AND NOT EXISTS (SELECT 1 FROM {$wpdb->term_relationships} exclusions
+            WHERE exclusions.object_id = p.ID AND exclusions.term_taxonomy_id IN ($archive,$catalog))";
+    }
+
     /** The count and paged query must exclude the same rows before LIMIT/OFFSET. */
     public static function products($where, $type) {
         if ($type !== 'product') return $where;

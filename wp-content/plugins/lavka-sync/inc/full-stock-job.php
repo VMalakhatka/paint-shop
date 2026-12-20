@@ -164,6 +164,9 @@ function lavka_full_stock_slice(array $job, Lavka_Full_Stock_Trace $trace, strin
             $job['details'][$key][] = $key === 'not_found' ? [$row['sku']]
                 : [$row['sku'], $row['total'] ?? null, wp_json_encode($row['lines'] ?? [])];
         }
+        foreach ($res['index'] ?? [] as $key=>$n) {
+            $job['index'][$key] = ($job['index'][$key] ?? 0) + $n;
+        }
         $job['processed'] += $res['processed'];
         $job['missing'] += $res['not_found'];
         $job['completed']++;
@@ -178,7 +181,12 @@ function lavka_full_stock_slice(array $job, Lavka_Full_Stock_Trace $trace, strin
         $trace->pause();
         return;
     }
-    $trace->finish(sprintf('Auto paged pull finished (batch=%d, pages=%d)', $job['batch'], $job['pages']),
+    $summary = sprintf('Auto paged pull finished (batch=%d, pages=%d)', $job['batch'], $job['pages']);
+    if (!empty($job['index'])) {
+        $summary .= ' stockIndex=' . wp_json_encode($job['index']);
+        if (!empty($job['index']['pending'])) Lavka_Stock_Index::record($job['index']);
+    }
+    $trace->finish($summary,
         (string)wp_json_encode($job['details'], JSON_UNESCAPED_UNICODE));
     lavka_full_stock_clear($token);
 }

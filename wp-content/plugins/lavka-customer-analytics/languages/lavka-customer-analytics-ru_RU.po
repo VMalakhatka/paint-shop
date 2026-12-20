@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.13.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.14.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -775,3 +775,15 @@ msgstr "На главной странице ищите панель под ба
 
 msgid "With your updated consent, the store and Google Analytics count views of the makers banner and page, clicks on discount buttons, menu and footer links, and views and clicks on cooperation offers in categories and on product pages. We do not include contact details or messages in these events."
 msgstr "С вашего обновлённого согласия магазин и Google Analytics учитывают просмотры баннера и страницы для мастеров, нажатия кнопок скидки и переходы из меню и нижней части сайта. В категориях и на страницах товаров мы также считаем просмотры предложений о сотрудничестве и нажатия на них. Эти события не содержат контактных данных или сообщений."
+
+msgid "This report is already loading. Try again shortly."
+msgstr "Отчёт уже загружается. Попробуйте ещё раз чуть позже."
+
+msgid "Loading GA4 data…"
+msgstr "Загружаем данные GA4…"
+
+msgid "GA4 data could not be refreshed. Try again shortly."
+msgstr "Не удалось обновить данные GA4. Попробуйте ещё раз чуть позже."
+
+msgid "Load GA4 data"
+msgstr "Загрузить данные GA4"

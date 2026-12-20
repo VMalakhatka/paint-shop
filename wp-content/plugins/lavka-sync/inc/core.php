@@ -225,6 +225,10 @@ function lavka_write_stock_for_sku(string $sku, array $lines, array $opts): arra
         return ['sku' => $sku, 'found' => false];
     }
 
+    // A stale lookup SKU must not redirect a warehouse update to another product.
+    if (trim((string)get_post_meta($pid, '_sku', true)) !== trim($sku)) {
+        return ['sku'=>$sku, 'found'=>false, 'lines'=>[['ok'=>false, 'error'=>'stock_sku_mismatch']]];
+    }
     $dry = !empty($opts['dry']);
     $rows = [];
     $incoming = [];

@@ -6,7 +6,7 @@
     var basket = c.cart || c.events.find(function (e) {
         return e.name === 'view_cart' || e.name === 'begin_checkout';
     })?.params || {};
-    var granted = false, started = false, flushing = false, ux = null, stopMakers = null;
+    var granted = false, started = false, flushing = false, flushPending = false, ux = null, stopMakers = null;
     // A finite cause set, never text, URLs, form values or the support reference.
     var problems = new Set(), diagnosticReady = false, attemptInTurn = false;
     var originalCategories = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
@@ -46,7 +46,7 @@
     var tagReady = false, paymentTimer, paymentChecks = 0;
     var storage = {
         get: function (key) { try { return sessionStorage.getItem(key); } catch (_) { return null; } },
-        set: function (key, value) { try { sessionStorage.setItem(key, value); } catch (_) {} },
+        set: function (key, value) { try { sessionStorage.setItem(key, value); return true; } catch (_) { return false; } },
         remove: function (key) { try { sessionStorage.removeItem(key); } catch (_) {} }
     };
     function cookie() {
@@ -64,14 +64,19 @@
         return c.surface === 'cart' && c.segment === 'wholesale' && !!c.journalNonce &&
             cookie() === 'granted_v2' && /(?:^|;\s*)lca_support=allow2(?:;|$)/.test(document.cookie);
     }
+    // Keep diagnostics scoped to this document when the browser allows the
+    // consent cookie but refuses tab storage. Never create a persistent fallback.
+    var memoryFlow = '', journalCauses = new Set();
     function clearFlow() {
+        memoryFlow = '';
+        journalCauses.clear();
         storage.remove('lca_flow');
         var field = document.querySelector('input[name="lca_flow"]');
         if (field) field.remove();
     }
     function supportFlow(create) {
         if (!c.journalNonce || !supportAllowed()) return '';
-        var raw = storage.get('lca_flow') || '';
+        var raw = memoryFlow || storage.get('lca_flow') || '';
         var pair = raw.split('.');
         var elapsed = Date.now() - Number(pair[1]);
         if (!/^[a-f0-9]{32}$/.test(pair[0]) || !(elapsed >= 0 && elapsed < 1800000)) {
@@ -79,7 +84,8 @@
             if (!create || !window.crypto || !window.crypto.getRandomValues) return '';
             pair[0] = Array.from(window.crypto.getRandomValues(new Uint8Array(16)),
                 function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-            storage.set('lca_flow', pair[0] + '.' + Date.now());
+            raw = pair[0] + '.' + Date.now();
+            if (!storage.set('lca_flow', raw)) memoryFlow = raw;
         }
         if (checkoutForm) {
             var field = checkoutForm.querySelector('input[name="lca_flow"]');
@@ -93,10 +99,14 @@
         }
         return pair[0];
     }
-    function localIssue(code, cart) {
+    function localIssue(code, cart, oncePerCause) {
         try {
             var flow = supportFlow(true);
             if (!flow) return;
+            if (oncePerCause) {
+                if (journalCauses.has(code)) return;
+                journalCauses.add(code);
+            }
             var body = new URLSearchParams({action:'lca_issue', nonce:c.journalNonce, lca_flow:flow,
                 lca_device:/Mobi/i.test(navigator.userAgent) ? 'mobile' : (/iPad|Tablet/i.test(navigator.userAgent) ? 'tablet' : 'desktop'),
                 code:code});
@@ -364,7 +374,8 @@
         send(event.name, event.params, key);
     }
     function flush() {
-        if (!granted || !permitted() || flushing) return;
+        if (!granted || !permitted()) return;
+        if (flushing) { flushPending = true; return; }
         flushing = true;
         var data = new URLSearchParams({action:'lca_events', nonce:c.nonce});
         fetch(c.url, {method:'POST', credentials:'same-origin', referrerPolicy:'no-referrer', body:data}).then(function (response) {
@@ -381,7 +392,19 @@
                     }, [5000, 10000, 25000][paymentChecks++]);
                 }
             }
-        }).catch(function () {}).finally(function () { flushing = false; });
+        }).catch(function () {}).finally(function () {
+            flushing = false;
+            if (flushPending) { flushPending = false; flush(); }
+        });
+    }
+    // One Woo response may synchronously announce both an item change and a
+    // fragment refresh. Merge those signals, but drain again for a later mutation.
+    var flushScheduled = false;
+    function cartChanged(event) {
+        // A fragment refresh alone (e.g. at page load) is not a new cart mutation.
+        if (!granted || flushScheduled || (flushing && event?.type === 'wc_fragments_refreshed')) return;
+        flushScheduled = true;
+        Promise.resolve().then(function () { flushScheduled = false; flush(); });
     }
     // One of each step per document, including a return from the back/forward cache.
     // No persistent identifiers or forwarding of link text, URL parameters or form data.
@@ -571,6 +594,7 @@
         if (granted) start();
         else {
             clearTimeout(paymentTimer);
+            flushPending = false;
             // Clear a previously enabled session's queue on withdrawal only.
             if (started && saved) fetch(c.url, {method:'POST', credentials:'same-origin', referrerPolicy:'no-referrer', body:new URLSearchParams({action:'lca_events', nonce:c.nonce})}).catch(function () {});
             if (ux) { ux.stop(); ux = null; }
@@ -745,12 +769,12 @@
         if (node) { try { send('select_item', {item_list_id:'catalog', items:[JSON.parse(node.getAttribute('data-lca-item'))]}); } catch (_) {} }
     });
     if (window.jQuery) {
-        window.jQuery(document.body).on('added_to_cart removed_from_cart updated_cart_totals wc_fragments_refreshed', flush);
+        window.jQuery(document.body).on('added_to_cart removed_from_cart updated_cart_totals wc_fragments_refreshed', cartChanged);
         window.jQuery(document).ajaxComplete(function (_, xhr, settings) {
             if (!granted || String(settings.data || '').includes('action=lca_events')) return;
             var relevant = /action=(?:pc_cart_adjust|pc_cart_update_item|pc_bulk_add_to_cart|pcoe_import_cart|pcoe_draft_to_cart|pc_folio_customer_document_repeat)(?:&|$)/.test(String(settings.data || ''))
                 || /wc-ajax=(?:add_to_cart|remove_from_cart)/.test(settings.url || '');
-            if (relevant && xhr.status >= 200 && xhr.status < 300) flush();
+            if (relevant && xhr.status >= 200 && xhr.status < 300) cartChanged();
         });
         window.jQuery(document.body).on('updated_checkout', function () { if (granted && permitted()) campaign(); });
         if (checkoutForm) {
@@ -762,6 +786,11 @@
                 expireProblems();
                 var detailed = cookie() === 'granted_v2';
                 if (!detailed) code = basicCode(code);
+                // A cause observed before separate support opt-in is not a
+                // journal entry. Only the next actual recurrence can create one.
+                if (supportAllowed()) {
+                    localIssue(/(?:^|;\s*)lca_support=allow1(?:;|$)/.test(document.cookie) ? basicCode(code) : code, null, true);
+                }
                 if (problems.has(code)) return;
                 problems.add(code);
                 if (detailed) {
@@ -771,7 +800,6 @@
                     }
                     storage.set('lca_problems', JSON.stringify({at:problemSince, segment:c.segment, codes:Array.from(problems)}));
                 }
-                localIssue(/(?:^|;\s*)lca_support=allow1(?:;|$)/.test(document.cookie) ? basicCode(code) : code);
                 send('checkout_issue_' + code, {});
             }
             function attempt() {

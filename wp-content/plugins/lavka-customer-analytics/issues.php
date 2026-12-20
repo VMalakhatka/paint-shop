@@ -108,14 +108,14 @@ final class Lavka_Shopper_Issues {
         return $out;
     }
 
-    private static function write(string $key, array $fields): void {
+    private static function write(string $key, array $fields): bool {
         global $wpdb;
         $device = $_POST['lca_device'] ?? '';
-        $wpdb->insert(self::table(), $fields + [
+        return $wpdb->insert(self::table(), $fields + [
             'occurred'=>time(), 'flow_key'=>$key, 'user_id'=>get_current_user_id(),
             'segment'=>Lavka_Customer_Analytics::segment(),
             'device'=>in_array($device, Lavka_Checkout_Report::DEVICES, true) ? $device : '',
-        ]);
+        ]) === 1;
     }
 
     public static function receive(): void {
@@ -128,10 +128,12 @@ final class Lavka_Shopper_Issues {
         // Bound unsolicited traffic as well as very long multi-item corrections.
         $count = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE flow_key LIKE %s AND occurred >= %d",
             substr($key, 0, 24) . '%', time()-1800));
-        if ($count === null || (int) $count >= 40) wp_send_json_error(null, 429);
+        if ($count === null) wp_send_json_error(null, 500);
+        if ((int) $count >= 40) wp_send_json_error(null, 429);
         // Only product IDs, never client-supplied names, SKU strings or form values.
         if (isset($row['product_id']) && !in_array(get_post_type($row['product_id']), ['product','product_variation'], true)) wp_send_json_error(null, 400);
-        self::write($key, $row);
+        // A failed INSERT is not an acknowledgement. Do not expose SQL or retry the write.
+        if (!self::write($key, $row)) wp_send_json_error(null, 500);
         wp_send_json_success();
     }
 

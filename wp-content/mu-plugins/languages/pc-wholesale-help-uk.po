@@ -1537,3 +1537,6 @@ msgstr "Досить одного способу зв’язку."
 
 msgid "Only positive balances count. If Kyiv has none and Odesa has four, you can order four from Odesa. In single-warehouse mode, select Odesa before adding the product."
 msgstr "Рахуємо лише додатні залишки. Якщо в Києві товару немає, а в Одесі є чотири одиниці, ви можете замовити всі чотири з Одеси. У режимі одного складу спочатку виберіть Одесу, потім додайте товар."
+
+msgid "The availability filter checks the total across warehouses. Open the product to see how many units you can order from the warehouse you selected."
+msgstr "Фільтр наявності враховує загальну кількість на складах. Відкрийте картку товару, щоб перевірити, скільки одиниць можна замовити з вибраного складу."

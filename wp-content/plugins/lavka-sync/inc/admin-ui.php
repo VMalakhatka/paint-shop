@@ -2019,7 +2019,8 @@ add_action('lavka_auto_pull_movement', function () {
             $res['serverTo'] ?? '-',
             (int)($res['pages'] ?? 0),
             !empty($res['earlyStop']) ? ' (early-stop)' : ''
-        ),
+        ) . (in_array($res['error'] ?? '', ['WOO_STOCK_LINE_FAILED', 'INCOMPLETE_PAGE'], true)
+            ? ' ' . $res['error'] : ''),
         'errors'  => wp_json_encode(
             $res['details'] ?? [],
             JSON_UNESCAPED_UNICODE
