@@ -6,7 +6,7 @@
     var basket = c.cart || c.events.find(function (e) {
         return e.name === 'view_cart' || e.name === 'begin_checkout';
     })?.params || {};
-    var granted = false, started = false, flushing = false, ux = null, stopMakers = null;
+    var granted = false, started = false, flushing = false, flushPending = false, ux = null, stopMakers = null;
     // A finite cause set, never text, URLs, form values or the support reference.
     var problems = new Set(), diagnosticReady = false, attemptInTurn = false;
     var originalCategories = ['terms', 'contact', 'address', 'city', 'point', 'directory', 'shipping', 'payment', 'connection', 'other'];
@@ -46,7 +46,7 @@
     var tagReady = false, paymentTimer, paymentChecks = 0;
     var storage = {
         get: function (key) { try { return sessionStorage.getItem(key); } catch (_) { return null; } },
-        set: function (key, value) { try { sessionStorage.setItem(key, value); } catch (_) {} },
+        set: function (key, value) { try { sessionStorage.setItem(key, value); return true; } catch (_) { return false; } },
         remove: function (key) { try { sessionStorage.removeItem(key); } catch (_) {} }
     };
     function cookie() {
@@ -64,22 +64,33 @@
         return c.surface === 'cart' && c.segment === 'wholesale' && !!c.journalNonce &&
             cookie() === 'granted_v2' && /(?:^|;\s*)lca_support=allow2(?:;|$)/.test(document.cookie);
     }
+    // Keep diagnostics scoped to this document when the browser allows the
+    // consent cookie but refuses tab storage. Never create a persistent fallback.
+    var memoryFlow = '', journalCauses = new Set(), supportEpoch = 0;
+    if (c.journalRetry) window.addEventListener('pagehide', function () { ++supportEpoch; });
+    function randomReference() {
+        return Array.from(window.crypto.getRandomValues(new Uint8Array(16)),
+            function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    }
     function clearFlow() {
+        ++supportEpoch;
+        memoryFlow = '';
+        journalCauses.clear();
         storage.remove('lca_flow');
         var field = document.querySelector('input[name="lca_flow"]');
         if (field) field.remove();
     }
     function supportFlow(create) {
         if (!c.journalNonce || !supportAllowed()) return '';
-        var raw = storage.get('lca_flow') || '';
+        var raw = memoryFlow || storage.get('lca_flow') || '';
         var pair = raw.split('.');
         var elapsed = Date.now() - Number(pair[1]);
         if (!/^[a-f0-9]{32}$/.test(pair[0]) || !(elapsed >= 0 && elapsed < 1800000)) {
             clearFlow();
             if (!create || !window.crypto || !window.crypto.getRandomValues) return '';
-            pair[0] = Array.from(window.crypto.getRandomValues(new Uint8Array(16)),
-                function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-            storage.set('lca_flow', pair[0] + '.' + Date.now());
+            pair[0] = randomReference();
+            raw = pair[0] + '.' + Date.now();
+            if (!storage.set('lca_flow', raw)) memoryFlow = raw;
         }
         if (checkoutForm) {
             var field = checkoutForm.querySelector('input[name="lca_flow"]');
@@ -93,10 +104,47 @@
         }
         return pair[0];
     }
-    function localIssue(code, cart) {
+    // At most one replay, in this document, with the original payload. A
+    // server-confirmed unique key is required before a write can be retried.
+    async function postIssue(body, epoch, scope, startedAt, replay) {
+        var timer;
+        try {
+            if (replay) {
+                var pair = (memoryFlow || storage.get('lca_flow') || '').split('.');
+                var age = Date.now() - Number(pair[1]);
+                if (epoch !== supportEpoch || !supportAllowed() || !(age >= 0 && age < 1800000) ||
+                    pair[0] !== body.get('lca_flow') || Date.now() - startedAt > 12000 ||
+                    scope !== /(?:^|;\s*)lca_support=allow2(?:;|$)/.test(document.cookie)) return;
+            }
+            var options = {method:'POST', credentials:'same-origin', mode:'same-origin', keepalive:true,
+                referrerPolicy:'no-referrer', body:body};
+            if (body.has('delivery_id') && window.AbortController) {
+                var controller = new AbortController();
+                options.signal = controller.signal;
+                timer = setTimeout(function () { controller.abort(); }, 5000);
+            }
+            var response = await fetch(c.url, options);
+            if (response.ok) {
+                var ack = await response.json();
+                if (ack && typeof ack.success === 'boolean') return;
+            } else if (![408, 500, 502, 503, 504].includes(response.status)) return;
+        } catch (_) {
+            // Network error, timeout or lost/truncated acknowledgement.
+        } finally {
+            clearTimeout(timer);
+        }
+        if (!replay && body.has('delivery_id') && epoch === supportEpoch) {
+            setTimeout(function () { postIssue(body, epoch, scope, startedAt, true); }, 600 + Math.random() * 400);
+        }
+    }
+    function localIssue(code, cart, oncePerCause) {
         try {
             var flow = supportFlow(true);
             if (!flow) return;
+            if (oncePerCause) {
+                if (journalCauses.has(code)) return;
+                journalCauses.add(code);
+            }
             var body = new URLSearchParams({action:'lca_issue', nonce:c.journalNonce, lca_flow:flow,
                 lca_device:/Mobi/i.test(navigator.userAgent) ? 'mobile' : (/iPad|Tablet/i.test(navigator.userAgent) ? 'tablet' : 'desktop'),
                 code:code});
@@ -105,8 +153,8 @@
                 body.set('requested', cart.requested);
                 if (cart.accepted != null) body.set('accepted', cart.accepted);
             }
-            fetch(c.url, {method:'POST', credentials:'same-origin', mode:'same-origin', keepalive:true,
-                referrerPolicy:'no-referrer', body:body}).catch(function () {});
+            if (c.journalRetry && window.crypto && window.crypto.getRandomValues) body.set('delivery_id', randomReference());
+            postIssue(body, supportEpoch, /(?:^|;\s*)lca_support=allow2(?:;|$)/.test(document.cookie), Date.now(), false);
         } catch (_) { /* A missing diagnostic cannot interrupt shopping. */ }
     }
     function supportChoice(allowed) {
@@ -363,25 +411,72 @@
         var key = event.params.transaction_id ? event.name + ':' + event.params.transaction_id : event.id;
         send(event.name, event.params, key);
     }
+    var queueEpoch = 0, lastReceipt = '';
+    if (c.delivery) window.addEventListener('pagehide', function () { ++queueEpoch; flushPending = false; });
+    async function readQueue(body, epoch) {
+        for (var attempt = 0; attempt < 2; attempt++) {
+            if (epoch !== queueEpoch || !granted || !permitted()) return;
+            var controller = window.AbortController ? new AbortController() : null;
+            var timeout = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
+            try {
+                var response = await fetch(c.url, {method:'POST', credentials:'same-origin', mode:'same-origin',
+                    referrerPolicy:'no-referrer', body:body, signal:controller ? controller.signal : undefined});
+                if (response.ok) {
+                    var result = await response.json();
+                    if (result && result.success === false) return;
+                    if (result && result.success && result.data && Array.isArray(result.data.events)) return result.data;
+                } else if (![408,500,502,503,504].includes(response.status)) return;
+            } catch (_) {
+                // Transport failure, timeout or truncated JSON. Only re-read this batch.
+            } finally { clearTimeout(timeout); }
+            if (attempt || !body.has('batch')) return;
+            body.set('retry', '1');
+            await new Promise(function (resolve) { setTimeout(resolve, 850); });
+        }
+    }
     function flush() {
-        if (!granted || !permitted() || flushing) return;
-        flushing = true;
+        if (!granted || !permitted()) return;
+        if (flushing) { flushPending = true; return; }
+        var epoch = queueEpoch;
         var data = new URLSearchParams({action:'lca_events', nonce:c.nonce});
-        fetch(c.url, {method:'POST', credentials:'same-origin', referrerPolicy:'no-referrer', body:data}).then(function (response) {
-            return response.ok ? response.json() : null;
-        }).then(function (result) {
-            if (result && result.success && result.data) {
-                (result.data.events || []).forEach(deliver);
-                // Only a protected receipt with a pending session order can poll. No bank calls.
-                if (result.data.waiting && c.receipt && c.events.some(e => e.name === 'purchase') &&
-                    granted && permitted() && paymentChecks < 3) {
-                    clearTimeout(paymentTimer);
-                    paymentTimer = setTimeout(function () {
-                        if (!document.hidden) flush();
-                    }, [5000, 10000, 25000][paymentChecks++]);
-                }
+        try {
+            if (c.delivery && window.crypto && window.crypto.getRandomValues) {
+                data.set('batch', randomReference());
+                var receipt = (lastReceipt || storage.get('lca_received') || '').split('.');
+                var age = Date.now() - Number(receipt[1]);
+                if (/^[a-f0-9]{32}$/.test(receipt[0]) && age >= 0 && age < 1800000) data.set('received', receipt[0]);
+                else storage.remove('lca_received');
             }
-        }).catch(function () {}).finally(function () { flushing = false; });
+        } catch (_) { /* Keep one-shot collection if browser randomness is unavailable. */ }
+        flushing = true;
+        readQueue(data, epoch).then(function (batch) {
+            if (!batch || epoch !== queueEpoch || !granted || !permitted()) return;
+            // Confirms browser receipt only. Never resend an event already handed to gtag.
+            if (data.has('batch')) {
+                lastReceipt = typeof batch.receipt === 'string' && /^[a-f0-9]{32}$/.test(batch.receipt) ? batch.receipt + '.' + Date.now() : '';
+                if (lastReceipt) storage.set('lca_received', lastReceipt);
+                else storage.remove('lca_received');
+            }
+            batch.events.forEach(deliver);
+            if (batch.waiting && c.receipt && c.events.some(e => e.name === 'purchase') && paymentChecks < 3) {
+                clearTimeout(paymentTimer);
+                paymentTimer = setTimeout(function () {
+                    if (!document.hidden) flush();
+                }, [5000, 10000, 25000][paymentChecks++]);
+            }
+        }).catch(function () {}).finally(function () {
+            flushing = false;
+            if (flushPending) { flushPending = false; flush(); }
+        });
+    }
+    // One Woo response may synchronously announce both an item change and a
+    // fragment refresh. Merge those signals, but drain again for a later mutation.
+    var flushScheduled = false;
+    function cartChanged(event) {
+        // A fragment refresh alone (e.g. at page load) is not a new cart mutation.
+        if (!granted || flushScheduled || (flushing && event?.type === 'wc_fragments_refreshed')) return;
+        flushScheduled = true;
+        Promise.resolve().then(function () { flushScheduled = false; flush(); });
     }
     // One of each step per document, including a return from the back/forward cache.
     // No persistent identifiers or forwarding of link text, URL parameters or form data.
@@ -571,6 +666,10 @@
         if (granted) start();
         else {
             clearTimeout(paymentTimer);
+            flushPending = false;
+            ++queueEpoch;
+            lastReceipt = '';
+            storage.remove('lca_received');
             // Clear a previously enabled session's queue on withdrawal only.
             if (started && saved) fetch(c.url, {method:'POST', credentials:'same-origin', referrerPolicy:'no-referrer', body:new URLSearchParams({action:'lca_events', nonce:c.nonce})}).catch(function () {});
             if (ux) { ux.stop(); ux = null; }
@@ -745,12 +844,12 @@
         if (node) { try { send('select_item', {item_list_id:'catalog', items:[JSON.parse(node.getAttribute('data-lca-item'))]}); } catch (_) {} }
     });
     if (window.jQuery) {
-        window.jQuery(document.body).on('added_to_cart removed_from_cart updated_cart_totals wc_fragments_refreshed', flush);
+        window.jQuery(document.body).on('added_to_cart removed_from_cart updated_cart_totals wc_fragments_refreshed', cartChanged);
         window.jQuery(document).ajaxComplete(function (_, xhr, settings) {
             if (!granted || String(settings.data || '').includes('action=lca_events')) return;
             var relevant = /action=(?:pc_cart_adjust|pc_cart_update_item|pc_bulk_add_to_cart|pcoe_import_cart|pcoe_draft_to_cart|pc_folio_customer_document_repeat)(?:&|$)/.test(String(settings.data || ''))
                 || /wc-ajax=(?:add_to_cart|remove_from_cart)/.test(settings.url || '');
-            if (relevant && xhr.status >= 200 && xhr.status < 300) flush();
+            if (relevant && xhr.status >= 200 && xhr.status < 300) cartChanged();
         });
         window.jQuery(document.body).on('updated_checkout', function () { if (granted && permitted()) campaign(); });
         if (checkoutForm) {
@@ -762,6 +861,11 @@
                 expireProblems();
                 var detailed = cookie() === 'granted_v2';
                 if (!detailed) code = basicCode(code);
+                // A cause observed before separate support opt-in is not a
+                // journal entry. Only the next actual recurrence can create one.
+                if (supportAllowed()) {
+                    localIssue(/(?:^|;\s*)lca_support=allow1(?:;|$)/.test(document.cookie) ? basicCode(code) : code, null, true);
+                }
                 if (problems.has(code)) return;
                 problems.add(code);
                 if (detailed) {
@@ -771,7 +875,6 @@
                     }
                     storage.set('lca_problems', JSON.stringify({at:problemSince, segment:c.segment, codes:Array.from(problems)}));
                 }
-                localIssue(/(?:^|;\s*)lca_support=allow1(?:;|$)/.test(document.cookie) ? basicCode(code) : code);
                 send('checkout_issue_' + code, {});
             }
             function attempt() {

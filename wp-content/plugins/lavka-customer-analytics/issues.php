@@ -7,6 +7,7 @@ final class Lavka_Shopper_Issues {
     private const CART = ['adjusted', 'cart_failed', 'changed', 'recovered', 'manual'];
     private const WAREHOUSE = ['stock_blocked', 'stock_removed', 'stock_switch', 'stock_mode', 'stock_cleared', 'warehouse_change'];
     private const SCHEMA = 'lca_issues_schema';
+    private const DELIVERY_SCHEMA = 'lca_issues_delivery_schema';
 
     public static function boot(): void {
         add_action('admin_init', [self::class, 'install']);
@@ -27,9 +28,14 @@ final class Lavka_Shopper_Issues {
         return get_option(self::SCHEMA) === '1';
     }
 
+    // Keep the original marker for existing installations and rollback.
+    public static function delivery_ready(): bool {
+        return self::ready() && get_option(self::DELIVERY_SCHEMA) === '1';
+    }
+
     /** Only the administrative request can provision storage. No storefront DDL. */
     public static function install(): void {
-        if (wp_doing_ajax() || !current_user_can('manage_options') || !Lavka_Customer_Analytics::enabled() || self::ready()) return;
+        if (wp_doing_ajax() || !current_user_can('manage_options') || !Lavka_Customer_Analytics::enabled() || self::delivery_ready()) return;
         global $wpdb;
         $table = self::table();
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -37,6 +43,7 @@ final class Lavka_Shopper_Issues {
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             occurred bigint(20) unsigned NOT NULL,
             flow_key char(64) NOT NULL,
+            event_key char(64) DEFAULT NULL,
             user_id bigint(20) unsigned NOT NULL DEFAULT 0,
             segment varchar(12) NOT NULL,
             device varchar(12) NOT NULL,
@@ -46,13 +53,27 @@ final class Lavka_Shopper_Issues {
             accepted int NOT NULL DEFAULT -1,
             order_id bigint(20) unsigned NOT NULL DEFAULT 0,
             PRIMARY KEY  (id),
+            UNIQUE KEY delivery (event_key),
             KEY occurred (occurred),
             KEY journey (flow_key,code),
             KEY customer (user_id)
         ) " . $wpdb->get_charset_collate() . ';');
         if (!$wpdb->last_error && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table) {
-            update_option(self::SCHEMA, '1', false);
+            if (!self::ready()) update_option(self::SCHEMA, '1', false);
+            if (self::verified_schema()) update_option(self::DELIVERY_SCHEMA, '1', false);
         }
+    }
+
+    // Existing rows, old clients and order markers must accept NULL.
+    // Advertise replays only after verifying the entire unique key.
+    private static function verified_schema(): bool {
+        global $wpdb;
+        $table = self::table();
+        $column = $wpdb->get_row("SHOW COLUMNS FROM $table WHERE Field = 'event_key'", ARRAY_A);
+        $index = $wpdb->get_results("SHOW INDEX FROM $table WHERE Key_name = 'delivery'", ARRAY_A);
+        return ($column['Null'] ?? '') === 'YES' && strtolower($column['Type'] ?? '') === 'char(64)'
+            && is_array($index) && count($index) === 1 && $index[0]['Column_name'] === 'event_key'
+            && (int) $index[0]['Non_unique'] === 0 && $index[0]['Sub_part'] === null;
     }
 
     public static function prune(): void {
@@ -108,14 +129,26 @@ final class Lavka_Shopper_Issues {
         return $out;
     }
 
-    private static function write(string $key, array $fields): void {
+    private static function write(string $key, array $fields): bool {
         global $wpdb;
         $device = $_POST['lca_device'] ?? '';
-        $wpdb->insert(self::table(), $fields + [
+        return $wpdb->insert(self::table(), $fields + [
             'occurred'=>time(), 'flow_key'=>$key, 'user_id'=>get_current_user_id(),
             'segment'=>Lavka_Customer_Analytics::segment(),
             'device'=>in_array($device, Lavka_Checkout_Report::DEVICES, true) ? $device : '',
-        ]);
+        ]) === 1;
+    }
+
+    private static function outcome(string $code, int $status): void {
+        // The local aggregate contains no reference to the tab, actor or event.
+        if (class_exists('Lavka_Delivery_Health')) {
+            try {
+                if ($code !== 'issue_duplicate') Lavka_Delivery_Health::record('issue_received');
+                Lavka_Delivery_Health::record($code);
+            } catch (Throwable $ignored) {}
+        }
+        if ($status === 200) wp_send_json_success();
+        else wp_send_json_error(null, $status);
     }
 
     public static function receive(): void {
@@ -125,14 +158,35 @@ final class Lavka_Shopper_Issues {
         if (!$key || !$row) wp_send_json_error(null, 400);
         global $wpdb;
         $table = self::table();
+        // Only product IDs, never client-supplied names, SKU strings or form values.
+        if (isset($row['product_id']) && !in_array(get_post_type($row['product_id']), ['product','product_variation'], true)) wp_send_json_error(null, 400);
+        $id = $_POST['delivery_id'] ?? null;
+        if ($id !== null) {
+            if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/D', $id) || !self::delivery_ready()) wp_send_json_error(null, 400);
+            $row['event_key'] = hash_hmac('sha256', $key . ':' . $id, wp_salt('nonce'));
+        }
         // Bound unsolicited traffic as well as very long multi-item corrections.
         $count = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE flow_key LIKE %s AND occurred >= %d",
             substr($key, 0, 24) . '%', time()-1800));
-        if ($count === null || (int) $count >= 40) wp_send_json_error(null, 429);
-        // Only product IDs, never client-supplied names, SKU strings or form values.
-        if (isset($row['product_id']) && !in_array(get_post_type($row['product_id']), ['product','product_variation'], true)) wp_send_json_error(null, 400);
-        self::write($key, $row);
-        wp_send_json_success();
+        if ($count === null) self::outcome('issue_failed', 500);
+        if ((int) $count < 40) {
+            // A concurrent retry races only on the unique index. Suppress the
+            // expected duplicate-key warning and verify the row before ACK.
+            if ($id !== null) $previous = $wpdb->suppress_errors(true);
+            try {
+                $stored = self::write($key, $row);
+            } finally {
+                if ($id !== null) $wpdb->suppress_errors($previous);
+            }
+            if ($stored) self::outcome('issue_stored', 200);
+        }
+        if ($id !== null) {
+            $duplicate = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE event_key = %s", $row['event_key']));
+            if ($duplicate === null) self::outcome('issue_failed', 500);
+            if ((int) $duplicate === 1) self::outcome('issue_duplicate', 200);
+        }
+        if ((int) $count >= 40) self::outcome('issue_limited', 429);
+        self::outcome('issue_failed', 500);
     }
 
     /** Independent marker allows the last keepalive request to arrive out of order. */

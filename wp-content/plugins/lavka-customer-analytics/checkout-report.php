@@ -148,16 +148,30 @@ final class Lavka_Checkout_Report {
         return $result;
     }
 
-    private static function ga(array $range, string $segment): array {
+    private const NO_GA = ['funnel'=>null, 'events'=>null, 'retries'=>null, 'limited'=>false];
+
+    /** A null return means a cold week. A disconnected source has no pending work. */
+    private static function ga(array $range, string $segment, bool $cacheOnly = false): ?array {
         $config = (array) get_option('rank_math_google_analytic_options', []);
         $property = (string) ($config['property_id'] ?? '');
         $stream = (string) ($config['stream_id'] ?? $config['view_id'] ?? '');
-        $out = ['funnel'=>null, 'events'=>null, 'retries'=>null, 'limited'=>false];
-        if (!ctype_digit($property) || !ctype_digit($stream) || !class_exists('RankMath\\Google\\Api')) return $out;
-        $key = 'lca_funnel_v8_' . md5($segment . ':' . $property . ':' . $stream . ':' . $range['endDate']);
-        $cached = get_transient($key);
+        if (!ctype_digit($property) || !ctype_digit($stream) || !class_exists('RankMath\\Google\\Api')) return self::NO_GA;
+        $cacheKey = 'lca_funnel_v9_' . md5(implode(':', [$segment, $property, $stream, $range['startDate'], $range['endDate']]));
+        $cached = get_transient($cacheKey);
         if (is_array($cached)) return $cached;
+        if ($cacheOnly) return null;
+        $out = self::NO_GA;
         $api = \RankMath\Google\Api::get();
+        // A single week needs two calls, or three if GA4 observed interruptions.
+        // Leave time for WordPress and Rank Math's own pacing. Isolate each failure.
+        $post = static function (string $url, array $body) use ($api): ?array {
+            try {
+                $data = $api->http_post($url, $body, 4);
+                return $api->is_success() && is_array($data) ? $data : null;
+            } catch (Throwable $e) {
+                return null;
+            }
+        };
         $stream_filter = ['filter'=>['fieldName'=>'streamId', 'stringFilter'=>['matchType'=>'EXACT', 'value'=>$stream]]];
         $conditions = [$stream_filter];
         if ($segment !== 'all') {
@@ -167,11 +181,11 @@ final class Lavka_Checkout_Report {
         $steps = [];
         foreach (self::STEPS as $name) $steps[] = ['name'=>$name, 'filterExpression'=>['funnelEventFilter'=>['eventName'=>$name]]];
         $base = 'https://analyticsdata.googleapis.com/';
-        $funnel = $api->http_post($base . 'v1alpha/properties/' . $property . ':runFunnelReport', [
+        $funnel = $post($base . 'v1alpha/properties/' . $property . ':runFunnelReport', [
             'dateRanges'=>[$range], 'dimensionFilter'=>['andGroup'=>['expressions'=>$conditions]], 'funnel'=>['isOpenFunnel'=>false, 'steps'=>$steps],
             'funnelBreakdown'=>['breakdownDimension'=>['name'=>'deviceCategory']],
         ]);
-        if ($api->is_success() && isset($funnel['funnelTable']['dimensionHeaders'])) {
+        if (isset($funnel['funnelTable']['dimensionHeaders'])) {
             $table = $funnel['funnelTable'];
             $out['funnel'] = [];
             $out['limited'] = !empty($table['metadata']['samplingMetadatas']) || !empty($table['metadata']['subjectToThresholding']);
@@ -198,14 +212,13 @@ final class Lavka_Checkout_Report {
             ['filter'=>['fieldName'=>'eventName', 'inListFilter'=>['values'=>$names]]],
             ['filter'=>['fieldName'=>'eventName', 'stringFilter'=>['matchType'=>'BEGINS_WITH','value'=>'ux_jsd_']]],
         ]]];
-        $report = $api->http_post($base . 'v1beta/properties/' . $property . ':runReport', [
+        $report = $post($base . 'v1beta/properties/' . $property . ':runReport', [
             'dateRanges'=>[$range], 'dimensions'=>[['name'=>'eventName'], ['name'=>'deviceCategory'], ['name'=>'customEvent:search_empty']],
             'metrics'=>[['name'=>'eventCount']],
             'dimensionFilter'=>['andGroup'=>['expressions'=>$conditions]],
             'limit'=>2000,
         ]);
-        if ($api->is_success() && isset($report['dimensionHeaders'])) {
-            if (($report['rowCount'] ?? 0) > count($report['rows'] ?? [])) return $out;
+        if (isset($report['dimensionHeaders']) && ($report['rowCount'] ?? 0) <= count($report['rows'] ?? [])) {
             $out['events'] = [];
             $out['limited'] = $out['limited'] || !empty($report['metadata']['subjectToThresholding'])
                 || !empty($report['metadata']['dataLossFromOtherRow']) || !empty($report['metadata']['samplingMetadatas']);
@@ -215,14 +228,14 @@ final class Lavka_Checkout_Report {
                 $count = (int) $row['metricValues'][0]['value'];
                 $out['events'][$device][$name] = ($out['events'][$device][$name] ?? 0) + $count;
                 if ($name === 'view_search_results' && in_array($empty, ['true','false','1','0'], true)) {
-                    $key = in_array($empty, ['true','1'], true) ? 'empty' : 'found';
-                    $out['events'][$device][$key] = ($out['events'][$device][$key] ?? 0) + $count;
+                    $bucket = in_array($empty, ['true','1'], true) ? 'empty' : 'found';
+                    $out['events'][$device][$bucket] = ($out['events'][$device][$bucket] ?? 0) + $count;
                 }
             }
         }
         // No extra API call on storefront requests or periods without a measured issue.
         if (array_sum(array_column($out['events'] ?? [], 'checkout_interrupted')) > 0) {
-            $retry = $api->http_post($base . 'v1alpha/properties/' . $property . ':runFunnelReport', [
+            $retry = $post($base . 'v1alpha/properties/' . $property . ':runFunnelReport', [
                 'dateRanges'=>[$range], 'dimensionFilter'=>['andGroup'=>['expressions'=>$scope]],
                 'funnel'=>['isOpenFunnel'=>false, 'steps'=>[
                     ['name'=>'problem', 'filterExpression'=>['funnelEventFilter'=>['eventName'=>'checkout_interrupted']]],
@@ -231,11 +244,18 @@ final class Lavka_Checkout_Report {
                 ]],
                 'funnelBreakdown'=>['breakdownDimension'=>['name'=>'deviceCategory']],
             ]);
-            if ($api->is_success() && isset($retry['funnelTable']['dimensionHeaders'])) {
+            if (isset($retry['funnelTable']['dimensionHeaders'])) {
                 $out['retries'] = self::retry_users($retry['funnelTable']);
+            } else {
+                $out['retryUnavailable'] = true;
             }
         }
-        if (is_admin() && $out['funnel'] !== null && $out['events'] !== null) set_transient($key, $out, 15 * MINUTE_IN_SECONDS);
+        if (is_admin()) {
+            // Keep partial weeks available during the second request. Never turn
+            // an unavailable metric into zero or cache a failed call for 15 minutes.
+            $complete = $out['funnel'] !== null && $out['events'] !== null && empty($out['retryUnavailable']);
+            set_transient($cacheKey, $out, $complete ? 15 * MINUTE_IN_SECONDS : MINUTE_IN_SECONDS);
+        }
         return $out;
     }
 
@@ -314,12 +334,72 @@ final class Lavka_Checkout_Report {
         add_submenu_page('woocommerce', $title, $title, 'manage_options', 'lca-checkout-funnel', [self::class, 'screen']);
     }
 
+    /** Bind the refresh to exactly the two weeks and segment shown on screen. */
+    private static function refresh_args(): array {
+        $segment = $_POST['segment'] ?? '';
+        $end = $_POST['end'] ?? '';
+        $week = $_POST['week'] ?? '';
+        $nonce = $_POST['lca_ga_nonce'] ?? '';
+        if (!current_user_can('manage_options') || !in_array($segment, self::SEGMENTS, true)
+            || !is_string($end) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D', $end)
+            || !in_array($week, ['0','1'], true) || !is_string($nonce)
+            || !wp_verify_nonce($nonce, 'lca_checkout_ga:' . $segment . ':' . $end)
+            || self::periods($end)[0]['endDate'] !== $end) {
+            wp_die(esc_html__('Access denied.', 'lavka-customer-analytics'), '', ['response'=>403]);
+        }
+        return [self::periods($end), $segment, (int) $week];
+    }
+
+    /** At most one remote week per request. Concurrent tabs never queue PHP workers. */
+    private static function admin_ga(array $ranges, string $segment, ?int $week): array {
+        global $wpdb;
+        $report = $pending = [];
+        foreach ($ranges as $i=>$range) {
+            if ($i === $week) {
+                // Claim before reading even the transient to avoid a stale negative cache hit.
+                $lock = 'lca_ga_' . md5($wpdb->prefix . ':' . $segment . ':' . $range['endDate']);
+                if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $lock)) !== 1) {
+                    wp_die(esc_html__('This report is already loading. Try again shortly.', 'lavka-customer-analytics'), '', ['response'=>409]);
+                }
+                try {
+                    $ga = self::ga($range, $segment);
+                } finally {
+                    $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+                }
+            } else {
+                $ga = self::ga($range, $segment, true);
+            }
+            if ($ga === null) $pending[] = $i;
+            $report[] = ['range'=>$range, 'segment'=>$segment, 'pending'=>$ga === null] + ($ga ?? self::NO_GA);
+        }
+        return [$report, $pending];
+    }
+
+    public static function ajax_ga(): void {
+        [$ranges, $segment, $week] = self::refresh_args();
+        [$report, $pending] = self::admin_ga($ranges, $segment, $week);
+        $gaOnly = true;
+        ob_start();
+        include __DIR__ . '/checkout-report-view.php';
+        wp_send_json_success(['html'=>ob_get_clean(), 'next'=>$pending[0] ?? null]);
+    }
+
     public static function screen(): void {
         if (!current_user_can('manage_options')) wp_die(esc_html__('Access denied.', 'lavka-customer-analytics'));
-        $end = isset($_GET['end']) && is_string($_GET['end']) ? sanitize_text_field(wp_unslash($_GET['end'])) : '';
-        $ranges = self::periods($end);
-        $segment = in_array($_GET['segment'] ?? '', self::SEGMENTS, true) ? $_GET['segment'] : 'all';
-        $report = self::collect($ranges, $segment);
+        if (isset($_POST['lca_ga_nonce'])) {
+            // Explicit one-week fallback when the admin browser cannot run JavaScript.
+            [$ranges, $segment, $week] = self::refresh_args();
+        } else {
+            $end = isset($_GET['end']) && is_string($_GET['end']) ? sanitize_text_field(wp_unslash($_GET['end'])) : '';
+            $ranges = self::periods($end);
+            $segment = in_array($_GET['segment'] ?? '', self::SEGMENTS, true) ? $_GET['segment'] : 'all';
+            $week = null;
+        }
+        [$report, $pending] = self::admin_ga($ranges, $segment, $week);
+        foreach ($ranges as $i=>$range) $report[$i]['orders'] = self::orders($range, $segment);
+        if ($pending) {
+            wp_enqueue_script('lca-checkout-report', plugins_url('assets/checkout-report.js', __FILE__), [], Lavka_Customer_Analytics::VERSION, true);
+        }
         include __DIR__ . '/checkout-report-view.php';
     }
 }

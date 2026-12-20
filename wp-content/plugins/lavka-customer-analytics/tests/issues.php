@@ -11,6 +11,12 @@ class Lavka_Customer_Analytics {
     static function staff(){return self::$staff;}
     static function segment(){return $GLOBALS['kind']??'retail';}
 }
+class Lavka_Delivery_Health {
+    static array $counts = [];
+    static function record(string $code) {
+        self::$counts[$code] = (self::$counts[$code] ?? 0) + 1;
+    }
+}
 class WC_Order {
     function get_created_via(){return 'checkout';}
     function get_id(){return 123;}
@@ -22,6 +28,12 @@ class WC_Order {
 }
 class DB {
     public $prefix='test_', $last_error='', $db;
+    public bool $suppressed = false;
+    function suppress_errors($state) {
+        $previous=$this->suppressed;
+        $this->suppressed=$state;
+        return $previous;
+    }
     function __construct() {
         $this->db=new PDO('sqlite::memory:');
         $this->db->exec("CREATE TABLE test_lca_issues (id INTEGER PRIMARY KEY,occurred INTEGER,flow_key TEXT,user_id INTEGER,
@@ -33,12 +45,29 @@ class DB {
             $p=array_shift($params);return $m[0]==='%d'?(int)$p:$this->db->quote($p);
         },$sql);
     }
-    function get_var($sql){return $this->db->query($sql)->fetchColumn();}
-    function get_results($sql,$mode){return $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);}
+    function get_var($sql){return !empty($GLOBALS['failRead']) ? null : $this->db->query($sql)->fetchColumn();}
+    function get_row($sql,$mode){
+        if ($sql!=="SHOW COLUMNS FROM test_lca_issues WHERE Field = 'event_key'") throw new Exception('Unexpected schema query');
+        return $this->db->query("SELECT type AS Type, CASE WHEN [notnull]=0 THEN 'YES' ELSE 'NO' END AS [Null]
+            FROM pragma_table_info('test_lca_issues') WHERE name='event_key'")->fetch(PDO::FETCH_ASSOC);
+    }
+    function get_results($sql,$mode){
+        if ($sql==="SHOW INDEX FROM test_lca_issues WHERE Key_name = 'delivery'") {
+            $sql="SELECT i.name AS Column_name, 1-d.[unique] AS Non_unique, NULL AS Sub_part
+                FROM pragma_index_list('test_lca_issues') d JOIN pragma_index_info(d.name) i WHERE d.name='delivery'";
+        }
+        return $this->db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+    }
     function query($sql){return $this->db->exec($sql);}
     function insert($table,$row){
+        if (!empty($GLOBALS['failInsert'])) return false;
         $q=$this->db->prepare("INSERT INTO $table (".implode(',',array_keys($row)).') VALUES ('.implode(',',array_fill(0,count($row),'?')).')');
-        $q->execute(array_values($row));
+        try {
+            return $q->execute(array_values($row)) ? $q->rowCount() : false;
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '23000' || !$this->suppressed) throw $e;
+            return false;
+        }
     }
 }
 $wpdb=new DB();
@@ -50,7 +79,7 @@ function WC(){return (object)['session'=>new class {
 }];}
 function get_current_user_id(){return $GLOBALS['account'];}
 function current_user_can($cap){return $GLOBALS['admin'];}
-function get_option($k){return '1';}
+function get_option($k){return $k==='lca_issues_schema' || !empty($GLOBALS['migrated']) ? '1' : false;}
 function get_post_type($id){return 'product';}
 function wp_salt($k){return 'test';}
 function check_ajax_referer($action,$key){if ($action!=='lca_issue'||$key!=='nonce') throw new Exception('nonce');}
@@ -86,6 +115,14 @@ $_COOKIE=['lca_consent'=>'granted_v2'];
 postIssue(400);
 $_COOKIE['lca_support']='allow1';
 Lavka_Customer_Analytics::$staff=true;postIssue(400);Lavka_Customer_Analytics::$staff=false;
+$failRead=true;
+postIssue(500);
+$failRead=false;
+$failInsert=true;
+postIssue(500);
+Lavka_Shopper_Issues::created(new WC_Order());
+check(!$wpdb->get_var('SELECT COUNT(*) FROM test_lca_issues'),'Failed writes create no confirmation, checkout continues');
+$failInsert=false;
 postIssue(200);
 $r=$wpdb->get_results('SELECT * FROM test_lca_issues',ARRAY_A)[0];
 check($r['user_id']===27 && $r['order_id']===0 && !str_contains(json_encode($r),'private'),'untrusted fields');
@@ -180,4 +217,49 @@ $wpdb->query("UPDATE test_lca_issues SET occurred=occurred-1900 WHERE code='stoc
 check(stockSummary()['orders']===0 && stockSummary()['changed']===0,'old journey never attributed');
 $wpdb->query("UPDATE test_lca_issues SET occurred=0");
 check(stockSummary()['blocked']===0,'14 day visibility');
+// Existing rows keep NULL, repeated delivery uses the unique index. No older
+// client can opt in to an unsafe replay before the table has been migrated.
+check(Lavka_Shopper_Issues::ready() && !Lavka_Shopper_Issues::delivery_ready(),'Legacy schema');
+$_POST=['lca_flow'=>str_repeat('b',32),'code'=>'phone','delivery_id'=>str_repeat('c',32)];
+postIssue(400);
+$schema=new ReflectionMethod(Lavka_Shopper_Issues::class, 'verified_schema');
+$schema->setAccessible(true);
+check(!$schema->invoke(null),'Missing delivery schema');
+$wpdb->query('ALTER TABLE test_lca_issues ADD COLUMN event_key CHAR(64) DEFAULT NULL');
+check(!$schema->invoke(null),'Key column alone does not permit replays');
+$wpdb->query('CREATE INDEX delivery ON test_lca_issues (event_key)');
+check(!$schema->invoke(null),'Non-unique key cannot prevent duplicate rows');
+$wpdb->query('DROP INDEX delivery');
+$wpdb->query('CREATE UNIQUE INDEX delivery ON test_lca_issues (event_key)');
+check($schema->invoke(null),'A unique full key permits replays');
+$migrated=true;
+check(Lavka_Shopper_Issues::delivery_ready(),'Migrated schema');
+Lavka_Delivery_Health::$counts=[];
+foreach (['',str_repeat('g',32),['invalid']] as $invalid) {
+    $_POST['delivery_id']=$invalid;
+    postIssue(400);
+}
+$_POST['delivery_id']=str_repeat('c',32);
+$failInsert=true; postIssue(500); $failInsert=false;
+postIssue(200); postIssue(200);
+check(!$wpdb->suppressed,'SQL warning mode restored');
+check($wpdb->get_var('SELECT COUNT(*) FROM test_lca_issues WHERE event_key IS NOT NULL')===1,'Lost ACK produces one row');
+check(!str_contains($wpdb->get_var('SELECT event_key FROM test_lca_issues WHERE event_key IS NOT NULL'),$_POST['delivery_id']),'No raw delivery token');
+unset($_COOKIE['lca_support']); postIssue(400);
+$_COOKIE['lca_support']='allow2';
+$_POST['lca_flow']=str_repeat('a',32); postIssue(200);
+$account=28; postIssue(200); $account=27;
+check($wpdb->get_var('SELECT COUNT(DISTINCT event_key) FROM test_lca_issues')===3,'Scope by tab and actor');
+for ($i=0; $i<38; ++$i) {
+    $_POST['delivery_id']=str_pad(dechex($i),32,'0',STR_PAD_LEFT);
+    postIssue(200);
+}
+postIssue(200); // Last confirmation lost, already at the cap.
+$_POST['delivery_id']=str_repeat('f',32); postIssue(429);
+check($wpdb->get_var('SELECT COUNT(*) FROM test_lca_issues WHERE occurred > 0 AND user_id=27')===40,'Duplicates are outside the rate budget');
+check(Lavka_Delivery_Health::$counts===['issue_received'=>43,'issue_failed'=>1,'issue_stored'=>41,
+    'issue_duplicate'=>2,'issue_limited'=>1], 'Only aggregate eligible delivery outcomes');
+unset($_POST['delivery_id']); $account=28;
+postIssue(200); postIssue(200);
+check($wpdb->get_var('SELECT COUNT(*) FROM test_lca_issues WHERE event_key IS NULL AND occurred > 0')===2,'Legacy delivery remains usable');
 echo "Support storage, consent, correlation, renderer and retention passed\n";

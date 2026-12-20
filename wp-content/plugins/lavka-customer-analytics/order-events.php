@@ -120,26 +120,41 @@ final class Lavka_Order_Events {
     }
 
     /** No ID lookup from request input. Only references saved by this Woo session. */
-    public static function collect(): array {
-        $events = $keep = [];
-        $pending = (array) WC()->session->get(self::PENDING, []);
+    public static function collect(?array $replay = null): array {
+        $events = $keep = $refs = [];
+        $pending = $replay ?? (array) WC()->session->get(self::PENDING, []);
         foreach ($pending as $id=>$row) {
             if (($row['time'] ?? 0) <= time() - 1800 || ($row['owner'] ?? null) !== get_current_user_id()) continue;
             try {
                 $order = wc_get_order($id);
                 if (!self::eligible($order) || (int) $order->get_customer_id() !== get_current_user_id()
                     || in_array($order->get_status(), ['failed','cancelled','refunded','trash'], true)) continue;
+                $start = count($events);
+                $original = $row;
                 if ($row['purchase']) {
                     $events = array_merge($events, self::for_order($order));
                     $row['purchase'] = false;
                 } elseif ($payment = self::payment($order)) {
                     $events[] = $payment;
                 }
+                // Recheck the order on a replay, but never expand the original
+                // hand-off to include a new payment or consume its pending entry.
+                if ($replay !== null) {
+                    $delta = array_splice($events, $start);
+                    foreach ($delta as $event) {
+                        if (in_array($event['name'], $original['sent'] ?? [], true)) $events[] = $event;
+                    }
+                    continue;
+                }
+                if (count($events) > $start) {
+                    $original['sent'] = array_column(array_slice($events, $start), 'name');
+                    $refs[$id] = $original;
+                }
                 if ($row['card'] && !self::paid_cents($order)) $keep[$id] = $row;
             } catch (Throwable $ignored) {}
         }
-        if ($keep !== $pending) WC()->session->set(self::PENDING, $keep);
-        return ['events'=>$events, 'waiting'=>(bool) $keep];
+        if ($replay === null && $keep !== $pending) WC()->session->set(self::PENDING, $keep);
+        return ['events'=>$events, 'waiting'=>(bool) $keep, 'refs'=>$refs];
     }
 
     /** Receipt fallback and same-session recovery use the same validated split and root ID. */

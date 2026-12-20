@@ -154,6 +154,7 @@ foreach ($report as $period) {
             $covered = $detailed || ($measured && in_array($code, Lavka_Checkout_Report::ORIGINAL_ISSUES, true));
             $recovery[$label][] = $covered || $seen || $continued ? $seen . ' / ' . $continued : '—';
         }
+        if (!empty($gaOnly)) continue;
         $woo = $period['orders'][$device] ?? [];
         $orders[__('Orders created', 'lavka-customer-analytics')][] = $woo['created'] ?? 0;
         $orders[__('Orders with status Failed', 'lavka-customer-analytics')][] = $woo['failed'] ?? 0;
@@ -163,6 +164,7 @@ foreach ($report as $period) {
             ? $ratio($woo['verified'], $woo['card'] ?? 0) : '—';
     }
 }
+if (empty($gaOnly)):
 ?>
 <div class="wrap">
 <h1><?php esc_html_e('Shopping by device', 'lavka-customer-analytics'); ?></h1>
@@ -181,12 +183,7 @@ foreach ($report as $period) {
 <button class="button"><?php esc_html_e('Show report', 'lavka-customer-analytics'); ?></button>
 </form>
 <?php endif; ?>
-<?php if (array_filter($report, static fn($period) => $period['events'] === null || $period['funnel'] === null)): ?>
-<p role="status"><?php esc_html_e('Some GA4 data could not be loaded. Check the Analytics connection in Rank Math. WooCommerce totals are available separately.', 'lavka-customer-analytics'); ?></p>
-<?php endif; ?>
-<?php if (array_filter($report, static fn($period) => $period['limited'])): ?>
-<p><?php esc_html_e('GA4 indicates sampling, thresholds or grouped rows. Treat the affected counts as approximate.', 'lavka-customer-analytics'); ?></p>
-<?php endif; ?>
+<?php if (empty($snapshot) && class_exists('Lavka_Delivery_Health')) include __DIR__ . '/delivery-health-view.php'; ?>
 <h2><?php echo esc_html(__('All web orders and category coverage', 'lavka-customer-analytics')); ?></h2>
 <p><?php echo esc_html(__('This summary always includes all original checkout orders, even unpaid or cancelled ones. Orders without a saved segment stay unclassified.', 'lavka-customer-analytics')); ?></p>
 <div style="overflow-x:auto"><table class="widefat striped" style="min-width:1040px">
@@ -314,6 +311,33 @@ foreach (['kinds'=>[__('Orders by role at checkout', 'lavka-customer-analytics')
 </details>
 <?php endforeach; ?>
 <?php
+$table(__('Orders and card payments', 'lavka-customer-analytics'),
+    __('WooCommerce checkout orders with analytics consent and a known device, by creation date. Warehouse children are excluded. The percentage uses card orders. A signed confirmation is counted even when the buyer closes the bank page.', 'lavka-customer-analytics')
+    . ' ' . __('The current WooCommerce status can change. A cancellation does not identify who cancelled the order. Unsubmitted carts have no order status.', 'lavka-customer-analytics'), $orders);
+if (!empty($pending)):
+    $reportEnd = $report[0]['range']['endDate'];
+?>
+<form id="lca-ga-loader" method="post" data-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
+    data-loading="<?php echo esc_attr(__('Loading GA4 data…', 'lavka-customer-analytics')); ?>"
+    data-error="<?php echo esc_attr(__('GA4 data could not be refreshed. Try again shortly.', 'lavka-customer-analytics')); ?>">
+    <input type="hidden" name="segment" value="<?php echo esc_attr($segment); ?>">
+    <input type="hidden" name="end" value="<?php echo esc_attr($reportEnd); ?>">
+    <input type="hidden" name="week" value="<?php echo esc_attr((string) $pending[0]); ?>">
+    <input type="hidden" name="lca_ga_nonce" value="<?php echo esc_attr(wp_create_nonce('lca_checkout_ga:' . $segment . ':' . $reportEnd)); ?>">
+    <p role="status"></p>
+    <button class="button" type="submit"><?php esc_html_e('Load GA4 data', 'lavka-customer-analytics'); ?></button>
+</form>
+<?php endif; ?>
+<div id="lca-ga-tables">
+<?php endif; ?>
+<?php if (count($pending ?? []) < count($report)): ?>
+<?php if (array_filter($report, static fn($period) => empty($period['pending']) && ($period['events'] === null || $period['funnel'] === null || !empty($period['retryUnavailable'])))): ?>
+<p role="status"><?php esc_html_e('Some GA4 data could not be loaded. Check the Analytics connection in Rank Math. WooCommerce totals are available separately.', 'lavka-customer-analytics'); ?></p>
+<?php endif; ?>
+<?php if (array_filter($report, static fn($period) => $period['limited'])): ?>
+<p><?php esc_html_e('GA4 indicates sampling, thresholds or grouped rows. Treat the affected counts as approximate.', 'lavka-customer-analytics'); ?></p>
+<?php endif; ?>
+<?php
 $table(__('Product to purchase', 'lavka-customer-analytics'),
     __('GA4 users who took these steps in order. Percentages use the previous step. The final step is a placed order, regardless of payment. Buyers who skipped earlier steps may be absent.', 'lavka-customer-analytics'), $funnel);
 $table(__('Catalog and cart activity', 'lavka-customer-analytics'),
@@ -361,8 +385,8 @@ $table(__('Users after a checkout problem · 30 minutes', 'lavka-customer-analyt
     __('GA4 counts users in sequence, including those without a support log. A dash means no reliable measurement. Lost signals and the end of a reporting period can hide a successful retry. Check WooCommerce before concluding that a sale was lost.', 'lavka-customer-analytics'), $retryUsers);
 $table(__('What interrupted checkout', 'lavka-customer-analytics'),
     __('Problems / subsequent acceptances by cause. With updated consent, the same tab can match a retry across reloads for up to 30 minutes. Several causes can affect one checkout. Missing acceptance does not prove abandonment.', 'lavka-customer-analytics'), $recovery);
-$table(__('Orders and card payments', 'lavka-customer-analytics'),
-    __('WooCommerce checkout orders with analytics consent and a known device, by creation date. Warehouse children are excluded. The percentage uses card orders. A signed confirmation is counted even when the buyer closes the bank page.', 'lavka-customer-analytics')
-    . ' ' . __('The current WooCommerce status can change. A cancellation does not identify who cancelled the order. Unsubmitted carts have no order status.', 'lavka-customer-analytics'), $orders);
-?>
+endif;
+if (empty($gaOnly)): ?>
 </div>
+</div>
+<?php endif; ?>

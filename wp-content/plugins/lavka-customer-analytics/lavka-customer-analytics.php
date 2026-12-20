@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.13.0
+ * Version: 0.14.1
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.13.0';
+    const VERSION = '0.14.1';
     const QUEUE = 'lca_event_queue';
 
     public static function settings(): array {
@@ -113,6 +113,8 @@ final class Lavka_Customer_Analytics {
         if (!self::collection_request() || !$items) { return; }
         $queue = (array) WC()->session->get(self::QUEUE, []);
         $queue[] = ['id' => wp_generate_uuid4(), 'name' => $name, 'params' => self::ecommerce($items), 'time' => time()];
+        Lavka_Delivery_Health::record('cart_queued');
+        Lavka_Delivery_Health::record('cart_dropped', count($queue)-100);
         WC()->session->set(self::QUEUE, array_slice($queue, -100));
     }
 
@@ -122,9 +124,27 @@ final class Lavka_Customer_Analytics {
         if ($product instanceof WC_Product) { self::queue('add_to_cart', [self::item($product, (float) $quantity)]); }
     }
 
+    /**
+     * Woo 11.x merges an existing line through set_quantity() before announcing
+     * the successful add. Only that direct call belongs to the add hook. An
+     * independent adjustment inside another listener must still count.
+     */
+    private static function merging_line($cart): bool {
+        if (!($cart instanceof WC_Cart) || !function_exists('debug_backtrace')) return false;
+        // Bounded to the hook dispatcher and its callers. Never collect arguments.
+        $trace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS | DEBUG_BACKTRACE_PROVIDE_OBJECT, 10);
+        foreach ($trace as $i => $frame) {
+            if (($frame['function'] ?? null) !== 'set_quantity' || ($frame['object'] ?? null) !== $cart) continue;
+            $caller = $trace[$i + 1] ?? [];
+            return ($caller['object'] ?? null) === $cart && ($caller['function'] ?? null) === 'add_to_cart';
+        }
+        return false;
+    }
+
     public static function quantity($key, $quantity, $old, $cart): void {
+        if ($quantity == $old || !self::consent() || ($quantity > $old && self::merging_line($cart))) return;
         $row = $cart->get_cart_item($key);
-        if ($quantity == $old || !(($row['data'] ?? null) instanceof WC_Product)) { return; }
+        if (!(($row['data'] ?? null) instanceof WC_Product)) { return; }
         self::queue($quantity > $old ? 'add_to_cart' : 'remove_from_cart', [self::item($row['data'], abs((float) $quantity - (float) $old))]);
     }
 
@@ -146,12 +166,10 @@ final class Lavka_Customer_Analytics {
         if (!self::consent()) {
             WC()->session->set(self::QUEUE, []);
             WC()->session->set(Lavka_Order_Events::PENDING, []);
+            WC()->session->set(Lavka_Event_Delivery::LAST, []);
             wp_send_json_success(['events'=>[]]);
         }
-        $events = array_values(array_filter((array) WC()->session->get(self::QUEUE, []), static fn($event) => ($event['time'] ?? 0) > time() - 1800));
-        WC()->session->set(self::QUEUE, []); // At-most-once hand-off; network failure can lose events, never retry writes.
-        $orders = Lavka_Order_Events::collect();
-        wp_send_json_success(['events'=>array_merge($events, $orders['events']), 'waiting'=>$orders['waiting'], 'segment'=>self::segment()]);
+        wp_send_json_success(Lavka_Event_Delivery::read() + ['segment'=>self::segment()]);
     }
 
     public static function snapshot(WC_Order $order): void {
@@ -257,7 +275,7 @@ final class Lavka_Customer_Analytics {
         // already contain one event with the ecommerce payload.
         $surface = is_product() ? 'item' : (is_cart() ? 'cart' : (is_checkout() ? 'checkout' :
             (is_shop() || is_product_taxonomy() || is_search() || $query !== '' ? 'catalog' : 'other')));
-        $config = ['surface'=>$surface, 'issueCodes'=>is_checkout() ? Lavka_Checkout_Report::ISSUES : [], 'filtered'=>!empty($_GET['product_cat']) || (bool) array_diff($filters, ['orderby']), 'id' => $settings['measurement_id'], 'debug' => $settings['debug'], 'segment' => self::segment(),
+        $config = ['delivery'=>true, 'surface'=>$surface, 'issueCodes'=>is_checkout() ? Lavka_Checkout_Report::ISSUES : [], 'filtered'=>!empty($_GET['product_cat']) || (bool) array_diff($filters, ['orderby']), 'id' => $settings['measurement_id'], 'debug' => $settings['debug'], 'segment' => self::segment(),
             'url' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('lca_events'), 'receipt' => $receipt,
             'page' => $receipt ? home_url('/analytics/order-receipt/') : home_url(self::public_path((string) ($_SERVER['REQUEST_URI'] ?? '/'))),
             'events' => $events, 'currency' => get_woocommerce_currency(),
@@ -287,7 +305,10 @@ final class Lavka_Customer_Analytics {
         if (Lavka_Shopper_Issues::ready()) {
             $config['labels']['support'] = __('Optional: let the store link issues, SKUs, quantities and warehouse changes to my account and order for 14 days. Only administrators see this log.', 'lavka-customer-analytics');
             $config['labels']['earlierSupport'] = __('Your earlier choice covers the original support log. Check the box to include warehouse events, or save with the box clear to turn off the log.', 'lavka-customer-analytics');
-            if (!$receipt && (is_cart() || is_checkout())) $config['journalNonce'] = wp_create_nonce('lca_issue');
+            if (!$receipt && (is_cart() || is_checkout())) {
+                $config['journalNonce'] = wp_create_nonce('lca_issue');
+                if (Lavka_Shopper_Issues::delivery_ready()) $config['journalRetry'] = true;
+            }
         }
         wp_enqueue_script('lca-storefront', plugins_url('assets/storefront.js', __FILE__), ['jquery'], self::VERSION, true);
         if (!$receipt) {
@@ -370,9 +391,15 @@ final class Lavka_Customer_Analytics {
         echo '</p><p>' . esc_html__('Use Analytics preferences on the storefront to change your choice. The customer account, balances, documents and payment forms are excluded from this analytics module.', 'lavka-customer-analytics') . '</p></section>';
     }
 }
+require_once __DIR__ . '/delivery-health.php';
+require_once __DIR__ . '/event-delivery.php';
 require_once __DIR__ . '/checkout-report.php';
 require_once __DIR__ . '/issues.php';
+add_action('admin_init', [Lavka_Delivery_Health::class, 'install']);
+add_action('wp_scheduled_delete', [Lavka_Delivery_Health::class, 'prune']);
+add_action('shutdown', [Lavka_Delivery_Health::class, 'save']);
 Lavka_Shopper_Issues::boot();
 Lavka_Customer_Analytics::boot();
 add_action('woocommerce_after_checkout_validation', [Lavka_Checkout_Report::class, 'tag_errors'], PHP_INT_MAX, 2);
 add_action('admin_menu', [Lavka_Checkout_Report::class, 'menu']);
+add_action('wp_ajax_lca_checkout_ga', [Lavka_Checkout_Report::class, 'ajax_ga']);

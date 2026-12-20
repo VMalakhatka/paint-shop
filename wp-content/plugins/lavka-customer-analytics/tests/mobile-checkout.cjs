@@ -35,7 +35,7 @@ async function test(browser,width,height) {
     const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:true,
         userAgent:mobile?'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Mobile':'Mozilla/5.0 (X11; Linux x86_64)'});
     page.setDefaultTimeout(4800);
-    const errors=[], journal=[], submissions=[];
+    const errors=[], journal=[], submissions=[], snapshots=[];
     let nextReview='ok', nextSubmit='invalid', reviewCount=0;
     page.on('pageerror',e=>{errors.push(e.message); console.error(e.message);});
     await page.route('**/*',async r=>{
@@ -51,6 +51,10 @@ async function test(browser,width,height) {
         if (ajax==='checkout') {
             const post = new URLSearchParams(req.postData());
             submissions.push(post.get('lca_flow'));
+            const cookies=await req.headerValue('cookie')||'';
+            const attribution=JSON.parse(post.get('lca_attribution')||'null');
+            snapshots.push([/(?:^|;\s*)lca_consent=granted_v2(?:;|$)/.test(cookies),
+                /(?:^|;\s*)lca_support=allow2(?:;|$)/.test(cookies),attribution?.device]);
             if(nextSubmit==='server') return r.fulfill({status:503,body:'private-sentinel'});
             if(nextSubmit==='malformed') return r.fulfill({status:200,body:'private-sentinel'});
             if(nextSubmit==='success') return r.fulfill({json:{result:'success',redirect:'/my-account/orders/'}});
@@ -119,7 +123,9 @@ async function test(browser,width,height) {
     assert.deepEqual(await names(),[]);
     assert.equal(journal.length,0);
     assert(await page.locator('#psu-terms-error').isVisible());
-    await page.evaluate(()=>lavkaAnalyticsConsent('granted',true));
+    await page.getByRole('button',{name:'Налаштувати',exact:true}).tap();
+    await page.locator('.lca-support input').check();
+    await page.getByRole('button',{name:'Дозволити',exact:true}).tap();
     await button.tap();
     assert.equal(await count('checkout_issue_terms'),1);
     assert.equal(await count('checkout_submit'),1);
@@ -158,6 +164,8 @@ async function test(browser,width,height) {
     await Promise.all([page.waitForURL('**/my-account/orders/'),button.tap()]);
     assert.equal(submissions.length,4,'Exactly one request per real attempt');
     assert(submissions.every(f=>f===flow));
+    assert.deepEqual(snapshots,Array(4).fill([true,true,mobile?'mobile':'desktop']),
+        'Each classic Woo submission carries the real browser choice and device across reloads');
     const recorded=await page.evaluate(()=>[sessionStorage.getItem('test-log'),sessionStorage.getItem('lca_problems'),sessionStorage.getItem('lca_flow')]);
     assert.deepEqual(recorded.slice(1),[null,null]);
     assert(!recorded[0].includes(flow) && !recorded[0].includes('private-sentinel') && !JSON.stringify(journal).includes('private-sentinel'));

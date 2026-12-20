@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.13.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.14.1\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -775,3 +775,81 @@ msgstr "На головній сторінці шукайте панель пі�
 
 msgid "With your updated consent, the store and Google Analytics count views of the makers banner and page, clicks on discount buttons, menu and footer links, and views and clicks on cooperation offers in categories and on product pages. We do not include contact details or messages in these events."
 msgstr "За вашою оновленою згодою магазин і Google Analytics рахують перегляди банера й сторінки для майстрів, натискання кнопок знижки та переходи з меню й нижньої частини сайту. У категоріях і на сторінках товарів ми також рахуємо перегляди пропозицій співпраці й натискання на них. Ці події не містять контактних даних чи повідомлень."
+
+msgid "This report is already loading. Try again shortly."
+msgstr "Звіт уже завантажується. Спробуйте ще раз за мить."
+
+msgid "Loading GA4 data…"
+msgstr "Завантажуємо дані GA4…"
+
+msgid "GA4 data could not be refreshed. Try again shortly."
+msgstr "Не вдалося оновити дані GA4. Спробуйте ще раз за мить."
+
+msgid "Load GA4 data"
+msgstr "Завантажити дані GA4"
+
+msgid "Store analytics is disabled."
+msgstr "Аналітику магазину вимкнено."
+
+msgid "Delivery counters or journal retries are not ready. Check the database upgrade."
+msgstr "Лічильники доставки подій або повторні спроби запису в журнал ще не працюють. Перевірте оновлення бази даних."
+
+msgid "No consent marks on orders in the selected week. Check the consent panel and cookies. This does not prove refusal."
+msgstr "За вибраний тиждень у замовленнях немає позначок згоди. Перевірте панель згоди й файли cookie. Відсутність позначки не підтверджує відмову."
+
+msgid "Some consented orders lack a device. Check the checkout script and form."
+msgstr "У частині замовлень зі згодою не вказано пристрій. Перевірте скрипт і форму оформлення."
+
+msgid "Some cart events expired or exceeded the queue limit."
+msgstr "Частина подій кошика втрачена через закінчення строку зберігання або переповнення черги."
+
+msgid "Check journal write errors and rate limits. A later retry may have succeeded."
+msgstr "Перевірте помилки запису та обмеження частоти записів у журнал. Повторна спроба могла бути успішною."
+
+msgid "Cart events queued by WooCommerce"
+msgstr "Події кошика в черзі WooCommerce за період"
+
+msgid "Cart events returned on first read"
+msgstr "Події кошика, видані під час першого читання"
+
+msgid "Cart events dropped at expiry or overflow"
+msgstr "Події кошика, вилучені через строк зберігання чи переповнення"
+
+msgid "Nonempty batches issued with a receipt"
+msgstr "Непорожні пакети з кодом підтвердження"
+
+msgid "Browser receipts returned on a later read"
+msgstr "Підтвердження браузера під час наступного читання"
+
+msgid "Queue read retries"
+msgstr "Повторні запити до черги"
+
+msgid "Batches restored from the session"
+msgstr "Пакети, відновлені із сеансу"
+
+msgid "Validated support log attempts"
+msgstr "Спроби запису в журнал підтримки після перевірки"
+
+msgid "Support log entries saved"
+msgstr "Збережені записи журналу підтримки"
+
+msgid "Duplicate support entries prevented"
+msgstr "Відвернені дублікати записів"
+
+msgid "Support log write errors"
+msgstr "Помилки запису в журнал підтримки"
+
+msgid "Support log attempts rate limited"
+msgstr "Спроби запису понад обмеження частоти"
+
+msgid "Supervisor coverage and delivery"
+msgstr "Супервізор — охоплення та доставка подій"
+
+msgid "All shoppers. Today and two weeks in store time. A dash means no counters are available. Support entries require separate permission. Only the last 35 days since activation are available. Some weeks may be partial."
+msgstr "Усі покупці. Сьогодні й два тижні за часом магазину. Прочерк означає, що немає даних лічильників. Для журналу підтримки потрібна окрема згода. Доступні останні 35 днів від увімкнення. Деякі тижні можуть бути неповними."
+
+msgid "Delivery stage"
+msgstr "Етап доставки події"
+
+msgid "A batch may contain several events. Closing the tab may prevent a receipt. A receipt shows that the browser read the response. Check GA4 separately for recorded events."
+msgstr "Пакет може містити кілька подій. Якщо закрити вкладку, підтвердження може не надійти. Воно означає, що браузер прочитав відповідь. Реєстрацію подій у GA4 перевіряйте окремо."

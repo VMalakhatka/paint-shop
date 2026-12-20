@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.13.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.14.1\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -773,4 +773,82 @@ msgid "On the home page, look below the makers banner. On the makers page, look 
 msgstr ""
 
 msgid "With your updated consent, the store and Google Analytics count views of the makers banner and page, clicks on discount buttons, menu and footer links, and views and clicks on cooperation offers in categories and on product pages. We do not include contact details or messages in these events."
+msgstr ""
+
+msgid "This report is already loading. Try again shortly."
+msgstr ""
+
+msgid "Loading GA4 data…"
+msgstr ""
+
+msgid "GA4 data could not be refreshed. Try again shortly."
+msgstr ""
+
+msgid "Load GA4 data"
+msgstr ""
+
+msgid "Store analytics is disabled."
+msgstr ""
+
+msgid "Delivery counters or journal retries are not ready. Check the database upgrade."
+msgstr ""
+
+msgid "No consent marks on orders in the selected week. Check the consent panel and cookies. This does not prove refusal."
+msgstr ""
+
+msgid "Some consented orders lack a device. Check the checkout script and form."
+msgstr ""
+
+msgid "Some cart events expired or exceeded the queue limit."
+msgstr ""
+
+msgid "Check journal write errors and rate limits. A later retry may have succeeded."
+msgstr ""
+
+msgid "Cart events queued by WooCommerce"
+msgstr ""
+
+msgid "Cart events returned on first read"
+msgstr ""
+
+msgid "Cart events dropped at expiry or overflow"
+msgstr ""
+
+msgid "Nonempty batches issued with a receipt"
+msgstr ""
+
+msgid "Browser receipts returned on a later read"
+msgstr ""
+
+msgid "Queue read retries"
+msgstr ""
+
+msgid "Batches restored from the session"
+msgstr ""
+
+msgid "Validated support log attempts"
+msgstr ""
+
+msgid "Support log entries saved"
+msgstr ""
+
+msgid "Duplicate support entries prevented"
+msgstr ""
+
+msgid "Support log write errors"
+msgstr ""
+
+msgid "Support log attempts rate limited"
+msgstr ""
+
+msgid "Supervisor coverage and delivery"
+msgstr ""
+
+msgid "All shoppers. Today and two weeks in store time. A dash means no counters are available. Support entries require separate permission. Only the last 35 days since activation are available. Some weeks may be partial."
+msgstr ""
+
+msgid "Delivery stage"
+msgstr ""
+
+msgid "A batch may contain several events. Closing the tab may prevent a receipt. A receipt shows that the browser read the response. Check GA4 separately for recorded events."
 msgstr ""

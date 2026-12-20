@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.13.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.14.1. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -154,6 +154,19 @@ within the same flow, with a 15-second delivery allowance. Display expires at 14
 The existing daily wp_scheduled_delete hook removes expired rows. Keep cleanup in
 mind on rollback. See the [runbook](../../../docs/CUSTOMER_ANALYTICS.md).
 
+Checkout causes are deduplicated separately for GA4 and the support journal.
+Only a new occurrence after support opt-in is eligible. A repeated cause is
+logged once per page and active support reference. If tab storage is unavailable
+but both consent cookies are set, the current page can still correlate the
+problem and the order in memory until success, withdrawal, expiry or navigation.
+The collector returns 500 on a failed insert. Once admin_init verifies the
+nullable event_key and its unique index, the browser may retry once in this
+document with the same delivery_id after a transport error, an unreadable
+response or HTTP 408/500/502/503/504. The verified row is acknowledged on a
+duplicate, including after the rate limit. Permission, scope and flow must
+still match. Legacy clients use single writes. Checkout never waits. A successful order without an eligible incident normally
+has no journal entry. Check Woo consent coverage separately.
+
 Offline tests use `php wp-content/plugins/lavka-customer-analytics/tests/issues.php`
 with PDO SQLite and `node wp-content/plugins/lavka-customer-analytics/tests/issues.cjs`
 with Playwright and WP_JQUERY. No production data is used.
@@ -222,8 +235,29 @@ PCOE file import/draft-to-cart, customer document repeat, customer draft apply/w
 Manager operations and CLI are excluded. Failed validation has no successful add event.
 Storefront AJAX/next public page flushes this queue through same-session, nonce-protected
 `lca_events`; no public order-data endpoint. Queue TTL 30 minutes, cap 100 events.
-At-most-once server hand-off can lose events on connection failure or parallel requests;
-not an accounting ledger. GA4 events may also be lost to blockers or rejected consent.
+Since 0.14.1, the Woo line increase directly inside add_to_cart belongs to the
+successful add hook. Standalone increments and decrements keep their own events.
+A transient failure permits one same-token queue read in this document. The
+session may replay the last nonempty batch for 90 seconds to its original owner.
+Order entries store references only and recheck consent, status and ownership.
+Expired or overwritten batches leave the live queues intact for the next normal
+request. The server discards a cached batch on acknowledgement, replacement,
+withdrawal, owner change or expiry at the next read. Cart events and order
+references keep the original 30-minute eligibility limit. A receipt token in
+tab storage or document memory is returned on a later read within 30 minutes.
+No extra success request or automatic retry to Google. A tab closing, storage
+restrictions, blockers, parallel requests and late approvals still limit coverage.
+
+The administrator sees WordPress-day counters from lca_health. They cover all
+shoppers, with one atomic increment per populated request at shutdown. Only day,
+a fixed metric and count are stored. No identifiers. wp_scheduled_delete keeps
+35 local days. The admin migration also verifies the journal upgrade. See
+[delivery interpretation and rollback](../../../docs/CUSTOMER_ANALYTICS.md#supervisor-check).
+Run tests/event-delivery.php, tests/cart-events.php, tests/event-delivery.cjs and
+tests/issue-delivery.cjs offline. The browser fixtures intercept external traffic.
+An overlapping cart mutation now schedules one more queue read after the current
+one finishes. Synchronous Woo signals share a single read. No cart mutation is
+retried. Run `tests/browser.cjs` with `WP_JQUERY` pointing to WordPress jQuery.
 
 ## Category filters and consented diagnostics (0.4.0)
 
@@ -267,11 +301,25 @@ Status can change after the reporting period. A cancellation alone gives no
 reason for stopping checkout. Older snapshots show a dash for missing counts.
 
 The admin submenu under WooCommerce requires `manage_options`. The two seven-day
-periods end on the selected completed day. The report reads the configured GA4
-property and stream through Rank Math. Successful GA aggregates are cached in an
-admin transient for 15 minutes. WooCommerce order counts use paginated CRUD reads.
-The funnel is closed and sequential; independent checkout events count occurrences.
+periods end on the selected completed day. The closed funnel counts users who
+completed steps in sequence. Independent checkout events count occurrences.
 The Woo card percentage uses eligible WayForPay orders as its denominator.
+
+Since 0.14.0, opening the report reads current WooCommerce totals via paginated
+CRUD and cached GA4 aggregates only. Missing weeks load sequentially through
+`wp_ajax_lca_checkout_ga` with the same capability and a nonce bound to the
+segment and end date. Each request fetches at most one week through Rank Math,
+with a nonblocking database lock per site, segment and week. A manual button
+remains available if JavaScript is disabled or a request fails. An error leaves
+the WooCommerce tables intact. Unavailable GA4 measurements display a dash.
+Successful weeks are cached for 15 minutes by property, stream, segment and both
+dates. An incomplete week is retained for one minute so the other week can load.
+If a warning persists, check the selected property and stream, then reload after
+a minute. No new storefront requests or customer records are involved.
+
+Check locally with `php tests/checkout-report.php`,
+`php tests/checkout-report-async.php` and `node tests/checkout-report-async.cjs`
+from this plugin directory. The last test uses Playwright and Chrome offline.
 
 `checkout_diag_ready` measures coverage. A finite `checkout_issue_*` event is sent
 once per cause until success or reset. With updated consent the retry window

@@ -1,9 +1,19 @@
 # Операции и регламенты
 
 После выпуска витрины сравнивайте интервалы UTC по `docs/CUSTOMER_ANALYTICS.md#storefront-window`.
-Проверено 19.12.2026 по `scripts/storefront_window.py` и `scripts/storefront-window.php`.
+Проверено 20.12.2026 по `scripts/storefront_window.py` и `scripts/storefront-window.php`.
 Источники — HTTP, Apache, Woo, журнал с отдельным согласием и опциональный GA4.
 Число AJAX POST не доказывает добавление товара, отметка заказа не доказывает оплату.
+
+Для проверки полного HTML используйте `python3 -B scripts/check_storefront_home.py`.
+После выпуска супервизора 0.14.1 сверяйте миграцию и раздельные показатели
+по `docs/OPERATIONS_RUNBOOK.md#lca-delivery-release`. Получение пакета браузером
+не доказывает обработку события Google. Проверено 20.12.2026 на локальных тестах.
+
+Для FastCGI используйте `--last-hours 24 --fastcgi` и сопоставляйте размеры
+ответов главной с ошибками по минутам. Такая связь не устанавливает исход
+конкретного заказа. При проверке кабинета сначала проверьте сводку Woo,
+затем обе недели GA4. Доступ и согласие описаны в `docs/CUSTOMER_ANALYTICS.md`.
 
 Scheduled retail/role prices (`lavka-price-sync` 0.7.1, 2026-12-15): inspect
 `lps_price_sync_job`, its job-specific `lps_price_sync_continue` event and
