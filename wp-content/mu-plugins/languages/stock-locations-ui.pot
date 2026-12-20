@@ -49,3 +49,6 @@ msgstr ""
 #: stock-locations-ui.php:75
 msgid "In cart"
 msgstr ""
+
+msgid "This location has none left. Choose another location at the top of the page to order this product."
+msgstr ""

@@ -216,6 +216,8 @@ ob_start(); Lavka_Customer_Analytics::help(); $help = ob_get_clean();
 check(str_contains($help, 'A verified WayForPay payment is recorded separately.'), 'Payment help');
 check(str_contains($help, 'Customize opens the optional support log setting'), 'Optional diagnostics help');
 check(str_contains($help, 'id="analytics-preferences"') && str_contains($help, 'appear below the cart'), 'Inline consent help');
+check(str_contains($help, 'purchase options and product code') && str_contains($help, 'categories and search results') &&
+    str_contains($help, 'below the contact options'), 'Preferences placement explained in storefront help');
 check(str_contains($help, 'Customer roles and manager groups stay in the store.'), 'Customer help matches expanded notice');
 $admin=false; $notice_id=76;
 check(Lavka_Customer_Analytics::notice('Original')==='Original','Other pages unchanged');

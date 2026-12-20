@@ -3,6 +3,21 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '..');
+const ux = path.join(root,'../paint-shop-ux/assets');
+const fixtures = {
+    item: '<div class="product psu-product"><div class="psu-product__hero">' +
+        '<div class="psu-product__gallery" style="height:460px"></div><div class="psu-product__purchase summary">' +
+        '<form class="cart"><button class="single_add_to_cart_button button">До кошика</button></form>' +
+        '<div class="product_meta">Артикул</div><div class="psu-cooperation-note"><a class="psu-cooperation-link" href="#makers">Для майстрів</a></div>' +
+        '</div></div><div class="psu-product__details">Опис</div></div>',
+    catalog: '<form><input id="psu-catalog-search" aria-expanded="false"><button>Search</button></form>' +
+        '<ul class="products" style="height:1200px"><li class="product">Item</li></ul><nav>Pages</nav>',
+    checkout: '<form class="checkout"><button>Order</button></form>',
+    cart: '<div class="woocommerce"><form class="woocommerce-cart-form"></form><div class="cart_totals">Total</div></div>',
+    empty: '<div class="woocommerce"><p class="cart-empty">Empty</p></div>',
+    block: '<div class="wc-block-cart">Cart block</div>',
+    other: '<article>Content</article>'
+};
 const labels = {
     settings:'Налаштування аналітики', close:'Закрити без змін', allow:'Дозволити аналітику', deny:'Відмовитися від аналітики',
     message:'Дозволити Google Analytics аналізувати пошук, покупки й помилки? Ваш вибір не впливає на замовлення.',
@@ -16,18 +31,22 @@ async function test(browser, width) {
     page.on('pageerror', e=>errors.push(e.message));
     await page.route('**/*', route=>{
         const request = route.request();
-        if (request.isNavigationRequest()) return route.fulfill({contentType:'text/html', body:
-            '<!doctype html><meta name="viewport" content="width=device-width"><main>' +
-            (request.url().endsWith('/checkout/') ? '<form class="checkout"><button>Order</button></form>' :
-                '<input id="psu-catalog-search" aria-expanded="false"><button>Search</button>') +
-            '</main><div class="psu-mobile-cart" id="psu-mobile-cart">Cart</div>'});
+        if (request.isNavigationRequest()) {
+            const key = new URL(request.url()).pathname.split('/')[1];
+            return route.fulfill({contentType:'text/html', body:
+                '<!doctype html><meta name="viewport" content="width=device-width"><body class="psu-storefront woocommerce ' +
+                (key==='item' ? 'psu-product-page' : '')+'"><div id="page"><div id="content"><div id="primary" class="psu-product-content">' +
+                '<main id="main">'+fixtures[key]+'</main></div></div></div><footer>Footer</footer>' +
+                '<div class="psu-mobile-cart-space"></div><div hidden class="psu-mobile-cart" id="psu-mobile-cart">Cart</div>'});
+        }
         if (request.url() === 'https://store.invalid/ajax') return route.fulfill({json:{success:true,data:{events:[]}}});
         external.push(new URL(request.url()).hostname);
         return route.fulfill({body:''});
     });
     async function open(surface, blocked=false) {
         await page.goto('https://store.invalid/'+surface+'/');
-        await page.addStyleTag({path:path.join(root,'../paint-shop-ux/assets/mobile-cart.css')});
+        for (const style of ['storefront','single-product','cooperation-links','mobile-cart'])
+            await page.addStyleTag({path:path.join(ux,style+'.css')});
         await page.addStyleTag({path:path.join(root,'assets/consent.css')});
         await page.evaluate(({surface,labels,blocked})=>{
             window.lavkaAnalyticsConfig={surface,labels,events:[],url:'/ajax',privacy:'/privacy/',id:'G-TEST1234',
@@ -39,7 +58,7 @@ async function test(browser, width) {
             if (blocked) Object.defineProperty(document,'cookie',{
                 get(){ throw new Error('Blocked'); }, set(){ throw new Error('Blocked'); }
             });
-        },{surface,labels,blocked});
+        },{surface:['empty','block'].includes(surface)?'cart':surface,labels,blocked});
         await page.addScriptTag({path:path.join(root,'assets/storefront.js')});
     }
     const box=page.locator('.lca-consent');
@@ -49,6 +68,46 @@ async function test(browser, width) {
     const accept=page.getByRole('button',{name:labels.allow,exact:true});
     const deny=page.getByRole('button',{name:labels.deny,exact:true});
     const cookies=()=>page.evaluate(()=>document.cookie);
+    async function inlineAfter(anchor) {
+        const check = await page.evaluate(selector=>{
+            const current = [...document.querySelectorAll('.lca-consent, .lca-preferences')].filter(el=>!el.hidden);
+            const [el] = current, rect = el.getBoundingClientRect();
+            const before = document.querySelector(selector);
+            return current.length===1 && !el.closest('form, ul.products, .cart_totals') &&
+                el.parentElement===before.parentElement && rect.top>=before.getBoundingClientRect().bottom &&
+                rect.height>=44 && getComputedStyle(el).position==='static' && getComputedStyle(el).overflowY==='visible' &&
+                rect.left>=0 && rect.right<=innerWidth && document.documentElement.scrollWidth<=innerWidth;
+        },anchor);
+        assert(check, width+'px: one in-flow control after '+anchor);
+    }
+    for (const [surface,anchor] of Object.entries({cart:'main > .woocommerce', empty:'main > .woocommerce',
+        block:'main > .wc-block-cart', other:'article'})) {
+        await open(surface);
+        await inlineAfter(anchor);
+        await box.locator('.lca-close').click();
+        await inlineAfter(anchor);
+    }
+    await open('item');
+    const position=()=>page.evaluate(()=>['.single_add_to_cart_button','.product_meta','.psu-cooperation-link'].map(s=>{
+        const el=document.querySelector(s);
+        el.scrollIntoView({block:'center'});
+        const r=el.getBoundingClientRect();
+        if (!el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))) throw new Error(s+' is covered');
+        return r.top+scrollY;
+    }));
+    const initial=await position();
+    await inlineAfter('.psu-cooperation-note');
+    await toggle.click();
+    await inlineAfter('.psu-cooperation-note');
+    assert.deepEqual(await position(),initial);
+    await deny.click();
+    await inlineAfter('.psu-cooperation-note');
+    assert.deepEqual(await position(),initial);
+    await open('item');
+    await inlineAfter('.psu-cooperation-note');
+    await prefs.click();
+    await inlineAfter('.psu-cooperation-note');
+    await page.context().clearCookies();
     await open('catalog');
     assert.equal(await prefs.isVisible(),false);
     assert.equal(await page.locator('.lca-support').isVisible(),false);
@@ -56,18 +115,24 @@ async function test(browser, width) {
     const a=await accept.boundingBox(), d=await deny.boundingBox();
     assert(a.height>=44 && a.height===d.height && a.y===d.y && a.width===d.width);
     assert((await box.boundingBox()).height<=210);
-    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await inlineAfter('main > nav');
+    const beforeSearch=await box.boundingBox();
     await input.focus();
-    assert.equal(await box.isVisible(),false);
+    assert.deepEqual(await box.boundingBox(),beforeSearch);
     await input.evaluate(el=>{el.setAttribute('aria-expanded','true');el.blur();});
-    assert.equal(await box.isVisible(),false);
+    assert.deepEqual(await box.boundingBox(),beforeSearch);
     await input.evaluate(el=>el.setAttribute('aria-expanded','false'));
     if (width<768) {
-        await page.evaluate(()=>document.body.classList.add('psu-mobile-cart-visible'));
+        await page.evaluate(()=>{
+            document.body.classList.add('psu-mobile-cart-visible');
+            document.querySelector('#psu-mobile-cart').hidden=false;
+            scrollTo(0,document.documentElement.scrollHeight);
+        });
         const consent=await box.boundingBox(), cart=await page.locator('#psu-mobile-cart').boundingBox();
         assert(consent.y+consent.height<=cart.y);
     }
     await toggle.click();
+    await inlineAfter('main > nav');
     assert.equal(await toggle.getAttribute('aria-expanded'),'true');
     const support=page.locator('.lca-support input');
     assert.equal(await support.isChecked(),false);
@@ -76,7 +141,7 @@ async function test(browser, width) {
     assert(await prefs.evaluate(e=>document.activeElement===e));
     assert.equal(await cookies(),'');
     await input.focus();
-    assert.equal(await prefs.isVisible(),false);
+    await inlineAfter('main > nav');
     await input.blur();
     await prefs.click();
     assert.equal(await support.isChecked(),false);
@@ -88,6 +153,7 @@ async function test(browser, width) {
     await prefs.click();
     await accept.click();
     assert.equal(await cookies(),'lca_consent=granted_v2');
+    await inlineAfter('main > nav');
     await open('checkout');
     assert.equal(await box.count(),0);
     const field=page.locator('input[name="lca_attribution"]');
@@ -117,7 +183,7 @@ async function test(browser, width) {
     assert.deepEqual(errors,[]);
     assert(external.every(host=>host==='www.googletagmanager.com'));
     await page.close();
-    console.log(width+'px: choices, search, mobile cart, checkout, legacy scope and blocked cookies passed');
+    console.log(width+'px: inline item, catalog, search, cart, checkout, pages, legacy scope and blocked cookies passed');
 }
 (async()=>{
     const browser=await chromium.launch({channel:'chrome',headless:true});

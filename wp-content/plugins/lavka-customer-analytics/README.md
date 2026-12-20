@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.12.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.13.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,21 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Inline analytics preferences (0.13.0)
+
+The consent panel and its settings button scroll with the page on every
+eligible storefront view. They share a slot at the end of the product summary,
+below the purchase controls, SKU and any cooperation link. In categories and
+search results the slot follows the list and pagination. Other views use the
+end of the main content unless a dedicated slot exists under the home banner,
+makers contact options, cart or checkout form. The controls stay outside Woo
+forms and cart fragments. A search or a change in consent leaves the purchase
+controls in place. Consent rules, permissions and event names are unchanged.
+
+Run `node tests/consent.cjs`, `node tests/makers.cjs` and
+`node tests/mobile-checkout.cjs` in isolated Chrome. See the
+[placement and verification guide](../../../docs/CUSTOMER_ANALYTICS.md#inline-consent).
 
 ## Maker and cooperation offers (0.12.0)
 
@@ -72,8 +87,7 @@ for payment scope, report filters and release checks.
 
 The first prompt has two equal choices. Customize reveals details and the
 separate support checkbox. Closing the prompt leaves the current choice intact.
-A blocked cookie cannot start analytics. A focused catalog search or open
-suggestions hide the floating controls. The wholesale guide section is supplied
+A blocked cookie cannot start analytics. The wholesale guide section is supplied
 by `pc_wholesale_help_after_sections` with a role-gated link from the panel.
 
 The existing summary uses all original classic checkout orders. The sum of

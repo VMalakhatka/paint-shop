@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.11
+ * Version: 1.2.12
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -318,6 +318,7 @@ function pc_wholesale_help_render_endpoint(): void {
                 <div class="pc-help-card"><h3><?php esc_html_e('Selected warehouse first', 'pc-wholesale-help'); ?></h3><p><?php esc_html_e('The site takes products from the selected warehouse first and covers any shortage from other warehouses.', 'pc-wholesale-help'); ?></p></div>
                 <div class="pc-help-card"><h3><?php esc_html_e('Selected warehouse only', 'pc-wholesale-help'); ?></h3><p><?php esc_html_e('Only stock from one selected warehouse may be ordered. Other warehouses are not used.', 'pc-wholesale-help'); ?></p></div>
             </div>
+            <p><?php esc_html_e('Only positive balances count. If Kyiv has none and Odesa has four, you can order four from Odesa. In single-warehouse mode, select Odesa before adding the product.', 'pc-wholesale-help'); ?></p>
             <div class="pc-help-note"><strong><?php esc_html_e('Look for “Allocation”.', 'pc-wholesale-help'); ?></strong> <?php esc_html_e('It shows the exact warehouse and quantity that will be used for each product.', 'pc-wholesale-help'); ?></div>
         </section>
 

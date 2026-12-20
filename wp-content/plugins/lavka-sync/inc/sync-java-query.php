@@ -57,6 +57,8 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
         'duplicate_slug_meta' => false,
     ];
     $flags = array_merge($flags, array_intersect_key($opts, $flags));
+    // The full response covers only mapped locations. Never revive stale, unmapped stock.
+    $flags['location_ids'] = array_column($locations, 'id');
 
     // 4) Запрос к Java
     $base = rtrim($o['java_base_url'] ?? '', '/');
@@ -108,7 +110,7 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
         if (array_column($items, 'sku') !== $skus || count($items) !== count($skus)) {
             return ['ok' => false, 'diagnostic' => 'INCOMPLETE_SKU_RESPONSE'];
         }
-        $ids = array_column($locations, 'id');
+        $ids = $flags['location_ids'];
         foreach ($items as $item) {
             $lines = $item['lines'] ?? null;
             if (!is_array($lines) || count($lines) !== count($ids) || array_column($lines, 'id') !== $ids) {
@@ -132,7 +134,7 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
         foreach ((array)($it['lines'] ?? []) as $ln) {
             $lines[] = [
                 'term_id' => (int)($ln['id'] ?? 0),
-                'qty'     => (float)($ln['qty'] ?? 0)
+                'qty'     => $ln['qty'] ?? null,
             ];
         }
 
@@ -149,7 +151,7 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
                 $flags
             );
             if ($trace) $trace->applying('');
-            if ($trace && in_array(false, array_column($res['lines'] ?? [], 'ok'), true)) {
+            if (in_array(false, array_column($res['lines'] ?? [], 'ok'), true)) {
                 return ['ok' => false, 'diagnostic' => 'WOO_STOCK_LINE_FAILED'];
             }
 

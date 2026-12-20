@@ -50,15 +50,18 @@ function add_term_stock(int $product_id, int $term_id, float $delta): void {
     update_post_meta($product_id, $key, wc_format_decimal($new, 3));
 }
 function recalc_total_stock(int $product_id): void {
-    global $wpdb;
-    $rows = (array) $wpdb->get_col( $wpdb->prepare(
-        "SELECT meta_value FROM {$wpdb->postmeta}
-         WHERE post_id=%d AND meta_key LIKE %s",
-        $product_id, $wpdb->esc_like('_stock_at_') . '%'
-    ) );
-    $sum = 0.0; foreach ($rows as $v) $sum += (float)$v;
+    if (function_exists('pc_stock_publish_total')) {
+        $balances = \pc_stock_location_quantities($product_id);
+        if ($balances) \pc_stock_publish_total($product_id, \pc_stock_positive_total($balances));
+        return;
+    }
+    // Standalone Paint Core fallback when the project's MU layer is not installed.
+    $sum = 0.0;
+    foreach (get_post_meta($product_id) as $key => $rows) {
+        if (preg_match('/^_stock_at_[1-9][0-9]*$/D', $key)) $sum += max(0.0, (float) ($rows[0] ?? 0));
+    }
     update_post_meta($product_id, '_stock', wc_format_decimal($sum, 3));
-    update_post_meta($product_id, '_stock_status', ($sum > 0 ? 'instock' : 'outofstock'));
+    update_post_meta($product_id, '_stock_status', $sum > 0 ? 'instock' : 'outofstock');
     if (function_exists('wc_delete_product_transients')) wc_delete_product_transients($product_id);
 }
 

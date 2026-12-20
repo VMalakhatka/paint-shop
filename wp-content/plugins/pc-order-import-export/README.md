@@ -385,8 +385,10 @@ The customer workflow is in
   by Folio codes 1 and 5 (Kyiv and Odesa), not editable names or local term IDs.
   Their mapped groups are already reflected in `_stock_at_<term_id>`. Transit
   locations are not added separately. Both selling mappings must be present.
-  Stock sums nonnegative values; a missing/non-numeric source leaves the total
-  blank. Variation stock falls back only when it uses parent-managed stock.
+  Stock sums positive quantities per location. A missing or non-numeric source
+  leaves the total blank. A sales hold in `pc-stock-availability.php` reports
+  zero in the account export, mailing snapshot and waiting list for the SKU.
+  Variation stock falls back only when it uses parent-managed stock.
 - GTIN uses `psu_product_display_barcode()`; SKU/GTIN/text cells are explicit
   strings, preserving leading zeros and preventing spreadsheet formula injection.
 - Keyset batches of 250 avoid front-end pagination and search limits; only the

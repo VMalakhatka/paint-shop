@@ -27,8 +27,6 @@
     .psu-mobile-cart .psu-mobile-cart__hide:hover { background:#f1f4f2; color:#283630; }
     .psu-mobile-cart .psu-mobile-cart__hide:focus-visible { outline:3px solid #ab573c; outline-offset:2px; }
     .psu-mobile-cart-visible .psu-mobile-cart-space { display:block; height:var(--psu-cart-bar-height,105px); }
-    .psu-mobile-cart-visible .lca-preferences { bottom:calc(var(--psu-cart-bar-height,105px) + 6px); }
-    .psu-mobile-cart-visible .lca-consent { bottom:calc(var(--psu-cart-bar-height,105px) + 44px); max-height:calc(100dvh - var(--psu-cart-bar-height,105px) - 70px); overflow:auto; }
 }
 @media (max-width:360px) {
     .psu-mobile-cart:not([hidden]) { grid-template-columns:minmax(0,1fr) 44px; }

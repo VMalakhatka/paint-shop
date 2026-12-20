@@ -607,7 +607,7 @@
     function banner(expanded) {
         if (document.querySelector('.lca-consent')) return;
         var box = document.createElement('section');
-        box.className = 'lca-consent';
+        box.className = 'lca-consent lca-inline';
         box.setAttribute('aria-label', c.labels.settings);
         function button(parent, text, action) {
             var control = document.createElement('button');
@@ -677,7 +677,6 @@
         button(actions, c.labels.deny, function () { choose('denied'); });
         box.appendChild(actions);
         preferences.hidden = true;
-        if (inlineConsent) box.classList.add('lca-inline');
         preferences.after(box);
         if (expanded) toggle.focus();
     }
@@ -688,8 +687,6 @@
     // Keep both ways to contact the shop together, above the consent panel.
     var makerAnchor = makerPage ? makerPage.querySelector('.lm-hero #pcoe-guest') ||
         makerPage.querySelector('.lm-hero .lm-actions, .lm-hero a.lm-button') || makerPage : makerBanner;
-    var inlineConsent = makerAnchor || checkoutForm || c.surface === 'cart' || c.surface === 'checkout' ||
-        document.body.classList.contains('woocommerce-cart');
     if (c.journalNonce) {
         if (checkoutForm) supportFlow(false);
         if (c.surface === 'cart') {
@@ -720,21 +717,20 @@
             }
         }
     }
-    var preferences = document.createElement('button'); preferences.type = 'button'; preferences.className = 'lca-preferences';
+    var preferences = document.createElement('button'); preferences.type = 'button'; preferences.className = 'lca-preferences lca-inline';
     preferences.textContent = c.labels.settings;
     preferences.addEventListener('click', function () { banner(true); });
-    if (inlineConsent) {
-        preferences.classList.add('lca-inline');
-        // Outside Woo forms, totals and fragments replaced by AJAX, even on an empty cart.
-        if (checkoutForm) checkoutForm.after(preferences);
-        else if (makerAnchor) makerAnchor.after(preferences);
-        else {
-            var cart = document.querySelector('.woocommerce-cart-form, .cart-empty, .wc-block-cart');
-            var wrapper = cart && cart.closest('.woocommerce');
-            if (wrapper) wrapper.after(preferences);
-            else (document.querySelector('main') || document.body).appendChild(preferences);
-        }
-    } else document.body.appendChild(preferences);
+    // Both states share one slot, outside forms and fragments replaced by Woo.
+    // Leave the purchase controls, cooperation links and catalog pagination above it.
+    var main = document.querySelector('main, #main, [role="main"]') || document.body;
+    var productSummary = c.surface === 'item' && main.querySelector('.psu-product__purchase, div.product > .summary');
+    var cartContent = (c.surface === 'cart' || document.body.classList.contains('woocommerce-cart')) &&
+        main.querySelector('.woocommerce-cart-form, .cart-empty, .wc-block-cart');
+    var cartWrapper = cartContent && cartContent.closest('.woocommerce');
+    if (checkoutForm) checkoutForm.after(preferences);
+    else if (makerAnchor) makerAnchor.after(preferences);
+    else if (cartWrapper && main.contains(cartWrapper) && cartWrapper !== main) cartWrapper.after(preferences);
+    else (productSummary || main).appendChild(preferences);
     if (permitted()) { granted = true; start(); } else if (!cookie()) { banner(); }
     document.addEventListener('click', function (e) {
         var link = e.target.closest('li.product a.woocommerce-LoopProduct-link,.pc-qo-title a');

@@ -66,6 +66,7 @@ class PriceList
     /** The account export and the mailing snapshot use identical warehouse and inheritance rules. */
     public static function stock_total(array $locations, int $id, int $parent, callable $read): ?float
     {
+        if (function_exists('pc_stock_sale_blocked') && (pc_stock_sale_blocked($id) || ($parent && pc_stock_sale_blocked($parent)))) return 0.0;
         $total = 0.0;
         foreach ($locations as $location) {
             $key = '_stock_at_' . $location;

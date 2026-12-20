@@ -216,111 +216,87 @@ function lavka_set_primary_location_if_missing(int $product_id, int $term_id): v
 }
 
 /**
- * Запись остатков по SKU.
- * $lines: [["location_slug"=>"odesa","qty"=>12.34], ...]
- * $opts:  ['set_manage'=>bool,'upd_status'=>bool,'attach_terms'=>bool,'set_primary'=>bool,'duplicate_slug_meta'=>bool,'dry'=>bool]
+ * Java sends the complete list of mapped term IDs. Bulk/slug callers can send
+ * one location at a time. In either case an explicit zero replaces old stock.
  */
 function lavka_write_stock_for_sku(string $sku, array $lines, array $opts): array {
-
-
-
     $pid = lavka_find_product_id_by_sku($sku);
-
-
     if (!$pid) {
-
         return ['sku' => $sku, 'found' => false];
     }
 
-    $rows         = [];
-    $sum          = 0.0;
-    $meta_records = 0;
-    $first_ok_tid = 0;
-
+    $dry = !empty($opts['dry']);
+    $rows = [];
+    $incoming = [];
+    $mapped = $opts['location_ids'] ?? null;
     foreach ($lines as $row) {
-
-        if (!is_array($row)) continue;
-
-        if (!array_key_exists('qty', $row) || !is_numeric($row['qty'])) {
+        if (!is_numeric($row['qty'] ?? null)) {
             $rows[] = ['ok' => false, 'error' => 'qty_invalid'];
             continue;
         }
-
         $qty = (float)$row['qty'];
+        $tid = (int)($row['term_id'] ?? $row['id'] ?? 0);
+        $term = $tid > 0 ? get_term($tid, 'location')
+            : lavka_get_location_term_by_slug((string)($row['location_slug'] ?? ''));
+        if (!$term || is_wp_error($term) || ($mapped !== null && !in_array((int)$term->term_id, $mapped, true))) {
+            $rows[] = ['ok' => false, 'term_id' => $tid, 'qty' => $qty, 'error' => 'term_not_found'];
+            continue;
+        }
+        // A later line for the same term replaces the previous one, as in postmeta.
+        $incoming[(int)$term->term_id] = wc_format_decimal($qty, 3);
+    }
 
-        $term = null;
-        $tid  = 0;
-        $slug = null;
-
-        if (isset($row['term_id']) || isset($row['id'])) {
-
-            $tid  = (int)($row['term_id'] ?? $row['id']);
-
-            $term = get_term($tid, 'location');
-
-            if ($term && !is_wp_error($term)) {
-                $tid  = (int)$term->term_id;
-                $slug = (string)$term->slug;
-            } else {
-
-                $rows[] = [
-                    'ok' => false,
-                    'term_id' => (int)$tid,
-                    'qty' => $qty,
-                    'error' => 'term_not_found'
-                ];
-
-                continue;
+    $writeFailed = false;
+    $sum = 0.0;
+    if ($incoming) {
+        $quantities = $incoming;
+        if ($mapped === null && function_exists('pc_stock_location_quantities')) {
+            $quantities += pc_stock_location_quantities($pid, true);
+        } else {
+            // Complete Java batches do not need to fetch existing stock.
+            $ids = $mapped ?? get_terms(['taxonomy' => 'location', 'hide_empty' => false, 'fields' => 'ids']);
+            if (!is_wp_error($ids)) {
+                foreach ($ids as $id) {
+                    $quantities[$id] ??= get_post_meta($pid, '_stock_at_' . (int)$id, true);
+                }
             }
         }
+        $sum = function_exists('pc_stock_positive_total') ? pc_stock_positive_total($quantities)
+            : round(array_sum(array_map(static fn($qty) => max(0.0, (float)$qty), $quantities)), 3);
 
-        $meta_key_id = '_stock_at_' . $tid;
-
-        if (empty($opts['dry'])) {
-
-            $r = update_post_meta(
-                $pid,
-                $meta_key_id,
-                wc_format_decimal($qty, 3)
-            );
-        }
-
-        if (!empty($opts['attach_terms']) && empty($opts['dry'])) {
-
-            wp_set_object_terms(
-                $pid,
-                [$tid],
-                'location',
-                true
-            );
-        }
-
-        $sum += $qty;
-
-        if ($first_ok_tid === 0) {
-            $first_ok_tid = $tid;
+        if (!$dry) {
+            foreach ($incoming as $tid => $value) {
+                $key = '_stock_at_' . $tid;
+                if (!update_post_meta($pid, $key, $value) && get_post_meta($pid, $key, true) !== $value) {
+                    $rows[] = ['ok' => false, 'term_id' => $tid, 'error' => 'stock_write_failed'];
+                    $writeFailed = true;
+                    break;
+                }
+            }
+            if (!$writeFailed && !empty($opts['attach_terms'])) {
+                wp_set_object_terms($pid, array_keys($incoming), 'location', true);
+            }
         }
     }
 
-    if (empty($opts['dry'])) {
-
-        update_post_meta(
-            $pid,
-            '_stock',
-            wc_format_decimal($sum, 3)
-        );
-
-        if (!empty($opts['upd_status'])) {
-            update_post_meta(
-                $pid,
-                '_stock_status',
-                $sum > 0 ? 'instock' : 'outofstock'
-            );
-
-            if (function_exists('wc_delete_product_transients')) {
-                has_action('woocommerce_delete_product_transients');
-                wc_delete_product_transients($pid);
+    if (!$incoming || $writeFailed) {
+        // Never publish an empty or rejected batch as a zero-stock snapshot.
+        $sum = (float)get_post_meta($pid, '_stock', true);
+    } elseif (!$dry && function_exists('pc_stock_publish_total')) {
+        $sum = pc_stock_publish_total($pid, $sum, !empty($opts['upd_status']), min($quantities) < 0);
+        if ($sum === null) {
+            $rows[] = ['ok' => false, 'error' => 'stock_total_write_failed'];
+            $sum = (float) get_post_meta($pid, '_stock', true);
+        }
+    } else {
+        $held = function_exists('pc_stock_sale_blocked') && pc_stock_sale_blocked($pid);
+        if ($held) $sum = 0.0;
+        if (!$dry) {
+            update_post_meta($pid, '_stock', wc_format_decimal($sum, 3));
+            if ($held || !empty($opts['upd_status'])) {
+                update_post_meta($pid, '_stock_status', $sum > 0 ? 'instock' : 'outofstock');
             }
+            if (function_exists('wc_delete_product_transients')) wc_delete_product_transients($pid);
         }
     }
 
@@ -330,6 +306,6 @@ function lavka_write_stock_for_sku(string $sku, array $lines, array $opts): arra
         'product_id' => (int)$pid,
         'total'      => (float)$sum,
         'lines'      => $rows,
-        'dry'        => !empty($opts['dry']),
+        'dry'        => $dry,
     ];
 }

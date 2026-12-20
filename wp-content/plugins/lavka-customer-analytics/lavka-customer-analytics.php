@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.12.0
+ * Version: 0.13.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.12.0';
+    const VERSION = '0.13.0';
     const QUEUE = 'lca_event_queue';
 
     public static function settings(): array {
@@ -359,7 +359,8 @@ final class Lavka_Customer_Analytics {
                 __('Open Customize to review the optional support log. To enable it, check the box and choose Allow analytics.', 'lavka-customer-analytics'));
         }
         echo '<p>' . esc_html__('In the cart, Analytics preferences appear below the cart. At checkout, they appear below the form. You can continue without making a choice.', 'lavka-customer-analytics');
-        echo '</p><p>' . esc_html__('On the home page, the choice appears below the makers banner. On the makers page, look below the first discount button.', 'lavka-customer-analytics');
+        echo '</p><p>' . esc_html__('On product pages, look below the purchase options and product code. In categories and search results, scroll to the end of the list. After you close the panel or make a choice, Analytics preferences stay in the same place.', 'lavka-customer-analytics');
+        echo '</p><p>' . esc_html__('On the home page, look below the makers banner. On the makers page, look below the contact options.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html(self::maker_notice()) . '</p><p>' . self::order_notice() . '</p><p>' . self::retry_notice();
         echo '</p><p>' . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
             . ' ' . esc_html__('For script errors the store counts the page type, a known script code and the error category. The store does not send exception messages or stack traces.', 'lavka-customer-analytics')

@@ -183,7 +183,7 @@ class PC_Stock_Sync_Woo {
         ];
 
         // safety: loop-until-empty only allowed when deletion is enabled
-        if ($opts['loop_until_empty'] && !$opts['delete_rows']) {
+        if ($opts['loop_until_empty'] && (!$opts['delete_rows'] || $opts['dry'])) {
             $opts['loop_until_empty'] = false;
         }
 
@@ -262,13 +262,12 @@ class PC_Stock_Sync_Woo {
 
             // 2) group by SKU
             $perSku = [];
+            $processed = [];
             foreach ($rows as $r) {
                 $sku = (string)$r['sku'];
                 $loc = (string)$r['location_slug'];
                 $qty = (float)$r['qty'];
-                $perSku[$sku]['lines'][] = [$loc, $qty];
-                if (!isset($perSku[$sku]['sum'])) $perSku[$sku]['sum'] = 0.0;
-                $perSku[$sku]['sum'] += $qty;
+                $perSku[$sku][$loc] = $qty;
             }
 
             // 3) process each SKU
@@ -285,79 +284,111 @@ class PC_Stock_Sync_Woo {
                 }
                 if (!$pid) { $not_found_skus[$sku]=true; continue; }
 
-                $affected_products++;
-                $product_ids[$sku] = $pid;
-
-                foreach ($data['lines'] as [$locSlug, $qty]) {
-                    $term = $this->get_location_term_by_slug($locSlug);
+                $incoming = [];
+                foreach ($data as $locSlug => $qty) {
+                    $term = $this->get_location_term_by_slug((string)$locSlug);
                     if (!$term) {
                         $not_found_locations[$sku][] = (string)$locSlug;
                         continue; // unknown location -> skip
                     }
+                    $incoming[(int)$term->term_id] = [$term->slug, wc_format_decimal($qty, 3), $locSlug];
+                }
+                if (!$incoming) continue;
 
+                // A CSV batch may cut through a SKU. Overlay only the supplied
+                // locations and retain other terms, including in the preview.
+                $quantities = [];
+                if (function_exists('pc_stock_location_quantities')) {
+                    $quantities = pc_stock_location_quantities($pid, true);
+                } else {
+                    $ids = get_terms(['taxonomy' => 'location', 'hide_empty' => false, 'fields' => 'ids']);
+                    if (is_wp_error($ids)) continue;
+                    foreach ($ids as $id) {
+                        if (!isset($incoming[$id])) $quantities[$id] = get_post_meta($pid, '_stock_at_' . (int)$id, true);
+                    }
+                }
+                $processedBefore = count($processed);
+
+                foreach ($incoming as $tid => [$slug, $value, $source]) {
                     // write strictly by TERM_ID
-                    $meta_key_id = '_stock_at_' . (int)$term->term_id;
+                    $meta_key_id = '_stock_at_' . $tid;
                     $meta_keys_used[$meta_key_id] = true;
-                    if (!$o['dry']) update_post_meta($pid, $meta_key_id, wc_format_decimal($qty, 3));
+                    if (!$o['dry'] && !update_post_meta($pid, $meta_key_id, $value)) {
+                        $actual = get_post_meta($pid, $meta_key_id, true);
+                        if ($actual !== $value) {
+                            $quantities[$tid] = (float)$actual;
+                            continue;
+                        }
+                    }
+                    $quantities[$tid] = (float)$value;
+                    $processed[] = [$sku, $source];
                     $meta_records++;
 
-                    // optional: duplicate by slug
-                    if (!empty($o['duplicate_slug_meta'])) {
-                        $meta_key_slug = '_stock_at_' . $term->slug;
+                    // A numeric slug would overwrite another location's canonical key.
+                    if (!empty($o['duplicate_slug_meta']) && !ctype_digit($slug)) {
+                        $meta_key_slug = '_stock_at_' . $slug;
                         $meta_keys_used[$meta_key_slug] = true;
-                        if (!$o['dry']) update_post_meta($pid, $meta_key_slug, wc_format_decimal($qty, 3));
+                        if (!$o['dry']) update_post_meta($pid, $meta_key_slug, $value);
                         $meta_records++;
                     }
 
                     // optional: attach terms
                     if (!empty($o['attach_terms']) && !$o['dry']) {
-                        $this->ensure_product_has_location_term($pid, (int)$term->term_id);
+                        $this->ensure_product_has_location_term($pid, $tid);
                     }
                 }
+
+                if (count($processed) === $processedBefore) continue;
+                $affected_products++;
+                $product_ids[$sku] = $pid;
 
                 // final total stock
-                $total = (float)$data['sum'];
-                $sum_by_sku[$sku] = $total;
+                $total = function_exists('pc_stock_positive_total') ? pc_stock_positive_total($quantities)
+                    : round(array_sum(array_map(static fn($qty) => max(0.0, (float)$qty), $quantities)), 3);
+                if (!$o['dry'] && !empty($o['set_manage'])) update_post_meta($pid, '_manage_stock', 'yes');
 
-                if (!$o['dry']) {
-                    update_post_meta($pid, '_stock', wc_format_decimal($total, 3));
-                    if (!empty($o['set_manage'])) update_post_meta($pid, '_manage_stock', 'yes');
-                    if (!empty($o['upd_status'])) {
-                        update_post_meta($pid, '_stock_status', $total > 0 ? 'instock' : 'outofstock');
+                if (!$o['dry'] && function_exists('pc_stock_publish_total')) {
+                    $total = pc_stock_publish_total($pid, $total, !empty($o['upd_status']), min($quantities) < 0);
+                    if ($total === null) {
+                        // Retain these rows for a retry if the aggregate was not saved.
+                        array_splice($processed, $processedBefore);
+                        unset($product_ids[$sku]);
+                        $affected_products--;
+                        continue;
+                    }
+                } else {
+                    $held = function_exists('pc_stock_sale_blocked') && pc_stock_sale_blocked($pid);
+                    if ($held) $total = 0.0;
+                    if (!$o['dry']) {
+                        update_post_meta($pid, '_stock', wc_format_decimal($total, 3));
+                        if ($held || !empty($o['upd_status'])) {
+                            update_post_meta($pid, '_stock_status', $total > 0 ? 'instock' : 'outofstock');
+                        }
                         if (function_exists('wc_delete_product_transients')) wc_delete_product_transients($pid);
                     }
-                    if (!empty($o['set_primary'])) {
-                        $firstSlug = $data['lines'][0][0] ?? '';
-                        $term = $this->get_location_term_by_slug($firstSlug);
-                        if ($term) $this->ensure_primary_location($pid, (int)$term->term_id);
-                    }
                 }
+                $sum_by_sku[$sku] = $total;
+                if (!$o['dry'] && !empty($o['set_primary'])) $this->ensure_primary_location($pid, array_key_first($incoming));
 
                 // per-loop time limit (keep UI reactive)
                 if (microtime(true) - $t_loop0 > $o['hard_loop_sec']) break;
             }
 
             // 4) delete processed rows (if enabled)
-            if ($o['delete_rows'] && !$o['dry'] && !empty($rows)) {
-                // de-dup pairs just in case
-                $pairs = [];
-                foreach ($rows as $r) { $pairs[$r['sku'].'|'.$r['location_slug']] = [$r['sku'],$r['location_slug']]; }
-                $pairs = array_values($pairs);
-
-                // limit delete to ~400 pairs per query (safer for prepare)
-                $chunk = array_slice($pairs, 0, 400);
-                $place = []; $vals = [];
-                foreach ($chunk as [$s,$l]) { $place[]='(%s,%s)'; $vals[]=$s; $vals[]=$l; }
-                if ($place) {
+            if ($o['delete_rows'] && !$o['dry']) {
+                // Do not discard skipped locations or rows beyond the loop time limit.
+                foreach (array_chunk($processed, 400) as $chunk) {
+                    $place = []; $vals = [];
+                    foreach ($chunk as [$s,$l]) { $place[]='(%s,%s)'; $vals[]=$s; $vals[]=$l; }
                     $del = "DELETE FROM {$table} WHERE (sku, location_slug) IN (".implode(',',$place).")";
                     $wpdb->query($wpdb->prepare($del, $vals));
                 }
             }
 
-            $total_rows += count($rows);
+            $total_rows += count($processed);
 
             // tail reached
-            if (count($rows) < $o['batch']) break;
+            if (!$processed || $o['dry'] || count($rows) < $o['batch']) break;
 
             // hard request-time limit
             if (microtime(true) - $t_request0 > $o['hard_request_sec']) break;

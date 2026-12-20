@@ -56,3 +56,6 @@ msgstr "Списання"
 #: stock-locations-ui.php:75
 msgid "In cart"
 msgstr "У кошику"
+
+msgid "This location has none left. Choose another location at the top of the page to order this product."
+msgstr "Тут товар закінчився. Щоб замовити його, виберіть інший склад угорі сторінки."

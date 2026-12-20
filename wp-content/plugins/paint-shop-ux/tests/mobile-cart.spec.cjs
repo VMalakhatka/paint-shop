@@ -39,7 +39,7 @@ assert.equal(new URL(fixture.url).hostname, 'paint.local');
             await page.evaluate(() => {
                 if (!document.querySelector('.lca-preferences')) {
                     const preferences = document.createElement('button');
-                    preferences.className = 'lca-preferences';
+                    preferences.className = 'lca-preferences lca-inline';
                     preferences.textContent = 'Налаштування аналітики';
                     document.body.append(preferences);
                 }
@@ -64,12 +64,14 @@ assert.equal(new URL(fixture.url).hostname, 'paint.local');
                     await page.locator('#psu-mobile-cart:not([hidden])').waitFor();
                     await page.waitForTimeout(100);
                     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), 'No horizontal overflow');
+                    await page.locator('.lca-preferences').evaluate(el => el.scrollIntoView({block:'center'}));
                     const fits = await page.evaluate(() => {
                         const bar = document.querySelector('#psu-mobile-cart').getBoundingClientRect();
-                        const preferences = document.querySelector('.lca-preferences')?.getBoundingClientRect();
+                        const preferences = document.querySelector('.lca-preferences');
                         const link = document.querySelector('.psu-mobile-cart__link').getBoundingClientRect();
                         return link.height >= 44 && link.right <= innerWidth && bar.bottom <= innerHeight + 1
-                            && (!preferences || preferences.bottom <= bar.top);
+                            && preferences && getComputedStyle(preferences).position === 'static'
+                            && preferences.getBoundingClientRect().bottom <= bar.top + 1;
                     });
                     assert.ok(fits, 'Tap target and consent control do not overlap');
                     if (width === 390) await page.screenshot({path:'/tmp/mobile-cart-' + role + '.png', fullPage:false});

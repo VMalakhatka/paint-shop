@@ -1533,3 +1533,6 @@ msgstr "Форма для мастеров без регистрации"
 
 msgid "One contact method is enough."
 msgstr "Достаточно одного способа связи."
+
+msgid "Only positive balances count. If Kyiv has none and Odesa has four, you can order four from Odesa. In single-warehouse mode, select Odesa before adding the product."
+msgstr "Учитываем только положительные остатки. Если в Киеве товара нет, а в Одессе есть четыре штуки, вы можете заказать все четыре из Одессы. В режиме одного склада сначала выберите Одессу, затем добавьте товар."

@@ -1,10 +1,14 @@
-/* Keep the choice out of Woo forms and let search suggestions use the full viewport. */
-.lca-consent, .lca-preferences {
-    position: fixed;
+/* The prompt and settings share a place in the document, even with the mobile cart bar. */
+.lca-consent.lca-inline, .lca-preferences.lca-inline {
+    position: static;
+    display: block;
+    clear: both;
     box-sizing: border-box;
-    z-index: 100000;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    margin: 0;
+    max-height: none;
+    overflow: visible;
+    margin: 12px 0;
+}
+.lca-consent, .lca-preferences {
     background: #fff;
     color: #292521;
     border: 1px solid #d6cbc3;
@@ -14,17 +18,10 @@
     overflow-wrap: anywhere;
 }
 .lca-consent {
-    left: 12px;
-    right: 12px;
     max-width: 480px;
-    max-height: calc(100vh - 48px);
-    max-height: calc(100dvh - 48px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
     padding: 14px;
 }
 .lca-consent p { margin: 0; }
-.lca-consent > p:first-of-type { padding-right: 32px; }
 .lca-consent button, button.lca-preferences {
     font: inherit;
     line-height: 1.3;
@@ -37,11 +34,10 @@
     border: 0;
 }
 .lca-consent button.lca-close {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 40px;
-    height: 40px;
+    float: right;
+    margin: -10px -10px 0 4px;
+    width: 44px;
+    height: 44px;
     font-size: 24px;
     border-radius: 8px;
 }
@@ -96,31 +92,12 @@
     overflow-wrap: anywhere;
 }
 button.lca-preferences {
-    right: 10px;
-    font: 13px/1.3 system-ui, sans-serif;
-    min-height: 36px;
+    max-width: 100%;
     padding: 6px 10px;
 }
 .lca-consent button:hover, button.lca-preferences:hover { color: #45251b; background: #f8f1ea; }
 .lca-consent :focus-visible, .lca-preferences:focus-visible { outline: 2px solid #783f2d; outline-offset: 2px; }
 .lca-consent [role=status] { margin-top: 12px; }
-.lca-consent.lca-inline, .lca-preferences.lca-inline {
-    position: static;
-    display: block;
-    clear: both;
-    z-index: auto;
-    max-height: none;
-    overflow: visible;
-    margin: 12px 0;
-}
-.lca-preferences.lca-inline { max-width: 100%; min-height: 44px; font-size: 14px; }
-/* The close control must stay inside the static panel, including inside the hero. */
-.lca-consent.lca-inline button.lca-close {
-    position: static;
-    float: right;
-    margin: -10px -10px 0 4px;
-}
-.lca-consent.lca-inline > p:first-of-type { padding-right: 0; }
 .lavka-makers .lm-hero-copy { min-width: 0; }
 .lavka-makers .lca-consent.lca-inline { max-width: 100%; }
 body.psu-public-page #main .psu-page-prose .lavka-makers .lca-consent a {
@@ -129,15 +106,9 @@ body.psu-public-page #main .psu-page-prose .lavka-makers .lca-consent a {
 }
 body.psu-public-page #main .psu-page-prose .lavka-makers #lca-details p { margin-bottom: 12px; }
 .lca-preferences[hidden], .lca-consent [hidden] { display: none; }
-body:has(#psu-catalog-search:focus, #psu-catalog-search[aria-expanded=true]) > :is(.lca-consent, .lca-preferences):not(.lca-inline) {
-    display: none;
-}
-@media (max-width: 767px) {
-    .psu-mobile-cart-visible .lca-consent:not(.lca-inline) {
-        bottom: calc(var(--psu-cart-bar-height, 105px) + 8px);
-        max-height: calc(100dvh - var(--psu-cart-bar-height, 105px) - 24px);
-    }
+.psu-mobile-cart-visible :is(.lca-consent button, .lca-consent a, .lca-consent input, .lca-preferences) {
+    scroll-margin-bottom: calc(var(--psu-cart-bar-height, 105px) + 8px);
 }
 @media (max-width: 360px) {
-    .lca-consent { left: 6px; right: 6px; padding: 12px; font-size: 14px; }
+    .lca-consent { padding: 12px; font-size: 14px; }
 }

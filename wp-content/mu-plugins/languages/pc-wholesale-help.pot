@@ -1505,3 +1505,6 @@ msgstr ""
 
 msgid "One contact method is enough."
 msgstr ""
+
+msgid "Only positive balances count. If Kyiv has none and Odesa has four, you can order four from Odesa. In single-warehouse mode, select Odesa before adding the product."
+msgstr ""

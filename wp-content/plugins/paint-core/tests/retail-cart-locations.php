@@ -67,6 +67,10 @@ try {
     $GLOBALS['current_user'] = $user;
     retail_expect(true, pc_alloc_allows_multiple_locations(), 'wholesale retains modes');
     retail_expect([$second=>5], pc_cart_item_alloc_plan($item, 5), 'wholesale keeps automatic allocation');
+    WC()->session->set('pc_alloc_pref', ['mode'=>'single','term_id'=>$first]);
+    retail_expect(true, apply_filters('woocommerce_is_purchasable', true, $product), 'single-store shortage preserves the wholesale cart line');
+    retail_expect(0, slu_available_for_add($product), 'wholesale single respects selected zero');
+    retail_expect(true, pc_cartguard_unavailable($item), 'wholesale guard requires action');
     $GLOBALS['slu_location_stock_request_cache'][$id][$first]['qty'] = 2;
     WC()->session->set('pc_alloc_pref', ['mode'=>'auto','term_id'=>$first]);
     $split_html = pc_cartguard_item_data_html(array_merge($item, ['quantity'=>3]));

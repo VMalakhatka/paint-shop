@@ -2,7 +2,7 @@
 /*
 Plugin Name: Stock Locations UI
 Description: Helpers and UI for per-location stock display/allocation. Reads _pc_alloc_plan and renders compact stock panels.
-Version: 1.1.0
+Version: 1.2.0
 Author: PaintCore
 Text Domain: stock-locations-ui
 Domain Path: /languages
@@ -88,34 +88,17 @@ if (!function_exists('slu_get_primary_location_term_id')) {
 }
 
 if (!function_exists('slu_total_available_qty')) {
-    /** sum of all location stocks (cached in _stock; fallback — sum of _stock_at_%) */
-    function slu_total_available_qty(WC_Product $product){
-        $pid = (int)$product->get_id();
-        $sum = get_post_meta($pid, '_stock', true);
-        if ($sum !== '' && $sum !== null) {
-            return max(0, (int)round((float)$sum));
+    /** Woo's corrected total, or valid locations when the aggregate is missing. */
+    function slu_total_available_qty(WC_Product $product): int {
+        $id = (int) $product->get_id();
+        if (pc_stock_sale_blocked($id)) return 0;
+        $qty = pc_stock_corrected_total($product) ?? get_post_meta($id, '_stock', true);
+        if (is_numeric($qty)) return max(0, (int) round((float) $qty));
+        $balances = pc_stock_location_quantities($id);
+        if (!$balances && $product->is_type('variation') && $product->get_manage_stock() === 'parent') {
+            $balances = pc_stock_location_quantities((int) $product->get_parent_id());
         }
-        global $wpdb;
-        $rows = $wpdb->get_col($wpdb->prepare(
-            "SELECT meta_value FROM {$wpdb->postmeta}
-             WHERE post_id=%d AND meta_key LIKE %s",
-            $pid, $wpdb->esc_like('_stock_at_').'%'
-        ));
-        $total = 0.0;
-        foreach ((array)$rows as $v) $total += (float)$v;
-
-        if ($total <= 0 && $product->is_type('variation')) {
-            $parent_id = (int)$product->get_parent_id();
-            if ($parent_id) {
-                $rows = $wpdb->get_col($wpdb->prepare(
-                    "SELECT meta_value FROM {$wpdb->postmeta}
-                     WHERE post_id=%d AND meta_key LIKE %s",
-                    $parent_id, $wpdb->esc_like('_stock_at_').'%'
-                ));
-                foreach ((array)$rows as $v) $total += (float)$v;
-            }
-        }
-        return max(0, (int)round($total));
+        return (int) round(pc_stock_positive_total($balances));
     }
 }
 
@@ -125,7 +108,10 @@ if (!function_exists('slu_available_for_add')) {
         if (function_exists('pc_alloc_allows_multiple_locations') && !pc_alloc_allows_multiple_locations()) {
             return pc_retail_available_qty($product, (int) pc_get_alloc_pref()['term_id']);
         }
-        $total   = slu_total_available_qty($product);
+        $pref = function_exists('pc_get_alloc_pref') ? pc_get_alloc_pref() : [];
+        $total = ($pref['mode'] ?? '') === 'single' && function_exists('pc_build_alloc_plan')
+            ? array_sum(pc_build_alloc_plan($product, PHP_INT_MAX, $pref))
+            : slu_total_available_qty($product);
         $in_cart = slu_cart_qty_for_product($product);
         return max(0, (int)$total - (int)$in_cart);
     }
@@ -152,6 +138,7 @@ if (!function_exists('slu_collect_location_stocks_for_product')) {
     /** collect “name — qty” across all locations attached to the product */
     function slu_collect_location_stocks_for_product(WC_Product $product): array{
         $cache_key = (int) $product->get_id();
+        if (pc_stock_sale_blocked($cache_key)) return [];
         if (isset($GLOBALS['slu_location_stock_request_cache'][$cache_key])) {
             return $GLOBALS['slu_location_stock_request_cache'][$cache_key];
         }
@@ -359,7 +346,7 @@ function pc_build_stock_view(WC_Product $product): array {
 
 function pc_fmt_loc_line(array $row): string {
     $name = isset($row['name']) ? (string)$row['name'] : '';
-    $qty  = isset($row['qty'])  ? (int)$row['qty']     : 0;
+    $qty  = max(0, (int) ($row['qty'] ?? 0));
     return esc_html($name).' — '.esc_html($qty);
 }
 
@@ -533,6 +520,24 @@ if (!function_exists('slu_render_stock_panel')) {
 
 /** =================== THEME INSERTS =================== */
 
+/* Keep Woo's global eligibility while restoring carts. Only suppress the
+ * product-page buy form if the units belong to another store. */
+function slu_other_store_only(WC_Product $product): bool {
+    if (!$product->is_type('simple') || !function_exists('pc_get_alloc_pref')) return false;
+    $pref = pc_get_alloc_pref();
+    if ($pref['mode'] !== 'single') return false;
+    $all = slu_collect_location_stocks_for_product($product);
+    if ((int) ($all[$pref['term_id']]['qty'] ?? 0) > 0) return false;
+    foreach ($all as $row) {
+        if ((int) $row['qty'] > 0) return true;
+    }
+    return false;
+}
+add_filter('woocommerce_is_purchasable', static function ($allowed, $product) {
+    return $allowed && !(doing_action('woocommerce_simple_add_to_cart')
+        && $product instanceof WC_Product && slu_other_store_only($product));
+}, 30, 2);
+
 /* PDP */
 add_action('woocommerce_single_product_summary', function(){
     global $product;
@@ -546,6 +551,10 @@ add_action('woocommerce_single_product_summary', function(){
         'hide_when_zero'   => false,
         'wrap_class'       => '',
     ]);
+    if (slu_other_store_only($product)) {
+        echo '<p class="slu-other-store" role="status">'
+            . esc_html__('This location has none left. Choose another location at the top of the page to order this product.', 'stock-locations-ui') . '</p>';
+    }
 }, 25);
 
 /* Catalog loop */

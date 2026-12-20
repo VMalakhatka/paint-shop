@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.1.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.13.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -767,8 +767,11 @@ msgstr "GA4 враховує користувачів за послідовні�
 msgid "With your updated consent, the store and Google Analytics count views of the makers banner and page, and clicks on the offer, menu and footer links. These events do not include your contact details or messages."
 msgstr "За вашою оновленою згодою магазин і Google Analytics рахують перегляди банера й сторінки для майстрів, натискання на пропозицію та переходи з меню й нижньої частини сайту. Ці події не містять ваших контактних даних чи повідомлень."
 
-msgid "On the home page, the choice appears below the makers banner. On the makers page, look below the first discount button."
-msgstr "На головній сторінці налаштування аналітики розміщені під банером для майстрів. На сторінці для майстрів шукайте їх під першою кнопкою отримання знижки."
+msgid "On product pages, look below the purchase options and product code. In categories and search results, scroll to the end of the list. After you close the panel or make a choice, Analytics preferences stay in the same place."
+msgstr "На сторінці товару панель розташована під блоком купівлі та артикулом. У категоріях і результатах пошуку прокрутіть сторінку до кінця списку. Коли ви закриєте панель або зробите вибір, на її місці з’явиться кнопка «Налаштування аналітики»."
+
+msgid "On the home page, look below the makers banner. On the makers page, look below the contact options."
+msgstr "На головній сторінці шукайте панель під банером для майстрів, а на сторінці для майстрів — під варіантами зв’язку з магазином."
 
 msgid "With your updated consent, the store and Google Analytics count views of the makers banner and page, clicks on discount buttons, menu and footer links, and views and clicks on cooperation offers in categories and on product pages. We do not include contact details or messages in these events."
 msgstr "За вашою оновленою згодою магазин і Google Analytics рахують перегляди банера й сторінки для майстрів, натискання кнопок знижки та переходи з меню й нижньої частини сайту. У категоріях і на сторінках товарів ми також рахуємо перегляди пропозицій співпраці й натискання на них. Ці події не містять контактних даних чи повідомлень."

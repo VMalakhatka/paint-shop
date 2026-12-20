@@ -3,6 +3,24 @@
 Общие правила магазина: остатки/распределение, элементы покупки и интеграции.
 Карта владельцев: [SYSTEM_OVERVIEW](../../../docs/SYSTEM_OVERVIEW.md).
 
+## Доступный остаток
+
+Общий модуль `mu-plugins/pc-stock-availability.php` хранит остатки складов
+со знаком и суммирует только положительные количества для продажи. При
+списании и возврате `inc/order-allocator.php` считает по одному значению
+на действующий склад. В режиме одного склада добавление ограничено им.
+Оптовая корзина сохраняет позицию при смене склада до решения покупателя.
+
+Проверки без БД из корня проекта
+
+```sh
+php wp-content/plugins/paint-core/tests/sellable-stock.php
+php wp-content/plugins/paint-core/tests/allocation-policy.php
+php wp-content/plugins/lavka-sync/tests/stock-import.php
+```
+
+[Выпуск, удержание продажи и откат](../../../docs/OPERATIONS_RUNBOOK.md#stock-availability).
+
 ## Кнопка корзины в каталоге
 
 `inc/catalog-qty-add-to-cart.php` выводит в обычном цикле Woo форму POST с

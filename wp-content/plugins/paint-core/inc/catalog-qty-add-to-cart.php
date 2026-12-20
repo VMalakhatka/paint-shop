@@ -22,6 +22,7 @@ function pc_pref_single_mode_term(): array {
 }
 function pc_qty_on_term(\WC_Product $product, int $term_id): int {
     $pid = (int)$product->get_id();
+    if (function_exists('pc_stock_sale_blocked') && \pc_stock_sale_blocked($pid)) return 0;
     $key = '_stock_at_'.(int)$term_id;
     $v   = get_post_meta($pid, $key, true);
     if (($v === '' || $v === null) && $product->is_type('variation')) {
@@ -43,32 +44,14 @@ function pcux_available_qty(\WC_Product $product): int {
     if (function_exists('\\slu_total_available_qty')) {
         return (int) max(0, (int) \slu_total_available_qty($product));
     }
-    global $wpdb;
-    $pid = (int) $product->get_id();
-    $sum = 0.0;
-    $stock = get_post_meta($pid, '_stock', true);
-    if ($stock !== '' && $stock !== null) {
-        $sum = (float) $stock;
-    } else {
-        $rows = $wpdb->get_col($wpdb->prepare(
-            "SELECT meta_value FROM {$wpdb->postmeta}
-             WHERE post_id=%d AND meta_key LIKE %s",
-            $pid, $wpdb->esc_like('_stock_at_') . '%'
-        ));
-        foreach ((array)$rows as $v) $sum += (float)$v;
-        if ($sum <= 0 && $product->is_type('variation')) {
-            $parent_id = (int) $product->get_parent_id();
-            if ($parent_id) {
-                $rows = $wpdb->get_col($wpdb->prepare(
-                    "SELECT meta_value FROM {$wpdb->postmeta}
-                     WHERE post_id=%d AND meta_key LIKE %s",
-                    $parent_id, $wpdb->esc_like('_stock_at_') . '%'
-                ));
-                foreach ((array)$rows as $v) $sum += (float)$v;
-            }
+    $sum = $product->get_stock_quantity();
+    if ($sum === null) {
+        $sum = 0.0;
+        foreach (get_post_meta($product->get_id()) as $key => $values) {
+            if (preg_match('/^_stock_at_[1-9][0-9]*$/D', $key)) $sum += max(0.0, (float) ($values[0] ?? 0));
         }
     }
-    return (int) max(0, round($sum));
+    return max(0, (int) round($sum));
 }
 
 /* ===== Доступно к добавлению (остаток минус уже в корзине) ===== */
@@ -95,15 +78,14 @@ function pcux_available_for_add(\WC_Product $product): int {
     return max(0, $total - $in_cart);
 }
 
-// SINGLE: если на выбранном складе 0 — товар нельзя купить
+// Render only. During session restoration Woo removes any "unpurchasable" line
+// before the cart guard can keep it for a warehouse change.
 add_filter('woocommerce_is_purchasable', function($ok, $product){
-    if (!($product instanceof \WC_Product)) return $ok;
-    // Stock limits belong to add/update validation, not product-level eligibility:
-    // Woo also checks this while restoring items from a different selected store.
+    if (!$ok || !($product instanceof \WC_Product) || !doing_action('woocommerce_after_shop_loop_item')) return $ok;
     if (function_exists('pc_alloc_allows_multiple_locations') && !\pc_alloc_allows_multiple_locations()) return $ok;
     [$mode, $tid] = pc_pref_single_mode_term();
     if ($mode !== 'single' || $tid <= 0) return $ok;
-    return pc_qty_on_term($product, $tid) > 0;
+    return $ok && pc_qty_on_term($product, $tid) > 0;
 }, 10, 2);
 
 /* ===== Конфиг виджета в каталоге ===== */

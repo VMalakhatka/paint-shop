@@ -11,6 +11,16 @@ lock; browser Approved cannot mark paid, and late failures cannot downgrade
 verified payment. Preserve protected Woo return URLs and UK/RU notices. Exact
 recovery and deployment boundaries: `docs/WAYFORPAY_TEST_ACCESS.md` and plugin README.
 
+## Остатки для покупки
+
+При расхождении наличия по городам проверьте `pc-stock-availability.php`,
+`stock-locations-ui.php`, импорт `lavka-sync` и списание `order-allocator.php`.
+`_stock_at_{term_id}` — исходная величина со знаком. Складывать только
+положительные остатки по разным локациям. Исключить дубли slug и удержанные
+артикулы. Не отменять проверку выбранного склада и закрепление розничных
+строк. Внутренние коды одного терма уже сгруппированы на стороне Java.
+Порядок проверки и снятия удержания в `docs/OPERATIONS_RUNBOOK.md#stock-availability`.
+
 ## Пользователь и ФОЛИО
 
 Регистрация оптовика: инструкция `docs/MANAGER_CUSTOMER_GUIDE_UK.md`,
