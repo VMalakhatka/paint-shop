@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.16\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.17\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -748,9 +748,6 @@ msgid "Combine supplier, warehouse, stock availability and price within the curr
 msgstr ""
 
 msgid "The allocation row also updates for the confirmed quantity, including products split between Kyiv and Odesa."
-msgstr ""
-
-msgid "Changing a quantity or removing an item updates only that row and the cart totals. While the request is running, the cart shows “Updating cart…”; wait for it to finish instead of repeating the action."
 msgstr ""
 
 msgid "Open an invoice or expense invoice and choose Invoice XLSX to download a payment invoice with barcodes and historical prices. Send by email uses your account email, which you can replace with another address. The file contains the full document amount, not the outstanding balance; the original Folio document is not changed. Missing verified barcodes remain blank. Mail service acceptance does not confirm delivery."
@@ -1541,9 +1538,6 @@ msgstr ""
 msgid "Payment on receipt (Nova Poshta)"
 msgstr ""
 
-msgid "Choose Payment on receipt after entering the destination if the store has enabled this method for your customer group. It is available for a single Nova Poshta parcel only, excluding store pickup and customer-provided TTNs."
-msgstr ""
-
 msgid "Submit the order once. If you are signed in, look for the original order number in My orders. If you checked out without signing in, look for it on the confirmation page."
 msgstr ""
 
@@ -1554,4 +1548,40 @@ msgid "No confirmation? Do not pay online or place the order again. Check My ord
 msgstr ""
 
 msgid "When is payment on receipt available?"
+msgstr ""
+
+msgid "Guests and retail customers choose a store in the header. If the cart contains goods from another city, select Stay or press Esc to cancel, or select Switch to change the store for new items. Existing items stay with their original stores. Wholesale customers use the allocation modes above."
+msgstr ""
+
+msgid "Cart items by store"
+msgstr ""
+
+msgid "For goods from Kyiv and Odesa, check the item count and the subtotal for each store when available. Adding the same product from two stores at retail creates two rows."
+msgstr ""
+
+msgid "A wholesale item split between stores appears once under From several stores. Edit its total quantity in one field and check Allocation. If a product is unavailable, follow the warning before checkout."
+msgstr ""
+
+msgid "Several Nova Poshta parcels"
+msgstr ""
+
+msgid "For regular Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores can arrive at different times. Choose an available prepayment method for the goods."
+msgstr ""
+
+msgid "Check the estimated rate for each parcel before the store contribution. The amount due to Nova Poshta is your share of delivery for all parcels. The estimated total with delivery includes the goods and your share."
+msgstr ""
+
+msgid "For example, if the rates are 80 and 90 UAH and the store covers 50 UAH, you pay Nova Poshta about 120 UAH separately. With goods worth 1,000 UAH, the estimated total is 1,120 UAH."
+msgstr ""
+
+msgid "Select the destination city to calculate delivery. If a rate is unavailable, Nova Poshta will determine the cost. Delivery may still be chargeable. You can continue if there are no other errors."
+msgstr ""
+
+msgid "Our store currently offers payment on receipt only for one Nova Poshta parcel if enabled for your customer group. Enter the destination to see the available methods. Payment on receipt is unavailable for store pickup and customer-provided TTNs."
+msgstr ""
+
+msgid "After changing the quantity or removing an item, check the store groups and totals. Wait for “Updating cart…” to disappear before making the same change again."
+msgstr ""
+
+msgid "Example cart with separate Kyiv and Odesa groups. Products and prices are illustrative."
 msgstr ""

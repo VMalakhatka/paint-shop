@@ -71,6 +71,33 @@ function pc_set_alloc_pref(array $pref): void {
     setcookie('pc_alloc_pref', wp_json_encode($val), time() + 30 * DAY_IN_SECONDS, COOKIEPATH ?: '/', COOKIE_DOMAIN ?: '');
 }
 
+/** Preserve unknown location names and keep the term ID as the only allocation key. */
+function pc_retail_store_label(WP_Term $term): string {
+    $slug = strtolower((string) $term->slug);
+    $name = trim($term->name);
+    if (in_array($slug, ['kyiv', 'kyiv1', 'kiev', 'kiev1'], true)
+        || preg_match('/^(?:Київ|Киев|Kyiv|Kiev)(?:\s+ОПТ)?$/iu', $name)) return __('Kyiv', 'paint-core');
+    if (in_array($slug, ['odesa', 'odessa'], true)
+        || preg_match('/^(?:Одеса|Одесса|Odesa|Odessa)$/iu', $name)) return __('Odesa', 'paint-core');
+    return $name;
+}
+
+/** Read the live Woo cart on selection, including items added after this page opened. */
+function pc_retail_cart_has_other_store(int $target): bool {
+    foreach (WC()->cart->get_cart() as $item) {
+        if ((int) ($item['quantity'] ?? 0) <= 0) continue;
+        if (!empty($item['pc_retail_location_review'])) {
+            // An old split line still needs manual review. Do not assign it to the current store.
+            foreach ((array) ($item['pc_alloc_plan'] ?? []) as $id=>$qty) {
+                if ((int) $qty > 0 && (int) $id > 0 && (int) $id !== $target) return true;
+            }
+        } elseif (pc_retail_cart_location($item) !== $target) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* ============================ AJAX: set pref ============================ */
 
 add_action('wp_ajax_pc_set_alloc_pref', 'pc_ajax_set_alloc_pref');
@@ -80,6 +107,22 @@ function pc_ajax_set_alloc_pref() {
     $mode   = isset($_POST['mode']) ? sanitize_text_field(wp_unslash($_POST['mode'])) : 'auto';
     $termId = isset($_POST['term_id']) ? (int) $_POST['term_id'] : 0;
     $before = pc_get_alloc_pref();
+    if (!pc_alloc_allows_multiple_locations()) {
+        if (isset($_POST['wholesale_switch'])) return wp_send_json_error($before, 409);
+        $target = pc_normalize_alloc_pref(['term_id' => $termId]);
+        if (!$termId || $target['term_id'] !== $termId || !function_exists('WC') || !WC() || !WC()->cart || !WC()->session) {
+            return wp_send_json_error($before, 409);
+        }
+        // Confirm only the switch shown in this tab. An intervening change cancels the request.
+        if (isset($_POST['confirm_from'])) {
+            if ($_POST['confirm_from'] !== (string) $before['term_id']) return wp_send_json_error($before, 409);
+        } elseif ($before['term_id'] !== $termId && pc_retail_cart_has_other_store($termId)) {
+            return wp_send_json_success($before + ['confirmation_required' => true]);
+        }
+    } elseif (isset($_POST['retail_switch'])) {
+        // A tab opened before logging in must not overwrite the wholesale allocation mode.
+        return wp_send_json_error([], 409);
+    }
     pc_set_alloc_pref(['mode' => $mode, 'term_id' => $termId]);
     $saved = pc_get_alloc_pref();
     // Distinguish a confirmed switch from choosing automatic distribution or a no-op.
@@ -280,7 +323,7 @@ function pc_render_alloc_control() {
     $ajax_u = admin_url('admin-ajax.php');
     $multiple = pc_alloc_allows_multiple_locations();
     ?>
-    <div class="pc-alloc" role="group" aria-label="<?php echo esc_attr__( 'Allocation', 'paint-core' ); ?>">
+    <div class="pc-alloc" role="group" aria-label="<?php echo $multiple ? esc_attr__('Allocation', 'paint-core') : esc_attr__('Store', 'paint-core'); ?>">
       <?php if ($multiple): ?>
       <p class="pc-alloc-warning"><?php echo esc_html__('Automatic distribution may split your order between Kyiv and Odesa into separate shipments. Choose one warehouse if you need a single shipment.', 'paint-core'); ?></p>
       <?php endif; ?>
@@ -296,14 +339,29 @@ function pc_render_alloc_control() {
       <input type="hidden" id="pc-slu-mode" value="single">
       <?php endif; ?>
 
-      <select id="pc-slu-location" class="pc-alloc-term" aria-label="<?php echo esc_attr__( 'Location', 'paint-core' ); ?>"
-              <?php disabled($mode === 'auto'); ?>>
+      <select id="pc-slu-location" class="pc-alloc-term" aria-label="<?php echo $multiple ? esc_attr__('Location', 'paint-core') : esc_attr__('Store', 'paint-core'); ?>"
+              <?php disabled(!$multiple || $mode === 'auto'); ?>>
         <?php foreach ($terms as $t): ?>
           <option value="<?php echo (int) $t->term_id; ?>" <?php selected($curId, (int) $t->term_id); ?>>
-            <?php echo esc_html($t->name); ?>
+            <?php echo esc_html($multiple ? $t->name : pc_retail_store_label($t)); ?>
           </option>
         <?php endforeach; ?>
       </select>
+      <span class="pc-store-error" role="alert" hidden><?php echo $multiple
+          ? esc_html__('The allocation change could not be confirmed. Refresh the page and try again.', 'paint-core')
+          : esc_html__('The store change could not be confirmed. Refresh the page and try again.', 'paint-core'); ?></span>
+      <?php if (!$multiple): ?>
+      <dialog id="pc-store-dialog" aria-labelledby="pc-store-title" aria-describedby="pc-store-route pc-store-note pc-store-cod">
+        <h2 id="pc-store-title"><?php echo esc_html__('Change store?', 'paint-core'); ?></h2>
+        <p id="pc-store-route"></p>
+        <p id="pc-store-note"><?php echo esc_html__('Items in your cart stay with their original stores. Adding items from another city means separate parcels. Delivery is priced per parcel and arrival dates may differ.', 'paint-core'); ?></p>
+        <p id="pc-store-cod"><?php echo esc_html__('Our store currently offers cash on delivery only for a single parcel.', 'paint-core'); ?></p>
+        <div>
+          <button type="button" value="stay" autofocus><?php echo esc_html__('Stay', 'paint-core'); ?></button>
+          <button type="button" value="switch"><?php echo esc_html__('Switch', 'paint-core'); ?></button>
+        </div>
+      </dialog>
+      <?php endif; ?>
     </div>
 
     <script>
@@ -311,8 +369,109 @@ function pc_render_alloc_control() {
         var nonce = <?php echo wp_json_encode($nonce); ?>;
         var ajaxu = <?php echo wp_json_encode($ajax_u); ?>;
 
+        if (!<?php echo wp_json_encode($multiple); ?>) {
+            var select = document.getElementById('pc-slu-location');
+            var dialog = document.getElementById('pc-store-dialog');
+            var error = select.parentNode.querySelector('.pc-store-error');
+            var saved = select.value;
+
+            function nameOf(id) {
+                var option = Array.from(select.options).find(function (entry) { return entry.value === id; });
+                return option ? option.text : '';
+            }
+
+            function restore(failed) {
+                select.value = saved;
+                select.disabled = false;
+                error.hidden = !failed;
+                select.focus({preventScroll:true});
+            }
+
+            function ask(target) {
+                var route = nameOf(saved) + ' → ' + nameOf(target);
+                dialog.querySelector('#pc-store-route').textContent = route;
+                if (typeof dialog.showModal !== 'function') {
+                    var lines = Array.from(dialog.querySelectorAll('h2,p')).map(function (node) { return node.textContent; });
+                    if (window.confirm(lines.join('\n\n'))) request(target, true);
+                    else restore(false);
+                    return;
+                }
+                // Outside the header's layout and its legacy hidden mount. Escape defaults to staying.
+                document.body.appendChild(dialog);
+                dialog.returnValue = 'stay';
+                dialog.onclose = function () {
+                    if (dialog.returnValue === 'switch') request(target, true);
+                    else restore(false);
+                };
+                dialog.showModal();
+            }
+
+            function request(target, confirmed) {
+                var data = {action:'pc_set_alloc_pref', nonce:nonce, mode:'single', term_id:target, retail_switch:1};
+                if (confirmed) data.confirm_from = saved;
+                $.ajax({url:ajaxu, type:'POST', data:data, dataType:'json', timeout:15000})
+                    .done(function (reply) {
+                        var state = reply && reply.success === true && reply.data;
+                        if (!state || state.mode !== 'single' || !nameOf(String(state.term_id))) return restore(true);
+                        saved = String(state.term_id);
+                        select.value = saved;
+                        if (state.confirmation_required) {
+                            if (confirmed || saved === target) return restore(true);
+                            return ask(target);
+                        }
+                        if (saved !== target) return restore(true);
+                        // Store changes affect future additions. Never resubmit cart or checkout forms.
+                        if (!$('body').is('.woocommerce-cart,.woocommerce-checkout')) window.location.reload();
+                        else restore(false);
+                    })
+                    .fail(function (xhr) {
+                        var state = xhr.responseJSON && xhr.responseJSON.data;
+                        if (state && nameOf(String(state.term_id))) saved = String(state.term_id);
+                        restore(true);
+                    });
+            }
+
+            dialog.querySelectorAll('button').forEach(function (button) {
+                button.onclick = function () { if (dialog.open) dialog.close(button.value); };
+            });
+            select.disabled = false;
+            select.onchange = function () {
+                if (select.disabled) return;
+                var target = select.value;
+                select.value = saved;
+                select.disabled = true;
+                error.hidden = true;
+                request(target, false);
+            };
+            return;
+        }
+
+        // Wholesale retains its allocation controls. Never recalculate after a failed save.
+        var lastMode = $('#pc-slu-mode').val();
+        var lastTerm = $('#pc-slu-location').val();
+
         function savePref(mode, term_id){
-            return $.post(ajaxu, { action:'pc_set_alloc_pref', nonce:nonce, mode:mode, term_id:term_id });
+            var $controls = $('#pc-slu-mode,#pc-slu-location');
+            var $error = $controls.closest('.pc-alloc').find('.pc-store-error');
+            var term = $('#pc-slu-location').val();
+            $controls.prop('disabled', true);
+            $error.prop('hidden', true);
+
+            function failed(){
+                $('#pc-slu-mode').val(lastMode).prop('disabled', false);
+                $('#pc-slu-location').val(lastTerm).prop('disabled', lastMode === 'auto');
+                $error.prop('hidden', false);
+            }
+            $.ajax({url:ajaxu, type:'POST', dataType:'json', timeout:15000,
+                data:{action:'pc_set_alloc_pref', nonce:nonce, mode:mode, term_id:term_id, wholesale_switch:1}
+            }).done(function (reply) {
+                if (!reply || !reply.success || !reply.data || reply.data.confirmation_required) return failed();
+                lastMode = mode;
+                lastTerm = term;
+                $('#pc-slu-mode').prop('disabled', false);
+                $('#pc-slu-location').prop('disabled', mode === 'auto');
+                strongCartRefresh();
+            }).fail(failed);
         }
 
         // Сильный пересчёт корзины/чекаута
@@ -320,12 +479,6 @@ function pc_render_alloc_control() {
             var $b     = $('body');
             var isCart = $b.hasClass('woocommerce-cart');
             var isCO   = $b.hasClass('woocommerce-checkout');
-
-            // Retail store changes affect future additions, not existing cart lines.
-            if (!<?php echo wp_json_encode($multiple); ?>) {
-                if (!isCart && !isCO) window.location.reload();
-                return;
-            }
 
             var recalc = $.post(ajaxu, {action:'pc_recalc_alloc_plans'});
 
@@ -379,7 +532,7 @@ function pc_render_alloc_control() {
         $(document).on('change', '#pc-slu-mode', function(){
             var mode = this.value;
             var tid  = ensureTermForMode(mode);
-            savePref(mode, tid).always(strongCartRefresh);
+            savePref(mode, tid);
         });
 
         // Смена склада
@@ -391,7 +544,7 @@ function pc_render_alloc_control() {
                 mode = 'manual';
                 $('#pc-slu-mode').val('manual');
             }
-            savePref(mode, tid).always(strongCartRefresh);
+            savePref(mode, tid);
         });
 
         // При ajax-перерисовках ещё раз блокируем/разблокируем селект

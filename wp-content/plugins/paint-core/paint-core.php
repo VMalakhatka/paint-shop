@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Paint Core
  * Description: Core helpers for Paint Shop.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Text Domain: paint-core
  * Domain Path: /languages
  * 

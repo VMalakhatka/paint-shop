@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Core plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Core 1.0.0\n"
+"Project-Id-Version: Paint Core 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-core\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -331,4 +331,44 @@ msgstr ""
 
 #: inc/admin-lavka-hub.php
 msgid "Customers and documents"
+msgstr ""
+
+#: inc/header-allocation-switcher.php
+msgid "Kyiv"
+msgstr ""
+
+#: inc/header-allocation-switcher.php
+msgid "Odesa"
+msgstr ""
+
+#: inc/header-allocation-switcher.php
+msgid "The store change could not be confirmed. Refresh the page and try again."
+msgstr ""
+
+#: inc/header-allocation-switcher.php
+msgid "Change store?"
+msgstr ""
+
+#: inc/header-allocation-switcher.php
+msgid "Items in your cart stay with their original stores. Adding items from another city means separate parcels. Delivery is priced per parcel and arrival dates may differ."
+msgstr ""
+
+#: inc/header-allocation-switcher.php
+msgid "Our store currently offers cash on delivery only for a single parcel."
+msgstr ""
+
+#: inc/header-allocation-switcher.php
+msgid "Stay"
+msgstr ""
+
+#: inc/header-allocation-switcher.php
+msgid "Switch"
+msgstr ""
+
+#: inc/header-allocation-switcher.php
+msgid "Store"
+msgstr ""
+
+#: inc/header-allocation-switcher.php
+msgid "The allocation change could not be confirmed. Refresh the page and try again."
 msgstr ""

@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.16\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.17\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "POT-Creation-Date: 2026-09-04T11:01:07+00:00\n"
-"PO-Revision-Date: 2026-12-21 18:10+0000\n"
+"PO-Revision-Date: 2026-12-21 18:52+0000\n"
 "Last-Translator: PaintCore\n"
 "Language-Team: PaintCore\n"
 "Language: uk\n"
@@ -780,9 +780,6 @@ msgstr "Поєднуйте постачальника, склад, наявні�
 
 msgid "The allocation row also updates for the confirmed quantity, including products split between Kyiv and Odesa."
 msgstr "Рядок «Списання» також оновлюється для підтвердженої кількості, зокрема коли товар розподіляється між Києвом та Одесою."
-
-msgid "Changing a quantity or removing an item updates only that row and the cart totals. While the request is running, the cart shows “Updating cart…”; wait for it to finish instead of repeating the action."
-msgstr "Зміна кількості або видалення товару оновлює лише потрібний рядок і підсумки кошика. Поки триває запит, кошик показує «Оновлення кошика…»; дочекайтеся завершення і не повторюйте дію."
 
 msgid "Open an invoice or expense invoice and choose Invoice XLSX to download a payment invoice with barcodes and historical prices. Send by email uses your account email, which you can replace with another address. The file contains the full document amount, not the outstanding balance; the original Folio document is not changed. Missing verified barcodes remain blank. Mail service acceptance does not confirm delivery."
 msgstr "Відкрийте рахунок або видаткову накладну й натисніть «Рахунок XLSX», щоб завантажити рахунок на оплату зі штрихкодами та історичними цінами. «Надіслати на email» використовує адресу профілю; її можна замінити іншою. Файл містить повну суму документа, а не залишок боргу; початковий документ ФОЛІО не змінюється. Відсутні перевірені штрихкоди залишаються порожніми. Прийняття поштовою службою не підтверджує доставку."
@@ -1570,9 +1567,6 @@ msgstr "Позначка «Підтверджена покупка» означ�
 msgid "Payment on receipt (Nova Poshta)"
 msgstr "Оплата при отриманні (Нова пошта)"
 
-msgid "Choose Payment on receipt after entering the destination if the store has enabled this method for your customer group. It is available for a single Nova Poshta parcel only, excluding store pickup and customer-provided TTNs."
-msgstr "Укажіть місце отримання та виберіть «Оплата при отриманні (Нова пошта)», якщо магазин дозволив цей спосіб для вашої групи покупців. Післяплата можлива лише для однієї посилки Нової пошти. Для самовивозу, власної ТТН чи кількох посилок вона недоступна."
-
 msgid "Submit the order once. If you are signed in, look for the original order number in My orders. If you checked out without signing in, look for it on the confirmation page."
 msgstr "Натисніть кнопку оформлення один раз. Якщо ви ввійшли в кабінет, перевірте початковий номер замовлення в розділі «Мої замовлення». Якщо оформлювали без входу, шукайте його на сторінці підтвердження."
 
@@ -1584,3 +1578,39 @@ msgstr "Немає підтвердження? Не платіть онлайн 
 
 msgid "When is payment on receipt available?"
 msgstr "Коли доступна післяплата?"
+
+msgid "Guests and retail customers choose a store in the header. If the cart contains goods from another city, select Stay or press Esc to cancel, or select Switch to change the store for new items. Existing items stay with their original stores. Wholesale customers use the allocation modes above."
+msgstr "Гості й роздрібні покупці вибирають «Магазин» у шапці сайту. Якщо в кошику є товари з іншого міста, натисніть «Залишитися» або Esc для скасування чи «Перейти» для зміни магазину. Вибір діє лише для нових додавань. Товари в кошику залишаються у своїх магазинах. Гуртовим покупцям доступні описані вище режими списання."
+
+msgid "Cart items by store"
+msgstr "Товари в кошику за магазинами"
+
+msgid "For goods from Kyiv and Odesa, check the item count and the subtotal for each store when available. Adding the same product from two stores at retail creates two rows."
+msgstr "Якщо товари з Києва й Одеси, перевірте кількість позицій і суму товарів кожного магазину, коли її можна визначити. У роздрібному кошику один товар із двох магазинів буде у двох рядках."
+
+msgid "A wholesale item split between stores appears once under From several stores. Edit its total quantity in one field and check Allocation. If a product is unavailable, follow the warning before checkout."
+msgstr "Гуртова позиція, розподілена між магазинами, з’явиться один раз у групі «З кількох магазинів». Змініть загальну кількість в одному полі й перевірте рядок «Списання». Якщо товар недоступний, виконайте підказку в кошику перед оформленням."
+
+msgid "Several Nova Poshta parcels"
+msgstr "Кілька посилок Нової пошти"
+
+msgid "For regular Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores can arrive at different times. Choose an available prepayment method for the goods."
+msgstr "Для звичайної доставки Новою поштою вкажіть одного одержувача й одне місце отримання для всіх посилок. Підтвердьте весь кошик один раз. Посилки з різних магазинів можуть надійти в різний час. Для кількох посилок виберіть доступний спосіб передоплати товарів."
+
+msgid "Check the estimated rate for each parcel before the store contribution. The amount due to Nova Poshta is your share of delivery for all parcels. The estimated total with delivery includes the goods and your share."
+msgstr "Перевірте орієнтовний тариф кожної посилки до покриття магазином. «До сплати Новій пошті» показує вашу частину доставки за всі посилки. «Разом із доставкою» включає товари й вашу частину доставки."
+
+msgid "For example, if the rates are 80 and 90 UAH and the store covers 50 UAH, you pay Nova Poshta about 120 UAH separately. With goods worth 1,000 UAH, the estimated total is 1,120 UAH."
+msgstr "Наприклад, за тарифів 80 і 90 грн та покриття магазином 50 грн ви окремо сплатите Новій пошті близько 120 грн. Разом із товарами на 1 000 грн це орієнтовно 1 120 грн."
+
+msgid "Select the destination city to calculate delivery. If a rate is unavailable, Nova Poshta will determine the cost. Delivery may still be chargeable. You can continue if there are no other errors."
+msgstr "Виберіть місто отримання для розрахунку доставки. Якщо тариф невідомий, вартість визначить Нова пошта. Це не означає безкоштовну доставку. Якщо інших помилок немає, можна продовжити оформлення."
+
+msgid "Our store currently offers payment on receipt only for one Nova Poshta parcel if enabled for your customer group. Enter the destination to see the available methods. Payment on receipt is unavailable for store pickup and customer-provided TTNs."
+msgstr "Наш магазин наразі пропонує післяплату лише для однієї посилки Нової пошти, якщо цей спосіб увімкнено для вашої групи покупців. Укажіть місце отримання, щоб побачити доступні способи оплати. Для самовивозу та відправлення за вашою ТТН післяплата недоступна."
+
+msgid "After changing the quantity or removing an item, check the store groups and totals. Wait for “Updating cart…” to disappear before making the same change again."
+msgstr "Після зміни кількості чи видалення позиції перевірте групи за магазинами та підсумки. Дочекайтеся, поки зникне напис «Оновлення кошика…», перш ніж повторювати ту саму дію."
+
+msgid "Example cart with separate Kyiv and Odesa groups. Products and prices are illustrative."
+msgstr "Приклад кошика з окремими групами товарів із Києва й Одеси. Товари та ціни умовні."

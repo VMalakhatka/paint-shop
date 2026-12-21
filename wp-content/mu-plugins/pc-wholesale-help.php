@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.16
+ * Version: 1.2.17
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 const PC_WHOLESALE_HELP_ENDPOINT = 'yak-zamovyty';
-const PC_WHOLESALE_HELP_VERSION = '1.2.16';
+const PC_WHOLESALE_HELP_VERSION = '1.2.17';
 
 /**
  * One allow-list shared by the quick-order page and the customer guide.
@@ -178,6 +178,7 @@ add_action('woocommerce_before_single_product', 'pc_wholesale_help_catalog_link'
 function pc_wholesale_help_cart_link(): void {
     pc_wholesale_help_render_context_links(__('Cart, import, export and drafts', 'pc-wholesale-help'), [
         'koshyk'    => __('Cart', 'pc-wholesale-help'),
+        'cart-stores' => __('Cart items by store', 'pc-wholesale-help'),
         'import'    => __('Import', 'pc-wholesale-help'),
         'eksport'   => __('Export', 'pc-wholesale-help'),
         'chernetky' => __('Drafts', 'pc-wholesale-help'),
@@ -189,6 +190,7 @@ function pc_wholesale_help_checkout_link(): void {
     pc_wholesale_help_render_context_links(__('Checkout and splitting an order by warehouses', 'pc-wholesale-help'), [
         'oformlennia' => __('Checkout', 'pc-wholesale-help'),
         'rozpodil'    => __('Warehouse split', 'pc-wholesale-help'),
+        'np-parcels' => __('Several Nova Poshta parcels', 'pc-wholesale-help'),
         'checkout-cod' => __('When is payment on receipt available?', 'pc-wholesale-help'),
     ]);
 }
@@ -304,6 +306,7 @@ function pc_wholesale_help_render_endpoint(): void {
             <a href="#vidhuky"><?php esc_html_e('How to leave a product review', 'pc-wholesale-help'); ?></a>
             <a href="#stari-zamovlennia"><span>8</span><?php esc_html_e('Draft processing', 'pc-wholesale-help'); ?></a>
             <a href="#oformlennia"><span>9</span><?php esc_html_e('Checkout', 'pc-wholesale-help'); ?></a>
+            <a href="#np-parcels"><?php esc_html_e('Several Nova Poshta parcels', 'pc-wholesale-help'); ?></a>
             <a href="#checkout-cod"><?php esc_html_e('Payment on receipt (Nova Poshta)', 'pc-wholesale-help'); ?></a>
             <a href="#rozpodil"><span>10</span><?php esc_html_e('Warehouse split', 'pc-wholesale-help'); ?></a>
             <a href="#balans"><span>11</span><?php esc_html_e('Balance', 'pc-wholesale-help'); ?></a>
@@ -322,6 +325,8 @@ function pc_wholesale_help_render_endpoint(): void {
                 <div class="pc-help-card"><h3><?php esc_html_e('Selected warehouse only', 'pc-wholesale-help'); ?></h3><p><?php esc_html_e('Only stock from one selected warehouse may be ordered. Other warehouses are not used.', 'pc-wholesale-help'); ?></p></div>
             </div>
             <p><?php esc_html_e('Only positive balances count. If Kyiv has none and Odesa has four, you can order four from Odesa. In single-warehouse mode, select Odesa before adding the product.', 'pc-wholesale-help'); ?></p>
+            <p><?php esc_html_e('Guests and retail customers choose a store in the header. If the cart contains goods from another city, select Stay or press Esc to cancel, or select Switch to change the store for new items. Existing items stay with their original stores. Wholesale customers use the allocation modes above.', 'pc-wholesale-help'); ?></p>
+            <a class="pc-help-inline-action" href="#cart-stores"><?php esc_html_e('Cart items by store', 'pc-wholesale-help'); ?></a>
             <div class="pc-help-note"><strong><?php esc_html_e('Look for “Allocation”.', 'pc-wholesale-help'); ?></strong> <?php esc_html_e('It shows the exact warehouse and quantity that will be used for each product.', 'pc-wholesale-help'); ?></div>
         </section>
 
@@ -398,7 +403,14 @@ function pc_wholesale_help_render_endpoint(): void {
             <?php pc_wholesale_help_image('mobile-cart-hide.png', __('Cart', 'pc-wholesale-help'), __('Go to the cart from the bottom bar on your phone.', 'pc-wholesale-help')); ?>
             <div class="pc-help-section__heading"><span>04</span><div><h2><?php esc_html_e('Check the cart', 'pc-wholesale-help'); ?></h2><p><?php esc_html_e('For every item, check the product, SKU, price, quantity, subtotal and the “Allocation” line.', 'pc-wholesale-help'); ?></p></div></div>
             <p><?php esc_html_e('The cart uses the full page width. On a phone, each item shows its photo and full name, with price, quantity and subtotal underneath. Change the quantity in its field or use the cross to remove an item.', 'pc-wholesale-help'); ?></p>
-            <p><?php esc_html_e('Changing a quantity or removing an item updates only that row and the cart totals. While the request is running, the cart shows “Updating cart…”; wait for it to finish instead of repeating the action.', 'pc-wholesale-help'); ?></p>
+            <div class="pc-help-card" id="cart-stores">
+                <h3><?php esc_html_e('Cart items by store', 'pc-wholesale-help'); ?></h3>
+                <p><?php esc_html_e('For goods from Kyiv and Odesa, check the item count and the subtotal for each store when available. Adding the same product from two stores at retail creates two rows.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('A wholesale item split between stores appears once under From several stores. Edit its total quantity in one field and check Allocation. If a product is unavailable, follow the warning before checkout.', 'pc-wholesale-help'); ?></p>
+                <a class="pc-help-inline-action" href="#np-parcels"><?php esc_html_e('Several Nova Poshta parcels', 'pc-wholesale-help'); ?></a>
+            </div>
+            <?php pc_wholesale_help_image('cart-stores-uk.png', __('Cart items by store', 'pc-wholesale-help'), __('Example cart with separate Kyiv and Odesa groups. Products and prices are illustrative.', 'pc-wholesale-help')); ?>
+            <p><?php esc_html_e('After changing the quantity or removing an item, check the store groups and totals. Wait for “Updating cart…” to disappear before making the same change again.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('You can select checkout while the cart is updating. If all quantities are confirmed without adjustments, the checkout page opens automatically. You still confirm the order there.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('If you request more than is available, check the quantity shown next to the product. Confirm the adjusted cart by selecting checkout again.', 'pc-wholesale-help'); ?></p>
             <?php pc_wholesale_help_image('cart-adjustment.png', __('Example of a quantity adjusted to available stock', 'pc-wholesale-help'), __('Example of a quantity adjusted to available stock', 'pc-wholesale-help')); ?>
@@ -553,17 +565,24 @@ function pc_wholesale_help_render_endpoint(): void {
             <ol class="pc-help-steps">
                 <?php pc_wholesale_help_step('1', __('Open checkout', 'pc-wholesale-help'), __('Go from the reviewed cart to checkout.', 'pc-wholesale-help')); ?>
                 <?php pc_wholesale_help_step('2', __('Complete delivery', 'pc-wholesale-help'), __('For Nova Poshta, enter the mobile number of the person receiving the parcel (0XX XXX XX XX or +380 XX XXX XX XX) and choose a branch, parcel locker or courier address. If you select a different recipient, enter their number in the shipping details.', 'pc-wholesale-help')); ?>
-                <p><?php esc_html_e('Nova Poshta delivery is paid separately to the carrier, not with the goods. Free delivery covers only the base tariff under your delivery policy; insurance and extras remain payable. Free store pickup is offered for goods allocated to one warehouse. Wait for confirmation before visiting.', 'pc-wholesale-help'); ?></p>
-                <p><?php esc_html_e('The Nova Poshta label shows your customer profile threshold. Above that goods total, the store covers the base tariff. Pickup names the warehouse holding your goods, not your address city. Address delivery costs more than branch delivery; choose a branch in the delivery type selector to avoid the courier surcharge.', 'pc-wholesale-help'); ?></p>
                 <?php pc_wholesale_help_step('3', __('Add a note for the manager', 'pc-wholesale-help'), __('If needed, enter an order note. Its first 30 characters are also passed to the Folio document; the complete note remains in the site order.', 'pc-wholesale-help')); ?>
                 <?php pc_wholesale_help_step('4', __('Choose payment', 'pc-wholesale-help'), __('Select one of the methods available for your account.', 'pc-wholesale-help')); ?>
                 <?php pc_wholesale_help_step('5', __('Confirm once', 'pc-wholesale-help'), __('Wait for Folio processing to finish; do not submit a duplicate order.', 'pc-wholesale-help')); ?>
             </ol>
             <p><?php esc_html_e('For a Nova Poshta branch or locker, select the city and point. For a courier, enter the street and building. Agree to the store terms, then select Continue to card payment to pay by card.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('After changing delivery, wait until “Updating total…” disappears. Check the total and press the order button once. If the update fails, select “Update total” to recalculate without placing an order.', 'pc-wholesale-help'); ?></p>
+            <div class="pc-help-card" id="np-parcels">
+                <h3><?php esc_html_e('Several Nova Poshta parcels', 'pc-wholesale-help'); ?></h3>
+                <p><?php esc_html_e('For regular Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores can arrive at different times. Choose an available prepayment method for the goods.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('Check the estimated rate for each parcel before the store contribution. The amount due to Nova Poshta is your share of delivery for all parcels. The estimated total with delivery includes the goods and your share.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('For example, if the rates are 80 and 90 UAH and the store covers 50 UAH, you pay Nova Poshta about 120 UAH separately. With goods worth 1,000 UAH, the estimated total is 1,120 UAH.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('Select the destination city to calculate delivery. If a rate is unavailable, Nova Poshta will determine the cost. Delivery may still be chargeable. You can continue if there are no other errors.', 'pc-wholesale-help'); ?></p>
+            </div>
+            <p><?php esc_html_e('Nova Poshta delivery is paid separately to the carrier, not with the goods. Free delivery covers only the base tariff under your delivery policy; insurance and extras remain payable. Free store pickup is offered for goods allocated to one warehouse. Wait for confirmation before visiting.', 'pc-wholesale-help'); ?></p>
+            <p><?php esc_html_e('The Nova Poshta label shows your customer profile threshold. Above that goods total, the store covers the base tariff. Pickup names the warehouse holding your goods, not your address city. Address delivery costs more than branch delivery; choose a branch in the delivery type selector to avoid the courier surcharge.', 'pc-wholesale-help'); ?></p>
             <div class="pc-help-card" id="checkout-cod">
                 <h3><?php esc_html_e('Payment on receipt (Nova Poshta)', 'pc-wholesale-help'); ?></h3>
-                <p><?php esc_html_e('Choose Payment on receipt after entering the destination if the store has enabled this method for your customer group. It is available for a single Nova Poshta parcel only, excluding store pickup and customer-provided TTNs.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('Our store currently offers payment on receipt only for one Nova Poshta parcel if enabled for your customer group. Enter the destination to see the available methods. Payment on receipt is unavailable for store pickup and customer-provided TTNs.', 'pc-wholesale-help'); ?></p>
                 <p><?php esc_html_e('Submit the order once. If you are signed in, look for the original order number in My orders. If you checked out without signing in, look for it on the confirmation page.', 'pc-wholesale-help'); ?></p>
                 <p><?php esc_html_e('The “Order #… has been received” message and Folio documents do not prove payment or the creation of a TTN. Pay for the goods when you receive the parcel. The manager checks the amount before shipment. Delivery and money-transfer fees are separate and follow the agreed terms.', 'pc-wholesale-help'); ?></p>
                 <p><strong><?php esc_html_e('No confirmation? Do not pay online or place the order again. Check My orders if you can. Ask the store to check whether the order was received. Give the order number if available, or the approximate time and amount.', 'pc-wholesale-help'); ?></strong></p>
@@ -595,6 +614,7 @@ function pc_wholesale_help_render_endpoint(): void {
 
         <section class="pc-help-section" id="rozpodil">
             <div class="pc-help-section__heading"><span>10</span><div><h2><?php esc_html_e('Why an order may be split', 'pc-wholesale-help'); ?></h2><p><?php esc_html_e('Folio creates warehouse documents separately. One WooCommerce cart may therefore become several linked orders, invoices or shipments.', 'pc-wholesale-help'); ?></p></div></div>
+            <a class="pc-help-inline-action" href="#np-parcels"><?php esc_html_e('Several Nova Poshta parcels', 'pc-wholesale-help'); ?></a>
             <div class="pc-help-grid pc-help-grid--three">
                 <div class="pc-help-card"><h3><?php esc_html_e('One warehouse', 'pc-wholesale-help'); ?></h3><p><?php esc_html_e('One order and one Folio document remain.', 'pc-wholesale-help'); ?></p></div>
                 <div class="pc-help-card"><h3><?php esc_html_e('Several warehouses', 'pc-wholesale-help'); ?></h3><p><?php esc_html_e('Linked child orders appear for individual warehouses and may be shipped separately.', 'pc-wholesale-help'); ?></p></div>

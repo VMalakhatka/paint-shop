@@ -1,5 +1,25 @@
 # Paint Nova Poshta Multishipping
 
+## Parcel preview at checkout (0.19.0)
+
+The classic cart and order review show a single destination and the planned NP
+shipments. Before the destination is known, the same complete allocation as
+pickup supplies the origins. The estimate uses the existing session quote for
+one Woo package. No new API calls, shipment creation or payment changes.
+
+Match rates to shipments by location ID. Include each locker surcharge once.
+Reconcile all rates against the total and the sum of the store and customer
+shares in cents. An incomplete or inconsistent estimate never means zero.
+Show the combined estimate only for separately paid delivery with zero Woo
+freight and shipping tax. Woo's payable balance already includes discounts,
+taxes and fees. A shipment can contain multiple boxes. Folio documents are
+not a source for the shipment count.
+
+Run `php tests/parcel-summary.php` without a database or network. See the
+[release checklist](../../../docs/OPERATIONS_RUNBOOK.md#store-parcels)
+and the [customer guide](../../../docs/NOVA_POSHTA_WHOLESALE_GUIDE_UK.md).
+
+
 ## Per-shipment drop-off and packed boxes (0.17.0)
 
 The order, Folio invoice and store transfer forms share a sender branch picker.

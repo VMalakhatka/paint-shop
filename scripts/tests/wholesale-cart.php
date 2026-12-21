@@ -31,6 +31,7 @@ function get_term_meta($id) { return [11=>2,22=>3,33=>1][$id]; }
 function is_wp_error($item) { return false; }
 function wp_get_object_terms() { return [11,22,33]; }
 function get_post_meta($id,$key) {
+    if ($key==='_sku') return 'FIXTURE-'.$id;
     $stock = [11=>3,22=>5,33=>$id%4===0 ? 0 : 2];
     return $key==='_stock' ? array_sum($stock) : $stock[(int)substr($key,10)];
 }
@@ -89,6 +90,7 @@ class WholesaleCart {
     function calculate_totals() { pc_cartguard_enforce_limits(); }
     function remove_cart_item($key) { unset($this->cart_contents[$key]); }
 }
+require dirname(__DIR__,2).'/wp-content/mu-plugins/pc-stock-availability.php';
 require dirname(__DIR__,2).'/wp-content/mu-plugins/stock-locations-ui.php';
 require dirname(__DIR__,2).'/wp-content/mu-plugins/pc-cart-guard.php';
 function verify_cart($ok,$label) { if (!$ok) throw new LogicException($label); }

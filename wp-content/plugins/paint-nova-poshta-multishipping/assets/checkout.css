@@ -92,3 +92,46 @@
         padding: 16px 12px;
     }
 }
+
+/* Full-width row in the classic cart and the checkout fragments. */
+.woocommerce table.shop_table tr.pnpm-parcel-summary > td {
+    padding: 12px 0;
+    text-align: left !important;
+    font-weight: 400;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.woocommerce table.shop_table tr.pnpm-parcel-summary > td::before { content: none; }
+.pnpm-parcel-box {
+    box-sizing: border-box;
+    padding: 14px 16px;
+    background: #faf8f4;
+    border: 1px solid #e6ddd3;
+    border-radius: 10px;
+    color: #2a2520;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+.pnpm-parcel-box .pnpm-parcel-heading { font-size: 1.14em; }
+.pnpm-parcel-box p { margin: 4px 0 0; }
+.pnpm-parcel-caption { margin: 12px 0 2px; font-size: .92em; color: #61554a; }
+.pnpm-parcel-box dl, .pnpm-parcel-box dt, .pnpm-parcel-box dd { margin: 0; padding: 0; font-weight: inherit; }
+.pnpm-parcel-box .pnpm-parcel-line { display: flex; flex-wrap: wrap; column-gap: 12px; align-items: baseline; padding: 3px 0; }
+.pnpm-parcel-line dd { margin-inline-start: auto; text-align: right; }
+.pnpm-parcel-line .amount { color: inherit; font-size: inherit; font-weight: inherit; }
+.pnpm-parcel-box .pnpm-parcel-store { color: #245c45; }
+.pnpm-parcel-box .pnpm-parcel-carrier, .pnpm-parcel-box .pnpm-parcel-combined {
+    border-top: 1px solid #ded5c9;
+    margin-top: 4px;
+    padding-top: 7px;
+}
+.pnpm-parcel-box .pnpm-parcel-combined { font-weight: 700; }
+.pnpm-parcel-box .pnpm-parcel-foot { font-size: .9em; color: #61554a; margin-top: 8px; }
+.pnpm-parcel-box .pnpm-parcel-note { border-left: 3px solid #905326; padding-left: 9px; margin-top: 12px; }
+.pnpm-parcel-box .pnpm-parcel-origins { display: flex; flex-wrap: wrap; gap: 5px 16px; padding: 0; margin: 10px 0; list-style: none; font-weight: 600; }
+@media (max-width: 420px) {
+    .pnpm-parcel-box { font-size: 14px; padding: 12px; }
+    .pnpm-parcel-box .pnpm-parcel-line { column-gap: 8px; }
+}

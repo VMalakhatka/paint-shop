@@ -9,6 +9,7 @@ use Paint\NovaPoshta\Domain\ExternalShipmentPolicy;
 use Paint\NovaPoshta\Infrastructure\WarehouseDirectory;
 use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
 use Paint\NovaPoshta\Infrastructure\DeliveryAddresses;
+use Paint\NovaPoshta\Shipping\CheckoutRates;
 use WC_Order;
 
 defined('ABSPATH') || exit;
@@ -300,14 +301,30 @@ final class CheckoutIntegration
             echo '<span class="pnpm-cod-note">' . esc_html(implode(' ', $quote_errors)) . '</span></td></tr>';
             return;
         }
-        if (!$this->novaPoshtaSelected()) {
-            return;
-        }
         $policy = is_array($quote['policy'] ?? null) ? $quote['policy'] : [];
-        if ($policy === []) {
+        $recipient = (array) WC()->session->get('pnpm_recipient', []);
+        // There is one saved NP quote per checkout, not one per independent Woo package.
+        if (count($this->shippingMethods()) !== 1) return;
+        if (!$policy || ($quote['recipient'] ?? []) !== $recipient) {
+            if (empty($recipient['city_ref'])) {
+                $packages = WC()->shipping()->get_packages();
+                if (count($packages) === 1) {
+                    $locations = CheckoutRates::allocatedLocations(reset($packages), true);
+                    if (count($locations) > 1) ParcelSummary::preview(array_keys($locations));
+                }
+            }
             return;
         }
         $shipments = count((array) ($quote['shipments'] ?? []));
+        if ($shipments > 1) {
+            // Cart fragments can outlive a quote after changing quantities or stores.
+            $packages = WC()->shipping()->get_packages();
+            if (count($packages) !== 1) return;
+            $origins = CheckoutRates::allocatedLocations(reset($packages), true);
+            if (count($origins) !== $shipments || $origins != array_column($quote['shipments'], 'quantity', 'location_id')) return;
+            ParcelSummary::render($quote);
+            return;
+        }
         echo '<tr class="pnpm-checkout-summary"><th>' . esc_html__('Nova Poshta calculation', 'paint-nova-poshta-multishipping') . '</th><td>';
         echo '<strong>' . esc_html(sprintf(
             /* translators: %d: parcel count. */
@@ -333,7 +350,7 @@ final class CheckoutIntegration
             echo '<br>' . esc_html__('Free delivery covers the base tariff only. Insurance and additional services are paid by the recipient.', 'paint-nova-poshta-multishipping');
         }
         if (isset($policy['cod_allowed']) && !$policy['cod_allowed']) {
-            echo '<br><span class="pnpm-cod-note">' . esc_html__('Cash on delivery is unavailable for this multi-warehouse delivery. Choose prepayment.', 'paint-nova-poshta-multishipping') . '</span>';
+            echo '<br><span class="pnpm-cod-note">' . esc_html__('Cash on delivery is not available for this order. Choose prepayment.', 'paint-nova-poshta-multishipping') . '</span>';
         }
         echo '</td></tr>';
     }

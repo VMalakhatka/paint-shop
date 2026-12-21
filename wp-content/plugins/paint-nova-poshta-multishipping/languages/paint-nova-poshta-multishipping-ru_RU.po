@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.18.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.19.0\n"
 "PO-Revision-Date: 2026-12-17 15:10+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Russian\n"
@@ -3193,3 +3193,68 @@ msgstr "Выберите от 1 до 20 действующих документ�
 #: src/Infrastructure/TransferInvoices.php
 msgid "A document is already linked or reserved. Check the registry and shipment history."
 msgstr "Документ уже связан или зарезервирован. Проверьте реестр и историю отправок."
+
+#: src/Checkout/ParcelSummary.php:67
+#, php-format
+msgid "Parcel %d"
+msgstr "Посылка %d"
+
+#: src/Checkout/ParcelSummary.php:86
+msgid "Place one order for one destination. Parcels may arrive on different days."
+msgstr "Оформляете один заказ на один адрес. Посылки могут прийти в разные дни."
+
+#: src/Checkout/ParcelSummary.php:88
+msgid "Estimated Nova Poshta rates"
+msgstr "Ориентировочные тарифы Новой почты"
+
+#: src/Checkout/ParcelSummary.php:95
+msgid "Covered by the store"
+msgstr "Магазин покрывает"
+
+#: src/Checkout/ParcelSummary.php:97
+msgid "Payable to Nova Poshta"
+msgstr "К оплате Новой почте"
+
+#: src/Checkout/ParcelSummary.php:104
+msgid "Payable to the store"
+msgstr "К оплате магазину"
+
+#: src/Checkout/ParcelSummary.php:105
+msgid "Total including delivery"
+msgstr "Всего с доставкой"
+
+#: src/Checkout/ParcelSummary.php:110
+msgid "Pay delivery separately to Nova Poshta. The final price depends on packaging and carrier charges."
+msgstr "Доставка оплачивается отдельно Новой почте. Итоговая стоимость зависит от упаковки и тарифов перевозчика."
+
+#: src/Checkout/ParcelSummary.php:118
+msgid "Enter the destination city to estimate delivery."
+msgstr "Укажите город получения для расчёта доставки."
+
+#: src/Checkout/ParcelSummary.php:119
+msgid "Nova Poshta will determine the price. Delivery is paid separately from the order."
+msgstr "Стоимость определит Новая почта. Доставка оплачивается отдельно от товаров."
+
+#: src/Checkout/ParcelSummary.php:121
+msgid "Choose prepayment for this order. The store offers payment on receipt only for a single parcel."
+msgstr "Выберите предоплату. В нашем магазине наложенный платёж доступен только для одной посылки."
+
+#: src/Checkout/CheckoutIntegration.php:348
+msgid "Cash on delivery is not available for this order. Choose prepayment."
+msgstr "Для этого заказа наложенный платёж недоступен. Выберите предоплату."
+
+#: src/Checkout/CheckoutIntegration.php:300
+msgid "Nova Poshta calculation"
+msgstr "Расчёт Новой почты"
+
+#: src/Checkout/CheckoutIntegration.php:334
+#, php-format
+msgid "Carrier total: %1$s. Store contribution: %2$s."
+msgstr "Стоимость у перевозчика: %1$s. Магазин покрывает: %2$s."
+
+#, php-format
+msgid "%d parcel"
+msgid_plural "%d parcels"
+msgstr[0] "%d посылка"
+msgstr[1] "%d посылки"
+msgstr[2] "%d посылок"

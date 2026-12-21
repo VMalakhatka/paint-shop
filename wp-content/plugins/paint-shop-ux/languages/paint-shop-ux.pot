@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Shop UX plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Shop UX 1.14.0\n"
+"Project-Id-Version: Paint Shop UX 1.15.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-shop-ux\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -779,3 +779,27 @@ msgstr ""
 
 msgid "No reviews yet."
 msgstr ""
+
+#: inc/cart-stores.php:56
+msgid "Check the store allocation"
+msgstr ""
+
+#: inc/cart-stores.php:60
+msgid "From multiple stores"
+msgstr ""
+
+#: inc/cart-stores.php:99
+msgid "Check the quantities and stores before checkout. The shipment plan is incomplete."
+msgstr ""
+
+#: inc/cart-stores.php:100
+msgid "Nova Poshta ships separately from each store. Prepayment is required. Store pickup is unavailable for this cart."
+msgstr ""
+
+#. translators: %d is the number of distinct editable rows in this group.
+#: inc/cart-stores.php:115
+#, php-format
+msgid "%d product line"
+msgid_plural "%d product lines"
+msgstr[0] ""
+msgstr[1] ""

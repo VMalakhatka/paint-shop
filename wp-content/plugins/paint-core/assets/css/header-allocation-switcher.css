@@ -100,3 +100,48 @@
     display: none;
   }
 }
+
+.pc-alloc .pc-store-error {
+  flex: 0 0 100%;
+  grid-column: 1 / -1;
+  color: #892d25;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+#pc-store-dialog:not([open]), .pc-store-error[hidden] { display: none; }
+#pc-store-dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(16px, 5vw, 26px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #302a25;
+  font: 16px/1.45 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+#pc-store-dialog::backdrop { background: rgb(36 27 23 / 55%); }
+#pc-store-dialog h2 { margin: 0; font: 600 21px/1.3 system-ui, sans-serif; }
+#pc-store-dialog p { margin: 12px 0; }
+#pc-store-dialog #pc-store-route { color: #743c2e; font-weight: 600; }
+#pc-store-dialog > div { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+#pc-store-dialog button {
+  flex: 1 1 120px;
+  min-height: 46px;
+  padding: 10px;
+  border: 1px solid #743c2e;
+  border-radius: 8px;
+  background: #fff;
+  color: #743c2e;
+  font: 600 15px/1.35 system-ui, sans-serif;
+  cursor: pointer;
+}
+#pc-store-dialog button[value="switch"] { color: #fff; background: #743c2e; }
+#pc-store-dialog button:focus-visible { outline: 3px solid #743c2e; outline-offset: 3px; }

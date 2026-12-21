@@ -38,6 +38,30 @@ final class CheckoutRates
         return $packages;
     }
 
+    /** Quantities per origin, keyed by location. A preview must not guess the store of a blocked line.
+     * @return array<int,float>
+     */
+    public static function allocatedLocations(array $package, bool $preview = false): array
+    {
+        $locations = [];
+        foreach ((array) ($package['contents'] ?? []) as $item) {
+            $product = $item['data'] ?? null;
+            if (!$product instanceof \WC_Product || !$product->needs_shipping()) continue;
+            $quantity = (float) ($item['quantity'] ?? 0);
+            $plan = (array) ($item['pc_alloc_plan'] ?? []);
+            if ($preview && (!empty($item['pc_retail_location_review']) || !$plan)) return [];
+            if (!$plan && function_exists('pc_calc_plan_for')) $plan = (array) pc_calc_plan_for($product, (int) $quantity);
+            $plan = array_filter($plan, static fn($q) => (float) $q > 0);
+            if (!$plan || abs(array_sum($plan) - $quantity) > 0.000001) return [];
+            foreach ($plan as $location => $q) {
+                $id = (int) $location;
+                if ($preview && ($id < 1 || (!empty($item['pc_retail_location_id']) && (int) $item['pc_retail_location_id'] !== $id))) return [];
+                $locations[$id] = ($locations[$id] ?? 0.0) + (float) $q;
+            }
+        }
+        return $locations;
+    }
+
     public function filter(array $rates, array $package): array
     {
         if (($package['destination']['country'] ?? '') !== 'UA') return $rates;
@@ -46,17 +70,7 @@ final class CheckoutRates
         // This checkout offers NP or allocation-backed pickup only. Legacy rates
         // can have arbitrary IDs (including flat_rate and custom methods).
         $rates = $nova;
-        $locations = [];
-        foreach ((array) ($package['contents'] ?? []) as $item) {
-            $product = $item['data'] ?? null;
-            if (!$product instanceof \WC_Product || !$product->needs_shipping()) continue;
-            $quantity = (float) ($item['quantity'] ?? 0);
-            $plan = (array) ($item['pc_alloc_plan'] ?? []);
-            if (!$plan && function_exists('pc_calc_plan_for')) $plan = (array) pc_calc_plan_for($product, (int) $quantity);
-            $plan = array_filter($plan, static fn($q) => (float) $q > 0);
-            if (!$plan || abs(array_sum($plan) - $quantity) > 0.000001) return $rates;
-            foreach ($plan as $location => $q) $locations[(int) $location] = true;
-        }
+        $locations = self::allocatedLocations($package);
         // Never imply that stock in another city is transferred for pickup.
         if (count($locations) === 1) {
             $location = (int) array_key_first($locations);

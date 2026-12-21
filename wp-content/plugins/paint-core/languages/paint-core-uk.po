@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Core 1.0.0\n"
+"Project-Id-Version: Paint Core 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-core\n"
 "POT-Creation-Date: 2026-09-03T10:09:24+00:00\n"
 "PO-Revision-Date: 2026-09-03T12:15:00+02:00\n"
@@ -317,3 +317,43 @@ msgstr "Деяких товарів уже немає у вибраному ма
 #: inc/admin-lavka-hub.php
 msgid "Customers and documents"
 msgstr "Клієнти та документи"
+
+#: inc/header-allocation-switcher.php
+msgid "Kyiv"
+msgstr "Київ"
+
+#: inc/header-allocation-switcher.php
+msgid "Odesa"
+msgstr "Одеса"
+
+#: inc/header-allocation-switcher.php
+msgid "The store change could not be confirmed. Refresh the page and try again."
+msgstr "Не вдалося підтвердити зміну магазину. Оновіть сторінку й спробуйте ще раз."
+
+#: inc/header-allocation-switcher.php
+msgid "Change store?"
+msgstr "Змінити магазин?"
+
+#: inc/header-allocation-switcher.php
+msgid "Items in your cart stay with their original stores. Adding items from another city means separate parcels. Delivery is priced per parcel and arrival dates may differ."
+msgstr "Товари в кошику залишаться в обраних раніше магазинах. Якщо додасте товари з іншого міста, отримаєте окремі посилки. Вартість доставки розраховуємо для кожної окремо. Строки можуть відрізнятися."
+
+#: inc/header-allocation-switcher.php
+msgid "Our store currently offers cash on delivery only for a single parcel."
+msgstr "У нашому магазині післяплата наразі доступна лише для однієї посилки."
+
+#: inc/header-allocation-switcher.php
+msgid "Stay"
+msgstr "Залишитися"
+
+#: inc/header-allocation-switcher.php
+msgid "Switch"
+msgstr "Перейти"
+
+#: inc/header-allocation-switcher.php
+msgid "Store"
+msgstr "Магазин"
+
+#: inc/header-allocation-switcher.php
+msgid "The allocation change could not be confirmed. Refresh the page and try again."
+msgstr "Не вдалося підтвердити зміну розподілу. Оновіть сторінку й спробуйте ще раз."
