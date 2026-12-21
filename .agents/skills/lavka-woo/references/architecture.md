@@ -190,7 +190,12 @@ NP checkout 0.8.1 (2026-10-18, local): `paint-nova-poshta-multishipping` owns
 carrier-paid shipping and single-location pickup. Zero Woo shipping cost is not
 free carrier service; retain payment-collection and base-coverage shipping meta.
 Unknown weight/API quote failure must not invent a charge, while allocation and
-destination errors still block submission. Default base subsidy is strictly over
+destination errors still block submission. In 0.20.1 (local HPOS, 2026-12-21),
+`CheckoutIntegration::validate` verifies manual branch/locker selection with
+an uncached city + point lookup on final submission. A matching quote never
+substitutes for this check. Directory failure requires retry, tariff failure
+alone does not. See PNPM `tests/checkout-points-local.php`.
+Default base subsidy is strictly over
 1200; persisted policies take precedence. When its NP rate is available, the
 customer selector permits NP and allocation-backed pickup only, including for
 wholesale roles. Legacy rate IDs are not reliable; use the positive method list.

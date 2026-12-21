@@ -979,6 +979,10 @@ msgstr "Перевірити актуальні умови Нової пошти
 msgid "How to choose a delivery point"
 msgstr "Як вибрати точку отримання"
 
+#: src/Checkout/CheckoutIntegration.php
+msgid "The Nova Poshta directory is temporarily unavailable. Your selection is kept. Please try placing the order again later."
+msgstr "Довідник Нової пошти тимчасово недоступний. Ваш вибір збережено. Спробуйте оформити замовлення пізніше."
+
 msgid "The selected point could not be verified. Search and select it again."
 msgstr "Вибрану точку не вдалося перевірити. Знайдіть і виберіть її ще раз."
 

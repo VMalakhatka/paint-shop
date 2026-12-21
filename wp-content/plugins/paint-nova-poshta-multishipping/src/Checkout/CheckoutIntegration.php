@@ -17,6 +17,8 @@ defined('ABSPATH') || exit;
 final class CheckoutIntegration
 {
     private array $checkedAddress = [];
+    /** Manual destination verified in this checkout request only. */
+    private ?array $checkedPoint = null;
 
     public function __construct(
         private readonly RecipientDirectory $recipients,
@@ -195,6 +197,7 @@ final class CheckoutIntegration
     public function validate(array $data, \WP_Error $errors): void
     {
         $this->checkedAddress = [];
+        $this->checkedPoint = null;
         $methods = $this->shippingMethods($data);
         $storeShipment = $this->novaPoshtaSelected($methods);
         if (!$this->needsPhone($methods)) return;
@@ -208,15 +211,20 @@ final class CheckoutIntegration
             }
         }
         $phone = $this->checkedAddress['phone'] ?? $data[$field] ?? '';
-        $message = RecipientIdentity::phoneError(is_string($phone) ? $phone : '');
-        if ($message !== '') {
-            $errors->add('pnpm_recipient_phone', $message, ['id' => $field]);
+        $phoneError = RecipientIdentity::phoneError(is_string($phone) ? $phone : '');
+        if ($phoneError !== '') {
+            $errors->add('pnpm_recipient_phone', $phoneError, ['id' => $field]);
         }
         if (!$storeShipment) return;
         $posted = wp_unslash($_POST);
-        $state = $this->sanitizeState($data + (is_array($posted) ? $posted : []));
+        $input = $data + (is_array($posted) ? $posted : []);
+        $state = $this->sanitizeState($input);
         if ($this->checkedAddress && array_diff_assoc($state, $this->checkedAddress)) {
             $errors->add('pnpm_saved_address', __('Select the saved delivery address again or enter the delivery details manually.', 'paint-nova-poshta-multishipping'));
+        }
+        if (($input['pnpm_delivery_type'] ?? 'branch') !== $state['delivery_type']) {
+            $errors->add('pnpm_point_invalid', __('Choose a Nova Poshta branch or parcel locker from the list.', 'paint-nova-poshta-multishipping'));
+            return;
         }
         if ($state['city_ref'] === '') {
             $errors->add('pnpm_city_required', __('Choose a city from the Nova Poshta list.', 'paint-nova-poshta-multishipping'));
@@ -232,12 +240,30 @@ final class CheckoutIntegration
             }
         }
         $quote = WC()->session ? (array) WC()->session->get('pnpm_quote', []) : [];
-        foreach ((array) ($quote['errors'] ?? []) as $message) {
-            $errors->add('pnpm_quote_error', sanitize_text_field((string) $message));
+        foreach ((array) ($quote['errors'] ?? []) as $quoteError) {
+            $errors->add('pnpm_quote_error', sanitize_text_field((string) $quoteError));
         }
         if (empty($quote['policy']) || ($quote['recipient'] ?? []) !== $state) {
             $errors->add('pnpm_quote_missing', __('Delivery has not been calculated yet. Check the Nova Poshta destination.', 'paint-nova-poshta-multishipping'));
+            return;
         }
+
+        // A price covers the city and service only. Saved addresses already did their own exact lookup.
+        if ($this->checkedAddress || $state['delivery_type'] === 'address' || $phoneError !== ''
+            || $state['city_ref'] === '' || $state['point_ref'] === '' || !empty($quote['errors'])) return;
+
+        $kind = $state['delivery_type'] === 'parcel_locker' ? 'postomat' : 'branch';
+        $point = $this->warehouses->find($state['city_ref'], $state['point_ref'], $kind);
+        if (is_wp_error($point) && !in_array($point->get_error_code(), ['pnpm_point_invalid', 'pnpm_point_unavailable'], true)) {
+            $errors->add('pnpm_directory_unavailable', __('The Nova Poshta directory is temporarily unavailable. Your selection is kept. Please try placing the order again later.', 'paint-nova-poshta-multishipping'));
+            return;
+        }
+        if (is_wp_error($point) || !$point['selectable'] || $point['label'] === ''
+            || mb_strtolower($point['label']) !== mb_strtolower($state['point_label'])) {
+            $errors->add('pnpm_point_unavailable', __('The selected point could not be verified. Search and select it again.', 'paint-nova-poshta-multishipping'), ['id'=>'pnpm_point_label']);
+            return;
+        }
+        $this->checkedPoint = ['state'=>$state, 'label'=>$point['label']];
     }
 
     /** Store API also updates draft orders while typing. Validate at final submission only. */
@@ -271,6 +297,14 @@ final class CheckoutIntegration
             }
             DeliveryAddresses::apply($order, $this->checkedAddress);
         } else {
+            // Do not write an unverified session selection if it changed after validation.
+            if ($this->checkedPoint !== null || ($state['delivery_type'] ?? '') !== 'address') {
+                if (($this->checkedPoint['state'] ?? null) !== $state || ($quote['recipient'] ?? null) !== $state) {
+                    throw new \RuntimeException(__('The selected point could not be verified. Search and select it again.', 'paint-nova-poshta-multishipping'));
+                }
+                $state['point_label'] = $this->checkedPoint['label'];
+                $quote['recipient'] = $state;
+            }
             $order->update_meta_data('_pnpm_recipient', $state);
         }
         $order->update_meta_data('_pnpm_checkout_quote', $quote);

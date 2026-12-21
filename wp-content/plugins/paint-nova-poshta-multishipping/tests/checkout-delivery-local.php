@@ -1,7 +1,14 @@
 <?php
 /** Local runtime check with in-memory product/session, no orders, HTTP or mail. */
 if (!defined('WP_CLI') || !WP_CLI || wp_get_environment_type() !== 'local') throw new RuntimeException('Local CLI only');
-add_filter('pre_http_request', static fn() => new WP_Error('test_offline', 'HTTP blocked'), PHP_INT_MAX);
+if (!defined('PNPM_NOVA_POSHTA_API_KEY')) define('PNPM_NOVA_POSHTA_API_KEY', 'synthetic-test-key');
+$branch = ['CityRef'=>'synthetic-city','Ref'=>'00000000-0000-4000-8000-000000000003',
+    'Description'=>'Test branch','CategoryOfWarehouse'=>'Branch','WarehouseStatus'=>'Working'];
+add_filter('pre_http_request', static function ($pre, $args) use ($branch) {
+    $request = json_decode($args['body'] ?? '', true);
+    if (($request['calledMethod'] ?? '') !== 'getWarehouses') return new WP_Error('test_offline', 'HTTP blocked');
+    return ['response'=>['code'=>200], 'body'=>wp_json_encode(['success'=>true,'data'=>[$branch]])];
+}, PHP_INT_MAX, 2);
 add_filter('pre_wp_mail', '__return_true', PHP_INT_MAX);
 $terms = get_terms(['taxonomy' => 'location', 'hide_empty' => false]);
 if (is_wp_error($terms) || !$terms) throw new RuntimeException('Need a local stock location');
@@ -18,7 +25,7 @@ $checks = 0;
 $check = static function ($ok, $why) use (&$checks) { if (!$ok) throw new RuntimeException($why); $checks++; };
 try {
     $product = new WC_Product_Simple(); $product->set_name('Synthetic delivery test'); $product->set_sku('SYNTHETIC');
-    $state = ['city_label' => 'Test', 'city_ref' => 'synthetic-city', 'delivery_type' => 'branch', 'point_label' => 'Test branch', 'point_ref' => 'synthetic-point'];
+    $state = ['city_label' => 'Test', 'city_ref' => 'synthetic-city', 'delivery_type' => 'branch', 'point_label' => 'Test branch', 'point_ref' => $branch['Ref']];
     WC()->session->set('pnpm_recipient', $state);
     WC()->session->set('chosen_shipping_methods', ['pnpm_nova_poshta:2']);
     $method = new Paint\NovaPoshta\Shipping\NovaPoshtaShippingMethod(2);

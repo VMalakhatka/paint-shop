@@ -685,6 +685,10 @@ msgstr[1] ""
 msgid "Carrier total: %1$s. Store contribution: %2$s."
 msgstr ""
 
+#: src/Checkout/CheckoutIntegration.php
+msgid "The Nova Poshta directory is temporarily unavailable. Your selection is kept. Please try placing the order again later."
+msgstr ""
+
 #: src/Checkout/CheckoutIntegration.php:251
 #: src/Infrastructure/WarehouseDirectory.php:80
 msgid "The selected point could not be verified. Search and select it again."

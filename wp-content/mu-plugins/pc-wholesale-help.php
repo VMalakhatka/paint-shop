@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.18
+ * Version: 1.2.19
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 const PC_WHOLESALE_HELP_ENDPOINT = 'yak-zamovyty';
-const PC_WHOLESALE_HELP_VERSION = '1.2.18';
+const PC_WHOLESALE_HELP_VERSION = '1.2.19';
 
 /**
  * One allow-list shared by the quick-order page and the customer guide.
@@ -604,6 +604,7 @@ function pc_wholesale_help_render_endpoint(): void {
                 <h3><?php esc_html_e('Nova Poshta point restrictions', 'pc-wholesale-help'); ?></h3>
                 <p><?php esc_html_e('Choose a city and delivery type, then search by point number or address. Use Load more points to continue beyond the first results, even if the current page has no points of your chosen type.', 'pc-wholesale-help'); ?></p>
                 <p><?php esc_html_e('Open Point restrictions and hours below the selected address to see weight, dimensions, declared value and the weekly schedule. Check any missing or zero limit with the manager. Only available points can be selected.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('When you place the order, the shop checks the city, point and delivery type again with Nova Poshta. If the point is no longer available, select another one. If the directory is temporarily unavailable, keep your selection and try again later. A missing price estimate alone does not prevent checkout.', 'pc-wholesale-help'); ?></p>
                 <p><?php esc_html_e('Directory data may be up to 15 minutes old. The card does not check whether your packed order fits. Confirm boxes, actual and volumetric weight, access and goods restrictions with the manager. If loading fails, retry; do not treat the missing card as permission to ship.', 'pc-wholesale-help'); ?></p>
             </div>
             <div class="pc-help-card" id="customer-ttn">

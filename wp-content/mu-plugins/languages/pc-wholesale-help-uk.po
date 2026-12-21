@@ -900,6 +900,10 @@ msgstr "Виберіть місто й тип доставки, потім шу�
 msgid "Selecting a point opens its card: weight per box and per shipment, receiving and sending dimensions, declared value limit, availability and weekly hours. Missing or zero API values mean that the limit needs clarification, not that there is no limit. Unavailable points cannot be selected."
 msgstr "Після вибору відкривається картка точки: вага коробки й усього відправлення, габарити отримання й відправлення, ліміт оголошеної вартості, доступність і тижневий графік. Відсутні або нульові значення API означають, що ліміт треба уточнити, а не що його немає. Недоступні точки вибрати не можна."
 
+#: pc-wholesale-help.php
+msgid "When you place the order, the shop checks the city, point and delivery type again with Nova Poshta. If the point is no longer available, select another one. If the directory is temporarily unavailable, keep your selection and try again later. A missing price estimate alone does not prevent checkout."
+msgstr "Під час оформлення сайт повторно звіряє з Новою поштою місто, пункт і спосіб отримання. Якщо пункт більше недоступний, виберіть інший. Якщо тимчасово не працює довідник, залиште свій вибір і спробуйте пізніше. Якщо немає лише орієнтовної ціни доставки, замовлення можна оформити."
+
 msgid "Directory data may be up to 15 minutes old. The card does not check whether your packed order fits. Confirm boxes, actual and volumetric weight, access and goods restrictions with the manager. If loading fails, retry; do not treat the missing card as permission to ship."
 msgstr "Дані довідника можуть бути давністю до 15 хвилин. Картка не перевіряє придатність запакованого замовлення. Узгодьте коробки, фактичну й об’ємну вагу, доступ і обмеження товарів із менеджером. Якщо завантаження не вдалося, повторіть його; відсутність картки не є дозволом на відправлення."
 

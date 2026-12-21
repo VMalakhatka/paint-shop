@@ -64,18 +64,22 @@ final class WarehouseDirectory
         return ['items' => array_values($points), 'nextPage' => $more ? $page + 1 : null];
     }
 
-    /** Restore a card after reload using an exact, server-verified Ref, never posted limits. */
-    public function find(string $city_ref, string $ref)
+    /** Uncached exact lookup. At checkout require the carrier to identify the requested point type. */
+    public function find(string $city_ref, string $ref, string $expectedKind = '')
     {
-        if ($city_ref === '' || !preg_match('/^[a-f0-9-]{36}$/i', $ref)) {
+        if ($city_ref === '' || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iD', $ref)) {
             return new WP_Error('pnpm_point_invalid', __('Choose a Nova Poshta branch or parcel locker from the list.', 'paint-nova-poshta-multishipping'));
         }
         $response = $this->api->call('Address', 'getWarehouses', ['Ref' => $ref, 'CityRef' => $city_ref, 'Limit' => 1]);
         if (is_wp_error($response)) { return $response; }
-        if (($response['success'] ?? false) === true) {
-            foreach ((array) ($response['data'] ?? []) as $row) {
-                if (is_array($row) && ($row['Ref'] ?? '') === $ref && ($row['CityRef'] ?? '') === $city_ref) { return $this->normalize($row); }
-            }
+        if (($response['success'] ?? false) !== true || !is_array($response['data'] ?? null)) {
+            return new WP_Error('pnpm_warehouse_directory_rejected', __('Nova Poshta directory could not be loaded.', 'paint-nova-poshta-multishipping'));
+        }
+        foreach ($response['data'] as $row) {
+            if (!is_array($row) || ($row['Ref'] ?? '') !== $ref || ($row['CityRef'] ?? '') !== $city_ref) continue;
+            $category = $row['CategoryOfWarehouse'] ?? null;
+            if ($expectedKind !== '' && (!is_string($category) || strcasecmp(trim($category), $expectedKind) !== 0)) break;
+            return $this->normalize($row);
         }
         return new WP_Error('pnpm_point_unavailable', __('The selected point could not be verified. Search and select it again.', 'paint-nova-poshta-multishipping'));
     }

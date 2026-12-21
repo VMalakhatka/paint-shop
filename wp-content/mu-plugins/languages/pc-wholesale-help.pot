@@ -857,6 +857,10 @@ msgstr ""
 msgid "Selecting a point opens its card: weight per box and per shipment, receiving and sending dimensions, declared value limit, availability and weekly hours. Missing or zero API values mean that the limit needs clarification, not that there is no limit. Unavailable points cannot be selected."
 msgstr ""
 
+#: pc-wholesale-help.php
+msgid "When you place the order, the shop checks the city, point and delivery type again with Nova Poshta. If the point is no longer available, select another one. If the directory is temporarily unavailable, keep your selection and try again later. A missing price estimate alone does not prevent checkout."
+msgstr ""
+
 msgid "Directory data may be up to 15 minutes old. The card does not check whether your packed order fits. Confirm boxes, actual and volumetric weight, access and goods restrictions with the manager. If loading fails, retry; do not treat the missing card as permission to ship."
 msgstr ""
 

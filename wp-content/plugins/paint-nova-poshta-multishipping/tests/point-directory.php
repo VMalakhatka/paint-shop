@@ -82,5 +82,19 @@ check(is_wp_error($directory->find('city', row()['Ref'])), 'Exact lookup checks 
 $responses[] = response([row(2)]);
 check(is_wp_error($directory->find('city', row()['Ref'])), 'Exact lookup checks Ref');
 check(is_wp_error($directory->find('city', 'invalid')), 'Malformed Ref rejected');
+foreach (['Branch'=>'branch','Postomat'=>'postomat'] as $category=>$kind) {
+    $responses[] = response([row(1, ['CategoryOfWarehouse'=>$category])]);
+    check($directory->find('city', row()['Ref'], $kind)['kind'] === $kind, 'Exact checkout type matches');
+}
+foreach (['Postomat','',null,'Unknown'] as $category) {
+    $responses[] = response([row(1, ['CategoryOfWarehouse'=>$category])]);
+    check(is_wp_error($directory->find('city', row()['Ref'], 'branch')), 'Reject unconfirmed branch type');
+}
+foreach ([['success'=>false], ['success'=>true,'data'=>null]] as $failure) {
+    $responses[] = $failure;
+    check($directory->find('city', row()['Ref'])->get_error_code()==='pnpm_warehouse_directory_rejected', 'Broken directory is not an empty match');
+}
+$responses[] = response([]);
+check($directory->find('city', row()['Ref'])->get_error_code()==='pnpm_point_unavailable', 'Empty successful lookup requires reselection');
 check($responses === [], 'All mocked responses consumed');
 echo "Point directory: {$checks} checks passed; no database/network.\n";
