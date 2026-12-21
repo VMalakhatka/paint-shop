@@ -446,8 +446,13 @@ availability и transit изучены по исходникам; новый з�
 - server-side Java proxy URL, authentication и timeout;
 - options владельцев plugins: warehouse labels, location-term warehouse groups,
   role contracts, schedules, batch limits;
-- external services: WayForPay, Checkbox, Nova Poshta, Media Cloud/S3;
-  клиентские ТТН НП с версии плагина 0.6.0 принимаются `ExternalTtnCheckout`,
+- Для WayForPay 1.0 адаптер `pc-wayforpay-checkbox` 0.2.3 формирует позиции
+  на `woocommerce_receipt_wayforpay` и передаёт их в `fillPayForm` шлюза.
+  Расчёт в `OrderLines` общий для формы и чека. Только проверенное серверное
+  подтверждение оплаты запускает продажу Checkbox и приход ФОЛИО.
+  [Проверка суммы и действия менеджера](WAYFORPAY_TEST_ACCESS.md#проверка-суммы-перед-оплатой).
+- Другие внешние сервисы включают Nova Poshta и Media Cloud/S3.
+  Клиентские ТТН НП с версии плагина 0.6.0 принимаются `ExternalTtnCheckout`,
   сохраняются транзакционно в `ExternalShipmentStore` до обработки ФОЛИО,
   проверяются/подтверждаются `ExternalTtnPanel`. Shipment остаётся у исходного
   заказа при Folio split; это не платёж COD и не создание отправления нашим API.

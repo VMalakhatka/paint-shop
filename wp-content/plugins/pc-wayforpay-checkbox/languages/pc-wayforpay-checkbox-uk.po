@@ -102,3 +102,9 @@ msgstr "Остання діагностика оплати WayForPay"
 
 msgid "Historical diagnostic; the confirmed payment status takes precedence."
 msgstr "Історія спроби; підтверджений статус оплати має пріоритет."
+
+msgid "Please check the payment status with the manager before paying again."
+msgstr "Перед повторною оплатою уточніть статус платежу в менеджера."
+
+msgid "We could not verify the payment details for this order. Please contact the manager before paying."
+msgstr "Не вдалося перевірити дані замовлення для оплати. Перед оплатою зверніться до менеджера."

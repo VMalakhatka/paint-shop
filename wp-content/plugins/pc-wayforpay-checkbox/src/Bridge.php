@@ -18,6 +18,11 @@ final class Bridge
         return in_array($mode, ['preview', 'test', 'live'], true) ? $mode : 'off';
     }
 
+    public static function singleProviderConfirmed(): bool
+    {
+        return defined('PC_WFP_PRRO_DISABLED_CONFIRMED') && PC_WFP_PRRO_DISABLED_CONFIRMED === true;
+    }
+
     public function boot(): void
     {
         // Run before the installed legacy gateway's callback, and terminate our HTTP response.
@@ -112,7 +117,7 @@ final class Bridge
                     || !in_array($order->get_status(), ['pending', 'on-hold', 'failed'], true)) {
                     return new \WP_Error('historical_or_ineligible_order', '', ['status' => 409]);
                 }
-                if (!defined('PC_WFP_PRRO_DISABLED_CONFIRMED') || PC_WFP_PRRO_DISABLED_CONFIRMED !== true) {
+                if (!self::singleProviderConfirmed()) {
                     return new \WP_Error('single_fiscal_provider_not_confirmed', '', ['status' => 503]);
                 }
                 // Confirmed payment must survive payload/mapping failure. A blocked receipt is manager-visible.

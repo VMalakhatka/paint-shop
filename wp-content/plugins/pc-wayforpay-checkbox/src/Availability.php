@@ -93,20 +93,62 @@ final class Availability
         }
     }
 
+    private function detachLegacyForm(): ?\WC_wayforpay
+    {
+        // Gateway 1.0 offers no filter before signing. Never let the original form
+        // auto-submit as a fallback, even if a second instance was constructed.
+        $gateway = WC()->payment_gateways()->payment_gateways()['wayforpay'] ?? null;
+        $hook = 'woocommerce_receipt_wayforpay';
+        if ($gateway) remove_action($hook, [$gateway, 'receipt_page']);
+        foreach ($GLOBALS['wp_filter'][$hook]->callbacks[10] ?? [] as $entry) {
+            $fn = $entry['function'];
+            if (is_array($fn) && $fn[0] instanceof \WC_wayforpay && $fn[1] === 'receipt_page') {
+                remove_action($hook, $fn);
+            }
+        }
+        return $gateway instanceof \WC_wayforpay ? $gateway : null;
+    }
+
     public function receipt(int $id): void
     {
-        if ($this->status()['available']) return;
         // Woo has already checked the order key, permission and email before this hook.
-        // Stop the legacy gateway's unconditional auto-submitting form on this request.
-        $gateways = WC()->payment_gateways()->payment_gateways();
-        if (isset($gateways['wayforpay'])) {
-            remove_action('woocommerce_receipt_wayforpay', [$gateways['wayforpay'], 'receipt_page']);
-        }
-        wc_print_notice(self::message(), 'error');
+        $gateway = $this->detachLegacyForm();
         $order = wc_get_order($id);
-        if ($order instanceof \WC_Order) {
-            echo '<p><a class="button" href="' . esc_url($order->get_checkout_payment_url()) . '">'
-                . esc_html__('Choose another payment method', 'pc-wayforpay-checkbox') . '</a></p>';
+        if (!$order instanceof \WC_Order || $order->get_payment_method() !== 'wayforpay') return;
+        if (!$order->needs_payment() || $order->get_date_paid() || $order->get_total_refunded() > 0
+            || $order->get_meta('_pc_wfp_verified', true) || !(new Store())->canStartPurchase($id)) {
+            wc_print_notice(__('Please check the payment status with the manager before paying again.', 'pc-wayforpay-checkbox'), 'error');
+            return;
         }
+        if (!$gateway || !is_callable([$gateway, 'fillPayForm'])
+            || (Bridge::mode() !== 'off' && !Bridge::singleProviderConfirmed())
+            || !$this->status()['available']) {
+            $this->unavailable($order);
+            return;
+        }
+        try {
+            $fields = Purchase::fields($order, $gateway->settings);
+            $form = $gateway->fillPayForm($fields);
+            if (!is_string($form) || $form === '') throw new \RuntimeException('empty_purchase_form');
+        } catch (\Throwable $e) {
+            $code = in_array($e->getMessage(), [
+                'goods_total_mismatch', 'invalid_amount', 'invalid_purchase_order', 'empty_item_name',
+                'fractional_quantity_requires_mapping', 'zero_price_allocation_requires_mapping',
+                'invalid_callback_page', 'empty_purchase_form',
+            ], true) ? $e->getMessage() : 'purchase_form_error';
+            wc_get_logger()->warning('WayForPay Purchase blocked: ' . $code, ['source' => 'pc-wayforpay-checkbox', 'order_id' => $id]);
+            wc_print_notice(__('We could not verify the payment details for this order. Please contact the manager before paying.', 'pc-wayforpay-checkbox'), 'error');
+            return;
+        }
+        echo '<p>' . esc_html__('Thank you for your order, you will now be redirected to the WayForPay payment page.', 'woocommerce-wayforpay-payments') . '</p>';
+        echo $form; // Gateway 1.0 escapes each signed input in printInput().
+        WC()->cart->empty_cart();
+    }
+
+    private function unavailable(\WC_Order $order): void
+    {
+        wc_print_notice(self::message(), 'error');
+        echo '<p><a class="button" href="' . esc_url($order->get_checkout_payment_url()) . '">'
+            . esc_html__('Choose another payment method', 'pc-wayforpay-checkbox') . '</a></p>';
     }
 }

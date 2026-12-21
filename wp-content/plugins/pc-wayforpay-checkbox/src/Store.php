@@ -59,6 +59,13 @@ final class Store
         global $wpdb;
         return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$this->table} WHERE order_id=%d", $id), ARRAY_A) ?: null;
     }
+    /** A refund-first row also prevents a new Purchase, even while Woo still shows pending. */
+    public function canStartPurchase(int $id): bool
+    {
+        global $wpdb;
+        $found = $wpdb->get_var($wpdb->prepare("SELECT order_id FROM {$this->table} WHERE order_id=%d", $id));
+        return $found === null && !$wpdb->last_error;
+    }
     public function insert(array $data): void
     {
         global $wpdb;

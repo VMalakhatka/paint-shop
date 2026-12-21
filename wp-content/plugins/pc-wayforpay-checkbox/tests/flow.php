@@ -102,7 +102,7 @@ class FakeService {
     }
 }
 $GLOBALS['wpdb']=new FakeDB(); $GLOBALS['service']=new FakeService(); $GLOBALS['orders']=[]; $GLOBALS['uuid']=0; $GLOBALS['jobs']=[]; $GLOBALS['can_manage']=true;
-foreach (['Protocol','Command','Store','Availability','PaymentFeedback','Bridge'] as $file) require __DIR__.'/../src/'.$file.'.php';
+foreach (['Protocol','OrderLines','Command','Store','Availability','PaymentFeedback','Bridge'] as $file) require __DIR__.'/../src/'.$file.'.php';
 require __DIR__.'/../../pc-checkbox-fiscalization/src/Domain/ValidationException.php';
 require __DIR__.'/../../pc-checkbox-fiscalization/src/Domain/CommandValidator.php';
 use Paint\WayForPayCheckbox\Protocol;
@@ -213,6 +213,22 @@ $GLOBALS['service']->outcome='success'; ready(19); $bridge->work(19);
 check($GLOBALS['wpdb']->rows[19]['status']==='SUCCEEDED' && $GLOBALS['orders'][19]->paidCalls===1,'after opening resumes original sale without repeating payment transition');
 fixture(20); $bridge->accept(signed(20)); $GLOBALS['service']->outcome='shift_open_failed'; $bridge->work(20);
 check($GLOBALS['wpdb']->rows[20]['status']==='BLOCKED','terminal opening failure needs operator review');
+$GLOBALS['service']->outcome='success';
+foreach ([21=>'33.34', 22=>'120.01'] as $id=>$refundAmount) {
+    $o=fixture($id); $o->items=[1=>new Item('100.01',3),2=>new Item('20',1,'shipping')]; $o->total='120.01';
+    $approved=signed($id,['amount'=>$o->total]);
+    $before=count($GLOBALS['service']->sent);
+    $bridge->accept($approved); $bridge->work($id);
+    $row=$GLOBALS['wpdb']->rows[$id];
+    check($row['status']==='SUCCEEDED' && count($GLOBALS['service']->sent)===$before+1,'rounded sale including shipping succeeds once');
+    $refund=signed($id,['transactionStatus'=>'Refunded','amount'=>$refundAmount]);
+    $bridge->accept($refund); $bridge->accept($refund); $bridge->accept($approved);
+    $bridge->manualRetry($o); $bridge->work($id);
+    $after=$GLOBALS['wpdb']->rows[$id];
+    check($after['status']==='REFUND_REVIEW' && $after['command']===$row['command'] && $after['amount']===12001,
+        'partial and full refunds preserve original item allocation for review');
+    check($o->paidCalls===1 && count($GLOBALS['service']->sent)===$before+1,'no second sale or guessed return on replay');
+}
 fixture(15); $bridge->accept(signed(15)); $before=count($GLOBALS['service']->sent); define('PC_WFP_CHECKBOX_PAUSED',true); $bridge->work(15);
 check(count($GLOBALS['service']->sent)===$before && $GLOBALS['wpdb']->rows[15]['attempts']===0 && $GLOBALS['orders'][15]->is_paid(),'pause preserves validated payments without fiscal calls or spending attempts');
 $ack=Protocol::acknowledgement('fixture_ref','fixture-secret',123);

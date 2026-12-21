@@ -211,6 +211,14 @@ misclassify the new document type. See manager guide, one-action draft section.
 
 ## WayForPay
 
+Purchase (0.2.3, offline HPOS verification 2026-12-21): exercise the Woo
+`woocommerce_receipt_wayforpay` action. Direct calls to gateway 1.0
+`generate_wayforpay_form()` bypass the adapter. `Availability` detaches the
+legacy handler, `Purchase` passes reconciled fields to vendor `fillPayForm`.
+Keep `OrderLines` shared with `Command`. Include only shipping charged on
+the order, never Nova Poshta estimates. Preserve the refund-first journal
+guard. See `pc-wayforpay-checkbox/tests/purchase.php` and the plugin README.
+
 Для 0.10.0 разделяй сообщения, повторные попытки, восстановление пересчёта,
 успех ответа Woo и создание заказа. Сводка lca-issues с отдельным разрешением
 считает коды вкладок. Без связанного заказа через 30 минут исход остаётся

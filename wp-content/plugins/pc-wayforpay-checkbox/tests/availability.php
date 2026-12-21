@@ -20,17 +20,32 @@ function is_admin(){return $GLOBALS['admin']??false;}
 function wp_doing_ajax(){return false;}
 function wc_add_notice($text,$type){$GLOBALS['notices'][]=[$text,$type];}
 function wc_print_notice($text,$type){echo '<div role="alert" class="woocommerce-'.$type.'">'.htmlspecialchars($text,ENT_QUOTES).'</div>';}
-class WC_Order {public function get_checkout_payment_url(){return 'https://example.test/order-pay/7/?key=fixture';}}
+class WC_Order {
+    public function get_checkout_payment_url(){return 'https://example.test/order-pay/7/?key=fixture';}
+    public function get_payment_method(){return 'wayforpay';}
+    public function needs_payment(){return true;}
+    public function get_date_paid(){return null;}
+    public function get_total_refunded(){return 0;}
+    public function get_meta(...$args){return '';}
+}
+class WC_wayforpay {public function fillPayForm($args){throw new RuntimeException('Unexpected form');}}
+$wpdb=new class {
+    public $prefix='test_', $last_error='';
+    function prepare($sql,...$args){return $sql;}
+    function get_var($sql){return null;}
+};
 class FixtureGateways {public function payment_gateways(){return ['wayforpay'=>$GLOBALS['gateway']];}}
 class FixtureWoo {public function payment_gateways(){return new FixtureGateways();}}
 function WC(){return new FixtureWoo();}
 function wc_get_order($id){return new WC_Order();}
 require __DIR__.'/../src/Availability.php';
+require __DIR__.'/../src/Store.php';
+require __DIR__.'/../src/Bridge.php';
 use Paint\WayForPayCheckbox\Availability;
 $checks=0;
 function check($ok,$label){global $checks;if(!$ok)throw new RuntimeException($label);$checks++;}
 function response($code,$http=200){$GLOBALS['cache']=[];$GLOBALS['response']=['http'=>$http,'body'=>json_encode(['reasonCode'=>$code,'transactionList'=>[['private'=>'never retain']]])];return new Availability();}
-$GLOBALS['requests']=[];$GLOBALS['gateway']=new stdClass();
+$GLOBALS['requests']=[];$GLOBALS['gateway']=new WC_wayforpay();
 $gate=new Availability();$gate->boot();
 check(count($GLOBALS['hooks'])===6,'checkout, pay and legacy receipt protected');
 $gate=response(1118);
@@ -57,8 +72,9 @@ check(hash_equals(hash_hmac('md5','fixture;'.$body['dateBegin'].';'.$body['dateE
 check(!str_contains(json_encode($GLOBALS['cache']),'never retain')&&!str_contains(json_encode($GLOBALS['cache']),'fixture-secret'),'cache retains no transactions or secrets');
 check($GLOBALS['ttl']===30,'failure checked again after short cache');
 $gate=response(1100);check(count($gate->gateways($methods))===3,'recovered service restores WFP');
-$removedCount=count($GLOBALS['removed']);ob_start();$gate->receipt(7);$empty=ob_get_clean();
-check($empty===''&&count($GLOBALS['removed'])===$removedCount,'healthy legacy form unaffected');
+define('PC_WFP_CHECKBOX_MODE','test');
+$removedCount=count($GLOBALS['removed']);ob_start();$gate->receipt(7);$blocked=ob_get_clean();
+check(!str_contains($blocked,'<form')&&str_contains($blocked,'temporarily unavailable')&&count($GLOBALS['removed'])===$removedCount+1,'unconfirmed single fiscal provider blocks handoff even after service recovery');
 check($GLOBALS['ttl']===120,'successful probe briefly cached');
 $GLOBALS['secret']='rotated';(new Availability())->status();
 check(count($GLOBALS['requests'])===3,'credential rotation invalidates cache');

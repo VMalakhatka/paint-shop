@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC WayForPay Checkbox
  * Description: Verifies WayForPay callbacks and queues Checkbox receipts and independent Folio bank income.
- * Version: 0.2.2
+ * Version: 0.2.3
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce, pc-checkbox-fiscalization
  * Text Domain: pc-wayforpay-checkbox
