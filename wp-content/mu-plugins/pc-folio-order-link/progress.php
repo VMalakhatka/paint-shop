@@ -79,6 +79,7 @@ add_action('woocommerce_before_account_orders', static function(){
     $id = absint($_GET['folio_checkout_order'] ?? 0);
     $order = $id ? wc_get_order($id) : null;
     if ($order && get_current_user_id() > 0 && (int)$order->get_customer_id() === get_current_user_id()) {
+        PC_Folio_COD_Checkout::account($order);
         pc_folio_render_progress($order);
         pc_folio_render_customer_order_message($order);
     }

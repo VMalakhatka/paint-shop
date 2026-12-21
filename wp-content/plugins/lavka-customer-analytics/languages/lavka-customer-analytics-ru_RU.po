@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.15.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.16.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -892,3 +892,30 @@ msgstr "Учитываем первые страницы результатов 
 
 msgid "With updated permission the store counts saved permissions, checkout forms, Google tag loads at checkout and search outcomes by topic for 35 days. These totals contain no search text or personal identifiers."
 msgstr "При обновлённом согласии магазин 35 дней хранит общие итоги по полученным согласиям, открытию формы заказа, загрузке тега Google при оформлении и результатам поиска по темам. В этих итогах нет текстов запросов или личных идентификаторов."
+
+msgid "Some accepted cash on delivery requests have no recorded success response. Check WooCommerce and FOLIO before creating another order."
+msgstr "Для некоторых принятых заказов с наложенным платежом не зафиксирован успешный ответ. Перед созданием нового заказа проверьте WooCommerce и ФОЛИО."
+
+msgid "Cash on delivery checkout"
+msgstr "Оформление заказов с наложенным платежом"
+
+msgid "These local server totals cover all groups regardless of analytics consent. Several rows can refer to the same request. Success means the server prepared a redirect. Payment and display in the browser remain unconfirmed."
+msgstr "Локальные итоги работы сервера охватывают все группы независимо от согласия на аналитику. Один запрос может учитываться в нескольких строках. Успех означает, что сервер подготовил перенаправление. Это не подтверждает оплату или показ страницы в браузере."
+
+msgid "Server outcome"
+msgstr "Результат работы сервера"
+
+msgid "Requests accepted by WooCommerce and FOLIO"
+msgstr "Запросы, принятые WooCommerce и ФОЛИО"
+
+msgid "Success responses prepared with a redirect"
+msgstr "Подготовлен успешный ответ с перенаправлением"
+
+msgid "No success response recorded after acceptance"
+msgstr "После принятия не зафиксирован успешный ответ"
+
+msgid "Repeat requests served with the existing result"
+msgstr "Повторные запросы, для которых возвращён предыдущий результат"
+
+msgid "Requests blocked while busy or awaiting a result"
+msgstr "Запросы, заблокированные из-за занятости или ожидания результата"

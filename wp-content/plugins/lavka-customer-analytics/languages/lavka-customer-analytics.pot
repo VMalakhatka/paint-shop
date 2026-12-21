@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.15.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.16.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -890,4 +890,31 @@ msgid "First results pages with updated permission. Empty searches without filte
 msgstr ""
 
 msgid "With updated permission the store counts saved permissions, checkout forms, Google tag loads at checkout and search outcomes by topic for 35 days. These totals contain no search text or personal identifiers."
+msgstr ""
+
+msgid "Some accepted cash on delivery requests have no recorded success response. Check WooCommerce and FOLIO before creating another order."
+msgstr ""
+
+msgid "Cash on delivery checkout"
+msgstr ""
+
+msgid "These local server totals cover all groups regardless of analytics consent. Several rows can refer to the same request. Success means the server prepared a redirect. Payment and display in the browser remain unconfirmed."
+msgstr ""
+
+msgid "Server outcome"
+msgstr ""
+
+msgid "Requests accepted by WooCommerce and FOLIO"
+msgstr ""
+
+msgid "Success responses prepared with a redirect"
+msgstr ""
+
+msgid "No success response recorded after acceptance"
+msgstr ""
+
+msgid "Repeat requests served with the existing result"
+msgstr ""
+
+msgid "Requests blocked while busy or awaiting a result"
 msgstr ""

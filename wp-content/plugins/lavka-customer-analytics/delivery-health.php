@@ -8,6 +8,9 @@ final class Lavka_Delivery_Health {
         'issue_received','issue_stored','issue_duplicate','issue_failed','issue_limited'];
     // Keep absent metrics distinct from a measured zero in older windows.
     private const COVERAGE = ['grant_saved','checkout_open','order_tag_ready','order_tag_wait','order_prepared','order_accepted','search_found','miss_filtered'];
+    // Server-only COD milestones. Never accept these via the browser queue or record().
+    private const COD = ['accepted'=>'cod_accepted', 'success'=>'cod_success', 'incomplete'=>'cod_incomplete',
+        'replay'=>'cod_replay', 'busy'=>'cod_busy'];
     private static array $counts = [];
 
     private static function topic(string $code): bool {
@@ -69,6 +72,18 @@ final class Lavka_Delivery_Health {
         }
     }
 
+    /** Aggregate checkout infrastructure health without reading the session, order or consent. */
+    public static function cod_outcome($outcome): void {
+        if (!is_string($outcome) || !isset(self::COD[$outcome])) return;
+        try {
+            if (!Lavka_Customer_Analytics::enabled()) return;
+            $code = self::COD[$outcome];
+            self::$counts[$code] = (self::$counts[$code] ?? 0) + 1;
+        } catch (Throwable $ignored) {
+            // Diagnostics must not interrupt checkout, even if a settings filter fails.
+        }
+    }
+
     /** Called only by validated support writes or consented analytics actions. */
     public static function record(string $code, int $count = 1): void {
         if ($count > 0 && (in_array($code, self::CODES, true) || in_array($code, self::COVERAGE, true) || self::topic($code))) {
@@ -113,6 +128,8 @@ final class Lavka_Delivery_Health {
         $out = array_fill_keys(self::CODES, 0);
         foreach ($rows as $row) {
             $code = $row['metric'];
+            // A window predating the COD hook has no baseline, even if other counters exist.
+            if (in_array($code, self::COD, true)) $out += array_fill_keys(self::COD, 0);
             if (isset($out[$code]) || in_array($code, self::COVERAGE, true) || self::topic($code)) {
                 $out[$code] = (int) $row['hits'];
             }

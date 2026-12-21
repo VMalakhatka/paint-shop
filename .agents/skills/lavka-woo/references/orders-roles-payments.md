@@ -843,18 +843,25 @@ Release limits and rollback: the manager guide's `#payment-recipient` section.
 `customer-documents.php` and Java `FolioCustomerDocumentService` accept explicit future document periods: stored Folio dates can differ from server today. Keep default dates unchanged and retain ordered ranges / 366-day maximum. Do not reuse this read-only rule for balance as-of dates or document creation. Both PHP and Java must be deployed; see `docs/WHOLESALE_CUSTOMER_GUIDE_UK.md` section 13.
 
 
-### Checkout COD (2026-11-11, prepared; not deployed)
+### Checkout COD (2026-12-21)
 
 PSU `inc/checkout-cod.php` guards native Woo `cod`; never reinsert a disabled or
 filtered gateway. Require one real NP rate/package and one locally revalidated
 warehouse parcel, current recipient/quote and allowed role policy. No pickup,
 external TTN or order-pay. Keep selection separate from payment/TTN creation;
-native initial COD status is on-hold. Manager preparation reads the Woo payment
-method and paid date. Do not duplicate totals into shipments or infer a real
-payment from Folio processing status. Gateway activation is a separate approved
-Woo setting, after manager COD acceptance. Local Woo/native COD and role-policy
-contracts passed; browser/manager release acceptance remains. Runbook: PSU
-README, section «Оплата при получении НП»; public help: checkout-cod anchor.
+the default unpaid NP status is on-hold. If Folio has already assigned a
+fulfilment status, keep it, including processing or the split parent pc-draft.
+A processing status or Woo is_paid() does not prove a COD settlement.
+
+Classic checkout must retain its cart through the gateway check. Use only the
+validated current request and the saved single NP parcel for dispatch. Never
+force a paid transition, recreate accounts or clear a changed cart. The retry
+guard covers the same session and submitted cart generation for 15 minutes.
+Check the original order's item locations and NP parcels before interpreting
+Folio accounts as separate cities. Verify guest and account receipts, two
+tabs, a missing redirect, and the five aggregate supervisor outcomes. See
+`docs/OPERATIONS_RUNBOOK.md#cod-hand-off`, PSU README and public help
+`checkout-cod`. Production acceptance follows deployment.
 
 ### Partner product exports (2026-11-10)
 

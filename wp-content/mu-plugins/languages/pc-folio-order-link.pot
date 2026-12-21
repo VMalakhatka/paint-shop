@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the PC Folio Order Link plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: pc-folio-order-link 1.0.0\n"
+"Project-Id-Version: pc-folio-order-link 1.0.1\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-07-23T00:00:00+00:00\n"
 "MIME-Version: 1.0\n"
@@ -523,4 +523,17 @@ msgid "Confirmation is taking longer than expected. Contact your manager; we wil
 msgstr ""
 
 msgid "Reserved goods are awaiting transfer to the shipping warehouse. This order is not ready for picking yet; the manager will confirm readiness."
+msgstr ""
+
+#, php-format
+msgid "Order #%s has been received."
+msgstr ""
+
+msgid "Pay on delivery. There is no need to place this order again."
+msgstr ""
+
+msgid "Your order is being processed. Do not place the order again. Check its status or contact the store."
+msgstr ""
+
+msgid "Your cart or session has changed. Check your orders and refresh checkout before continuing."
 msgstr ""

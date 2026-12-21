@@ -2,10 +2,10 @@
 # This file is distributed under the same license as the PC Folio Order Link plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: pc-folio-order-link 1.0.0\n"
+"Project-Id-Version: pc-folio-order-link 1.0.1\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-07-23T00:00:00+00:00\n"
-"PO-Revision-Date: 2026-07-23T00:00:00+00:00\n"
+"PO-Revision-Date: 2026-12-21 18:10+0000\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
 "Language: ru_RU\n"
@@ -555,3 +555,16 @@ msgstr "Подтверждение занимает больше времени,
 
 msgid "Reserved goods are awaiting transfer to the shipping warehouse. This order is not ready for picking yet; the manager will confirm readiness."
 msgstr "Зарезервированные товары ожидают перемещения на склад отгрузки. Заказ ещё не готов к сборке; о готовности сообщит менеджер."
+
+#, php-format
+msgid "Order #%s has been received."
+msgstr "Заказ №%s принят."
+
+msgid "Pay on delivery. There is no need to place this order again."
+msgstr "Оплатите товар при получении. Повторно оформлять заказ не нужно."
+
+msgid "Your order is being processed. Do not place the order again. Check its status or contact the store."
+msgstr "Заказ уже обрабатывается. Не оформляйте его повторно. Проверьте статус или свяжитесь с магазином."
+
+msgid "Your cart or session has changed. Check your orders and refresh checkout before continuing."
+msgstr "Корзина или сеанс изменились. Проверьте свои заказы и обновите страницу оформления, прежде чем продолжить."

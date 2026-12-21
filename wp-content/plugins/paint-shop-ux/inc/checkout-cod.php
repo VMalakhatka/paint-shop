@@ -38,6 +38,9 @@ function psu_checkout_cod_allowed(?array $methods = null): bool {
 
 function psu_checkout_cod_gateways(array $gateways): array {
     if (is_admin() && !wp_doing_ajax()) return $gateways;
+    // After stock reservation the live cart no longer describes the validated shipment.
+    // Keep a still-available gateway only for the final dispatch of this same request.
+    if (class_exists('PC_Folio_COD_Checkout') && PC_Folio_COD_Checkout::dispatching()) return $gateways;
     if (isset($gateways['cod']) && !psu_checkout_cod_allowed()) unset($gateways['cod']);
     return $gateways;
 }
@@ -45,9 +48,11 @@ function psu_checkout_cod_gateways(array $gateways): array {
 add_filter('woocommerce_available_payment_gateways', 'psu_checkout_cod_gateways', 1100);
 
 function psu_checkout_cod_validate(array $data, WP_Error $errors): void {
-    if (($data['payment_method'] ?? '') === 'cod'
-        && !psu_checkout_cod_allowed((array) ($data['shipping_method'] ?? []))) {
+    if (($data['payment_method'] ?? '') !== 'cod') return;
+    if (!psu_checkout_cod_allowed((array) ($data['shipping_method'] ?? []))) {
         $errors->add('psu_cod_unavailable', __('Payment on receipt is available only for an eligible single Nova Poshta parcel. Check delivery or choose another payment method.', 'paint-shop-ux'));
+    } elseif (class_exists('PC_Folio_COD_Checkout')) {
+        PC_Folio_COD_Checkout::validated();
     }
 }
 add_action('woocommerce_after_checkout_validation', 'psu_checkout_cod_validate', 1100, 2);

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.15
+ * Version: 1.2.16
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 const PC_WHOLESALE_HELP_ENDPOINT = 'yak-zamovyty';
-const PC_WHOLESALE_HELP_VERSION = '1.2.15';
+const PC_WHOLESALE_HELP_VERSION = '1.2.16';
 
 /**
  * One allow-list shared by the quick-order page and the customer guide.
@@ -189,6 +189,7 @@ function pc_wholesale_help_checkout_link(): void {
     pc_wholesale_help_render_context_links(__('Checkout and splitting an order by warehouses', 'pc-wholesale-help'), [
         'oformlennia' => __('Checkout', 'pc-wholesale-help'),
         'rozpodil'    => __('Warehouse split', 'pc-wholesale-help'),
+        'checkout-cod' => __('When is payment on receipt available?', 'pc-wholesale-help'),
     ]);
 }
 add_action('woocommerce_before_checkout_form', 'pc_wholesale_help_checkout_link', 4);
@@ -303,6 +304,7 @@ function pc_wholesale_help_render_endpoint(): void {
             <a href="#vidhuky"><?php esc_html_e('How to leave a product review', 'pc-wholesale-help'); ?></a>
             <a href="#stari-zamovlennia"><span>8</span><?php esc_html_e('Draft processing', 'pc-wholesale-help'); ?></a>
             <a href="#oformlennia"><span>9</span><?php esc_html_e('Checkout', 'pc-wholesale-help'); ?></a>
+            <a href="#checkout-cod"><?php esc_html_e('Payment on receipt (Nova Poshta)', 'pc-wholesale-help'); ?></a>
             <a href="#rozpodil"><span>10</span><?php esc_html_e('Warehouse split', 'pc-wholesale-help'); ?></a>
             <a href="#balans"><span>11</span><?php esc_html_e('Balance', 'pc-wholesale-help'); ?></a>
             <a href="#folio"><span>12</span><?php esc_html_e('Folio documents', 'pc-wholesale-help'); ?></a>
@@ -559,7 +561,13 @@ function pc_wholesale_help_render_endpoint(): void {
             </ol>
             <p><?php esc_html_e('For a Nova Poshta branch or locker, select the city and point. For a courier, enter the street and building. Agree to the store terms, then select Continue to card payment to pay by card.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('After changing delivery, wait until “Updating total…” disappears. Check the total and press the order button once. If the update fails, select “Update total” to recalculate without placing an order.', 'pc-wholesale-help'); ?></p>
-            <p id="checkout-cod"><?php esc_html_e('For an eligible single Nova Poshta parcel, choose Payment on receipt after entering the delivery destination. Your choice is saved in the order for the manager; it does not confirm payment or create a TTN. The manager confirms the collection amount before shipment. This option is unavailable for store pickup, customer-provided TTNs and multiple parcels. Delivery and money-transfer fees follow the agreed delivery terms.', 'pc-wholesale-help'); ?></p>
+            <div class="pc-help-card" id="checkout-cod">
+                <h3><?php esc_html_e('Payment on receipt (Nova Poshta)', 'pc-wholesale-help'); ?></h3>
+                <p><?php esc_html_e('Choose Payment on receipt after entering the destination if the store has enabled this method for your customer group. It is available for a single Nova Poshta parcel only, excluding store pickup and customer-provided TTNs.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('Submit the order once. If you are signed in, look for the original order number in My orders. If you checked out without signing in, look for it on the confirmation page.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('The “Order #… has been received” message and Folio documents do not prove payment or the creation of a TTN. Pay for the goods when you receive the parcel. The manager checks the amount before shipment. Delivery and money-transfer fees are separate and follow the agreed terms.', 'pc-wholesale-help'); ?></p>
+                <p><strong><?php esc_html_e('No confirmation? Do not pay online or place the order again. Check My orders if you can. Ask the store to check whether the order was received. Give the order number if available, or the approximate time and amount.', 'pc-wholesale-help'); ?></strong></p>
+            </div>
             <p><?php esc_html_e('After WayForPay, the website shows payment confirmation or a waiting message. If money was charged but confirmation is pending, refresh the page later and check My orders. Do not pay again; contact the manager if the status does not update.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('If WayForPay is temporarily unavailable, the site explains the problem and stops automatic redirects to payment. Choose another available method or contact the manager. An existing order is saved. If money was charged, do not pay again; ask the manager to check the payment. Refresh checkout after the service recovers.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('For a Folio invoice, use the recipient and IBAN on the latest invoice. They can differ from the WooCommerce order email, QR code or contacts page. If the details differ for the same order, check with your manager before paying. Previously sent emails and downloaded files do not update automatically.', 'pc-wholesale-help'); ?></p>

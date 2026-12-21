@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.15\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.16\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "POT-Creation-Date: 2026-09-04T11:01:07+00:00\n"
-"PO-Revision-Date: 2026-12-21 17:00+0000\n"
+"PO-Revision-Date: 2026-12-21 18:10+0000\n"
 "Last-Translator: PaintCore\n"
 "Language-Team: PaintCore\n"
 "Language: ru_RU\n"
@@ -1286,10 +1286,6 @@ msgid "Open product export"
 msgstr "Открыть экспорт товаров"
 
 #: pc-wholesale-help.php
-msgid "For an eligible single Nova Poshta parcel, choose Payment on receipt after entering the delivery destination. Your choice is saved in the order for the manager; it does not confirm payment or create a TTN. The manager confirms the collection amount before shipment. This option is unavailable for store pickup, customer-provided TTNs and multiple parcels. Delivery and money-transfer fees follow the agreed delivery terms."
-msgstr "Для одной допустимой посылки Новой почты после ввода адреса доставки выберите «Наложенный платёж». Выбор сохраняется в заказе для менеджера; он не подтверждает оплату и не создаёт ТТН. Менеджер подтвердит сумму наложенного платежа перед отправкой. Этот способ недоступен для самовывоза, клиентских ТТН и нескольких посылок. Доставка и комиссия за перевод средств учитываются по согласованным условиям доставки."
-
-#: pc-wholesale-help.php
 msgid "In My account, open Data and photos for your website. Save and review a selection of up to 500 products, then download data or photos. Prom XML uses retail prices only. Enable the personal link after checking prices and configure scheduled imports in Prom. Start with a small test import. Check manifest.csv in photo archives for missing images."
 msgstr "В кабинете откройте «Данные и фото для вашего сайта». Сохраните и проверьте подборку до 500 товаров, затем скачайте данные или фото. XML Prom использует только розничные цены. Включите персональную ссылку после проверки цен и настройте регулярный импорт в Prom. Начните с небольшого тестового импорта. В архивах фото проверяйте manifest.csv на отсутствующие изображения."
 
@@ -1569,3 +1565,21 @@ msgstr "Форма отзыва со звёздами для оценки, по�
 
 msgid "The Verified purchase label confirms that the reviewer ordered this product on the website. It does not confirm payment or delivery."
 msgstr "Отметка «Подтверждённая покупка» означает, что автор отзыва заказал этот товар на сайте. Она не подтверждает оплату или получение товара."
+
+msgid "Payment on receipt (Nova Poshta)"
+msgstr "Наложенный платёж (Новая почта)"
+
+msgid "Choose Payment on receipt after entering the destination if the store has enabled this method for your customer group. It is available for a single Nova Poshta parcel only, excluding store pickup and customer-provided TTNs."
+msgstr "После выбора места получения укажите «Наложенный платёж (Новая почта)», если магазин разрешил этот способ для вашей группы покупателей. Наложенный платёж возможен только для одной посылки Новой почты. Для самовывоза, собственной ТТН и нескольких посылок он недоступен."
+
+msgid "Submit the order once. If you are signed in, look for the original order number in My orders. If you checked out without signing in, look for it on the confirmation page."
+msgstr "Нажмите кнопку оформления один раз. Если вы вошли в кабинет, проверьте исходный номер заказа в разделе «Мои заказы». Если оформляли без входа, ищите его на странице подтверждения."
+
+msgid "The “Order #… has been received” message and Folio documents do not prove payment or the creation of a TTN. Pay for the goods when you receive the parcel. The manager checks the amount before shipment. Delivery and money-transfer fees are separate and follow the agreed terms."
+msgstr "Сообщение «Заказ №… принят» и документы ФОЛИО не подтверждают оплату или создание ТТН. Оплатите товар при получении посылки. Менеджер проверит сумму перед отправкой. Доставка и комиссия за перевод денег учитываются отдельно по согласованным условиям."
+
+msgid "No confirmation? Do not pay online or place the order again. Check My orders if you can. Ask the store to check whether the order was received. Give the order number if available, or the approximate time and amount."
+msgstr "Нет подтверждения? Не платите онлайн и не оформляйте заказ повторно. По возможности проверьте «Мои заказы». Попросите магазин проверить, принят ли заказ. Сообщите номер заказа или примерное время и сумму."
+
+msgid "When is payment on receipt available?"
+msgstr "Когда доступен наложенный платёж?"

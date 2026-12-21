@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.15.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.16.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,23 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Cash on delivery server outcomes (0.16.0)
+
+The `pc_folio_cod_outcome` server hook accepts a single fixed label. The five
+local metrics are `cod_accepted`, `cod_success`, `cod_incomplete`, `cod_replay`
+and `cod_busy`. The COD handler reports incomplete requests at WordPress
+shutdown priority 1, before the existing aggregate flush at 10. A successful
+response includes a redirect. It gives no evidence that the shopper saw the
+page or paid. Counters can overlap and do not identify orders or people.
+
+The store analytics switch and existing `lca_health` schema must be active.
+These operational totals cover all groups independently of the visitor's
+analytics choice. No form fields, identifiers, per-request rows, consent
+changes, browser tracking or Google export. The normal 35-day retention
+and `manage_options` visibility apply. No migration or backfill is needed.
+Run `php tests/cod-health.php`, `php tests/event-delivery.php` and
+`php tests/coverage.php` offline. See [COD interpretation and verification](../../../docs/CUSTOMER_ANALYTICS.md#cod-health).
 
 ## Consented hand-off and search observations (0.15.0)
 

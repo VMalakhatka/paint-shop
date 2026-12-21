@@ -3,7 +3,7 @@
  * Plugin Name: PC Folio Order Link
  * Description: Stores and displays the Folio document link for WooCommerce orders.
  * Author: PaintCore
- * Version: 1.0.0
+ * Version: 1.0.1
  * Text Domain: pc-folio-order-link
  */
 
@@ -1351,7 +1351,14 @@ if (!function_exists('pc_folio_auto_process_checkout_order')) {
                     ));
                 }
                 $order->save();
-                if ($clear_cart) pc_folio_clear_current_checkout_cart();
+                if ($clear_cart) {
+                    // Classic COD still needs a shippable cart for WC_Checkout::process_order_payment().
+                    if ($order->get_payment_method() === 'cod' && current_filter() === 'woocommerce_checkout_order_processed') {
+                        PC_Folio_COD_Checkout::accepted($order);
+                    } else {
+                        pc_folio_clear_current_checkout_cart();
+                    }
+                }
             }
         } catch (\Throwable $e) {
             $order = wc_get_order($order_id);
@@ -2782,3 +2789,5 @@ add_action('woocommerce_process_shop_order_meta', function ($order_id) {
 require_once __DIR__ . '/pc-folio-order-link/recovery.php';
 
 require_once __DIR__ . '/pc-folio-order-link/progress.php';
+require_once __DIR__ . '/pc-folio-order-link/checkout-cod.php';
+require_once __DIR__ . '/pc-folio-order-link/checkout-retry.php';

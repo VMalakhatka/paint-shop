@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.15.0
+ * Version: 0.16.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.15.0';
+    const VERSION = '0.16.0';
     const QUEUE = 'lca_event_queue';
     private static int $resuming = 0;
 
@@ -428,7 +428,9 @@ require_once __DIR__ . '/checkout-report.php';
 require_once __DIR__ . '/issues.php';
 add_action('admin_init', [Lavka_Delivery_Health::class, 'install']);
 add_action('wp_scheduled_delete', [Lavka_Delivery_Health::class, 'prune']);
-add_action('shutdown', [Lavka_Delivery_Health::class, 'save']);
+add_action('pc_folio_cod_outcome', [Lavka_Delivery_Health::class, 'cod_outcome']);
+// The COD producer flags incomplete requests at shutdown priority 1, before the shared flush.
+add_action('shutdown', [Lavka_Delivery_Health::class, 'save'], 10);
 Lavka_Shopper_Issues::boot();
 Lavka_Customer_Analytics::boot();
 add_action('woocommerce_after_checkout_validation', [Lavka_Checkout_Report::class, 'tag_errors'], PHP_INT_MAX, 2);

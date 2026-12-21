@@ -22,11 +22,28 @@ if (!empty($latest['total_created']) && !$marked) {
 }
 foreach (array_slice($windows, 0, 2) as [, $stats]) {
     if (!$stats) continue;
+    if (!empty($stats['cod_incomplete'])) {
+        $alerts[] = __('Some accepted cash on delivery requests have no recorded success response. Check WooCommerce and FOLIO before creating another order.', 'lavka-customer-analytics');
+    }
     if ($stats['cart_dropped']) $alerts[] = __('Some cart events expired or exceeded the queue limit.', 'lavka-customer-analytics');
     if ($stats['issue_failed'] || $stats['issue_limited']) {
         $alerts[] = __('Check journal write errors and rate limits. A later retry may have succeeded.', 'lavka-customer-analytics');
     }
 }
+$render_health = static function (string $heading, array $rows) use ($windows): void {
+?>
+<div style="overflow-x:auto"><table class="widefat striped" style="min-width:620px">
+<thead><tr><th scope="col"><?php echo esc_html($heading); ?></th>
+<?php foreach ($windows as [$label]): ?><th scope="col"><?php echo esc_html($label); ?></th><?php endforeach; ?>
+</tr></thead><tbody>
+<?php foreach ($rows as $metric=>$label): ?>
+<tr><th scope="row"><?php echo esc_html($label); ?></th>
+<?php foreach ($windows as [, $stats]): ?><td><?php echo esc_html((string) ($stats[$metric] ?? '—')); ?></td><?php endforeach; ?>
+</tr>
+<?php endforeach; ?>
+</tbody></table></div>
+<?php
+};
 $rows = [
     'grant_saved'=>__('New or updated analytics permissions saved', 'lavka-customer-analytics'),
     'checkout_open'=>__('Checkout forms opened with updated permission', 'lavka-customer-analytics'),
@@ -54,18 +71,21 @@ $rows = [
 <p><strong><?php echo esc_html($alert); ?></strong></p>
 <?php endforeach; ?>
 <p><?php esc_html_e('All shoppers. Today and two weeks in store time. A dash means no counters are available. Support entries require separate permission. Only the last 35 days since activation are available. Some weeks may be partial.', 'lavka-customer-analytics'); ?></p>
-<div style="overflow-x:auto"><table class="widefat striped" style="min-width:620px">
-<thead><tr><th scope="col"><?php esc_html_e('Delivery stage', 'lavka-customer-analytics'); ?></th>
-<?php foreach ($windows as [$label]): ?><th scope="col"><?php echo esc_html($label); ?></th><?php endforeach; ?>
-</tr></thead><tbody>
-<?php foreach ($rows as $metric=>$label): ?>
-<tr><th scope="row"><?php echo esc_html($label); ?></th>
-<?php foreach ($windows as [, $stats]): ?><td><?php echo esc_html((string) ($stats[$metric] ?? '—')); ?></td><?php endforeach; ?>
-</tr>
-<?php endforeach; ?>
-</tbody></table></div>
+<?php $render_health(__('Delivery stage', 'lavka-customer-analytics'), $rows); ?>
 <p><?php esc_html_e('A batch may contain several events. Closing the tab may prevent a receipt. A receipt shows that the browser read the response. Check GA4 separately for recorded events.', 'lavka-customer-analytics'); ?></p>
 <p><?php esc_html_e('Only positive choices are counted. The form and tag checks require updated permission. A loaded tag does not confirm delivery to GA4. Attempts can repeat. A dash means no observation.', 'lavka-customer-analytics'); ?></p>
+<?php
+$cod_rows = [
+    'cod_accepted'=>__('Requests accepted by WooCommerce and FOLIO', 'lavka-customer-analytics'),
+    'cod_success'=>__('Success responses prepared with a redirect', 'lavka-customer-analytics'),
+    'cod_incomplete'=>__('No success response recorded after acceptance', 'lavka-customer-analytics'),
+    'cod_replay'=>__('Repeat requests served with the existing result', 'lavka-customer-analytics'),
+    'cod_busy'=>__('Requests blocked while busy or awaiting a result', 'lavka-customer-analytics'),
+];
+?>
+<h3><?php esc_html_e('Cash on delivery checkout', 'lavka-customer-analytics'); ?></h3>
+<p><?php esc_html_e('These local server totals cover all groups regardless of analytics consent. Several rows can refer to the same request. Success means the server prepared a redirect. Payment and display in the browser remain unconfirmed.', 'lavka-customer-analytics'); ?></p>
+<?php $render_health(__('Server outcome', 'lavka-customer-analytics'), $cod_rows); ?>
 <?php if (class_exists('PSU_Search_Intent')):
     $topics = [];
     foreach (PSU_Search_Intent::labels() as $key=>$name) {
@@ -83,15 +103,6 @@ $rows = [
 ?>
 <h3><?php esc_html_e('Search results and unmet demand', 'lavka-customer-analytics'); ?></h3>
 <p><?php esc_html_e('First results pages with updated permission. Empty searches without filters are grouped by topic below. Similar products do not count as matches. Search text is not stored in this report.', 'lavka-customer-analytics'); ?></p>
-<div style="overflow-x:auto"><table class="widefat striped" style="min-width:620px">
-<thead><tr><th scope="col"><?php esc_html_e('Search outcome or missing topic', 'lavka-customer-analytics'); ?></th>
-<?php foreach ($windows as [$label]): ?><th scope="col"><?php echo esc_html($label); ?></th><?php endforeach; ?>
-</tr></thead><tbody>
-<?php foreach ($search_rows as $metric=>$label): ?>
-<tr><th scope="row"><?php echo esc_html($label); ?></th>
-<?php foreach ($windows as [, $stats]): ?><td><?php echo esc_html((string) ($stats[$metric] ?? '—')); ?></td><?php endforeach; ?>
-</tr>
-<?php endforeach; ?>
-</tbody></table></div>
+<?php $render_health(__('Search outcome or missing topic', 'lavka-customer-analytics'), $search_rows); ?>
 <?php endif; ?>
 </section>
