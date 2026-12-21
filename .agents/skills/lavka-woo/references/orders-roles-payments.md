@@ -848,7 +848,11 @@ Release limits and rollback: the manager guide's `#payment-recipient` section.
 PSU `inc/checkout-cod.php` guards native Woo `cod`; never reinsert a disabled or
 filtered gateway. Require one real NP rate/package, locally revalidated
 allocations, current recipient/quote and allowed role policy. For multiple
-parcels require explicit multi_shipment, UAH goods only, branch or locker.
+parcels require explicit multi_shipment, UAH goods only, branch or locker. Before
+enabling the profile, verify the deployed ParcelCollection, PSU checkout
+guard and PC_Folio_COD_Checkout::validatedParcels together. NP 0.19.0
+already exposed the switch while checkout and TTN creation still blocked
+split COD. Verify a fresh cart and the final Woo gateway list after saving.
 Pass validated location amounts through PC_Folio_COD_Checkout. New multi-COD
 invoices wait on-hold to avoid Woo setting date_paid at reservation.
 See [activation and reconciliation](../../../../docs/OPERATIONS_RUNBOOK.md#parcel-cod). No pickup,
