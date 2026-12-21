@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.13\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.14\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1510,6 +1510,9 @@ msgid "Only positive balances count. If Kyiv has none and Odesa has four, you ca
 msgstr ""
 
 msgid "Search by SKU with or without spaces and hyphens. Try KR16296 for KR-16296. The catalogue also recognises common Ukrainian and Russian product names and some keyboard layout mistakes."
+msgstr ""
+
+msgid "The catalogue looks for all the key words together. For example, searching for glass paint takes both the material and the surface into account."
 msgstr ""
 
 msgid "If there are no exact matches, check Similar products or remove a filter. Check the SKU, colour, volume and price before ordering. The store never substitutes an item automatically."

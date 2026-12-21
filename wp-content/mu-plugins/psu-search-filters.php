@@ -2,7 +2,7 @@
 /*
 Plugin Name: PSU Search & Filters
 Description: Базовые фильтры для витрин Woo (location / in_stock). Поиск — Relevanssi.
-Version: 1.6.5
+Version: 1.6.6
 Author: PaintCore
 Text Domain: psu-search-filters
 Domain Path: /languages
@@ -363,6 +363,9 @@ add_action('wp_enqueue_scripts', function () {
  */
 final class PSU_Identifier_Lookup {
     private const GROUP = 'psu_identifier_candidates';
+    private const TTL = 120;
+    private const BUCKETS = 2048;
+    private const PARTS = 16;
 
     public static function changed($meta_id, $post_id, $key): void {
         if (in_array(strtolower((string) $key), psu_searchable_identifier_meta_keys(), true)) {
@@ -376,9 +379,101 @@ final class PSU_Identifier_Lookup {
         $key = hash_hmac('sha256', $wpdb->postmeta . '|' . $version . '|' . $needle, wp_salt('nonce'));
         $ids = wp_cache_get($key, self::GROUP);
         if (is_array($ids)) return $ids;
-        $ids = self::query($needle);
-        if (!$wpdb->last_error) wp_cache_set($key, $ids, self::GROUP, 120);
+
+        $until = time() + self::TTL;
+        $ids = self::narrow($needle, $version, $until);
+        if ($ids === null) {
+            $until = time() + self::TTL;
+            $ids = self::query($needle);
+        }
+        // Never extend a cached miss past the lifetime of the underlying candidates.
+        $ttl = $until - time();
+        if (!$wpdb->last_error && $ttl > 0) wp_cache_set($key, $ids, self::GROUP, $ttl);
         return $ids;
+    }
+
+    /**
+     * MariaDB can use the primary key to verify a few dozen rows instead of
+     * scanning all eight code families on each keystroke. Hash the database
+     * comparison weights, not the PHP spelling (case, accents, trailing spaces).
+     * Drop space weights also for NBSP pasted from a document. Internal spaces
+     * are still significant in the final SQL equality check.
+     * A collision only adds candidates. NULL means use the original full lookup.
+     */
+    private static function narrow(string $needle, string $version, int &$until): ?array {
+        global $wpdb;
+        if (!wp_using_ext_object_cache() || !method_exists($wpdb, 'db_server_info')
+            || stripos($wpdb->db_server_info(), 'MariaDB') === false
+            || version_compare($wpdb->db_version(), '10.6', '<')) return null;
+
+        $bucket = $wpdb->get_var($wpdb->prepare(
+            "SELECT IF(COLLATION(meta_value) = COLLATION(%s)
+                        AND COLLATION(meta_value) IN ('utf8mb4_unicode_520_ci', 'utf8mb4_unicode_ci'),
+                        MOD(CRC32(REPLACE(WEIGHT_STRING(%s), WEIGHT_STRING(' '), '')), %d), NULL)
+             FROM {$wpdb->postmeta} LIMIT 1",
+            $needle, $needle, self::BUCKETS
+        ));
+        if ($wpdb->last_error || !is_numeric($bucket)) return null;
+        $bucket = (int) $bucket;
+        $part = $bucket % self::PARTS;
+        $prefix = 'meta-v1-' . md5($wpdb->postmeta . '|' . implode('|', psu_searchable_identifier_meta_keys())) . '-';
+        $map = wp_cache_get($prefix . $part, self::GROUP);
+        if (!is_array($map) || ($map['version'] ?? null) !== $version || ($map['until'] ?? 0) <= time()) {
+            // One builder per site. Other searches can still use the original query.
+            if (!wp_cache_add($prefix . 'building', 1, self::GROUP, 30)) return null;
+            $map = self::build($prefix, $version, $until, $part);
+        }
+        if (!isset($map['rows'][$bucket])) return null;
+        $until = $map['until'];
+        $csv = $map['rows'][$bucket];
+        if ($csv === '') return [];
+        if (!is_string($csv) || !preg_match('/\A[0-9]+(?:,[0-9]+)*\z/', $csv)) return null;
+
+        $keys = psu_searchable_identifier_meta_keys();
+        $params = implode(',', array_fill(0, count($keys), '%s'));
+        $ids = $wpdb->get_col($wpdb->prepare(
+            "SELECT DISTINCT post_id FROM {$wpdb->postmeta}
+             WHERE meta_id IN ($csv) AND meta_key IN ($params) AND meta_value = %s LIMIT 50",
+            array_merge($keys, [$needle])
+        ));
+        // Preserve the original family order if the legacy 50-result cap matters.
+        return $wpdb->last_error || count($ids) >= 50 ? null : array_map('intval', $ids);
+    }
+
+    private static function build(string $prefix, string $version, int $until, int $part): ?array {
+        global $wpdb;
+        // Materialize only two integers before grouping. Sorting the LONGTEXT
+        // column here causes a much slower on-disk filesort on MariaDB.
+        $keys = psu_searchable_identifier_meta_keys();
+        $probe = "SELECT meta_id, MOD(CRC32(REPLACE(WEIGHT_STRING(meta_value), WEIGHT_STRING(' '), '')), " . self::BUCKETS . ") AS bucket
+                  FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value IS NOT NULL";
+        $union = implode(' UNION ALL ', array_fill(0, count($keys), $probe));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT bucket, SUM(CHAR_LENGTH(meta_id) + 1) - 1 AS bytes_needed,
+                    LEFT(GROUP_CONCAT(meta_id), 1536) AS candidates
+             FROM ($union) AS codes GROUP BY bucket", $keys
+        ), ARRAY_A);
+        if (!$rows || $wpdb->last_error) return null;
+        $maps = [];
+        for ($i = 0; $i < self::BUCKETS; ++$i) {
+            $maps[$prefix . ($i % self::PARTS)]['rows'][$i] = '';
+        }
+        foreach ($rows as $row) {
+            if ($row['bucket'] === null) return null;
+            $bucket = (int) $row['bucket'];
+            // Also detect a server group_concat_max_len below our own cap.
+            $csv = (string) $row['candidates'];
+            $maps[$prefix . ($bucket % self::PARTS)]['rows'][$bucket] =
+                strlen($csv) === (int) $row['bytes_needed'] ? $csv : null;
+        }
+        $ttl = $until - time();
+        if ($ttl <= 0 || wp_cache_get_last_changed(self::GROUP) !== $version) return null;
+        foreach ($maps as $key => $map) {
+            $maps[$key]['version'] = $version;
+            $maps[$key]['until'] = $until;
+        }
+        wp_cache_set_multiple($maps, self::GROUP, $ttl);
+        return $maps[$prefix . $part];
     }
 
     private static function query(string $needle): array {

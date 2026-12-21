@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.13
+ * Version: 1.2.14
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 const PC_WHOLESALE_HELP_ENDPOINT = 'yak-zamovyty';
-const PC_WHOLESALE_HELP_VERSION = '1.2.13';
+const PC_WHOLESALE_HELP_VERSION = '1.2.14';
 
 /**
  * One allow-list shared by the quick-order page and the customer guide.
@@ -325,6 +325,7 @@ function pc_wholesale_help_render_endpoint(): void {
         <section class="pc-help-section" id="katalog">
             <div class="pc-help-section__heading"><span>02</span><div><h2><?php esc_html_e('Order from catalogue cards', 'pc-wholesale-help'); ?></h2><p><?php esc_html_e('Best when you want to browse photos, categories and product variants.', 'pc-wholesale-help'); ?></p></div></div>
             <p><?php esc_html_e('Search by SKU with or without spaces and hyphens. Try KR16296 for KR-16296. The catalogue also recognises common Ukrainian and Russian product names and some keyboard layout mistakes.', 'pc-wholesale-help'); ?></p>
+            <p><?php esc_html_e('The catalogue looks for all the key words together. For example, searching for glass paint takes both the material and the surface into account.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('If there are no exact matches, check Similar products or remove a filter. Check the SKU, colour, volume and price before ordering. The store never substitutes an item automatically.', 'pc-wholesale-help'); ?></p>
             <?php pc_wholesale_help_image('search-related-uk.png', __('Similar products after a search without results. Example prices only.', 'pc-wholesale-help'), __('Click the image to enlarge it.', 'pc-wholesale-help')); ?>
             <p><?php esc_html_e('If an old page number no longer exists, the catalogue may open the first page of the same category or brand. If a product link no longer works, search by name or SKU on the error page or open the catalogue.', 'pc-wholesale-help'); ?></p>

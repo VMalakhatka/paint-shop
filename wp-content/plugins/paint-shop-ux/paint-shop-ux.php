@@ -3,7 +3,7 @@
 Plugin Name: Paint Shop UX
 Description: UX improvements for WooCommerce catalog: compact titles, square thumbnails, per-page switcher, graceful fallbacks.
 Author: Volodymyr
-Version: 1.13.0
+Version: 1.13.1
 Text Domain: paint-shop-ux
 Domain Path: /languages
 */
@@ -59,14 +59,18 @@ add_action('init', function () {
 
 function psu_loop_title() {
     $raw = get_the_title();
-    $product = wc_get_product(get_the_ID());
-    $display = psu_get_catalog_title($raw, $product ? $product->get_id() : 0);
+    $display = psu_get_catalog_title($raw, (int) get_the_ID());
 
     echo '<h2 class="woocommerce-loop-product__title compact-title" title="' . esc_attr($raw) . '">' . esc_html($display) . '</h2>';
 }
 
 function psu_loop_sku() {
-    $product = wc_get_product(get_the_ID());
+    $id = (int) get_the_ID();
+    $product = $GLOBALS['product'] ?? null;
+    // Nested product loops can leave the outer product in the global.
+    if (!($product instanceof WC_Product) || $product->get_id() !== $id) {
+        $product = wc_get_product($id);
+    }
     if (!($product instanceof WC_Product)) return;
 
     $sku = (string) $product->get_sku();

@@ -1,6 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 require_once __DIR__ . '/search-intent.php';
+require_once __DIR__ . '/search-relevance.php';
 
 /** Read-only indexed suggestions. No shared response cache: prices are customer-specific. */
 final class PSU_Catalog_Search {
@@ -25,7 +26,7 @@ final class PSU_Catalog_Search {
     public static function assets() {
         if (!self::context()) return;
         wp_enqueue_style('psu-catalog-search', plugins_url('../assets/catalog-search.css', __FILE__), [], '1.2.0');
-        wp_enqueue_script('psu-catalog-search', plugins_url('../assets/catalog-search.js', __FILE__), [], '1.2.0', true);
+        wp_enqueue_script('psu-catalog-search', plugins_url('../assets/catalog-search.js', __FILE__), [], '1.2.1', true);
         wp_localize_script('psu-catalog-search', 'psuCatalogSearch', [
             'url'=>admin_url('admin-ajax.php'),
             'loading'=>__('Searching...', 'paint-shop-ux'),

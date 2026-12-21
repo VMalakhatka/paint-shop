@@ -51,7 +51,7 @@ function wc_get_product($id){
         function get_image_id(){return $this->id;}
         function get_sku(){return [1=>'KR-16296',2=>'KR-16210',3=>'KR-16234',4=>'P-050-014'][$this->id]??'not-visible';}
         function get_name(){return 'Фарба для скла та порцеляни KREUL, '.([1=>'блакитна',2=>'рожева',3=>'чорна'][$this->id]??'інша');}
-        function get_price_html(){return '<span>100,00 ₴</span>';}
+        function get_price_html(){return !empty($GLOBALS['test_wholesale']) ? '<span>82,00 ₴</span>' : '<span>100,00 ₴</span>';}
         function is_in_stock(){return true;}
     };
 }
@@ -134,6 +134,11 @@ foreach (['P050014'=>4,'p 050 014'=>4,'З050014'=>4,'KR16210'=>2,'лк16210'=>2]
     check($q->get('post__in')===[$id] && $q->get('s')==='','Main exact '.$raw);
     $matches=PSU_Catalog_Search::products(['catalog_search'=>$raw]);
     check(array_column($matches,'id')===[$id],'Suggestions exact '.$raw);
+}
+foreach ([false, true, false] as $test_wholesale) {
+    $items = PSU_Catalog_Search::products(['catalog_search'=>'0012345678905']);
+    check(array_column($items,'id') === [1] && $items[0]['price'] === ($test_wholesale ? '<span>82,00 ₴</span>' : '<span>100,00 ₴</span>'),
+        'Same barcode recomputes price for each guest and wholesale request');
 }
 check(count($indexed)===1,'Resolved code skips broad index query');
 check(main_query('KR11111')->get('post__in')==='','Ignore stale lookup');
