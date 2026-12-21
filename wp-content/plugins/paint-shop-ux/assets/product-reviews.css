@@ -1,0 +1,119 @@
+/* Leave Woo's rating, tab selection and review list intact. */
+.psu-review-action {
+    display: flex;
+    flex-wrap: wrap;
+    margin: -10px 0 12px;
+}
+.psu-review-action a,
+.psu-review-help {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--psu-product-accent, #743c2e);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+#reviews { scroll-margin-top: 5rem; }
+#reviews .psu-review-notice,
+#reviews .psu-review-status {
+    padding: 10px 12px;
+    border-inline-start: 3px solid var(--psu-product-accent, #743c2e);
+    background: var(--psu-product-surface, #f7f4ef);
+    color: var(--psu-product-ink, #302a25);
+}
+#reviews .psu-review-form {
+    margin: 24px 0 0;
+    padding-top: 20px;
+    border-top: 1px solid var(--psu-product-border, #e6dfd7);
+    max-width: 650px;
+}
+#reviews .psu-review-form h3 { margin: 0 0 16px; font-size: 21px; line-height: 1.35; }
+#reviews .psu-review-form p { margin: 4px 0 12px; font-size: 15px; line-height: 1.5; }
+#reviews .psu-review-form fieldset { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+#reviews .psu-review-form legend,
+#reviews .psu-review-form > label { display: block; margin: 0; padding: 0; font-size: 16px; font-weight: 600; }
+#reviews .psu-review-stars {
+    display: flex;
+    width: fit-content;
+    margin-top: 4px;
+    max-width: 100%;
+}
+#reviews .psu-review-stars label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    width: 46px;
+    height: 46px;
+}
+#reviews .psu-review-stars input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+}
+#reviews .psu-review-stars svg {
+    fill: none;
+    stroke: var(--psu-product-muted, #6e655e);
+    pointer-events: none;
+}
+#reviews .psu-review-stars input:checked + svg { fill: #f5b329; stroke: #814900; }
+#reviews .psu-review-stars label:has(~ label input:checked) svg { fill: #f5b329; stroke: #814900; }
+#reviews .psu-review-stars input:focus-visible + svg,
+#reviews .psu-review-form textarea:focus-visible {
+    outline: 3px solid var(--psu-product-accent, #743c2e);
+    outline-offset: 3px;
+}
+@media (hover: hover) {
+    #reviews .psu-review-stars label:hover svg { stroke: #814900; transform: scale(1.12); }
+}
+@media (forced-colors: active) {
+    #reviews .psu-review-stars svg { forced-color-adjust: none; stroke: ButtonText; }
+    #reviews .psu-review-stars input:checked + svg { fill: Highlight; stroke: Highlight; }
+}
+#reviews .psu-review-form textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 14px;
+    border: 1px solid #91867b;
+    border-radius: 8px;
+    resize: vertical;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--psu-product-ink, #302a25);
+    background: #fff;
+}
+#reviews .psu-review-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    vertical-align: middle;
+    min-height: 46px;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 8px;
+    color: white;
+    background: var(--psu-product-accent, #743c2e);
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+#reviews .psu-review-button:hover { background: #54291e; }
+#reviews .psu-review-help { vertical-align: middle; padding: 0 12px; }
+@media (max-width: 540px) {
+    #reviews .psu-review-button, #reviews .psu-review-help {
+        box-sizing: border-box;
+        width: 100%;
+        justify-content: center;
+    }
+}

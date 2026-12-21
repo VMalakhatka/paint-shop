@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.14\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.15\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "POT-Creation-Date: 2026-09-04T11:01:07+00:00\n"
-"PO-Revision-Date: 2026-09-03 00:00+0000\n"
+"PO-Revision-Date: 2026-12-21 17:00+0000\n"
 "Last-Translator: PaintCore\n"
 "Language-Team: PaintCore\n"
 "Language: ru_RU\n"
@@ -1548,3 +1548,24 @@ msgstr "Если точных совпадений нет, посмотрите 
 
 msgid "Similar products after a search without results. Example prices only."
 msgstr "Похожие товары после поиска без результатов. Цены приведены для примера."
+
+msgid "How to leave a product review"
+msgstr "Как оставить отзыв о товаре"
+
+msgid "Anyone can read published reviews. To write one, sign in to the account you used to order the product. The order must be Processing (including a reservation) or Completed. If your order was split by warehouse, check the part that contains this product."
+msgstr "Опубликованные отзывы могут читать все. Чтобы написать отзыв, войдите в кабинет, из которого заказали товар. Подходят заказы со статусом «Обработка» (включая резерв) или «Выполнен». Если заказ разделён по складам, проверьте статус той части, где есть этот товар."
+
+msgid "In My orders, select View and then Rate this product next to the item. You can also use the link near the product name on its page. If prompted, sign in to return to the reviews."
+msgstr "В разделе «Мои заказы» нажмите «Просмотр», затем «Оценить товар» рядом с нужной позицией. Можно также воспользоваться ссылкой возле названия на странице товара. Если сайт попросит войти, после входа вы вернётесь к отзывам."
+
+msgid "Select 1 to 5 stars and describe your experience in up to 3,000 characters. Omit links and contact details. Select Submit for moderation. The shop can reply under a published review."
+msgstr "Выберите от 1 до 5 звёзд и опишите свой опыт (до 3 000 символов). Не добавляйте ссылки и контактные данные. Нажмите «Отправить на проверку». Магазин может ответить под опубликованным отзывом."
+
+msgid "You can leave one review per product. To update it, select My review in the order or Edit your review on the product page. After you resubmit, the review is hidden from other visitors until the shop approves it again."
+msgstr "На каждый товар можно оставить один отзыв. Чтобы изменить его, нажмите «Мой отзыв» в заказе или «Изменить отзыв» на странице товара. Как только вы отправите изменения, отзыв будет скрыт от других посетителей до повторного одобрения."
+
+msgid "Review form with a star rating, a text box and a button to submit for moderation"
+msgstr "Форма отзыва со звёздами для оценки, полем для текста и кнопкой отправки на проверку"
+
+msgid "The Verified purchase label confirms that the reviewer ordered this product on the website. It does not confirm payment or delivery."
+msgstr "Отметка «Подтверждённая покупка» означает, что автор отзыва заказал этот товар на сайте. Она не подтверждает оплату или получение товара."

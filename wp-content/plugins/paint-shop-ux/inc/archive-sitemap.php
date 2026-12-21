@@ -36,6 +36,11 @@ final class PSU_Archive_Sitemap {
         return self::$branches[$site] = ['ids' => $ids, 'relations' => $relations];
     }
 
+    public static function contains_product(int $id): bool {
+        $branch = self::branch();
+        return $id > 0 && $branch && has_term($branch['ids'], 'product_cat', $id);
+    }
+
     /** The count and paged query must exclude the same rows before LIMIT/OFFSET. */
     public static function products($where, $type) {
         if ($type !== 'product') return $where;
@@ -85,10 +90,9 @@ final class PSU_Archive_Sitemap {
         if (is_admin() || is_404() || (!is_singular('product') && !is_tax('product_cat'))) return false;
         $id = (int) get_queried_object_id();
         if (!$id) return false;
+        if (!is_tax('product_cat')) return self::contains_product($id);
         $branch = self::branch();
-        if (!$branch) return false;
-        return is_tax('product_cat') ? in_array($id, $branch['ids'], true)
-            : has_term($branch['ids'], 'product_cat', $id);
+        return $branch && in_array($id, $branch['ids'], true);
     }
 
     public static function rank_math_robots($robots) {

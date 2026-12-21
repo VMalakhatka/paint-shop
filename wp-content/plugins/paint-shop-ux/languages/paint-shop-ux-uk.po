@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Shop UX 1.13.0\n"
-"PO-Revision-Date: 2026-12-21 04:45+0000\n"
+"Project-Id-Version: Paint Shop UX 1.14.0\n"
+"PO-Revision-Date: 2026-12-21 17:00+0000\n"
 "Last-Translator: Project maintainers\n"
 "Language-Team: Lavka\n"
 "MIME-Version: 1.0\n"
@@ -624,3 +624,76 @@ msgstr "Схожі товари"
 
 msgid "No exact matches. Similar products are shown below."
 msgstr "Точних збігів немає. Нижче наведено схожі товари."
+
+msgid "Rate this product"
+msgstr "Оцінити товар"
+
+msgid "My review"
+msgstr "Мій відгук"
+
+msgid "Sign in to rate this product"
+msgstr "Увійти, щоб оцінити товар"
+
+msgid "Leave the first review"
+msgstr "Залишити перший відгук"
+
+msgid "Edit your review"
+msgstr "Редагувати відгук"
+
+msgid "Product reviews"
+msgstr "Відгуки про товар"
+
+msgid "Only customers with a processing or completed order for this product can leave a review."
+msgstr "Залишити відгук можна, якщо у вашому кабінеті є замовлення з цим товаром у статусі «В обробці» або «Виконано»."
+
+msgid "Your review is awaiting moderation."
+msgstr "Ваш відгук очікує на перевірку."
+
+msgid "Your review is published."
+msgstr "Ваш відгук опубліковано."
+
+msgid "Your rating"
+msgstr "Ваша оцінка"
+
+#, php-format
+msgid "%d out of 5"
+msgstr "%d з 5"
+
+msgid "Your review"
+msgstr "Ваш відгук"
+
+msgid "Share your experience with this product. Please omit links and contact details."
+msgstr "Розкажіть про свій досвід використання товару. Будь ласка, без посилань і контактних даних."
+
+msgid "All ratings are welcome. New and edited reviews are published after moderation."
+msgstr "Ми цінуємо будь-яку оцінку. Нові та відредаговані відгуки публікуємо після перевірки."
+
+msgid "Submit for moderation"
+msgstr "Надіслати на перевірку"
+
+msgid "How to leave a review"
+msgstr "Як залишити відгук"
+
+msgid "Verified purchase"
+msgstr "Підтверджена покупка"
+
+msgid "Shop customer"
+msgstr "Покупець магазину"
+
+msgid "Thank you! Your review is awaiting moderation."
+msgstr "Дякуємо! Ваш відгук очікує на перевірку."
+
+msgid "Choose a rating from 1 to 5 and write up to 3,000 characters."
+msgstr "Виберіть оцінку від 1 до 5 і напишіть відгук до 3 000 символів."
+
+msgid "Please remove links from your review."
+msgstr "Будь ласка, видаліть посилання з відгуку."
+
+msgid "Please refresh the page and try again."
+msgstr "Оновіть сторінку та спробуйте ще раз."
+
+msgid "Please use the review form on the product page."
+msgstr "Скористайтеся формою відгуку на сторінці товару."
+
+msgid "No reviews yet."
+msgstr "Відгуків поки що немає."

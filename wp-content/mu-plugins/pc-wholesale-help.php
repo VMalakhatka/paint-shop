@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.14
+ * Version: 1.2.15
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 const PC_WHOLESALE_HELP_ENDPOINT = 'yak-zamovyty';
-const PC_WHOLESALE_HELP_VERSION = '1.2.14';
+const PC_WHOLESALE_HELP_VERSION = '1.2.15';
 
 /**
  * One allow-list shared by the quick-order page and the customer guide.
@@ -300,6 +300,7 @@ function pc_wholesale_help_render_endpoint(): void {
             <a href="#email-mailings"><?php esc_html_e('News and price lists by email', 'pc-wholesale-help'); ?></a>
             <a href="#messages"><?php esc_html_e('Messages with your manager', 'pc-wholesale-help'); ?></a>
             <a href="#order-details"><?php esc_html_e('Order details and delivery', 'pc-wholesale-help'); ?></a>
+            <a href="#vidhuky"><?php esc_html_e('How to leave a product review', 'pc-wholesale-help'); ?></a>
             <a href="#stari-zamovlennia"><span>8</span><?php esc_html_e('Draft processing', 'pc-wholesale-help'); ?></a>
             <a href="#oformlennia"><span>9</span><?php esc_html_e('Checkout', 'pc-wholesale-help'); ?></a>
             <a href="#rozpodil"><span>10</span><?php esc_html_e('Warehouse split', 'pc-wholesale-help'); ?></a>
@@ -369,6 +370,7 @@ function pc_wholesale_help_render_endpoint(): void {
             <p><?php esc_html_e('Product pages show only brands explicitly enabled in the catalogue supplier filter. Unconfigured brands stay hidden. If none are enabled for a product, the brand row is omitted.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('Select any thumbnail below the product photo to switch images, or use the magnifying glass to enlarge the current photo. All images assigned to this product remain available; thumbnails fill the gallery width.', 'pc-wholesale-help'); ?></p>
             <a class="pc-help-inline-action" href="<?php echo esc_url(pc_wholesale_help_asset_url('images/product-page-mobile-2026-10-15.jpg')); ?>" target="_blank" rel="noopener"><?php esc_html_e('Product page on a phone', 'pc-wholesale-help'); ?></a>
+            <a class="pc-help-inline-action" href="#vidhuky"><?php esc_html_e('How to leave a product review', 'pc-wholesale-help'); ?></a>
             <a class="pc-help-inline-action" href="<?php echo esc_url($shop_url); ?>"><?php esc_html_e('Go to catalogue', 'pc-wholesale-help'); ?> →</a>
             <?php pc_wholesale_help_image('catalog-product-cards.jpg', __('Catalogue cards with quantity and stock by warehouse', 'pc-wholesale-help'), __('Click the image to enlarge it.', 'pc-wholesale-help')); ?>
         </section>
@@ -484,6 +486,15 @@ function pc_wholesale_help_render_endpoint(): void {
             <p><?php esc_html_e('In My account, open My orders and choose View for the required order. The order page shows its date, status, products, totals, payment method, addresses and your checkout comment when provided.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('Customer-visible order updates appear on the order page. Manager private notes and replies sent by email are not shown as a conversation here. Saved Nova Poshta TTNs appear in the delivery section; a TTN alone does not confirm dispatch.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('For warehouse invoices and document lines, open Folio documents in My account. If an order was split, check each linked child order. Ask the manager if a document or shipment is not yet available.', 'pc-wholesale-help'); ?></p>
+        </section>
+        <section class="pc-help-section" id="vidhuky">
+            <h2><?php esc_html_e('How to leave a product review', 'pc-wholesale-help'); ?></h2>
+            <p><?php esc_html_e('Anyone can read published reviews. To write one, sign in to the account you used to order the product. The order must be Processing (including a reservation) or Completed. If your order was split by warehouse, check the part that contains this product.', 'pc-wholesale-help'); ?></p>
+            <p><?php esc_html_e('The Verified purchase label confirms that the reviewer ordered this product on the website. It does not confirm payment or delivery.', 'pc-wholesale-help'); ?></p>
+            <p><?php esc_html_e('In My orders, select View and then Rate this product next to the item. You can also use the link near the product name on its page. If prompted, sign in to return to the reviews.', 'pc-wholesale-help'); ?></p>
+            <p><?php esc_html_e('Select 1 to 5 stars and describe your experience in up to 3,000 characters. Omit links and contact details. Select Submit for moderation. The shop can reply under a published review.', 'pc-wholesale-help'); ?></p>
+            <?php pc_wholesale_help_image('product-reviews-uk.png', __('Review form with a star rating, a text box and a button to submit for moderation', 'pc-wholesale-help'), __('Click the image to enlarge it.', 'pc-wholesale-help')); ?>
+            <p><?php esc_html_e('You can leave one review per product. To update it, select My review in the order or Edit your review on the product page. After you resubmit, the review is hidden from other visitors until the shop approves it again.', 'pc-wholesale-help'); ?></p>
         </section>
         <section class="pc-help-section" id="stari-zamovlennia">
             <?php if (class_exists('\\PaintCore\\PCOE\\DraftHelp')) \PaintCore\PCOE\DraftHelp::render('processing'); ?>

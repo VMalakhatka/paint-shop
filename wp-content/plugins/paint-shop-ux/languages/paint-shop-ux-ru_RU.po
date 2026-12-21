@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Shop UX 1.13.0\n"
-"PO-Revision-Date: 2026-12-21 04:45+0000\n"
+"Project-Id-Version: Paint Shop UX 1.14.0\n"
+"PO-Revision-Date: 2026-12-21 17:00+0000\n"
 "Last-Translator: Project maintainers\n"
 "Language-Team: Lavka\n"
 "MIME-Version: 1.0\n"
@@ -624,3 +624,76 @@ msgstr "Похожие товары"
 
 msgid "No exact matches. Similar products are shown below."
 msgstr "Точных совпадений нет. Ниже показаны похожие товары."
+
+msgid "Rate this product"
+msgstr "Оценить товар"
+
+msgid "My review"
+msgstr "Мой отзыв"
+
+msgid "Sign in to rate this product"
+msgstr "Войти, чтобы оценить товар"
+
+msgid "Leave the first review"
+msgstr "Оставить первый отзыв"
+
+msgid "Edit your review"
+msgstr "Изменить отзыв"
+
+msgid "Product reviews"
+msgstr "Отзывы о товаре"
+
+msgid "Only customers with a processing or completed order for this product can leave a review."
+msgstr "Оставить отзыв можно, если в вашем кабинете есть заказ с этим товаром в статусе «Обработка» или «Выполнен»."
+
+msgid "Your review is awaiting moderation."
+msgstr "Ваш отзыв ожидает проверки."
+
+msgid "Your review is published."
+msgstr "Ваш отзыв опубликован."
+
+msgid "Your rating"
+msgstr "Ваша оценка"
+
+#, php-format
+msgid "%d out of 5"
+msgstr "%d из 5"
+
+msgid "Your review"
+msgstr "Ваш отзыв"
+
+msgid "Share your experience with this product. Please omit links and contact details."
+msgstr "Расскажите о своём опыте использования товара. Пожалуйста, без ссылок и контактных данных."
+
+msgid "All ratings are welcome. New and edited reviews are published after moderation."
+msgstr "Мы ценим любую оценку. Новые и отредактированные отзывы публикуем после проверки."
+
+msgid "Submit for moderation"
+msgstr "Отправить на проверку"
+
+msgid "How to leave a review"
+msgstr "Как оставить отзыв"
+
+msgid "Verified purchase"
+msgstr "Подтверждённая покупка"
+
+msgid "Shop customer"
+msgstr "Покупатель магазина"
+
+msgid "Thank you! Your review is awaiting moderation."
+msgstr "Спасибо! Ваш отзыв ожидает проверки."
+
+msgid "Choose a rating from 1 to 5 and write up to 3,000 characters."
+msgstr "Выберите оценку от 1 до 5 и напишите отзыв до 3 000 символов."
+
+msgid "Please remove links from your review."
+msgstr "Пожалуйста, удалите ссылки из отзыва."
+
+msgid "Please refresh the page and try again."
+msgstr "Обновите страницу и попробуйте ещё раз."
+
+msgid "Please use the review form on the product page."
+msgstr "Воспользуйтесь формой отзыва на странице товара."
+
+msgid "No reviews yet."
+msgstr "Отзывов пока нет."

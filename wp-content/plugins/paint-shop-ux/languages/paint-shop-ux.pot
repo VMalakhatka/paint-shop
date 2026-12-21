@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Shop UX plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Shop UX 1.13.0\n"
+"Project-Id-Version: Paint Shop UX 1.14.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-shop-ux\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -705,4 +705,77 @@ msgid "Similar products"
 msgstr ""
 
 msgid "No exact matches. Similar products are shown below."
+msgstr ""
+
+msgid "Rate this product"
+msgstr ""
+
+msgid "My review"
+msgstr ""
+
+msgid "Sign in to rate this product"
+msgstr ""
+
+msgid "Leave the first review"
+msgstr ""
+
+msgid "Edit your review"
+msgstr ""
+
+msgid "Product reviews"
+msgstr ""
+
+msgid "Only customers with a processing or completed order for this product can leave a review."
+msgstr ""
+
+msgid "Your review is awaiting moderation."
+msgstr ""
+
+msgid "Your review is published."
+msgstr ""
+
+msgid "Your rating"
+msgstr ""
+
+#, php-format
+msgid "%d out of 5"
+msgstr ""
+
+msgid "Your review"
+msgstr ""
+
+msgid "Share your experience with this product. Please omit links and contact details."
+msgstr ""
+
+msgid "All ratings are welcome. New and edited reviews are published after moderation."
+msgstr ""
+
+msgid "Submit for moderation"
+msgstr ""
+
+msgid "How to leave a review"
+msgstr ""
+
+msgid "Verified purchase"
+msgstr ""
+
+msgid "Shop customer"
+msgstr ""
+
+msgid "Thank you! Your review is awaiting moderation."
+msgstr ""
+
+msgid "Choose a rating from 1 to 5 and write up to 3,000 characters."
+msgstr ""
+
+msgid "Please remove links from your review."
+msgstr ""
+
+msgid "Please refresh the page and try again."
+msgstr ""
+
+msgid "Please use the review form on the product page."
+msgstr ""
+
+msgid "No reviews yet."
 msgstr ""

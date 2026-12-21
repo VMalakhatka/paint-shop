@@ -14,7 +14,7 @@ final class PSU_Hidden_Products {
         return min($ids) > 0 && $ids[0] !== $ids[1] ? $ids : [];
     }
 
-    private static function hidden($id): bool {
+    public static function hidden($id): bool {
         if ((int) $id < 1) return false;
         $post = get_post((int) $id);
         if ($post && $post->post_type === 'product_variation') {

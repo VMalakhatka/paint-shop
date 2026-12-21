@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.14\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.15\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1519,4 +1519,25 @@ msgid "If there are no exact matches, check Similar products or remove a filter.
 msgstr ""
 
 msgid "Similar products after a search without results. Example prices only."
+msgstr ""
+
+msgid "How to leave a product review"
+msgstr ""
+
+msgid "Anyone can read published reviews. To write one, sign in to the account you used to order the product. The order must be Processing (including a reservation) or Completed. If your order was split by warehouse, check the part that contains this product."
+msgstr ""
+
+msgid "In My orders, select View and then Rate this product next to the item. You can also use the link near the product name on its page. If prompted, sign in to return to the reviews."
+msgstr ""
+
+msgid "Select 1 to 5 stars and describe your experience in up to 3,000 characters. Omit links and contact details. Select Submit for moderation. The shop can reply under a published review."
+msgstr ""
+
+msgid "You can leave one review per product. To update it, select My review in the order or Edit your review on the product page. After you resubmit, the review is hidden from other visitors until the shop approves it again."
+msgstr ""
+
+msgid "Review form with a star rating, a text box and a button to submit for moderation"
+msgstr ""
+
+msgid "The Verified purchase label confirms that the reviewer ordered this product on the website. It does not confirm payment or delivery."
 msgstr ""
