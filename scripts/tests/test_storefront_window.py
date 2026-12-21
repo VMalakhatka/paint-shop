@@ -49,6 +49,24 @@ class WindowTest(unittest.TestCase):
             'other_minutes': {'at_least_128KiB': 1, 'unknown': 1}})
         self.assertNotIn('private', json.dumps(data))
 
+    def test_homepage_bands_distinguish_compact_pages_and_keep_legacy_totals(self):
+        sizes = [8192, 114679, 114680, 114681, 122871, 122872, 122873, 125000, 131071, 131072, 159227, '-']
+        samples = b''.join(hit(T + i, '/').replace(b'200 123', ('200 %s' % n).encode())
+                           for i, n in enumerate(sizes))
+        samples += hit(T+14, '/?private=1') + hit(T+15, '/', 503) + hit(T+16, '/', method='HEAD')
+        samples += hit(T+60, '/').replace(b'200 123', b'200 125000')
+        data = run_report(['--last-hours', '1', '--fastcgi'], samples, error(T))
+        report = data['fastcgi']['recent']
+        self.assertEqual(report['homepage_get_200_size_bands'], {
+            'with_AH01068': {'under_114680': 2, 'exact_114680': 1, '114681_to_122871': 2,
+                             'exact_122872': 1, '122873_to_131071': 3, 'at_least_131072': 2, 'unknown': 1},
+            'other_minutes': {'122873_to_131071': 1}})
+        self.assertEqual(report['homepage_get_200_bytes'], {
+            'with_AH01068': {'under_128KiB': 9, 'at_least_128KiB': 2, 'unknown': 1},
+            'other_minutes': {'under_128KiB': 1}})
+        self.assertFalse(any(k.startswith('band_') for k in report['totals_in_AH01068_minutes']))
+        self.assertNotIn('private', json.dumps(data))
+
     def test_partial_and_complete(self):
         partial = window.windows(T-25, T, T+120)
         self.assertEqual(partial['day1'], (T, T+120))

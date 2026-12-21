@@ -18,8 +18,7 @@ body.psu-header-page { margin: 0; }
 .psu-site-header__identity { background: #f7cfa1; }
 .psu-site-header__brand-row { display: flex; align-items: center; gap: 36px; padding-top: 12px; padding-bottom: 12px; }
 .psu-site-header__logo { display: block; flex: 0 0 168px; color: #4b2b1b; }
-.psu-site-header__logo svg { display: block; width: 100%; height: auto; }
-.psu-site-header__logo svg :is(path, rect, circle) { fill: currentColor; }
+.psu-site-header__logo img { display: block; width: 100%; height: auto; }
 .psu-site-header__contacts { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 .psu-site-header__contacts li { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 0; padding: 0; }
 .psu-site-header__contacts a { font-weight: 500; white-space: nowrap; text-underline-offset: 3px; }

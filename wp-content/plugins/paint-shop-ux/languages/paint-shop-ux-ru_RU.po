@@ -1,6 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Shop UX 1.3.0\n"
+"Project-Id-Version: Paint Shop UX 1.13.0\n"
+"PO-Revision-Date: 2026-12-21 04:45+0000\n"
+"Last-Translator: Project maintainers\n"
+"Language-Team: Lavka\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -555,3 +558,69 @@ msgstr "Страница для мастеров"
 
 msgid "Intro on desktop product pages"
 msgstr "Фраза перед ссылкой в карточке товара на компьютере"
+
+msgid "Textile paints"
+msgstr "Краски по ткани"
+
+msgid "Glass paints"
+msgstr "Краски по стеклу"
+
+msgid "Ceramic paints"
+msgstr "Краски по керамике"
+
+msgid "Polymer clay"
+msgstr "Полимерная глина"
+
+msgid "Oil paints"
+msgstr "Масляные краски"
+
+msgid "Acrylic paints"
+msgstr "Акриловые краски"
+
+msgid "Watercolors"
+msgstr "Акварель"
+
+msgid "Gouache"
+msgstr "Гуашь"
+
+msgid "Brushes"
+msgstr "Кисти"
+
+msgid "Canvases"
+msgstr "Холсты"
+
+msgid "Markers"
+msgstr "Маркеры"
+
+msgid "Outliners"
+msgstr "Контуры"
+
+msgid "Varnishes"
+msgstr "Лаки"
+
+msgid "Glue"
+msgstr "Клей"
+
+msgid "Paper"
+msgstr "Бумага"
+
+msgid "Pastels"
+msgstr "Пастель"
+
+msgid "Decoupage"
+msgstr "Декупаж"
+
+msgid "Paints"
+msgstr "Краски"
+
+msgid "SKU or barcode"
+msgstr "Артикул или штрихкод"
+
+msgid "Other searches"
+msgstr "Прочие запросы"
+
+msgid "Similar products"
+msgstr "Похожие товары"
+
+msgid "No exact matches. Similar products are shown below."
+msgstr "Точных совпадений нет. Ниже показаны похожие товары."

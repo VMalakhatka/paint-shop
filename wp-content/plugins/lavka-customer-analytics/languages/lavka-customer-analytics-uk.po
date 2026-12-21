@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.14.1\n"
+"Project-Id-Version: Lavka Customer Analytics 0.15.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -853,3 +853,42 @@ msgstr "Етап доставки події"
 
 msgid "A batch may contain several events. Closing the tab may prevent a receipt. A receipt shows that the browser read the response. Check GA4 separately for recorded events."
 msgstr "Пакет може містити кілька подій. Якщо закрити вкладку, підтвердження може не надійти. Воно означає, що браузер прочитав відповідь. Реєстрацію подій у GA4 перевіряйте окремо."
+
+msgid "New or updated analytics permissions saved"
+msgstr "Нові або оновлені згоди на аналітику"
+
+msgid "Checkout forms opened with updated permission"
+msgstr "Відкриті форми оформлення з оновленою згодою"
+
+msgid "Checkout attempts with the Google tag loaded"
+msgstr "Спроби оформлення із завантаженим тегом Google"
+
+msgid "Checkout attempts before the Google tag loaded"
+msgstr "Спроби оформлення до завантаження тега Google"
+
+msgid "Purchase payloads prepared by WooCommerce"
+msgstr "Події покупки, підготовлені WooCommerce"
+
+msgid "Purchase payloads released after successful checkout"
+msgstr "Події покупки, дозволені до передачі після успішного оформлення"
+
+msgid "Only positive choices are counted. The form and tag checks require updated permission. A loaded tag does not confirm delivery to GA4. Attempts can repeat. A dash means no observation."
+msgstr "Враховуємо лише згоду. Перевірки форми й тега потребують оновленої згоди. Завантаження тега не підтверджує отримання даних у GA4. Спроби можуть повторюватися. Риска означає відсутність спостережень."
+
+msgid "Search results and unmet demand"
+msgstr "Результати пошуку й незадоволений попит"
+
+msgid "With results"
+msgstr "Є результати"
+
+msgid "No results within filters or a category"
+msgstr "Нічого не знайдено з фільтрами або в категорії"
+
+msgid "Search outcome or missing topic"
+msgstr "Результат пошуку або тема без збігів"
+
+msgid "First results pages with updated permission. Empty searches without filters are grouped by topic below. Similar products do not count as matches. Search text is not stored in this report."
+msgstr "Враховуємо перші сторінки результатів за оновленою згодою. Нижче запити без фільтрів і без збігів згруповано за темою. Схожі товари не зараховуємо як збіги. Текст запиту у звіті не зберігаємо."
+
+msgid "With updated permission the store counts saved permissions, checkout forms, Google tag loads at checkout and search outcomes by topic for 35 days. These totals contain no search text or personal identifiers."
+msgstr "За оновленою згодою магазин 35 днів зберігає загальні підсумки щодо наданих згод, відкриття форми замовлення, завантаження тега Google під час оформлення та результатів пошуку за темами. Ці підсумки не містять текстів запитів чи особистих ідентифікаторів."

@@ -6,7 +6,40 @@ final class Lavka_Delivery_Health {
     const SCHEMA = 'lca_delivery_schema';
     const CODES = ['cart_queued','cart_dropped','cart_sent','batch_sent','batch_ack','batch_retry','batch_replay',
         'issue_received','issue_stored','issue_duplicate','issue_failed','issue_limited'];
+    // Keep absent metrics distinct from a measured zero in older windows.
+    private const COVERAGE = ['grant_saved','checkout_open','order_tag_ready','order_tag_wait','order_prepared','order_accepted','search_found','miss_filtered'];
     private static array $counts = [];
+
+    private static function topic(string $code): bool {
+        return str_starts_with($code, 'miss_') && strlen($code) <= 24
+            && class_exists('PSU_Search_Intent') && isset(PSU_Search_Intent::labels()[substr($code, 5)]);
+    }
+
+    /** Sign a fixed label only. Neither request text nor a per-user identifier goes in the observation. */
+    public static function observation(string $surface, string $query, int $count, bool $filtered): string {
+        if ($surface === 'checkout') {
+            $code = 'checkout_open';
+        } elseif ($surface === 'catalog' && trim($query) !== '' && (int) get_query_var('paged') <= 1
+            && empty($_GET['product-page']) && class_exists('PSU_Search_Intent')) {
+            $code = $count > 0 ? 'search_found' : ($filtered ? 'miss_filtered' : 'miss_' . PSU_Search_Intent::code($query));
+            if (!in_array($code, self::COVERAGE, true) && !self::topic($code)) return '';
+        } else {
+            return '';
+        }
+        return $code . '.' . wp_create_nonce('lca_observe/' . $code);
+    }
+
+    /** Part of the existing same-origin queue read. No new request or pre-consent counter. */
+    public static function observe(): void {
+        if (($_POST['retry'] ?? '') === '1' || (empty($_POST['observation']) && empty($_POST['grant_saved']))
+            || !Lavka_Customer_Analytics::maker_consent()) return;
+        if (($_POST['grant_saved'] ?? '') === '1') self::record('grant_saved');
+        $value = $_POST['observation'] ?? '';
+        if (!is_string($value) || !preg_match('/^([a-z_]{1,24})\.([a-zA-Z0-9]{1,16})$/D', $value, $parts)) return;
+        $code = $parts[1];
+        if ((in_array($code, ['checkout_open','search_found','miss_filtered'], true) || self::topic($code))
+            && wp_verify_nonce($parts[2], 'lca_observe/' . $code)) self::record($code);
+    }
 
     public static function ready(): bool {
         return get_option(self::SCHEMA) === '1';
@@ -38,7 +71,7 @@ final class Lavka_Delivery_Health {
 
     /** Called only by validated support writes or consented analytics actions. */
     public static function record(string $code, int $count = 1): void {
-        if ($count > 0 && in_array($code, self::CODES, true)) {
+        if ($count > 0 && (in_array($code, self::CODES, true) || in_array($code, self::COVERAGE, true) || self::topic($code))) {
             self::$counts[$code] = (self::$counts[$code] ?? 0) + $count;
         }
     }
@@ -79,7 +112,10 @@ final class Lavka_Delivery_Health {
         if (!$rows || $wpdb->last_error) return null;
         $out = array_fill_keys(self::CODES, 0);
         foreach ($rows as $row) {
-            if (isset($out[$row['metric']])) $out[$row['metric']] = (int) $row['hits'];
+            $code = $row['metric'];
+            if (isset($out[$code]) || in_array($code, self::COVERAGE, true) || self::topic($code)) {
+                $out[$code] = (int) $row['hits'];
+            }
         }
         return $out;
     }

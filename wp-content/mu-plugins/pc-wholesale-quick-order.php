@@ -2,7 +2,7 @@
 /*
 Plugin Name: PC Wholesale Quick Order
 Description: Табличний «швидкий заказ» для оптовиків + масове додавання в кошик.
-Version: 1.4.1
+Version: 1.4.2
 Author: PaintCore
 Text Domain: pc-wholesale-quick-order
 Domain Path: /languages
@@ -467,6 +467,19 @@ add_filter('term_link', [PCQO_Category_Links::class, 'filter'], 10, 3);
 
 /** Стили и JS */
 add_action('wp_enqueue_scripts', function(){
+    // Compact stock labels are also rendered outside the quick-order table.
+    wp_register_style('pc-qo-inline', false);
+    wp_enqueue_style('pc-qo-inline');
+    wp_add_inline_style('pc-qo-inline', '
+        .slu-stock-mini{color:#2e7d32; font-size:12px; line-height:1.25; margin:0}
+        .slu-stock-mini div{margin:0 0 2px}
+        .slu-stock-mini strong{font-weight:600; color:#333}
+        .slu-stock-mini .is-preferred{font-weight:600}
+        .slu-stock-mini .slu-nb{display:inline-flex; gap:.25em; white-space:nowrap}
+    ');
+
+    // Mirror the shortcode gate, including full assets if the role helper is absent.
+    if (function_exists('pc_wholesale_customer_can_access') && !pc_wholesale_customer_can_access()) return;
     wp_enqueue_script('jquery');
 
     $css = '
@@ -491,11 +504,6 @@ add_action('wp_enqueue_scripts', function(){
         .pc-qo-pager{margin:10px 0; display:flex; gap:6px; flex-wrap:wrap}
         .pc-qo-table-wrap{max-height:70vh; overflow:auto; border:1px solid #eee; border-radius:8px}
         .pc-qo-stockhint{width:260px; font-size:12px; line-height:1.25}
-        .slu-stock-mini{color:#2e7d32; font-size:12px; line-height:1.25; margin:0}
-        .slu-stock-mini div{margin:0 0 2px}
-        .slu-stock-mini strong{font-weight:600; color:#333}
-        .slu-stock-mini .is-preferred{font-weight:600}
-        .slu-stock-mini .slu-nb{display:inline-flex; gap:.25em; white-space:nowrap}
 
         /* БЫЛО: .pc-qo-table .pc-qo-row.has-incart{ background:#f6f8fb; } */
         .pc-qo-table .pc-qo-row.has-incart{
@@ -510,8 +518,6 @@ add_action('wp_enqueue_scripts', function(){
             color:#0b5ed7;                       /* легкий акцент на названии */
         }
     ';
-    wp_register_style('pc-qo-inline', false);
-    wp_enqueue_style('pc-qo-inline');
     wp_add_inline_style('pc-qo-inline', $css);
 
     $ajax_url = admin_url('admin-ajax.php');

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.14.1\n"
+"Project-Id-Version: Lavka Customer Analytics 0.15.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -853,3 +853,42 @@ msgstr "Этап доставки события"
 
 msgid "A batch may contain several events. Closing the tab may prevent a receipt. A receipt shows that the browser read the response. Check GA4 separately for recorded events."
 msgstr "Пакет может содержать несколько событий. При закрытии вкладки подтверждение может не прийти. Оно означает, что браузер прочитал ответ. Регистрацию событий в GA4 проверяйте отдельно."
+
+msgid "New or updated analytics permissions saved"
+msgstr "Новые или обновлённые согласия на аналитику"
+
+msgid "Checkout forms opened with updated permission"
+msgstr "Открытые формы оформления с обновлённым согласием"
+
+msgid "Checkout attempts with the Google tag loaded"
+msgstr "Попытки оформления с загруженным тегом Google"
+
+msgid "Checkout attempts before the Google tag loaded"
+msgstr "Попытки оформления до загрузки тега Google"
+
+msgid "Purchase payloads prepared by WooCommerce"
+msgstr "События покупки, подготовленные WooCommerce"
+
+msgid "Purchase payloads released after successful checkout"
+msgstr "События покупки, разрешённые к передаче после успешного оформления"
+
+msgid "Only positive choices are counted. The form and tag checks require updated permission. A loaded tag does not confirm delivery to GA4. Attempts can repeat. A dash means no observation."
+msgstr "Учитываем только согласие. Проверка формы и тега требует обновлённого согласия. Загрузка тега не подтверждает получение данных в GA4. Попытки могут повторяться. Прочерк означает отсутствие наблюдений."
+
+msgid "Search results and unmet demand"
+msgstr "Результаты поиска и неудовлетворённый спрос"
+
+msgid "With results"
+msgstr "Есть результаты"
+
+msgid "No results within filters or a category"
+msgstr "Ничего не найдено с фильтрами или в категории"
+
+msgid "Search outcome or missing topic"
+msgstr "Результат поиска или тема без совпадений"
+
+msgid "First results pages with updated permission. Empty searches without filters are grouped by topic below. Similar products do not count as matches. Search text is not stored in this report."
+msgstr "Учитываем первые страницы результатов при обновлённом согласии. Ниже запросы без фильтров и без совпадений сгруппированы по темам. Похожие товары не засчитываем как совпадения. Текст запроса в отчёте не сохраняем."
+
+msgid "With updated permission the store counts saved permissions, checkout forms, Google tag loads at checkout and search outcomes by topic for 35 days. These totals contain no search text or personal identifiers."
+msgstr "При обновлённом согласии магазин 35 дней хранит общие итоги по полученным согласиям, открытию формы заказа, загрузке тега Google при оформлении и результатам поиска по темам. В этих итогах нет текстов запросов или личных идентификаторов."

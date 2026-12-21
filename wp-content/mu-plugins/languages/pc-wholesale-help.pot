@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Stock Tap\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.13\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1507,4 +1507,13 @@ msgid "One contact method is enough."
 msgstr ""
 
 msgid "Only positive balances count. If Kyiv has none and Odesa has four, you can order four from Odesa. In single-warehouse mode, select Odesa before adding the product."
+msgstr ""
+
+msgid "Search by SKU with or without spaces and hyphens. Try KR16296 for KR-16296. The catalogue also recognises common Ukrainian and Russian product names and some keyboard layout mistakes."
+msgstr ""
+
+msgid "If there are no exact matches, check Similar products or remove a filter. Check the SKU, colour, volume and price before ordering. The store never substitutes an item automatically."
+msgstr ""
+
+msgid "Similar products after a search without results. Example prices only."
 msgstr ""

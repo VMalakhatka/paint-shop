@@ -78,14 +78,19 @@ function psu_site_header_menu(): string {
 function psu_render_site_header(): void {
     if (!psu_site_header_enabled() || !empty($GLOBALS['psu_site_header_rendered'])) return;
     $GLOBALS['psu_site_header_rendered'] = true;
-    $logo = file_get_contents(dirname(__DIR__) . '/assets/site-logo.svg');
+    $logo = dirname(__DIR__) . '/assets/site-logo.svg';
     ?>
     <a class="psu-site-header__skip" href="#main"><?php esc_html_e('Skip to content', 'paint-shop-ux'); ?></a>
     <header class="psu-site-header">
         <div class="psu-site-header__identity">
             <div class="psu-site-header__container psu-site-header__brand-row">
                 <a class="psu-site-header__logo" href="<?php echo esc_url(home_url('/')); ?>" rel="home" aria-label="<?php echo esc_attr(get_bloginfo('name')); ?>">
-                    <?php echo $logo ?: esc_html(get_bloginfo('name')); // Trusted bundled SVG, never user-provided markup. ?>
+                    <?php if (is_readable($logo)): ?>
+                        <img src="<?php echo esc_url(plugins_url('assets/site-logo.svg', dirname(__DIR__) . '/paint-shop-ux.php') . '?ver=' . filemtime($logo)); ?>"
+                             width="168" height="77" loading="eager" alt="<?php echo esc_attr(get_bloginfo('name')); ?>">
+                    <?php else: ?>
+                        <?php echo esc_html(get_bloginfo('name')); ?>
+                    <?php endif; ?>
                 </a>
                 <ul class="psu-site-header__contacts">
                     <li><span><?php esc_html_e('Kyiv, Olimpiiskyi shopping centre', 'paint-shop-ux'); ?></span><a href="tel:+380993647784">+380 99 364 77 84</a></li>

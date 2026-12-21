@@ -27,7 +27,7 @@ const labels = {
 async function test(browser, width) {
     const page = await browser.newPage({viewport:{width,height:width === 320 ? 568 : 844}});
     page.setDefaultTimeout(4000);
-    const errors = [], external = [];
+    const errors = [], external = [], reads = [];
     page.on('pageerror', e=>errors.push(e.message));
     await page.route('**/*', route=>{
         const request = route.request();
@@ -39,7 +39,10 @@ async function test(browser, width) {
                 '<main id="main">'+fixtures[key]+'</main></div></div></div><footer>Footer</footer>' +
                 '<div class="psu-mobile-cart-space"></div><div hidden class="psu-mobile-cart" id="psu-mobile-cart">Cart</div>'});
         }
-        if (request.url() === 'https://store.invalid/ajax') return route.fulfill({json:{success:true,data:{events:[]}}});
+        if (request.url() === 'https://store.invalid/ajax') {
+            reads.push(Object.fromEntries(new URLSearchParams(request.postData())));
+            return route.fulfill({json:{success:true,data:{events:[]}}});
+        }
         external.push(new URL(request.url()).hostname);
         return route.fulfill({body:''});
     });
@@ -51,7 +54,9 @@ async function test(browser, width) {
         await page.evaluate(({surface,labels,blocked})=>{
             window.lavkaAnalyticsConfig={surface,labels,events:[],url:'/ajax',privacy:'/privacy/',id:'G-TEST1234',
                 page:'https://store.invalid/',segment:'retail'};
+            if (surface==='catalog') window.lavkaAnalyticsConfig.observation='miss_glass.test';
             if (surface==='checkout') {
+                window.lavkaAnalyticsConfig.observation='checkout_open.test';
                 window.lavkaAnalyticsConfig.help='/account/yak-zamovyty/#analytics-preferences';
                 window.lavkaAnalyticsConfig.labels.help='Як налаштувати аналітику';
             }
@@ -150,14 +155,25 @@ async function test(browser, width) {
     await open('catalog');
     assert.equal(await box.count(),0);
     assert.deepEqual(external,[]);
+    assert.deepEqual(reads,[],'No consent telemetry before a positive choice');
     await prefs.click();
+    const firstRead=page.waitForResponse('**/ajax');
     await accept.click();
     assert.equal(await cookies(),'lca_consent=granted_v2');
     await inlineAfter('main > nav');
+    await firstRead;
+    assert.equal(reads[0].grant_saved,'1');
+    assert.equal(reads[0].observation,'miss_glass.test');
+    assert.equal(await page.evaluate(()=>JSON.stringify(window.dataLayer).includes('miss_glass')),false);
+    const formRead=page.waitForResponse('**/ajax');
     await open('checkout');
+    await formRead;
+    assert.equal(reads[1].observation,'checkout_open.test');
+    assert.equal(reads[1].grant_saved,undefined);
     assert.equal(await box.count(),0);
     const field=page.locator('input[name="lca_attribution"]');
     assert.equal(JSON.parse(await field.inputValue()).device,'desktop');
+    await page.waitForFunction(()=>JSON.parse(document.querySelector('[name=lca_attribution]').value).tag_loaded===true);
     assert.equal(await page.evaluate(()=>window.dataLayer.filter(a=>a[1]==='checkout_diag_ready').length),1);
     await prefs.click();
     assert.equal(await box.locator('#lca-details a').getAttribute('href'),'/account/yak-zamovyty/#analytics-preferences');
@@ -180,6 +196,8 @@ async function test(browser, width) {
     assert.equal(await page.evaluate(()=>!!window.gtag),false);
     assert.equal(await box.getByRole('status').count(),1);
     await box.locator('.lca-close').click();
+    assert.equal(reads.filter(r=>r.grant_saved).length,1);
+    assert.equal(reads.filter(r=>r.observation).length,2,'No detailed metrics for old permission or blocked cookies');
     assert.deepEqual(errors,[]);
     assert(external.every(host=>host==='www.googletagmanager.com'));
     await page.close();

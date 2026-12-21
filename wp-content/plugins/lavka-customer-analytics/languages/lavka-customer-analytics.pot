@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.14.1\n"
+"Project-Id-Version: Lavka Customer Analytics 0.15.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -851,4 +851,43 @@ msgid "Delivery stage"
 msgstr ""
 
 msgid "A batch may contain several events. Closing the tab may prevent a receipt. A receipt shows that the browser read the response. Check GA4 separately for recorded events."
+msgstr ""
+
+msgid "New or updated analytics permissions saved"
+msgstr ""
+
+msgid "Checkout forms opened with updated permission"
+msgstr ""
+
+msgid "Checkout attempts with the Google tag loaded"
+msgstr ""
+
+msgid "Checkout attempts before the Google tag loaded"
+msgstr ""
+
+msgid "Purchase payloads prepared by WooCommerce"
+msgstr ""
+
+msgid "Purchase payloads released after successful checkout"
+msgstr ""
+
+msgid "Only positive choices are counted. The form and tag checks require updated permission. A loaded tag does not confirm delivery to GA4. Attempts can repeat. A dash means no observation."
+msgstr ""
+
+msgid "Search results and unmet demand"
+msgstr ""
+
+msgid "With results"
+msgstr ""
+
+msgid "No results within filters or a category"
+msgstr ""
+
+msgid "Search outcome or missing topic"
+msgstr ""
+
+msgid "First results pages with updated permission. Empty searches without filters are grouped by topic below. Similar products do not count as matches. Search text is not stored in this report."
+msgstr ""
+
+msgid "With updated permission the store counts saved permissions, checkout forms, Google tag loads at checkout and search outcomes by topic for 35 days. These totals contain no search text or personal identifiers."
 msgstr ""

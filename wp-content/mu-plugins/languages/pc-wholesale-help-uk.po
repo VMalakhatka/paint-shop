@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.5\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.13\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "POT-Creation-Date: 2026-09-04T11:01:07+00:00\n"
 "PO-Revision-Date: 2026-09-03 00:00+0000\n"
@@ -1537,3 +1537,12 @@ msgstr "Досить одного способу зв’язку."
 
 msgid "Only positive balances count. If Kyiv has none and Odesa has four, you can order four from Odesa. In single-warehouse mode, select Odesa before adding the product."
 msgstr "Рахуємо лише додатні залишки. Якщо в Києві товару немає, а в Одесі є чотири одиниці, ви можете замовити всі чотири з Одеси. У режимі одного складу спочатку виберіть Одесу, потім додайте товар."
+
+msgid "Search by SKU with or without spaces and hyphens. Try KR16296 for KR-16296. The catalogue also recognises common Ukrainian and Russian product names and some keyboard layout mistakes."
+msgstr "Шукайте за артикулом із пробілами й дефісами або без них. Спробуйте KR16296 для KR-16296. Каталог також розпізнає поширені назви товарів українською та російською і деякі помилки розкладки клавіатури."
+
+msgid "If there are no exact matches, check Similar products or remove a filter. Check the SKU, colour, volume and price before ordering. The store never substitutes an item automatically."
+msgstr "Якщо точних збігів немає, перегляньте «Схожі товари» або зніміть фільтр. Перед замовленням перевірте артикул, колір, об’єм і ціну. Магазин не замінює товар автоматично."
+
+msgid "Similar products after a search without results. Example prices only."
+msgstr "Схожі товари після пошуку без результатів. Ціни наведено для прикладу."

@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const {execFileSync} = require('node:child_process');
 const {chromium} = require('playwright');
 const data = JSON.parse(execFileSync('php',[path.join(__dirname,'order-events.php'),'--json'],{encoding:'utf8'}));
+const guest = JSON.parse(execFileSync('php',[path.join(__dirname,'order-events-guest.php'),'--json'],{encoding:'utf8'}));
 const root = path.resolve(__dirname,'..');
 const woo = fs.readFileSync(process.env.WP_WOO_CHECKOUT || path.join(root,'../woocommerce/assets/js/frontend/checkout.js'),'utf8');
 const branch = woo.match(/if \(\s*'success' === result\.result &&\s*\$form\.triggerHandler\([\s\S]*?\n\s*} else if \( 'failure' === result\.result/);
@@ -13,7 +14,7 @@ const success = branch[0].split(' else if')[0];
 async function run(browser,width) {
     const page = await browser.newPage({viewport:{width,height:800}});
     page.setDefaultTimeout(4500);
-    const errors=[], sent=[];
+    const errors=[], sent=[], reads=[];
     let next=[], calls=0;
     page.on('pageerror', e=>errors.push(e.message));
     await page.route('**/*',async route=>{
@@ -24,18 +25,27 @@ async function run(browser,width) {
         if (url.pathname==='/ajax') {
             assert(!req.headers().referer,'Do not send a receipt key as referrer');
             calls++;
-            return route.fulfill({json:{success:true,data:next.shift()||{events:[]}}});
+            reads.push(Object.fromEntries(new URLSearchParams(req.postData())));
+            const response=next.shift();
+            if (response==='lost') return route.fulfill({status:503,body:'Retry'});
+            return route.fulfill({json:{success:true,data:response||{events:[]}}});
         }
         throw new Error('Unexpected request');
     });
-    async function open(pathname, events=[], receipt=false) {
+    async function open(pathname, events=[], receipt=false, {background=false,lateGrant=false}={}) {
         await page.goto('https://store.invalid'+pathname);
         await page.addScriptTag({path:process.env.WP_JQUERY || path.resolve(root,'../../../wp-includes/js/jquery/jquery.min.js')});
-        await page.evaluate(({events,receipt})=>{
-            window.lavkaAnalyticsConfig={id:'G-TEST1234',segment:'wholesale',url:'/ajax',events,receipt,
+        await page.evaluate(({events,receipt,background,lateGrant})=>{
+            if (background) {
+                window.testHidden=true;
+                Object.defineProperty(document,'hidden',{get:()=>window.testHidden});
+                const timer=window.setTimeout.bind(window);
+                window.setTimeout=(fn,ms,...args)=>timer(fn,[5000,10000,25000].includes(ms)?120:ms,...args);
+            }
+            window.lavkaAnalyticsConfig={id:'G-TEST1234',segment:'wholesale',url:'/ajax',events,receipt,delivery:true,
                 page:receipt?'https://store.invalid/analytics/order-receipt/':'https://store.invalid/checkout/',
                 labels:{settings:'Settings',message:'Analytics?',allow:'Allow',deny:'Refuse',close:'Close',customize:'Customize'}};
-            document.cookie='lca_consent=granted_v2;Path=/';
+            document.cookie='lca_consent='+(lateGrant?'denied':'granted_v2')+';Path=/';
             window.gtag=(...args)=>{
                 if (args[0]==='event' && ['purchase','payment_confirmed'].includes(args[1])) {
                     const log=JSON.parse(sessionStorage.getItem('test')||'[]');
@@ -43,9 +53,13 @@ async function run(browser,width) {
                     sessionStorage.setItem('test',JSON.stringify(log));
                 }
             };
-        },{events,receipt});
+        },{events,receipt,background,lateGrant});
         const flushed=page.waitForResponse(r=>r.url().endsWith('/ajax'));
         await page.addScriptTag({path:path.join(root,'assets/storefront.js')});
+        if (lateGrant) {
+            assert.equal(await page.evaluate(()=>window.tagTestReady),undefined,'No tag before a change of consent');
+            await page.evaluate(()=>window.lavkaAnalyticsConsent('granted'));
+        }
         await flushed;
         await page.waitForFunction(()=>window.tagTestReady);
         await page.waitForTimeout(60);
@@ -95,8 +109,55 @@ async function run(browser,width) {
     await open('/checkout/');
     await page.evaluate(()=>{window.gtag=()=>{throw new Error('Unreachable tag');};});
     await redirect(declined);
+    // Linked guest has NO inline event. A delayed bank confirmation is recovered
+    // after foregrounding, even when the response has to be read again.
+    const guestStart=calls;
+    const confirmed=guest.paid.events[0].params;
+    next=[guest.first, guest.waiting, 'lost', {...guest.paid,events:[
+        {name:'payment_confirmed',params:{...confirmed,transaction_id:'woo-12',payment_state:'unconfirmed'}},
+        {name:'payment_confirmed',params:{...confirmed,transaction_id:['woo-13']}},
+        {name:'payment_confirmed',params:{...confirmed,reference:'private-bank'}}]}];
+    await open('/checkout/order-received/?key=private',[],true,{background:true});
+    await page.waitForTimeout(300);
+    assert.equal(calls,guestStart+1,'No bank checks in background');
+    await page.evaluate(()=>{
+        window.testHidden=false;
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('test')).length>=5);
+    assert.equal(calls,guestStart+4);
+    assert.equal(reads[guestStart+1].received,guest.first.receipt);
+    assert.equal(reads[guestStart+3].retry,'1');
+    assert.equal(reads[guestStart+3].batch,reads[guestStart+2].batch);
+    next=[guest.paid];
+    await open('/checkout/order-received/?key=private',guest.first.events,true);
+    const events=(await log()).slice(3);
+    assert.deepEqual(events.map(([name,p])=>[name,p.transaction_id,p.value]),
+        [['purchase','woo-10',40],['payment_confirmed','woo-10',50]]);
+    assert(!/private|reference|key=/.test(JSON.stringify(events)));
+    next=[guest.waiting];
+    await open('/checkout/order-received/?key=private',[],true,{background:true});
+    await page.waitForTimeout(300);
+    const beforeWithdrawal=calls;
+    await page.evaluate(()=>{
+        window.lavkaAnalyticsConsent('denied');
+        window.testHidden=false;
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForTimeout(300);
+    assert.equal(calls,beforeWithdrawal+1,'Withdrawal clears session, no deferred confirmation request');
+    await open('/checkout/',[],false,{lateGrant:true});
+    const retryOrder={...data.result,order_id:80,lca_purchase:{...data.result.lca_purchase,transaction_id:'woo-80'}};
+    await page.evaluate(result=>{
+        const form=jQuery('form.checkout');
+        form.triggerHandler('checkout_place_order_success',[{...result,result:'failure'}]);
+        form.triggerHandler('checkout_place_order');
+    },retryOrder);
+    assert.equal((await log()).length,5,'No purchase for the failed attempt');
+    await redirect(retryOrder);
+    assert.deepEqual((await log()).slice(5).map(([name,p])=>[name,p.transaction_id]),[['purchase','woo-80']]);
     assert.deepEqual(errors,[],'Tag failures cannot break Woo navigation');
-    console.log(width+'px: real Woo redirect, no account tag, split, payment, recovery, dedup and withdrawal passed');
+    console.log(width+'px: Woo redirect, no account tag, split, guest, delayed payment, retry, dedup and withdrawal passed');
     await page.close();
 }
 (async()=>{

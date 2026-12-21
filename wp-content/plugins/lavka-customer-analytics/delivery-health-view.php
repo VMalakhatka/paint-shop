@@ -28,6 +28,12 @@ foreach (array_slice($windows, 0, 2) as [, $stats]) {
     }
 }
 $rows = [
+    'grant_saved'=>__('New or updated analytics permissions saved', 'lavka-customer-analytics'),
+    'checkout_open'=>__('Checkout forms opened with updated permission', 'lavka-customer-analytics'),
+    'order_tag_ready'=>__('Checkout attempts with the Google tag loaded', 'lavka-customer-analytics'),
+    'order_tag_wait'=>__('Checkout attempts before the Google tag loaded', 'lavka-customer-analytics'),
+    'order_prepared'=>__('Purchase payloads prepared by WooCommerce', 'lavka-customer-analytics'),
+    'order_accepted'=>__('Purchase payloads released after successful checkout', 'lavka-customer-analytics'),
     'cart_queued'=>__('Cart events queued by WooCommerce', 'lavka-customer-analytics'),
     'cart_sent'=>__('Cart events returned on first read', 'lavka-customer-analytics'),
     'cart_dropped'=>__('Cart events dropped at expiry or overflow', 'lavka-customer-analytics'),
@@ -59,4 +65,33 @@ $rows = [
 <?php endforeach; ?>
 </tbody></table></div>
 <p><?php esc_html_e('A batch may contain several events. Closing the tab may prevent a receipt. A receipt shows that the browser read the response. Check GA4 separately for recorded events.', 'lavka-customer-analytics'); ?></p>
+<p><?php esc_html_e('Only positive choices are counted. The form and tag checks require updated permission. A loaded tag does not confirm delivery to GA4. Attempts can repeat. A dash means no observation.', 'lavka-customer-analytics'); ?></p>
+<?php if (class_exists('PSU_Search_Intent')):
+    $topics = [];
+    foreach (PSU_Search_Intent::labels() as $key=>$name) {
+        $code = 'miss_' . $key;
+        foreach ($windows as [, $stats]) {
+            if (!empty($stats[$code])) { $topics[$code] = $name; break; }
+        }
+    }
+    // Rank by the selected week. Today may overlap that week.
+    uksort($topics, static fn($a,$b) => ($windows[1][1][$b] ?? 0) <=> ($windows[1][1][$a] ?? 0));
+    $search_rows = [
+        'search_found'=>__('With results', 'lavka-customer-analytics'),
+        'miss_filtered'=>__('No results within filters or a category', 'lavka-customer-analytics'),
+    ] + $topics;
+?>
+<h3><?php esc_html_e('Search results and unmet demand', 'lavka-customer-analytics'); ?></h3>
+<p><?php esc_html_e('First results pages with updated permission. Empty searches without filters are grouped by topic below. Similar products do not count as matches. Search text is not stored in this report.', 'lavka-customer-analytics'); ?></p>
+<div style="overflow-x:auto"><table class="widefat striped" style="min-width:620px">
+<thead><tr><th scope="col"><?php esc_html_e('Search outcome or missing topic', 'lavka-customer-analytics'); ?></th>
+<?php foreach ($windows as [$label]): ?><th scope="col"><?php echo esc_html($label); ?></th><?php endforeach; ?>
+</tr></thead><tbody>
+<?php foreach ($search_rows as $metric=>$label): ?>
+<tr><th scope="row"><?php echo esc_html($label); ?></th>
+<?php foreach ($windows as [, $stats]): ?><td><?php echo esc_html((string) ($stats[$metric] ?? '—')); ?></td><?php endforeach; ?>
+</tr>
+<?php endforeach; ?>
+</tbody></table></div>
+<?php endif; ?>
 </section>

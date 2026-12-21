@@ -67,6 +67,17 @@ class HomepageTest(unittest.TestCase):
         self.assertEqual(result['version'], '0.14.1')
         self.assertLessEqual(result['headers_ms'], result['elapsed_ms'])
 
+    def test_compact_utf8_config_and_identical_size_incomplete_page(self):
+        cfg = dict(CONFIG, labels={'message': 'Вимірювання аналітики й пошук товарів'})
+        raw = PAGE.replace(json.dumps(CONFIG), json.dumps(cfg, ensure_ascii=False)).encode()
+        for size in (114680, 122872, 125000):
+            with self.subTest(size=size):
+                complete = raw.replace(b'</main>', b' ' * (size - len(raw)) + b'</main>')
+                result = self.check(reply(complete), '0.14.1')
+                self.assertEqual(result['html_bytes'], size)
+                cut = complete.split(b'</body>')[0].ljust(size)
+                self.check(reply(cut), '0.14.1', code=1, failure='body_end')
+
     def test_complete_gzip_with_absolute_script(self):
         html = PAGE.replace('src="/', 'src="https://kreul.com.ua/').encode()
         raw = gzip.compress(html)

@@ -26,7 +26,7 @@ function wp_parse_url(...$args) { return parse_url(...$args); }
 function wc_get_price_excluding_tax($p) { return $p->price; }
 function get_woocommerce_currency() { return 'UAH'; }
 function wc_get_order($id) { global $orders; return $orders[$id] ?? false; }
-function get_query_var($key) { return $key === 'order-received' ? 10 : 0; }
+function get_query_var($key) { return $key === 'order-received' ? 10 : ($GLOBALS['test_query_vars'][$key] ?? 0); }
 function absint($id) { return abs((int) $id); }
 function wc_clean($s) { return $s; }
 function wp_unslash($s) { return stripslashes($s); }
@@ -53,6 +53,7 @@ class WC_Order {
     function get_id() { return $this->id; } function get_meta($key) { return $this->meta[$key] ?? ''; }
     function meta_exists($key) { return array_key_exists($key, $this->meta); }
     function update_meta_data($key, $value) { $this->meta[$key] = $value; }
+    function delete_meta_data($key) { unset($this->meta[$key]); }
     function save_meta_data() {} function get_customer_id() { return $this->customer; }
     function get_order_key() { return 'private-key'; } function get_status() { return $this->status; }
     function get_currency() { return $this->currency; } function get_shipping_total() { return 10; } function get_total_tax() { return 0; }
@@ -191,6 +192,7 @@ function is_shop() { return !$GLOBALS['checkout_fixture']; }
 function is_product_taxonomy() { return false; }
 function is_product() { return false; }
 function is_cart() { return false; }
+function is_search() { return isset($_GET['catalog_search']); }
 function is_checkout() { return $GLOBALS['checkout_fixture']; }
 function get_search_query($escaped) { return ''; }
 function admin_url($p) { return $p; }

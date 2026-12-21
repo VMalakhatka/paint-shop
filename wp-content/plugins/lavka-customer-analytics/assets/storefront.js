@@ -189,7 +189,7 @@
         if (form) {
             var input = form.querySelector('input[name="lca_attribution"]');
             if (!input) { input = document.createElement('input'); input.type = 'hidden'; input.name = 'lca_attribution'; form.appendChild(input); }
-            input.value = JSON.stringify(data);
+            input.value = JSON.stringify(cookie() === 'granted_v2' ? Object.assign({}, data, {tag_loaded:tagReady}) : data);
         }
         return data;
     }
@@ -394,7 +394,7 @@
     }
     // The response also contains private redirect data. Pass only our server-built fields.
     function purchase(params, orderId) {
-        if (!params || !/^woo-[1-9][0-9]*$/.test(params.transaction_id) ||
+        if (!params || typeof params.transaction_id !== 'string' || !/^woo-[1-9][0-9]*$/.test(params.transaction_id) ||
             (orderId != null && params.transaction_id !== 'woo-' + orderId) ||
             !Array.isArray(params.items) || !params.items.length || !Number.isFinite(params.value)) return;
         send('purchase', {
@@ -408,10 +408,19 @@
     }
     function deliver(event) {
         if (event.name === 'purchase') { purchase(event.params); return; }
+        if (event.name === 'payment_confirmed') {
+            var p = event.params;
+            if (!p || typeof p.transaction_id !== 'string' || !/^woo-[1-9][0-9]*$/.test(p.transaction_id) ||
+                p.payment_type !== 'wayforpay' || p.payment_state !== 'confirmed' || p.currency !== 'UAH' ||
+                !Number.isFinite(p.value) || p.value <= 0) return;
+            send('payment_confirmed', {transaction_id:p.transaction_id, currency:p.currency, value:p.value,
+                payment_type:p.payment_type, payment_state:p.payment_state}, 'payment_confirmed:' + p.transaction_id);
+            return;
+        }
         var key = event.params.transaction_id ? event.name + ':' + event.params.transaction_id : event.id;
         send(event.name, event.params, key);
     }
-    var queueEpoch = 0, lastReceipt = '';
+    var queueEpoch = 0, lastReceipt = '', observeOnce = true, savedGrant = false;
     if (c.delivery) window.addEventListener('pagehide', function () { ++queueEpoch; flushPending = false; });
     async function readQueue(body, epoch) {
         for (var attempt = 0; attempt < 2; attempt++) {
@@ -439,6 +448,13 @@
         if (flushing) { flushPending = true; return; }
         var epoch = queueEpoch;
         var data = new URLSearchParams({action:'lca_events', nonce:c.nonce});
+        if (cookie() === 'granted_v2') {
+            if (savedGrant) { data.set('grant_saved', '1'); savedGrant = false; }
+            if (observeOnce && c.observation && (c.observation.indexOf('checkout_open.') !== 0 || checkoutForm)) {
+                data.set('observation', c.observation);
+                observeOnce = false;
+            }
+        }
         try {
             if (c.delivery && window.crypto && window.crypto.getRandomValues) {
                 data.set('batch', randomReference());
@@ -458,10 +474,16 @@
                 else storage.remove('lca_received');
             }
             batch.events.forEach(deliver);
-            if (batch.waiting && c.receipt && c.events.some(e => e.name === 'purchase') && paymentChecks < 3) {
+            // After guest association the protected page has no inline purchase.
+            // The Woo session can still have an eligible card order, even after
+            // the purchase was recovered on a previous page.
+            if (batch.waiting && c.receipt && paymentChecks < 3) {
                 clearTimeout(paymentTimer);
-                paymentTimer = setTimeout(function () {
-                    if (!document.hidden) flush();
+                paymentTimer = setTimeout(function checkPayment() {
+                    if (epoch !== queueEpoch || !granted || !permitted()) return;
+                    if (document.hidden) {
+                        document.addEventListener('visibilitychange', checkPayment, {once:true});
+                    } else flush();
                 }, [5000, 10000, 25000][paymentChecks++]);
             }
         }).catch(function () {}).finally(function () {
@@ -594,6 +616,7 @@
             script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(c.id);
             script.addEventListener('load', function () {
                 tagReady = true;
+                if (granted && permitted() && checkoutForm) campaign();
                 if (granted && permitted()) emitted.forEach(function (key) {
                     if (/^(purchase|payment_confirmed):woo-[0-9]+$/.test(key)) storage.set('lca_seen_' + key, '1');
                 });
@@ -644,6 +667,7 @@
         }
     }
     function choose(state, support) {
+        var previousChoice = cookie();
         granted = state === 'granted';
         var choice = granted ? 'granted_v2' : 'denied';
         try {
@@ -651,6 +675,7 @@
         } catch (_) { /* Cookies may be blocked. Never start the tag on a failed grant. */ }
         var saved = cookie() === choice;
         granted = granted && saved;
+        savedGrant = granted && previousChoice !== choice;
         if (!saved) {
             var box = document.querySelector('.lca-consent');
             if (box && !box.querySelector('[role="status"]')) {

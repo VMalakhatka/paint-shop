@@ -147,6 +147,22 @@ def request_class(method, path, query):
     return 'other'
 
 
+def homepage_size_band(n):
+    """Fixed byte ranges, not health verdicts. Normal HTML may now be below 128 KiB."""
+    if n is None:
+        return 'unknown'
+    if n < 114680:
+        return 'under_114680'
+    # Keep recurring log sizes separate from a complete compact (~125,000 byte) page.
+    if n == 114680:
+        return 'exact_114680'
+    if n < 122872:
+        return '114681_to_122871'
+    if n == 122872:
+        return 'exact_122872'
+    return '122873_to_131071' if n < 131072 else 'at_least_131072'
+
+
 def fastcgi_summary(minutes):
     """Compare UTC minute bins. Access and error clocks do not identify the same request."""
     overlap = collections.Counter(minutes=0)
@@ -156,15 +172,17 @@ def fastcgi_summary(minutes):
     affected = collections.Counter()
     peaks = []
     homepage = {"with_AH01068": collections.Counter(), "other_minutes": collections.Counter()}
+    bands = {group: collections.Counter() for group in homepage}
     for ts, row in minutes.items():
         all_requests.update({k[9:]: v for k, v in row.items() if k.startswith('requests_')})
         all_failed.update({k[4:]: v for k, v in row.items() if k.startswith('5xx_')})
         unavailable.update({k[4:]: v for k, v in row.items() if k.startswith('503_')})
-        bucket = homepage['with_AH01068' if row['AH01068'] else 'other_minutes']
-        bucket.update({k[5:]: v for k, v in row.items() if k.startswith('home_')})
+        group = 'with_AH01068' if row['AH01068'] else 'other_minutes'
+        homepage[group].update({k[5:]: v for k, v in row.items() if k.startswith('home_')})
+        bands[group].update({k[5:]: v for k, v in row.items() if k.startswith('band_')})
         if not row['AH01068']:
             continue
-        affected.update(row)
+        affected.update({k: v for k, v in row.items() if not k.startswith('band_')})
         overlap['minutes'] += 1
         overlap['without_access_records'] += int(not row['requests'])
         overlap['with_5xx'] += int(bool(row['5xx']))
@@ -179,7 +197,8 @@ def fastcgi_summary(minutes):
         peak['utc'] = stamp(ts)
         top.append(peak)
     return {'requests_by_route': all_requests, '5xx_by_route': all_failed, '503_by_route': unavailable,
-            'homepage_get_200_bytes': homepage, 'AH01068_minutes': overlap, 'totals_in_AH01068_minutes': affected, 'peak_minutes': top}
+            'homepage_get_200_bytes': homepage, 'homepage_get_200_size_bands': bands,
+            'AH01068_minutes': overlap, 'totals_in_AH01068_minutes': affected, 'peak_minutes': top}
 
 
 def scan(stream, intervals, cap, is_error=False, minutes=None):
@@ -235,12 +254,10 @@ def scan(stream, intervals, cap, is_error=False, minutes=None):
                     # establish truncation (compression, user role and locale vary).
                     if row is not None and (match[4], match[5], match[6]) == (b'GET', b'/', b'200'):
                         size = re.match(rb'([0-9]{1,12})(?:\s|$)', line[match.end():match.end()+14])
-                        if size:
-                            n = int(size[1])
-                            label = 'under_128KiB' if n < 131072 else 'at_least_128KiB'
-                        else:
-                            label = 'unknown'
+                        n = int(size[1]) if size else None
+                        label = 'unknown' if n is None else ('under_128KiB' if n < 131072 else 'at_least_128KiB')
                         row['home_' + label] += 1
+                        row['band_' + homepage_size_band(n)] += 1
     return {'totals': totals, 'unparsed': malformed,
             'check_start': [k for k, (a, _) in intervals.items() if first is None or first >= a],
             'last_log_minute_utc': stamp(last - last % 60) if last is not None else None}

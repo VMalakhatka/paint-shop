@@ -79,8 +79,9 @@
             const data = await response.json();
             if (version !== generation) return;
             if (!Array.isArray(data.items)) throw new Error('Payload');
-            message(data.items.length ? '' : config.empty);
-            data.items.forEach((product, i) => {
+            const related = !data.items.length && Array.isArray(data.related) && data.related.length > 0;
+            message(related ? config.related : (data.items.length ? '' : config.empty));
+            (related ? data.related : data.items).forEach((product, i) => {
                 const row = document.createElement('li');
                 row.id = 'psu-search-option-' + i;
                 row.setAttribute('role', 'option');

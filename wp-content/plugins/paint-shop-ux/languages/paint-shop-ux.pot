@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Shop UX plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Shop UX 1.3.0\n"
+"Project-Id-Version: Paint Shop UX 1.13.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-shop-ux\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -639,4 +639,70 @@ msgid "Makers page"
 msgstr ""
 
 msgid "Intro on desktop product pages"
+msgstr ""
+
+msgid "Textile paints"
+msgstr ""
+
+msgid "Glass paints"
+msgstr ""
+
+msgid "Ceramic paints"
+msgstr ""
+
+msgid "Polymer clay"
+msgstr ""
+
+msgid "Oil paints"
+msgstr ""
+
+msgid "Acrylic paints"
+msgstr ""
+
+msgid "Watercolors"
+msgstr ""
+
+msgid "Gouache"
+msgstr ""
+
+msgid "Brushes"
+msgstr ""
+
+msgid "Canvases"
+msgstr ""
+
+msgid "Markers"
+msgstr ""
+
+msgid "Outliners"
+msgstr ""
+
+msgid "Varnishes"
+msgstr ""
+
+msgid "Glue"
+msgstr ""
+
+msgid "Paper"
+msgstr ""
+
+msgid "Pastels"
+msgstr ""
+
+msgid "Decoupage"
+msgstr ""
+
+msgid "Paints"
+msgstr ""
+
+msgid "SKU or barcode"
+msgstr ""
+
+msgid "Other searches"
+msgstr ""
+
+msgid "Similar products"
+msgstr ""
+
+msgid "No exact matches. Similar products are shown below."
 msgstr ""

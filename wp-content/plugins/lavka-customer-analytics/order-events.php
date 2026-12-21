@@ -80,24 +80,68 @@ final class Lavka_Order_Events {
                 if ($product instanceof WC_Product) $products[$product->get_id()] = $product;
             }
             $event = self::purchase($order, [$order], $products);
-            if ($event) self::$current = ['id'=>(int) $id, 'event'=>$event, 'card'=>$order->get_payment_method() === 'wayforpay'];
+            if ($event) {
+                self::$current = ['id'=>(int) $id, 'event'=>$event, 'owner'=>get_current_user_id(),
+                    'card'=>$order->get_payment_method() === 'wayforpay'];
+                Lavka_Delivery_Health::record('order_prepared');
+                if (!self::$current['owner']) self::$current['origin'] = self::guest_proof($order);
+            }
         } catch (Throwable $ignored) {
             // Diagnostics must never turn a valid checkout into a retry.
         }
     }
 
+    /**
+     * The guest plugin associates the saved order with a user at priority 20
+     * without authenticating the shopper. Bind recovery to the originating
+     * session, order secret and association at acceptance. A Woo cart copied
+     * to another guest session cannot use this proof. No raw key in storage.
+     */
+    private static function guest_proof(WC_Order $order, bool $beforeLink = false): string {
+        $session = WC()->session;
+        if (get_current_user_id() !== 0 || !$session || !is_callable([$session, 'get_customer_id'])) return '';
+        $guest = (string) $session->get_customer_id();
+        $key = (string) $order->get_order_key();
+        $owner = (int) $order->get_customer_id();
+        if ($guest === '' || ctype_digit($guest) || $key === '') return '';
+        if ($owner && ($order->get_meta('_pc_guest_customer_register_status') !== 'attached'
+            || (string) $order->get_meta('_pc_guest_customer_user_id') !== (string) $owner)) return '';
+        // The customer may change between capture and success. The session,
+        // order ID and key must still match the original guest checkout.
+        return hash_hmac('sha256', 'lca-guest:' . $order->get_id() . ':' . ($beforeLink ? 0 : $owner)
+            . ':' . $guest . ':' . $key, wp_salt('nonce'));
+    }
+
+    private static function owns_reference(WC_Order $order, array $row): bool {
+        $actor = get_current_user_id();
+        if ($actor) return (int) $order->get_customer_id() === $actor;
+        $proof = $row['guest_proof'] ?? '';
+        return is_string($proof) && $proof !== '' && hash_equals($proof, self::guest_proof($order));
+    }
+
     /** Only a successful result from the same checkout can release the snapshot. */
     private static function accepted(int $id): ?array {
         $current = self::$current;
-        if (!$current || $id !== $current['id'] || !Lavka_Customer_Analytics::consent()
+        if (!$current || $id !== $current['id'] || get_current_user_id() !== $current['owner'] || !Lavka_Customer_Analytics::consent()
             || !Lavka_Customer_Analytics::enabled() || Lavka_Customer_Analytics::staff()) return null;
         self::$current = null;
+        Lavka_Delivery_Health::record('order_accepted');
         // The next public page can recover a missed hand-off. Store no lines or order keys.
-        if (WC()->session) {
+        try {
+            if (!WC()->session) return $current['event']['params'];
             $pending = (array) WC()->session->get(self::PENDING, []);
-            $pending[$id] = ['time'=>time(), 'purchase'=>true, 'card'=>$current['card'], 'owner'=>get_current_user_id()];
+            $ref = ['time'=>time(), 'purchase'=>true, 'card'=>$current['card'], 'owner'=>$current['owner']];
+            if (!$current['owner']) {
+                $saved = wc_get_order($id);
+                if (empty($current['origin']) || !self::eligible($saved) || $saved->get_id() !== $id
+                    || !hash_equals($current['origin'], self::guest_proof($saved, true))) {
+                    return $current['event']['params'];
+                }
+                $ref['guest_proof'] = self::guest_proof($saved);
+            }
+            $pending[$id] = $ref;
             WC()->session->set(self::PENDING, array_slice($pending, -3, null, true));
-        }
+        } catch (Throwable $ignored) {} // The in-request hand-off is independent of later recovery.
         return $current['event']['params'];
     }
 
@@ -127,14 +171,18 @@ final class Lavka_Order_Events {
             if (($row['time'] ?? 0) <= time() - 1800 || ($row['owner'] ?? null) !== get_current_user_id()) continue;
             try {
                 $order = wc_get_order($id);
-                if (!self::eligible($order) || (int) $order->get_customer_id() !== get_current_user_id()
+                if (!self::eligible($order) || $order->get_id() !== (int) $id || !self::owns_reference($order, $row)
                     || in_array($order->get_status(), ['failed','cancelled','refunded','trash'], true)) continue;
                 $start = count($events);
                 $original = $row;
                 if ($row['purchase']) {
-                    $events = array_merge($events, self::for_order($order));
-                    $row['purchase'] = false;
+                    $ready = self::for_order($order);
+                    $events = array_merge($events, $ready);
+                    if ($ready) $row['purchase'] = false;
                 } elseif ($payment = self::payment($order)) {
+                    // A Folio split can happen between the first read and
+                    // payment confirmation. Recheck it without loading lines.
+                    if (!self::parts($order)) continue;
                     $events[] = $payment;
                 }
                 // Recheck the order on a replay, but never expand the original
@@ -160,22 +208,31 @@ final class Lavka_Order_Events {
     /** Receipt fallback and same-session recovery use the same validated split and root ID. */
     public static function for_order(WC_Order $root): array {
         if (!self::eligible($root) || in_array($root->get_status(), ['failed','cancelled','refunded','trash'], true)) return [];
+        $parts = self::parts($root);
+        if (!$parts) return [];
+        return array_values(array_filter([self::purchase($root, $parts), self::payment($root)]));
+    }
+
+    private static function parts(WC_Order $root): array {
         $ids = $root->get_meta('_folio_child_order_ids') ?: [];
         if (!is_array($ids)) return [];
         $parts = [];
         foreach ($ids as $id) {
             if ((!is_string($id) && !is_int($id)) || !ctype_digit((string) $id) || !(int) $id || (int) $id === $root->get_id() || isset($parts[(int) $id])) return [];
             $part = wc_get_order((int) $id);
-            if (!$part instanceof WC_Order || $part->get_customer_id() !== $root->get_customer_id()
+            if (!$part instanceof WC_Order || $part->get_id() !== (int) $id || $part->get_customer_id() !== $root->get_customer_id()
                 || $part->get_currency() !== $root->get_currency()) return [];
             $parents = array_filter([$part->get_meta('_folio_parent_order_id'), $part->get_meta('_folio_split_from_order_id')]);
-            if (!$parents || array_diff(array_map('intval', $parents), [$root->get_id()])) return [];
+            if (!$parents) return [];
+            foreach ($parents as $idRef) {
+                if ((!is_int($idRef) && !is_string($idRef)) || (string) $idRef !== (string) $root->get_id()) return [];
+            }
             $parts[(int) $id] = $part;
         }
         if (!$parts) $parts = [$root];
         foreach ($parts as $part) {
             if (!in_array($part->get_status(), ['pending','on-hold','processing','completed'], true)) return [];
         }
-        return array_values(array_filter([self::purchase($root, $parts), self::payment($root)]));
+        return array_values($parts);
     }
 }

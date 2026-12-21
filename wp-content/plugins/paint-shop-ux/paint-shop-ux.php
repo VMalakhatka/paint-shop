@@ -3,7 +3,7 @@
 Plugin Name: Paint Shop UX
 Description: UX improvements for WooCommerce catalog: compact titles, square thumbnails, per-page switcher, graceful fallbacks.
 Author: Volodymyr
-Version: 1.12.1
+Version: 1.13.0
 Text Domain: paint-shop-ux
 Domain Path: /languages
 */
@@ -256,144 +256,8 @@ function psu_single_product_search() {
  *  ======================= */
 add_action('wp_enqueue_scripts', function () {
 
-$css = <<<CSS
-/* === Square thumbnails === */
-.woocommerce ul.products li.product a img,
-.woocommerce ul.products li.product-category a img{
-  width:100%;
-  aspect-ratio:1/1;
-  height:auto;
-  object-fit:contain;
-  background:#fff;
-  padding:6px;
-  box-sizing:border-box;
-}
-
-/* Category fallback */
-.psu-cat-faux-thumb{
-  width:100%;
-  aspect-ratio:1/1;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  text-align:center;
-  padding:10px;
-  border:1px solid #eee;
-  border-radius:6px;
-  background:linear-gradient(135deg,#eae4dd,#e8e5e2);
-  color:#8a4b2a;
-  font-weight:600;
-}
-
-/* === Limit oversized category fallback when it's the only item === */
-@media (min-width: 768px) {
-  .woocommerce ul.products li.product-category:only-child .psu-cat-faux-thumb {
-    max-width: 360px;          /* ⬅ оптимально, можно 360–480 */
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-
-/* Product fallback */
-.psu-prod-faux-thumb{
-  width:100%;
-  aspect-ratio:1/1;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  text-align:center;
-  padding:10px;
-  border:1px solid #eee;
-  border-radius:6px;
-  background:rgba(138,75,42,.04);
-  color:#8a4b2a;
-  font-weight:600;
-}
-
-.psu-prod-faux-title,
-.psu-cat-faux-title{
-  display:-webkit-box;
-  -webkit-box-orient:vertical;
-  -webkit-line-clamp:3;
-  overflow:hidden;
-}
-
-/* Single product desktop search */
-.psu-single-product-search{
-  display:none;
-}
-
-@media (min-width:769px){
-  .psu-single-product-search{
-    display:flex;
-    width:min(420px, 100%);
-    margin:1rem 0 0;
-    border:1px solid #d9d9d9;
-    background:#fff;
-  }
-
-  .psu-single-product-search__field{
-    flex:1 1 auto;
-    min-width:0;
-    height:42px;
-    border:0;
-    padding:0 12px;
-    background:#f7f7f7;
-    font-size:14px;
-  }
-
-  .psu-single-product-search__field:focus{
-    outline:1px solid #777;
-    outline-offset:-1px;
-  }
-
-  .psu-single-product-search__button{
-    flex:0 0 46px;
-    width:46px;
-    height:42px;
-    border:0;
-    border-left:1px solid #d9d9d9;
-    background:#2f3439;
-    color:#fff;
-    cursor:pointer;
-    line-height:1;
-  }
-
-  .psu-single-product-search__button svg{
-    display:block;
-    width:18px;
-    height:18px;
-    margin:auto;
-    fill:currentColor;
-  }
-
-  .psu-single-product-search__button:hover,
-  .psu-single-product-search__button:focus{
-    background:#1f2327;
-  }
-}
-
-/* Per-page UI */
-.psu-per-page{display:flex;gap:.35rem;margin:.5rem 0 1rem}
-.psu-per-page__btn{padding:.25rem .5rem;border:1px solid #ddd;border-radius:4px;text-decoration:none}
-.psu-per-page__btn.is-active{background:#f2f2f2}
-
-/* Category & subcategory title color */
-.woocommerce ul.products li.product-category h2,
-.woocommerce ul.products li.product-category h2 a {
-  color: #8a4b2a;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.woocommerce ul.products li.product-category h2 a:hover {
-  color: #6f3c22;
-}
-CSS;
-
-    wp_register_style('psu-inline', false);
-    wp_enqueue_style('psu-inline');
-    wp_add_inline_style('psu-inline', $css);
+    wp_enqueue_style('psu-inline', plugins_url('assets/storefront-base.css', __FILE__), [],
+        (string) filemtime(__DIR__ . '/assets/storefront-base.css'));
 
     // Grid nudge (safety)
     wp_register_script('psu-nudge', '', [], false, true);

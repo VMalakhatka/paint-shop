@@ -2,7 +2,7 @@
 /*
 Plugin Name: PSU Search & Filters
 Description: Базовые фильтры для витрин Woo (location / in_stock). Поиск — Relevanssi.
-Version: 1.6.4
+Version: 1.6.5
 Author: PaintCore
 Text Domain: psu-search-filters
 Domain Path: /languages
@@ -755,58 +755,8 @@ add_action('wp', function (): void {
 add_action('wp_enqueue_scripts', function () {
     if (!function_exists('is_woocommerce') || !(is_shop() || is_product_taxonomy() || is_search())) return;
 
-    wp_register_style('psu-search-filters-inline', false);
-    wp_enqueue_style('psu-search-filters-inline');
-    wp_add_inline_style('psu-search-filters-inline', '
-        .psu-catalog-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;align-items:end;margin:18px 0 22px;padding:14px;border:1px solid #d8d8d8;background:#fff}
-        .psu-catalog-filters label,.psu-catalog-filters fieldset,.psu-catalog-filters__price{margin:0}
-        .psu-catalog-filters label>span,.psu-catalog-filters legend,.psu-catalog-filters__price>span{display:block;margin-bottom:5px;font-size:13px;font-weight:600}
-        .psu-catalog-filters input[type="search"],.psu-catalog-filters input[type="number"],.psu-catalog-filters select{width:100%;min-height:40px;margin:0}
-        .psu-catalog-filters select{font-size:14px;padding:8px 10px}
-        .psu-catalog-filters__locations{display:flex;min-width:0;padding:0;border:0;gap:10px;flex-wrap:wrap}
-        .psu-catalog-filters__locations legend{width:100%}
-        .psu-catalog-filters__locations label,.psu-catalog-filters__stock{display:flex;align-items:center;gap:6px;min-height:40px}
-        .psu-catalog-filters__locations label>span,.psu-catalog-filters__stock>span{display:inline;margin:0;font-weight:400}
-        .psu-catalog-filters__price{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-        .psu-catalog-filters__price>span{grid-column:1/-1}
-        .psu-catalog-filters__category{grid-column:1/-1;font-size:13px;color:#555}
-        .psu-catalog-filters>*{min-width:0}
-        .psu-catalog-filters__advanced{grid-column:1/-1;min-width:0}
-        .psu-catalog-filters__advanced>summary{display:list-item;list-style-position:inside;cursor:pointer;min-height:44px;padding:10px 0;font-weight:600;color:#28644c}
-        .psu-catalog-filters__advanced>summary:focus-visible{outline:2px solid #28644c;outline-offset:2px}
-        .psu-catalog-filters__count{font-size:12px;font-weight:400;margin-left:6px}
-        .psu-catalog-filters__advanced-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;align-items:end}
-        @media(min-width:769px){.psu-catalog-filters__search{grid-column:1/-1}}
-        @media(max-width:768px){
-            .psu-catalog-filters{grid-template-columns:1fr;gap:6px;margin:10px 0 14px;padding:10px}
-            .psu-catalog-filters__advanced>summary{display:list-item;list-style-position:inside}
-            .psu-catalog-filters__advanced-fields{grid-template-columns:1fr;gap:10px;padding:6px 0 12px}
-            .psu-catalog-filters input[type="search"],.psu-catalog-filters input[type="number"],.psu-catalog-filters select{font-size:16px;min-height:44px}
-        }
-        .psu-catalog-filters__actions{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap}
-        .psu-catalog-filters__actions button{min-height:36px;margin:0;padding:7px 12px;border:1px solid #28644c;border-radius:4px;background:#28644c;color:#fff;font-size:13px;line-height:20px;font-weight:600;white-space:nowrap;cursor:pointer}
-        .psu-catalog-filters__actions button:hover{background:#1d4b39}
-        .psu-catalog-filters__actions button:focus-visible{outline:2px solid #28644c;outline-offset:3px}
-        .psu-catalog-filters__actions a{font-size:13px}
-        .psu-active-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 18px;font-size:13px;min-width:0}
-        .psu-active-filters ul{display:contents;list-style:none;margin:0;padding:0}
-        .psu-active-filters li{display:flex;max-width:100%;margin:0;min-width:0}
-        .psu-active-filters li a{display:flex;align-items:center;gap:10px;min-height:44px;max-width:100%;padding:6px 10px;border:1px solid #b8ccc2;border-radius:4px;background:#edf5f1;color:#224f3d;text-decoration:none}
-        .psu-active-filters li a>span:first-child{min-width:0;overflow-wrap:anywhere}
-        .psu-active-filters li a>span:last-child{flex:none;font-size:20px;line-height:1}
-        .psu-active-filters a:hover{background:#dfeee6}
-        .psu-active-filters a:focus-visible{outline:2px solid #28644c;outline-offset:2px}
-        .psu-active-filters__clear{padding:10px 4px;min-height:44px}
-        .psu-expanded-subcategories{padding-bottom:18px;border-bottom:1px solid #ddd}
-        .psu-catalog-pagination{clear:both;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin:16px 0;width:100%}
-        .psu-catalog-pagination>p{margin:0;font-size:14px;font-weight:600}
-        .woocommerce .psu-catalog-pagination nav.woocommerce-pagination{display:block;margin:0;max-width:100%}
-        .woocommerce .psu-catalog-pagination ul.page-numbers{display:flex;flex-wrap:wrap;border:0;margin:0;gap:4px;white-space:normal}
-        .woocommerce .psu-catalog-pagination ul.page-numbers li{border:0;float:none}
-        .woocommerce .psu-catalog-pagination ul.page-numbers li a,.woocommerce .psu-catalog-pagination ul.page-numbers li span{min-width:36px;min-height:36px;display:flex;align-items:center;justify-content:center;border:1px solid #ddd;border-radius:4px;padding:6px;font-size:14px}
-        .woocommerce .psu-catalog-pagination ul.page-numbers li .current{background:#28644c;border-color:#28644c;color:#fff}
-        @media(max-width:600px){.psu-catalog-filters{grid-template-columns:1fr}.psu-catalog-filters__actions{justify-content:flex-start}.psu-catalog-filters__actions button{min-height:44px}}
-    ');
+    wp_enqueue_style('psu-search-filters-inline', plugins_url('psu-search-filters.css', __FILE__), [],
+        (string) filemtime(__DIR__ . '/psu-search-filters.css'));
 });
 
 /**

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.14.1
+ * Version: 0.15.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,8 +17,9 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.14.1';
+    const VERSION = '0.15.0';
     const QUEUE = 'lca_event_queue';
+    private static int $resuming = 0;
 
     public static function settings(): array {
         $raw = (array) get_option('lca_settings', []);
@@ -169,10 +170,23 @@ final class Lavka_Customer_Analytics {
             WC()->session->set(Lavka_Event_Delivery::LAST, []);
             wp_send_json_success(['events'=>[]]);
         }
+        Lavka_Delivery_Health::observe();
         wp_send_json_success(Lavka_Event_Delivery::read() + ['segment'=>self::segment()]);
     }
 
+    public static function resume($id): void {
+        self::$resuming = absint($id);
+    }
+
     public static function snapshot(WC_Order $order): void {
+        // Classic Woo may reuse a pending/failed order. Only reset our own
+        // attribution on this exact resume, before rechecking the current choice.
+        if (self::$resuming && self::$resuming === $order->get_id()) {
+            self::$resuming = 0;
+            foreach (['consent','segment','kind','group','source','medium','campaign','device'] as $name) {
+                $order->delete_meta_data('_lca_' . $name);
+            }
+        }
         if (!self::enabled() || !self::consent() || self::staff()) { return; }
         $order->update_meta_data('_lca_segment', self::segment());
         $order->update_meta_data('_lca_consent', 'granted');
@@ -195,6 +209,9 @@ final class Lavka_Customer_Analytics {
         if (is_array($data)) {
             foreach (['source', 'medium', 'campaign'] as $field) {
                 $order->update_meta_data('_lca_' . $field, self::token($data[$field] ?? ''));
+            }
+            if (($_COOKIE['lca_consent'] ?? '') === 'granted_v2' && is_bool($data['tag_loaded'] ?? null)) {
+                Lavka_Delivery_Health::record($data['tag_loaded'] ? 'order_tag_ready' : 'order_tag_wait');
             }
             $device = $data['device'] ?? '';
             if (in_array($device, ['mobile', 'tablet', 'desktop'], true)) { $order->update_meta_data('_lca_device', $device); }
@@ -259,7 +276,8 @@ final class Lavka_Customer_Analytics {
             if ($items) { $events[] = ['name' => is_cart() ? 'view_cart' : 'begin_checkout', 'params' => self::ecommerce($items)]; }
         }
         if ($receipt) { $events = self::receipt_events(); }
-        $query = is_string($_GET['catalog_search'] ?? null) ? wp_unslash($_GET['catalog_search']) : get_search_query(false);
+        $query = is_string($_GET['catalog_search'] ?? null) ? wp_unslash($_GET['catalog_search']) :
+            (is_string($_GET['s'] ?? null) && (is_shop() || is_product_taxonomy() || is_search()) ? wp_unslash($_GET['s']) : get_search_query(false));
         global $wp_query;
         $count = (int) ($wp_query->found_posts ?? 0);
         if (!$receipt && is_string($query) && trim($query) !== '') {
@@ -277,7 +295,8 @@ final class Lavka_Customer_Analytics {
             (is_shop() || is_product_taxonomy() || is_search() || $query !== '' ? 'catalog' : 'other')));
         $config = ['delivery'=>true, 'surface'=>$surface, 'issueCodes'=>is_checkout() ? Lavka_Checkout_Report::ISSUES : [], 'filtered'=>!empty($_GET['product_cat']) || (bool) array_diff($filters, ['orderby']), 'id' => $settings['measurement_id'], 'debug' => $settings['debug'], 'segment' => self::segment(),
             'url' => admin_url('admin-ajax.php'), 'nonce' => wp_create_nonce('lca_events'), 'receipt' => $receipt,
-            'page' => $receipt ? home_url('/analytics/order-receipt/') : home_url(self::public_path((string) ($_SERVER['REQUEST_URI'] ?? '/'))),
+            'page' => $receipt ? home_url('/analytics/order-receipt/') :
+                (is_search() || (is_string($query) && trim($query) !== '') ? home_url('/analytics/search/') : home_url(self::public_path((string) ($_SERVER['REQUEST_URI'] ?? '/')))),
             'events' => $events, 'currency' => get_woocommerce_currency(),
             'privacy' => $settings['notice_page_id'] && get_post_status($settings['notice_page_id']) === 'publish'
                 ? get_permalink($settings['notice_page_id']) : get_privacy_policy_url(), 'labels' => [
@@ -298,6 +317,13 @@ final class Lavka_Customer_Analytics {
             $config['makerUrl'] = psu_makers_landing_url();
             $config['labels']['details'] .= ' ' . self::maker_notice();
         }
+        if (!$receipt && is_string($query)) {
+            $config['labels']['details'] .= ' ' . self::coverage_notice();
+            $restricted = $config['filtered'] || is_product_taxonomy() || !empty($_GET['product_tag'])
+                || !empty($_GET['rating_filter']) || (bool) preg_grep('/^(?:filter_|query_type_)/', array_keys($_GET));
+            $observation = Lavka_Delivery_Health::observation($surface, $query, $count, $restricted);
+            if ($observation !== '') $config['observation'] = $observation;
+        }
         if (function_exists('pc_wholesale_customer_can_access') && function_exists('pc_wholesale_help_url') && pc_wholesale_customer_can_access()) {
             $config['help'] = pc_wholesale_help_url('analytics-preferences');
             $config['labels']['help'] = __('Guide to analytics preferences', 'lavka-customer-analytics');
@@ -317,7 +343,7 @@ final class Lavka_Customer_Analytics {
             $listener = is_readable($file) ? file_get_contents($file) : false;
             if ($listener) wp_add_inline_script('jquery-core', $listener . '(' . wp_json_encode(Lavka_Checkout_Report::SCRIPTS, JSON_HEX_TAG) . ');', 'before');
         }
-        wp_add_inline_script('lca-storefront', 'window.lavkaAnalyticsConfig=' . wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';', 'before');
+        wp_add_inline_script('lca-storefront', 'window.lavkaAnalyticsConfig=' . wp_json_encode($config, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';', 'before');
         wp_enqueue_style('lca-consent', plugins_url('assets/consent.css', __FILE__), [], self::VERSION);
     }
 
@@ -337,6 +363,7 @@ final class Lavka_Customer_Analytics {
         add_action('woocommerce_before_cart_emptied', [self::class, 'emptied'], 999, 0);
         add_action('wp_ajax_lca_events', [self::class, 'flush']);
         add_action('wp_ajax_nopriv_lca_events', [self::class, 'flush']);
+        add_action('woocommerce_resume_order', [self::class, 'resume'], 10, 1);
         add_action('woocommerce_checkout_create_order', [self::class, 'snapshot'], 999, 1);
         add_action('woocommerce_before_order_object_save', [self::class, 'inherit'], 999, 1);
         Lavka_Order_Events::boot();
@@ -345,6 +372,10 @@ final class Lavka_Customer_Analytics {
 
     private static function maker_notice(): string {
         return __('With your updated consent, the store and Google Analytics count views of the makers banner and page, clicks on discount buttons, menu and footer links, and views and clicks on cooperation offers in categories and on product pages. We do not include contact details or messages in these events.', 'lavka-customer-analytics');
+    }
+
+    private static function coverage_notice(): string {
+        return __('With updated permission the store counts saved permissions, checkout forms, Google tag loads at checkout and search outcomes by topic for 35 days. These totals contain no search text or personal identifiers.', 'lavka-customer-analytics');
     }
 
     private static function retry_notice(): string {
@@ -359,7 +390,7 @@ final class Lavka_Customer_Analytics {
         if (is_admin() || !is_page() || !in_the_loop() || !is_main_query() || !self::enabled()
             || get_the_ID() !== self::settings()['notice_page_id']) return $html;
         return $html . '<h2>' . esc_html__('Store diagnostics', 'lavka-customer-analytics') . '</h2><p>'
-            . esc_html(self::maker_notice()) . '</p><p>' . self::order_notice() . '</p><p>' . self::retry_notice() . '</p><p>'
+            . esc_html(self::maker_notice()) . '</p><p>' . esc_html(self::coverage_notice()) . '</p><p>' . self::order_notice() . '</p><p>' . self::retry_notice() . '</p><p>'
             . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
             . ' ' . esc_html__('For script errors the store counts the page type, a known script code and the error category. The store does not send exception messages or stack traces.', 'lavka-customer-analytics')
             . ' ' . esc_html__('This includes attempts to press the order button while the total is updating. No tap coordinates are recorded.', 'lavka-customer-analytics') . '</p><p>'
@@ -382,7 +413,7 @@ final class Lavka_Customer_Analytics {
         echo '<p>' . esc_html__('In the cart, Analytics preferences appear below the cart. At checkout, they appear below the form. You can continue without making a choice.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('On product pages, look below the purchase options and product code. In categories and search results, scroll to the end of the list. After you close the panel or make a choice, Analytics preferences stay in the same place.', 'lavka-customer-analytics');
         echo '</p><p>' . esc_html__('On the home page, look below the makers banner. On the makers page, look below the contact options.', 'lavka-customer-analytics');
-        echo '</p><p>' . esc_html(self::maker_notice()) . '</p><p>' . self::order_notice() . '</p><p>' . self::retry_notice();
+        echo '</p><p>' . esc_html(self::maker_notice()) . '</p><p>' . esc_html(self::coverage_notice()) . '</p><p>' . self::order_notice() . '</p><p>' . self::retry_notice();
         echo '</p><p>' . esc_html__('With your updated choice, the store can measure page speed, cart recalculation, JavaScript errors, empty searches, repeated clicks and time between steps. No typed search terms, form values or error messages are sent. Customer roles and manager groups stay in the store.', 'lavka-customer-analytics')
             . ' ' . esc_html__('For script errors the store counts the page type, a known script code and the error category. The store does not send exception messages or stack traces.', 'lavka-customer-analytics')
             . ' ' . esc_html__('This includes attempts to press the order button while the total is updating. No tap coordinates are recorded.', 'lavka-customer-analytics');

@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.14.1. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.15.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,24 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Consented hand-off and search observations (0.15.0)
+
+On a resumed Woo checkout, reset the attribution fields on that order before
+applying the current decision. A guest order attached without a login can
+recover its event only in the originating Woo session with a valid order and
+association proof. Old guest references without proof expire within 30 minutes.
+The browser validates the payment event separately and can recheck on an
+otherwise empty receipt page. Closing the tab can still prevent delivery.
+
+The existing queue read carries a signed, fixed form or search outcome only
+with updated permission. A transport retry adds no observation. The admin
+summary separates permissions, form observations, Google script readiness,
+purchase preparation and acceptance. Search misses use the store dictionary
+when available. Never put customer queries, IDs or payment references in
+these counters. See [coverage and limitations](../../../docs/CUSTOMER_ANALYTICS.md#coverage-search).
+Run `php tests/coverage.php`, `php tests/order-events-guest.php`,
+`node tests/consent.cjs` and `node tests/order-events.cjs` in this directory.
 
 ## Inline analytics preferences (0.13.0)
 

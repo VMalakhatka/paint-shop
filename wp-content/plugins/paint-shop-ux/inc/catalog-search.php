@@ -1,5 +1,6 @@
 <?php
 defined('ABSPATH') || exit;
+require_once __DIR__ . '/search-intent.php';
 
 /** Read-only indexed suggestions. No shared response cache: prices are customer-specific. */
 final class PSU_Catalog_Search {
@@ -23,13 +24,14 @@ final class PSU_Catalog_Search {
 
     public static function assets() {
         if (!self::context()) return;
-        wp_enqueue_style('psu-catalog-search', plugins_url('../assets/catalog-search.css', __FILE__), [], '1.1.0');
-        wp_enqueue_script('psu-catalog-search', plugins_url('../assets/catalog-search.js', __FILE__), [], '1.1.0', true);
+        wp_enqueue_style('psu-catalog-search', plugins_url('../assets/catalog-search.css', __FILE__), [], '1.2.0');
+        wp_enqueue_script('psu-catalog-search', plugins_url('../assets/catalog-search.js', __FILE__), [], '1.2.0', true);
         wp_localize_script('psu-catalog-search', 'psuCatalogSearch', [
             'url'=>admin_url('admin-ajax.php'),
             'loading'=>__('Searching...', 'paint-shop-ux'),
             'submitting'=>__('Searching for products…', 'paint-shop-ux'),
             'empty'=>__('No matching products.', 'paint-shop-ux'),
+            'related'=>__('No exact matches. Similar products are shown below.', 'paint-shop-ux'),
             'error'=>__('Suggestions are unavailable. You can still submit your search.', 'paint-shop-ux'),
             'results'=>__('Product suggestions', 'paint-shop-ux'),
         ]);
@@ -37,6 +39,92 @@ final class PSU_Catalog_Search {
 
     private static function text($input, $key) {
         return isset($input[$key]) && is_scalar($input[$key]) ? trim(sanitize_text_field((string) $input[$key])) : '';
+    }
+
+    /** One indexed lookup for likely SKU shapes, only after an exact miss.
+     * Verify the live SKU too in case a stale Woo lookup survived a sync. */
+    private static function compact_sku(string $needle): array {
+        global $wpdb;
+        $variants = PSU_Search_Intent::sku_candidates($needle);
+        if (!$variants) return [];
+        $placeholders = implode(',', array_fill(0, count($variants), '%s'));
+        $sql = "SELECT DISTINCT l.product_id FROM {$wpdb->prefix}wc_product_meta_lookup l
+            JOIN {$wpdb->postmeta} m ON m.post_id=l.product_id AND m.meta_key='_sku' AND m.meta_value=l.sku
+            WHERE l.sku IN ($placeholders) ORDER BY l.product_id LIMIT 20";
+        $ids = (array) $wpdb->get_col($wpdb->prepare($sql, $variants));
+        $parents = [];
+        foreach ($ids as $id) {
+            $id = (int) (wp_get_post_parent_id($id) ?: $id);
+            if ($id > 0) $parents[$id] = $id;
+        }
+        return array_values($parents);
+    }
+
+    /** Resolve relationship IDs in one batch. Otherwise Relevanssi resolves each
+     * archive category separately on both the initial and the fallback query.
+     * null means the branch exists but could not be resolved safely. */
+    private static function archive(): ?array {
+        static $cache = [];
+        $site = get_current_blog_id();
+        if (array_key_exists($site,$cache)) return $cache[$site];
+        $root = get_term_by('slug','a-neisp','product_cat');
+        if (!$root) return $cache[$site] = [];
+        $children = get_term_children($root->term_id, 'product_cat');
+        if (is_wp_error($children)) return $cache[$site] = null;
+        $relationships = [];
+        if ($children) {
+            $relationships = get_terms(['taxonomy'=>'product_cat', 'include'=>$children, 'fields'=>'tt_ids',
+                'hide_empty'=>false, 'hierarchical'=>false, 'update_term_meta_cache'=>false]);
+            if (is_wp_error($relationships) || count($relationships)!==count($children)) return $cache[$site] = null;
+        }
+        return $cache[$site] = [
+            'ids'=>array_merge([(int)$root->term_id],array_map('intval',$children)),
+            'relationships'=>array_merge([(int)$root->term_taxonomy_id],array_map('intval',$relationships)),
+        ];
+    }
+
+    private static function exclusions(array $tax): array {
+        if (strtoupper($tax['relation'] ?? 'AND')==='OR') $tax = [$tax];
+        $archive = self::archive();
+        if ($archive) $tax[] = ['taxonomy'=>'product_cat', 'field'=>'term_taxonomy_id', 'terms'=>$archive['relationships'],
+            'operator'=>'NOT IN','include_children'=>false];
+        $visibility = wc_get_product_visibility_term_ids();
+        $blocked = [$visibility['exclude-from-search'] ?? 0];
+        if (get_option('woocommerce_hide_out_of_stock_items') === 'yes') $blocked[] = $visibility['outofstock'] ?? 0;
+        $tax[] = ['taxonomy'=>'product_visibility','field'=>'term_taxonomy_id','terms'=>array_filter($blocked),'operator'=>'NOT IN','include_children'=>false];
+        return $tax;
+    }
+
+    /** The MU filter has already resolved exact SKUs/barcodes and the shopper's scope. */
+    public static function prepare_search(WP_Query $query): void {
+        if (is_admin() || !$query->is_main_query() || !$query->get('_psu_catalog_query')) return;
+        $raw = psu_catalog_search_text();
+        if ($raw === '') return;
+        $query->set('has_password',false);
+        $query->set('post_status','publish');
+        $tax = $query->get('tax_query');
+        $query->set('tax_query',self::exclusions(is_array($tax) ? $tax : []));
+        if (self::archive()===null) {
+            $query->set('post__in',[0]);
+            $query->set('s','');
+            return;
+        }
+        if ($query->get('_psu_original_search')) return;
+        $exact = self::compact_sku($raw);
+        if ($exact) {
+            $scope = $query->get('post__in');
+            if ($scope) $exact = array_values(array_intersect($exact,(array)$scope));
+            $query->set('post__in',$exact ?: [0]);
+            $query->set('orderby','post__in');
+            $query->set('_psu_original_search',$raw);
+            $query->set('s','');
+            return;
+        }
+        $normalized = PSU_Search_Intent::normalize($raw);
+        if ($normalized !== $raw) {
+            $query->set('_psu_original_search',$raw);
+            $query->set('s',$normalized);
+        }
     }
 
     public static function query_args(array $input) {
@@ -63,11 +151,8 @@ final class PSU_Catalog_Search {
             else $location_ids[] = $term->term_id;
         }
         if ($location_ids) $tax[] = ['taxonomy'=>'location', 'field'=>'term_id', 'terms'=>$location_ids];
-        $visibility = wc_get_product_visibility_term_ids();
-        $blocked = [$visibility['exclude-from-search'] ?? 0];
-        if (get_option('woocommerce_hide_out_of_stock_items') === 'yes') $blocked[] = $visibility['outofstock'] ?? 0;
-        $tax[] = ['taxonomy'=>'product_visibility', 'field'=>'term_taxonomy_id', 'terms'=>array_filter($blocked), 'operator'=>'NOT IN'];
-        $args['tax_query'] = $tax;
+        $args['tax_query'] = self::exclusions($tax);
+        if (self::archive()===null) $args['_psu_invalid_filter'] = true;
         $meta = [];
         if (!empty($input['in_stock'])) $meta[] = ['key'=>'_stock_status','value'=>'instock'];
         foreach (['min_price'=>'>=', 'max_price'=>'<='] as $key=>$compare) {
@@ -78,7 +163,7 @@ final class PSU_Catalog_Search {
         return $args;
     }
 
-    public static function products(array $input) {
+    public static function products(array $input, &$related = null) {
         $needle = self::text($input, 'catalog_search');
         if (mb_strlen($needle) < 2 || mb_strlen($needle) > 100) return [];
         $args = self::query_args($input);
@@ -89,12 +174,19 @@ final class PSU_Catalog_Search {
             $sku_id = wp_get_post_parent_id($sku_id) ?: $sku_id;
             $exact = array_values(array_unique(array_merge([$sku_id], $exact)));
         }
+        if (!$exact) $exact = self::compact_sku($needle);
+        $result = self::matches($args, PSU_Search_Intent::normalize($needle), $exact);
+        if (!$result && !$exact && is_array($related)) $related = self::alternatives($args, $needle);
+        return $result;
+    }
+
+    private static function matches(array $args, string $needle, array $exact = []): array {
         $ids = [];
         if ($exact) {
             $query = new WP_Query(array_merge($args, ['post__in'=>$exact, 'orderby'=>'post__in']));
             $ids = wp_list_pluck($query->posts, 'ID');
         }
-        if (count($ids) < self::LIMIT) {
+        if (count($ids) < self::LIMIT && !($exact && PSU_Search_Intent::code($needle)==='sku')) {
             $search_args = array_merge($args, ['s'=>$needle, 'post__not_in'=>$ids, 'orderby'=>'relevance', 'posts_per_page'=>self::LIMIT-count($ids)]);
             if (function_exists('relevanssi_do_query')) {
                 $query = new WP_Query();
@@ -115,9 +207,11 @@ final class PSU_Catalog_Search {
         $images = array_filter(array_map(static fn($id) => (int) get_post_thumbnail_id($id), $ids));
         if ($images) _prime_post_caches(array_unique($images), false, true);
         $result = [];
+        $archive_ids = self::archive()['ids'] ?? [];
         foreach ($ids as $id) {
             $product = wc_get_product($id);
             if (!$product || $product->get_status() !== 'publish' || get_post_field('post_password', $id) !== ''
+                || ($archive_ids && has_term($archive_ids,'product_cat',$id))
                 || in_array($product->get_catalog_visibility(), ['hidden','catalog'], true)) continue;
             $stocks = [];
             if (function_exists('slu_collect_location_stocks_for_product')) {
@@ -134,14 +228,54 @@ final class PSU_Catalog_Search {
         return $result;
     }
 
+    private static function alternatives(array $args, string $raw): array {
+        if (!empty($args['_psu_invalid_filter']) || !function_exists('relevanssi_do_query')) return [];
+        $term = PSU_Search_Intent::related($raw);
+        return $term === '' ? [] : self::matches($args, $term);
+    }
+
+    /** This separate list must not change the main query's zero-result count. */
+    public static function empty_results(): void {
+        global $wp_query;
+        static $shown = false;
+        if ($shown || !self::context() || !$wp_query->get('_psu_catalog_query') || $wp_query->found_posts
+            || $wp_query->get('post__in') || is_paged()) return;
+        $raw = psu_catalog_search_text();
+        if ($raw === '' || PSU_Search_Intent::related($raw) === '') return;
+        $input = wp_unslash($_GET);
+        // Never drop a taxonomy or attribute restriction we cannot reproduce.
+        if (is_product_taxonomy() && !is_product_category()) return;
+        foreach (array_keys($input) as $key) {
+            if (preg_match('/^(filter_|query_type_|rating_filter|product_tag)/', (string)$key)) return;
+        }
+        $category = psu_catalog_category();
+        if ($category) $input['product_cat'] = $category->slug;
+        $shown = true;
+        $items = self::alternatives(self::query_args($input), $raw);
+        if (!$items) return;
+        echo '<section class="psu-similar" aria-labelledby="psu-similar-label"><h2 id="psu-similar-label">'
+            . esc_html__('Similar products','paint-shop-ux') . '</h2><ul>';
+        foreach ($items as $item) {
+            echo '<li><a href="' . esc_url($item['url']) . '"><img width="80" height="80" loading="lazy" alt="" src="'
+                . esc_url($item['image']) . '"><span>' . esc_html($item['name']) . '</span><small>'
+                . esc_html($item['sku']) . '</small><strong>' . $item['price'] . '</strong></a></li>';
+        }
+        echo '</ul></section>';
+    }
+
     public static function respond() {
         nocache_headers();
         header('Cache-Control: private, no-store, max-age=0');
         $input = wp_unslash($_GET);
-        wp_send_json(['items'=>self::products($input)]);
+        $related = [];
+        $items = self::products($input, $related);
+        wp_send_json(['items'=>$items,'related'=>$related]);
     }
 }
 add_filter('widget_display_callback', [PSU_Catalog_Search::class, 'widget'], 30, 2);
 add_action('wp_enqueue_scripts', [PSU_Catalog_Search::class, 'assets']);
+add_action('pre_get_posts', [PSU_Catalog_Search::class, 'prepare_search'], 31);
+add_action('woocommerce_no_products_found', [PSU_Catalog_Search::class, 'empty_results'], 20);
+add_action('generate_after_main_content', [PSU_Catalog_Search::class, 'empty_results'], 15);
 add_action('wp_ajax_psu_catalog_suggest', [PSU_Catalog_Search::class, 'respond']);
 add_action('wp_ajax_nopriv_psu_catalog_suggest', [PSU_Catalog_Search::class, 'respond']);
