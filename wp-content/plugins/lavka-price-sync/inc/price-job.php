@@ -198,7 +198,9 @@ function lps_price_job_slice(array $job, string $token): void {
         lps_price_job_save($job, $token);
         $batch = array_slice($skus, $job['offset'], $end - $job['offset']);
         $reply = lps_java_fetch_prices_multi($batch, $map);
-        if (empty($reply['ok'])) throw new LPS_Price_Job_Error('JAVA_FETCH_FAILED');
+        if (empty($reply['ok'])) {
+            throw new LPS_Price_Job_Error(($reply['error'] ?? '') === 'INCOMPLETE_PAGE' ? 'INCOMPLETE_PAGE' : 'JAVA_FETCH_FAILED');
+        }
         if (array_column($reply['items'], 'sku') !== $batch) throw new LPS_Price_Job_Error('INCOMPLETE_PAGE');
         foreach ($reply['items'] as $item) {
             if (array_diff_key($item['roles'], $map)) throw new LPS_Price_Job_Error('UNKNOWN_ROLE');

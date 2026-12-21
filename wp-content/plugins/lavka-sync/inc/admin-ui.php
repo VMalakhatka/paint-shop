@@ -1353,6 +1353,26 @@ loadMovementSettings();
     <?php
 }
 
+function lavka_log_movement_result(array $res, float $started, bool $manual): int {
+    $message = sprintf('Movement window [%s..%s], pages=%d',
+        $res['serverFrom'], $res['serverTo'] ?? '-', $res['pages']);
+    if (!$res['ok']) {
+        $failedPage = $res['details']['failedPage'];
+        $message .= '; ' . $res['details']['stage'] . ($failedPage ? " page=$failedPage" : '') . ': ' . $res['error'];
+    }
+    return lavka_log_write([
+        'action'      => $manual ? 'movement_pull' : 'auto_movement',
+        'dry'         => (int)$res['dry'],
+        'updated'     => $res['updated'],
+        'not_found'   => $res['not_found'],
+        'duration_ms' => (int)round((microtime(true) - $started) * 1000),
+        'status'      => $res['ok'] ? 'OK' : 'ERR',
+        'message'     => $message,
+        'errors'      => wp_json_encode($res['details'], JSON_UNESCAPED_UNICODE),
+        'user_id'     => $manual ? get_current_user_id() : 0,
+    ]);
+}
+
 // Ручной запуск инкрементальной синхронизации (movement)
 add_action('wp_ajax_lavka_pull_movement', function () {
 
@@ -1390,28 +1410,10 @@ add_action('wp_ajax_lavka_pull_movement', function () {
         'from'     => $fromIso,
     ]);
 
+    $log_id = lavka_log_movement_result($res, $t0, true);
     if (empty($res['ok'])) {
-        lavka_sync_debug_log('[lavka] movement ajax fail: '.print_r($res,true));
-        lavka_sync_lock_release_and_send_error($lock_token, ['error'=>$res['error'] ?? 'movement_error']);
+        lavka_sync_lock_release_and_send_error($lock_token, ['error'=>$res['error'], 'details'=>$res['details']]);
     }
-
-        $log_id = lavka_log_write([
-            'action'      => 'movement_pull',
-            'supplier'    => '',
-            'stock_id'    => 0,
-            'dry'         => $dry ? 1 : 0,
-            'updated'     => (int)$res['updated'],
-            'not_found'   => (int)$res['not_found'],
-            'duration_ms' => (int)round((microtime(true)-$t0)*1000),
-            'status'      => 'OK',
-            'message'     => sprintf(
-                'Movement window [%s..%s], pages=%d%s',
-                $res['serverFrom'] ?? '-', $res['serverTo'] ?? '-', (int)$res['pages'],
-                !empty($res['earlyStop']) ? ', earlyStop=1' : ''
-            ),
-            'errors'      => wp_json_encode($res['details'] ?? [], JSON_UNESCAPED_UNICODE),
-            'user_id'     => get_current_user_id(), // <-- добавить сюда
-        ]);
 
     if ($log_id && !empty($res['details'])) {
         $det = $res['details'];
@@ -1990,42 +1992,13 @@ add_action('lavka_auto_pull_movement', function () {
     }
 
     try {
-    ignore_user_abort(true);
-
-    if (function_exists('set_time_limit')) {
-        @set_time_limit(600);
-    }
-
-    @ini_set('max_execution_time', '600');
-    @ini_set('default_socket_timeout', '600');
-
-    $res = lavka_sync_java_movement_apply_loop([
-        'pageSize' => (int)$cfg['batch'],
-        'dry'      => false,
-    ]);
-
-    lavka_log_write([
-        'action'      => 'auto_movement',
-        'supplier'    => '',
-        'stock_id'    => 0,
-        'dry'         => 0,
-        'updated'     => (int)($res['updated'] ?? 0),
-        'not_found'   => (int)($res['not_found'] ?? 0),
-        'duration_ms' => (int)round((microtime(true) - $t0) * 1000),
-        'status'      => !empty($res['ok']) ? 'OK' : 'ERR',
-        'message'     => sprintf(
-            'Movement window [%s..%s], pages=%d%s',
-            $res['serverFrom'] ?? '-',
-            $res['serverTo'] ?? '-',
-            (int)($res['pages'] ?? 0),
-            !empty($res['earlyStop']) ? ' (early-stop)' : ''
-        ),
-        'errors'  => wp_json_encode(
-            $res['details'] ?? [],
-            JSON_UNESCAPED_UNICODE
-        ),
-        'user_id' => 0,
-    ]);
+        @ini_set('max_execution_time', '600');
+        @ini_set('default_socket_timeout', '600');
+        $res = lavka_sync_java_movement_apply_loop([
+            'pageSize' => (int)$cfg['batch'],
+            'dry'      => false,
+        ]);
+        lavka_log_movement_result($res, $t0, false);
     } finally {
         lavka_sync_lock_release($lock_token);
     }

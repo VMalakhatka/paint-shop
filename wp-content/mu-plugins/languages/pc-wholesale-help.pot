@@ -622,7 +622,7 @@ msgid "Confirm once"
 msgstr ""
 
 #: pc-wholesale-help.php:435
-msgid "Wait for Folio processing to finish; do not submit a duplicate order."
+msgid "Wait for Folio to finish. If your saved order needs review, give the manager its number. Do not place it again."
 msgstr ""
 
 #: pc-wholesale-help.php:437

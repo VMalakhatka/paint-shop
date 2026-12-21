@@ -2,7 +2,7 @@
     /**
      * Plugin Name: Lavka Sync
      * Description:Provides buttons and settings to synchronize with the Java service and exposes a REST API.
-     * Version: 0.2.2
+     * Version: 0.2.3
      * Text Domain: lavka-sync
      * Domain Path: /languages
      */

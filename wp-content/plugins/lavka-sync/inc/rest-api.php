@@ -303,13 +303,14 @@ add_action('rest_api_init', function(){
 function lavka_java_movement_page(string $fromIso, int $page, int $pageSize): array {
     $opts = lavka_sync_get_options();
     $base = rtrim($opts['java_base_url'] ?? '', '/');
-    if (!$base) return ['ok'=>false, 'error'=>'no_java_base'];
+    if (!$base) return ['ok'=>false, 'diagnostic'=>'NO_JAVA_BASE'];
 
     // ДЕФОЛТ — SINGULAR
     $path = '/' . ltrim($opts['java_stock_movement_path'] ?? '/admin/stock/stock/movements', '/');
     $url  = $base . $path;
 
     $locations = lavka_get_locations_mapping_for_java();
+    if (!$locations) return ['ok'=>false, 'diagnostic'=>'NO_LOCATIONS'];
     $body = [
         'from'      => $fromIso,
         'locations' => $locations,
@@ -343,137 +344,148 @@ function lavka_java_movement_page(string $fromIso, int $page, int $pageSize): ar
 
     if (is_wp_error($resp)) {
         lavka_sync_debug_log('[lavka] movement error: ' . $resp->get_error_message());
-        return ['ok'=>false, 'error'=>$resp->get_error_message()];
+        return ['ok'=>false, 'diagnostic'=>'JAVA_TRANSPORT'];
     }
 
     $code = wp_remote_retrieve_response_code($resp);
     $bodyRaw = wp_remote_retrieve_body($resp);
-    $json = json_decode($bodyRaw, true);
-
     if ($code < 200 || $code >= 300) {
-        lavka_sync_debug_log('[lavka] movement http='.$code.' body='.substr($bodyRaw,0,400));
-        return ['ok'=>false, 'error'=>'java_'.$code, 'body'=>$json];
+        return ['ok'=>false, 'diagnostic'=>'JAVA_HTTP_' . (int)$code];
     }
 
-    return ['ok'=>true, 'data'=>$json];
+    // Keep {} distinct from []: only an actual empty list can close an empty window.
+    $json = json_decode($bodyRaw);
+    if (json_last_error() !== JSON_ERROR_NONE) return ['ok'=>false, 'diagnostic'=>'JAVA_JSON_HTTP_' . (int)$code];
+    if (!is_array($json->items ?? null)) return ['ok'=>false, 'diagnostic'=>'INVALID_MOVEMENT_PAGE'];
+    return ['ok'=>true, 'data'=>(array)$json];
 }
 
-/**
- * Полный цикл: бежим по страницам movement, собираем изменённые SKU
- * и применяем апдейт через lavka_sync_java_query_and_apply().
- */
+// Java serializes Instant as either ISO-8601 or Unix seconds, depending on Jackson.
+function lavka_movement_timestamp($value): ?int {
+    if (is_numeric($value)) {
+        return $value > 0 && $value < 253402300800 ? (int)$value : null;
+    }
+    if (!is_string($value) || !preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/D', $value)) {
+        return null;
+    }
+    $date = date_parse($value);
+    return $date['warning_count'] || $date['error_count'] ? null : (strtotime($value) ?: null);
+}
+
 function lavka_sync_java_movement_apply_loop(array $args = []): array {
-        ignore_user_abort(true);
+    ignore_user_abort(true);
     if (function_exists('set_time_limit')) @set_time_limit(600);
-    $dry      = !empty($args['dry']);
-    $pageSize = (int)($args['pageSize'] ?? LAVKA_MOV_DEF_PAGESIZE);
-    $fromIso  = (string)($args['from'] ?? '');
-
-    // Детали для логов (ограниченно)
-    $updatedRows   = [];   // [["sku","total","lines_json"], ...]
-    $notFoundRows  = [];   // [["sku"], ...]
-    $TRUNCATE_LIMIT = 300; // хватит для логов
-    $truncated     = false;
-
-    $auto   = lavka_get_auto_mov_cfg();
+    $dry = !empty($args['dry']);
+    $pageSize = max(1, min(LAVKA_MOV_MAX_PAGESIZE, (int)($args['pageSize'] ?? LAVKA_MOV_DEF_PAGESIZE)));
+    $fromIso = trim((string)($args['from'] ?? ''));
     $lastTo = get_option(LAVKA_LAST_TO_OPTION, '');
-    if (!$fromIso) $fromIso = lavka_calc_movement_from($auto, $lastTo);
-
-    $updated = 0; $notFound = 0; $pages = 0;
-    $serverFrom = null; $serverTo = null;
-
-    $emptyStreak = 0; $EMPTY_LIMIT = 3; $earlyStop = false;
-
-    for ($p = 0; $p < 100000; $p++) {
-        $call = lavka_java_movement_page($fromIso, $p, $pageSize);
-        if (empty($call['ok'])) {
-
-            $err = $call['error'] ?? 'movement_error';
-
-            unset($call);
-
-            lavka_sync_release_memory();
-
-            return [
-                'ok'    => false,
-                'error' => $err,
-                'page'  => $p
-            ];
-        }
-        $d = $call['data'] ?: [];
-
-        $serverFrom = $d['serverFrom'] ?? $serverFrom;
-        $serverTo   = $d['serverTo']   ?? $serverTo;
-
-        $skus = array_values(array_filter(array_map(
-            fn($x)=> (string)($x['sku'] ?? ''), (array)($d['items'] ?? [])
-        )));
-
-        if ($skus) {
-            $emptyStreak = 0;
-            $res = lavka_sync_java_query_and_apply($skus, ['dry'=>$dry]);
-
-            if (!empty($res['ok'])) {
-                $updated  += (int)($res['processed'] ?? 0);
-                $notFound += (int)($res['not_found'] ?? 0);
-
-                // Сбор деталей
-                foreach (($res['results'] ?? []) as $row) {
-                    $sku = (string)($row['sku'] ?? '');
-                    if ($sku === '') continue;
-
-                    if (!empty($row['found'])) {
-                        if (count($updatedRows) < $TRUNCATE_LIMIT) {
-                            $total = $row['total'] ?? null;
-                            $lines = isset($row['lines']) ? wp_json_encode($row['lines']) : '';
-                            $updatedRows[] = [$sku, $total, $lines];
-                        } else { $truncated = true; }
-                    } else {
-                        if (count($notFoundRows) < $TRUNCATE_LIMIT) {
-                            $notFoundRows[] = [$sku];
-                        } else { $truncated = true; }
-                    }
-                }
-            }
-        } else {
-            $emptyStreak++;
-            if ($emptyStreak >= $EMPTY_LIMIT) { $earlyStop = true; $pages++; break; }
-        }
-
-        $pages++;
-
-        $isLast = !empty($d['last']);
-
-        unset($skus);
-        unset($res);
-        unset($call);
-        unset($d);
-
-        lavka_sync_release_memory();
-
-        if ($isLast) {
-            break;
-        }
+    $pending = get_option('lavka_sync_movement_pending_from', '');
+    $automaticWindow = $fromIso === '';
+    if ($automaticWindow) {
+        $fromIso = $pending ?: lavka_calc_movement_from(lavka_get_auto_mov_cfg(), $lastTo);
     }
 
-    if ($serverTo && !$dry) {
-        $save = is_numeric($serverTo) ? gmdate('c', (int)$serverTo) : (string)$serverTo;
-        update_option(LAVKA_LAST_TO_OPTION, $save, false);
-    }
-
-    return [
-        'ok'         => true,
-        'updated'    => $updated,
-        'not_found'  => $notFound,
-        'pages'      => $pages,
-        'serverFrom' => $serverFrom,
-        'serverTo'   => $serverTo,
-        'dry'        => $dry,
-        'earlyStop'  => $earlyStop,
-        'details'    => [
-            'updated'   => $updatedRows,
-            'not_found' => $notFoundRows,
-            'truncated' => $truncated ? 1 : 0,
-        ],
+    $progress = [
+        'updated' => 0, 'not_found' => 0, 'pages' => 0, 'dry' => $dry,
+        'serverFrom' => $fromIso, 'serverTo' => null, 'earlyStop' => false,
     ];
+    $fail = static function (string $stage, string $reason) use (&$progress): array {
+        $page = $progress['pages'];
+        return $progress + [
+            'ok' => false, 'error' => $reason, 'page' => $page,
+            'details' => ['stage' => $stage, 'failedPage' => $stage === 'CHECKPOINT' ? null : $page + 1, 'diagnostic' => $reason],
+        ];
+    };
+
+    $start = lavka_movement_timestamp($fromIso);
+    if (!$start) return $fail('MOVEMENT', 'INVALID_FROM');
+    // Without a previous checkpoint the fallback (last FULL or today minus three days)
+    // can shift overnight. Pin that first window separately, never as a successful run.
+    if (!$dry && $automaticWindow && !$lastTo && !$pending) {
+        if (!update_option('lavka_sync_movement_pending_from', $fromIso, false)) {
+            return $fail('CHECKPOINT', 'PENDING_FROM_WRITE_FAILED');
+        }
+        $pending = $fromIso;
+    }
+
+    $details = ['updated' => [], 'not_found' => [], 'truncated' => 0];
+    $firstEnd = null;
+    $pageWidth = null;
+    for ($p = 0; $p < 100000; $p++) {
+        try {
+            $call = lavka_java_movement_page($fromIso, $p, $pageSize);
+        } catch (Throwable $e) {
+            return $fail('MOVEMENT', 'MOVEMENT_EXCEPTION');
+        }
+        if (empty($call['ok'])) {
+            return $fail('MOVEMENT', $call['diagnostic'] ?? 'MOVEMENT_REQUEST_FAILED');
+        }
+        $d = $call['data'];
+        $items = $d['items'];
+        if (!is_bool($d['last'] ?? null)
+            || ((array_key_exists('page', $d) || $p > 0) && ($d['page'] ?? null) !== $p)
+            || (!$items && ($p > 0 || !$d['last'])) || count($items) > ($pageWidth ?? $pageSize)) {
+            return $fail('MOVEMENT', 'INVALID_MOVEMENT_PAGE');
+        }
+        // Java may cap the requested size; only the last page may be shorter.
+        $pageWidth ??= count($items);
+        if (!$d['last'] && count($items) !== $pageWidth) {
+            return $fail('MOVEMENT', 'INCOMPLETE_MOVEMENT_PAGE');
+        }
+        $end = lavka_movement_timestamp($d['serverTo'] ?? null);
+        if (!$end || $end < ($firstEnd ?? $start)
+            || (array_key_exists('serverFrom', $d) && lavka_movement_timestamp($d['serverFrom']) !== $start)) {
+            return $fail('MOVEMENT', 'INVALID_MOVEMENT_WINDOW');
+        }
+        // Java recomputes "now" on every page. Never skip a day if a run spans midnight.
+        $firstEnd ??= $end;
+        $progress['serverTo'] ??= $d['serverTo'];
+
+        $skus = [];
+        foreach ($items as $item) {
+            if (!is_string($item->sku ?? null) || trim($item->sku) === '') {
+                return $fail('MOVEMENT', 'INVALID_MOVEMENT_SKU');
+            }
+            $skus[] = $item->sku;
+        }
+        if ($skus) {
+            try {
+                $res = lavka_sync_java_query_and_apply($skus, ['dry' => $dry, 'require_complete' => true]);
+            } catch (Throwable $e) {
+                return $fail('STOCK', 'STOCK_EXCEPTION');
+            }
+            if (empty($res['ok'])) {
+                return $fail('STOCK', $res['diagnostic'] ?? 'STOCK_REQUEST_FAILED');
+            }
+            $progress['updated'] += $res['processed'];
+            $progress['not_found'] += $res['not_found'];
+            foreach ($res['results'] as $row) {
+                $key = $row['found'] ? 'updated' : 'not_found';
+                if (count($details[$key]) >= 300) {
+                    $details['truncated'] = 1;
+                    continue;
+                }
+                $details[$key][] = $row['found']
+                    ? [$row['sku'], $row['total'], wp_json_encode($row['lines'])]
+                    : [$row['sku']];
+            }
+        }
+
+        $progress['pages']++;
+        $isLast = $d['last'];
+        unset($skus, $res, $items, $call, $d);
+        lavka_sync_release_memory();
+        if (!$isLast) continue;
+
+        // A one-off manual date must not acknowledge an unrelated scheduled window.
+        if (!$dry && $automaticWindow) {
+            $save = is_numeric($progress['serverTo']) ? gmdate('c', $firstEnd) : $progress['serverTo'];
+            if ($save !== $lastTo && !update_option(LAVKA_LAST_TO_OPTION, $save, false)) {
+                return $fail('CHECKPOINT', 'LAST_TO_WRITE_FAILED');
+            }
+            if ($pending) delete_option('lavka_sync_movement_pending_from');
+        }
+        return $progress + ['ok' => true, 'details' => $details];
+    }
+    return $fail('MOVEMENT', 'MOVEMENT_PAGE_LIMIT');
 }

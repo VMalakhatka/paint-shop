@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.19
+ * Version: 1.2.20
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 const PC_WHOLESALE_HELP_ENDPOINT = 'yak-zamovyty';
-const PC_WHOLESALE_HELP_VERSION = '1.2.19';
+const PC_WHOLESALE_HELP_VERSION = '1.2.20';
 
 /**
  * One allow-list shared by the quick-order page and the customer guide.
@@ -567,7 +567,7 @@ function pc_wholesale_help_render_endpoint(): void {
                 <?php pc_wholesale_help_step('2', __('Complete delivery', 'pc-wholesale-help'), __('For Nova Poshta, enter the mobile number of the person receiving the parcel (0XX XXX XX XX or +380 XX XXX XX XX) and choose a branch, parcel locker or courier address. If you select a different recipient, enter their number in the shipping details.', 'pc-wholesale-help')); ?>
                 <?php pc_wholesale_help_step('3', __('Add a note for the manager', 'pc-wholesale-help'), __('If needed, enter an order note. Its first 30 characters are also passed to the Folio document; the complete note remains in the site order.', 'pc-wholesale-help')); ?>
                 <?php pc_wholesale_help_step('4', __('Choose payment', 'pc-wholesale-help'), __('Select one of the methods available for your account.', 'pc-wholesale-help')); ?>
-                <?php pc_wholesale_help_step('5', __('Confirm once', 'pc-wholesale-help'), __('Wait for Folio processing to finish; do not submit a duplicate order.', 'pc-wholesale-help')); ?>
+                <?php pc_wholesale_help_step('5', __('Confirm once', 'pc-wholesale-help'), __('Wait for Folio to finish. If your saved order needs review, give the manager its number. Do not place it again.', 'pc-wholesale-help')); ?>
             </ol>
             <p><?php esc_html_e('For a Nova Poshta branch or locker, select the city and point. For a courier, enter the street and building. Agree to the store terms, then select Continue to card payment to pay by card.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('After changing delivery, wait until “Updating total…” disappears. Check the total and press the order button once. If the update fails, select “Update total” to recalculate without placing an order.', 'pc-wholesale-help'); ?></p>

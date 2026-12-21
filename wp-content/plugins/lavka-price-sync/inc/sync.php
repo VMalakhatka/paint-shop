@@ -57,14 +57,20 @@ function lps_java_fetch_prices_multi(array $skus, ?array $priceMap = null): arra
         return ['ok'=>false, 'error'=>"HTTP $code", 'body'=>$j ?: substr($raw,0,400)];
     }
 
-    $data = (stripos($ct,'json')!==false) ? json_decode($raw, true) : [];
-    $items = is_array($data['items'] ?? null) ? $data['items'] : [];
+    $data = str_contains($ct, 'json') ? json_decode($raw, true) : null;
+    $items = $data['items'] ?? null;
+    // Java returns each requested SKU in order, even when its prices are null.
+    // Reject the whole page before any manual or scheduled caller writes to Woo.
+    if (!is_array($items) || !array_is_list($items) || !$items
+        || count($items) !== count($payload['skus']) || array_column($items, 'sku') !== $payload['skus']) {
+        return ['ok' => false, 'error' => 'INCOMPLETE_PAGE'];
+    }
 
     // нормализация
     $out = [];
     foreach ($items as $x) {
-        $sku = (string)($x['sku'] ?? '');
-        if ($sku==='') continue;
+        $sku = $x['sku'];
+        if (trim($sku) === '') return ['ok' => false, 'error' => 'INCOMPLETE_PAGE'];
         $retail = is_numeric($x['price'] ?? null) ? (float)$x['price'] : null;
         $roles  = is_array($x['prices'] ?? null) ? $x['prices'] : [];
         $cleanRoles = [];
@@ -183,7 +189,7 @@ add_action('wp_ajax_lps_run_prices', function () {
         } else {
             // fallback: только , ; переводы строк и | — пробелы внутри SKU сохраняем
             $raw  = str_replace(["\r\n","\n","\r",";","|"], ',', $raw);
-            $skus = array_values(array_filter(array_map('trim', explode(',', $raw))));
+            $skus = array_values(array_filter(array_map('trim', explode(',', $raw)), 'strlen'));
         }
     }
     if (!$skus) wp_send_json_error(['error'=>'empty_skus']);
@@ -296,7 +302,7 @@ add_action('wp_ajax_lps_run_prices_listed', function () {
     // принимаем массив skus[] или строку skus
     $skus = [];
     if (isset($_POST['skus']) && is_array($_POST['skus'])) {
-        $skus = array_values(array_filter(array_map('trim', array_map('strval', wp_unslash($_POST['skus'])))));
+        $skus = array_values(array_filter(array_map('trim', array_map('strval', wp_unslash($_POST['skus']))), 'strlen'));
     } else {
         $raw  = (string)($_POST['skus'] ?? '');
         $skus = lps_parse_sku_list($raw);

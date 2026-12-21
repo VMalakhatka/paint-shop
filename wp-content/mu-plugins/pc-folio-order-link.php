@@ -3,7 +3,7 @@
  * Plugin Name: PC Folio Order Link
  * Description: Stores and displays the Folio document link for WooCommerce orders.
  * Author: PaintCore
- * Version: 1.1.0
+ * Version: 1.1.1
  * Text Domain: pc-folio-order-link
  */
 
@@ -365,7 +365,7 @@ if (!function_exists('pc_folio_order_should_go_to_account_orders')) {
 
 if (!function_exists('pc_folio_validate_order_payload_for_create')) {
     /**
-     * Validate only the fields that would make Java reject an automatic checkout run.
+     * Validate each line before Java reserves the quantities in its allocations.
      */
     function pc_folio_validate_order_payload_for_create(array $payload): array
     {
@@ -382,31 +382,41 @@ if (!function_exists('pc_folio_validate_order_payload_for_create')) {
             $errors[] = __('Order has no line items for Folio.', 'pc-folio-order-link');
         }
 
-        foreach ($items as $index => $item) {
-            if (!is_array($item)) {
+        $positive = static fn($value): bool => is_numeric($value) && is_finite((float)$value) && (float)$value > 0;
+        foreach (array_values($items) as $index => $item) {
+            $sku = is_string($item['sku'] ?? null) ? trim($item['sku']) : '';
+            if ($sku === '') {
+                $errors[] = sprintf(__('Missing SKU in line %d. Check the product before sending the order to Folio.', 'pc-folio-order-link'), $index + 1);
                 continue;
             }
 
-            $sku = trim((string) ($item['sku'] ?? ''));
-            $label = $sku !== '' ? $sku : sprintf(__('item #%d', 'pc-folio-order-link'), $index + 1);
             $allocations = isset($item['allocations']) && is_array($item['allocations']) ? $item['allocations'] : [];
             if (!$allocations) {
-                $errors[] = sprintf(__('No stock allocation found for %s.', 'pc-folio-order-link'), $label);
+                $errors[] = sprintf(__('No stock allocation found for %s.', 'pc-folio-order-link'), $sku);
                 continue;
             }
 
+            $allocated = 0.0;
             foreach ($allocations as $allocation) {
-                if (!is_array($allocation)) {
-                    continue;
+                if (!$positive($allocation['quantity'] ?? null)) {
+                    $errors[] = sprintf(__('Check the quantity for %s. Allocate the full order line quantity across warehouses.', 'pc-folio-order-link'), $sku);
+                    continue 2;
                 }
+                $allocated += (float)$allocation['quantity'];
 
                 $warehouses = isset($allocation['folio_warehouses']) && is_array($allocation['folio_warehouses'])
                     ? $allocation['folio_warehouses']
                     : [];
                 if (!$warehouses) {
-                    $errors[] = sprintf(__('No Folio warehouse mapping found for %s.', 'pc-folio-order-link'), $label);
-                    break;
+                    $errors[] = sprintf(__('No Folio warehouse mapping found for %s.', 'pc-folio-order-link'), $sku);
+                    continue 2;
                 }
+            }
+            // Allow only floating point summation noise (e.g. 0.1 + 0.2).
+            $quantity = $item['quantity'] ?? null;
+            if (!$positive($quantity) || !is_finite($allocated)
+                || abs($allocated - (float)$quantity) > PHP_FLOAT_EPSILON * (float)$quantity * count($allocations)) {
+                $errors[] = sprintf(__('Check the quantity for %s. Allocate the full order line quantity across warehouses.', 'pc-folio-order-link'), $sku);
             }
         }
 

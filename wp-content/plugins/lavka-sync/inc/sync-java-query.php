@@ -93,34 +93,35 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
 
     $body = json_decode($rawBody, true);
 
+    if ($code < 200 || $code >= 300) {
+        return ['ok'=>false, 'error'=>"Java status $code", 'body'=>$body, 'diagnostic'=>'JAVA_HTTP_' . (int)$code];
+    }
     if (json_last_error() !== JSON_ERROR_NONE) {
         return [
             'ok'    => false,
             'error' => 'JSON decode error: '.json_last_error_msg(), 'diagnostic' => 'JAVA_JSON_HTTP_' . (int)$code
         ];
     }
-    if ($code < 200 || $code >= 300) {
-        return ['ok'=>false, 'error'=>"Java status $code", 'body'=>$body, 'diagnostic'=>'JAVA_HTTP_' . (int)$code];
-    }
-
     $items = (array)($body['items'] ?? []);
-    // The full-stock query returns one item per requested SKU in order, even for zero stock.
-    // Validate the entire page before any update: a missing line is not a zero quantity.
-    if ($trace) {
-        if (array_column($items, 'sku') !== $skus || count($items) !== count($skus)) {
+    // Both checkpointed paths need a complete snapshot before writing the first SKU.
+    // Standalone partial imports may deliberately leave other locations unchanged.
+    if ($trace || !empty($opts['require_complete'])) {
+        if (!array_is_list($items) || array_column($items, 'sku') !== $skus || count($items) !== count($skus)) {
             return ['ok' => false, 'diagnostic' => 'INCOMPLETE_SKU_RESPONSE'];
         }
         $ids = $flags['location_ids'];
         foreach ($items as $item) {
             $lines = $item['lines'] ?? null;
-            if (!is_array($lines) || count($lines) !== count($ids) || array_column($lines, 'id') !== $ids) {
+            if (!is_array($lines) || !array_is_list($lines) || count($lines) !== count($ids) || array_column($lines, 'id') !== $ids) {
                 return ['ok' => false, 'diagnostic' => 'INCOMPLETE_LOCATION_RESPONSE'];
             }
             foreach ($lines as $line) {
-                if (!is_numeric($line['qty'] ?? null)) return ['ok' => false, 'diagnostic' => 'INVALID_QTY'];
+                if (!is_numeric($line['qty'] ?? null) || !is_finite((float)$line['qty'])) {
+                    return ['ok' => false, 'diagnostic' => 'INVALID_QTY'];
+                }
             }
         }
-        $trace->stage('APPLY_WOO_STOCK');
+        if ($trace) $trace->stage('APPLY_WOO_STOCK');
     }
 
     $results = [];

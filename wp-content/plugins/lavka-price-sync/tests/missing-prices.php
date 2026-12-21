@@ -3,7 +3,16 @@
 if (PHP_SAPI !== 'cli') exit;
 define('ABSPATH', __DIR__);
 define('LPS_OPT_MAPPING', 'mapping');
-function add_action(...$args) {}
+define('LPS_CAP', 'test');
+function add_action($name, $cb) { $GLOBALS['hooks'][$name] = $cb; }
+function current_user_can($permission) { return true; }
+function check_ajax_referer($action) {}
+function wp_unslash($value) { return $value; }
+class TestReply extends Exception {
+    function __construct(public bool $success, public array $data) { parent::__construct(); }
+}
+function wp_send_json_error($data) { throw new TestReply(false, $data); }
+function wp_send_json_success($data) { throw new TestReply(true, $data); }
 function get_option($key, $default) { return ['partner' => 'partner']; }
 function sanitize_key($key) { return $key; }
 function lps_get_options() { return ['path_prices' => '/prices']; }
@@ -11,7 +20,7 @@ function lps_java_post($path, $payload) { return $GLOBALS['reply']; }
 function is_wp_error($reply) { return false; }
 function wp_remote_retrieve_response_code($reply) { return 200; }
 function wp_remote_retrieve_header($reply, $name) { return 'application/json'; }
-function wp_remote_retrieve_body($reply) { return json_encode(['items' => [$reply]]); }
+function wp_remote_retrieve_body($reply) { return is_string($reply) ? $reply : json_encode(['items' => [$reply]]); }
 function lps_find_product_id_by_sku($sku) { return $sku === 'CL-96018C' ? 42 : 0; }
 function lps_role_meta_key($role) { return '_wpc_price_role_' . $role; }
 function get_transient($key) { return false; }
@@ -44,3 +53,19 @@ check($dry === $report && $report['updated_retail'] === 1 && $report['updated_ro
 check($meta === ['_price' => 0.0, '_regular_price' => 0.0, '_wpc_price_role_partner' => 0.0,
                  '_wpc_price_role_opt' => 2025.16], 'Explicit price not applied');
 echo "OK: missing prices preserved, numeric prices including zero applied.\n";
+
+$_POST = ['skus'=>['CL-96018C','0']];
+foreach (['wp_ajax_lps_run_prices', 'wp_ajax_lps_run_prices_listed'] as $action) {
+    foreach (['{', 'null', '{}', '{"items":[]}', '{"items":[{"sku":"CL-96018C","price":3}]}',
+              '{"items":[{"sku":"CL-96018C","price":3},{"sku":"other"}]}'] as $reply) {
+        $meta = $before;
+        try {
+            $hooks[$action]();
+            throw new RuntimeException('Missing AJAX response');
+        } catch (TestReply $result) {
+            check(!$result->success && $result->data['error'] === 'INCOMPLETE_PAGE', 'Malformed response reported success');
+            check($meta === $before, 'Partial page changed prices');
+        }
+    }
+}
+echo "OK: both manual AJAX paths reject invalid and incomplete pages before writes.\n";

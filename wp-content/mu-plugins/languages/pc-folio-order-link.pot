@@ -275,6 +275,12 @@ msgstr ""
 msgid "item #%d"
 msgstr ""
 
+msgid "Missing SKU in line %d. Check the product before sending the order to Folio."
+msgstr ""
+
+msgid "Check the quantity for %s. Allocate the full order line quantity across warehouses."
+msgstr ""
+
 msgid "No stock allocation found for %s."
 msgstr ""
 

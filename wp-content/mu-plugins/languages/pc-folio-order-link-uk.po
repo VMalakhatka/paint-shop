@@ -294,6 +294,12 @@ msgstr "У замовленні немає товарних позицій дл�
 msgid "item #%d"
 msgstr "позиція #%d"
 
+msgid "Missing SKU in line %d. Check the product before sending the order to Folio."
+msgstr "У рядку №%d не вказано артикул. Перевірте товар перед надсиланням до ФОЛІО."
+
+msgid "Check the quantity for %s. Allocate the full order line quantity across warehouses."
+msgstr "Перевірте кількість для %s: розподіліть між складами всю кількість із рядка замовлення."
+
 msgid "No stock allocation found for %s."
 msgstr "Для %s не знайдено план розподілу залишків."
 

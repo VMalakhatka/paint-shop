@@ -620,8 +620,8 @@ msgid "Confirm once"
 msgstr "Підтвердьте один раз"
 
 #: pc-wholesale-help.php:435
-msgid "Wait for Folio processing to finish; do not submit a duplicate order."
-msgstr "Дочекайтеся завершення обробки ФОЛІО; не створюйте дубль замовлення."
+msgid "Wait for Folio to finish. If your saved order needs review, give the manager its number. Do not place it again."
+msgstr "Дождитесь завершения обработки в ФОЛИО. Если сохранённый заказ требует проверки, сообщите его номер менеджеру. Не оформляйте заказ повторно."
 
 #: pc-wholesale-help.php:437
 msgid "Go to checkout"
