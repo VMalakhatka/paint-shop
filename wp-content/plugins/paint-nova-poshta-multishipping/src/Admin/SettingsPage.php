@@ -560,7 +560,7 @@ final class SettingsPage
                             </select>
                         </label>
                     </div>
-                    <p class="description"><?php esc_html_e('When multi-shipment cash on delivery is disabled, checkout must offer prepayment methods instead.', 'paint-nova-poshta-multishipping'); ?></p>
+                    <p class="description"><?php esc_html_e('For multiple shipments, each TTN collects only its unpaid goods. Available for branches and parcel lockers. Check the return service before issuing each TTN.', 'paint-nova-poshta-multishipping'); ?></p>
                 </div>
             <?php endforeach; ?>
         </section>

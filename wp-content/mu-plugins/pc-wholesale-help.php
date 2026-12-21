@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.17
+ * Version: 1.2.18
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 const PC_WHOLESALE_HELP_ENDPOINT = 'yak-zamovyty';
-const PC_WHOLESALE_HELP_VERSION = '1.2.17';
+const PC_WHOLESALE_HELP_VERSION = '1.2.18';
 
 /**
  * One allow-list shared by the quick-order page and the customer guide.
@@ -573,18 +573,21 @@ function pc_wholesale_help_render_endpoint(): void {
             <p><?php esc_html_e('After changing delivery, wait until “Updating total…” disappears. Check the total and press the order button once. If the update fails, select “Update total” to recalculate without placing an order.', 'pc-wholesale-help'); ?></p>
             <div class="pc-help-card" id="np-parcels">
                 <h3><?php esc_html_e('Several Nova Poshta parcels', 'pc-wholesale-help'); ?></h3>
-                <p><?php esc_html_e('For regular Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores can arrive at different times. Choose an available prepayment method for the goods.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('For Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores may arrive on different days.', 'pc-wholesale-help'); ?></p>
                 <p><?php esc_html_e('Check the estimated rate for each parcel before the store contribution. The amount due to Nova Poshta is your share of delivery for all parcels. The estimated total with delivery includes the goods and your share.', 'pc-wholesale-help'); ?></p>
-                <p><?php esc_html_e('For example, if the rates are 80 and 90 UAH and the store covers 50 UAH, you pay Nova Poshta about 120 UAH separately. With goods worth 1,000 UAH, the estimated total is 1,120 UAH.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('For example, with rates of 80 and 90 UAH and a store contribution of 50 UAH, you pay about 120 UAH for delivery. With goods worth 1,000 UAH, the estimate is 1,120 UAH before any money transfer fees.', 'pc-wholesale-help'); ?></p>
                 <p><?php esc_html_e('Select the destination city to calculate delivery. If a rate is unavailable, Nova Poshta will determine the cost. Delivery may still be chargeable. You can continue if there are no other errors.', 'pc-wholesale-help'); ?></p>
+                <a class="pc-help-inline-action" href="#checkout-cod"><?php esc_html_e('When is payment on receipt available?', 'pc-wholesale-help'); ?></a>
             </div>
             <p><?php esc_html_e('Nova Poshta delivery is paid separately to the carrier, not with the goods. Free delivery covers only the base tariff under your delivery policy; insurance and extras remain payable. Free store pickup is offered for goods allocated to one warehouse. Wait for confirmation before visiting.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('The Nova Poshta label shows your customer profile threshold. Above that goods total, the store covers the base tariff. Pickup names the warehouse holding your goods, not your address city. Address delivery costs more than branch delivery; choose a branch in the delivery type selector to avoid the courier surcharge.', 'pc-wholesale-help'); ?></p>
             <div class="pc-help-card" id="checkout-cod">
                 <h3><?php esc_html_e('Payment on receipt (Nova Poshta)', 'pc-wholesale-help'); ?></h3>
-                <p><?php esc_html_e('Our store currently offers payment on receipt only for one Nova Poshta parcel if enabled for your customer group. Enter the destination to see the available methods. Payment on receipt is unavailable for store pickup and customer-provided TTNs.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('For payment on receipt with multiple parcels, choose a Nova Poshta branch or parcel locker. This option is unavailable for courier delivery of multiple parcels, store pickup and customer-provided TTNs. Wait for the total to update. If your customer group or shipment does not qualify, choose another payment method.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('If you choose payment on receipt, check the goods amount for each parcel at checkout. For example, for goods worth 1,000 UAH, you might pay 600 UAH when you collect the Kyiv parcel and 400 UAH when you collect the Odesa parcel.', 'pc-wholesale-help'); ?></p>
                 <p><?php esc_html_e('Submit the order once. If you are signed in, look for the original order number in My orders. If you checked out without signing in, look for it on the confirmation page.', 'pc-wholesale-help'); ?></p>
-                <p><?php esc_html_e('The “Order #… has been received” message and Folio documents do not prove payment or the creation of a TTN. Pay for the goods when you receive the parcel. The manager checks the amount before shipment. Delivery and money-transfer fees are separate and follow the agreed terms.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('The order confirmation and Folio documents do not prove payment or TTN creation. The amount due on a TTN does not confirm that the store received the money. The manager checks each amount before dispatch. Delivery and transfer fees are calculated separately for each parcel under the agreed terms.', 'pc-wholesale-help'); ?></p>
+                <p><?php esc_html_e('Collecting or refusing one parcel does not settle the entire order. If a TTN amount differs from what you agreed, contact the manager before paying and provide the order and TTN numbers.', 'pc-wholesale-help'); ?></p>
                 <p><strong><?php esc_html_e('No confirmation? Do not pay online or place the order again. Check My orders if you can. Ask the store to check whether the order was received. Give the order number if available, or the approximate time and amount.', 'pc-wholesale-help'); ?></strong></p>
             </div>
             <p><?php esc_html_e('After WayForPay, the website shows payment confirmation or a waiting message. If money was charged but confirmation is pending, refresh the page later and check My orders. Do not pay again; contact the manager if the status does not update.', 'pc-wholesale-help'); ?></p>

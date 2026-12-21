@@ -92,6 +92,10 @@ final class CartShipmentBuilder
                     'name' => (string) $product->get_name(),
                     'quantity' => $allocated_quantity,
                     'line_total' => $line_total,
+                    'line_tax' => round((float) ($item['line_tax'] ?? 0) * $ratio, wc_get_price_decimals()),
+                    // Keep the original line for exact allocation of rounding cents.
+                    'line_amount_cents' => (int) round(((float) ($item['line_total'] ?? 0) + (float) ($item['line_tax'] ?? 0)) * 100),
+                    'line_units' => (int) $quantity,
                 ];
                 $shipments[$location_id]['quantity'] += $allocated_quantity;
                 $shipments[$location_id]['weight_kg'] += $unit_weight * $allocated_quantity;

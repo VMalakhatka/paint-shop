@@ -105,13 +105,31 @@ final class ManagerPreparationPanel
     private static function cashOnDelivery(array $context): void
     {
         $cod = $context['cod_settings'];
-        if (empty($cod['enabled'])) $cod['amount'] = number_format((float)$context['total'], 2, '.', '');
+        $multi = count($context['groups']) > 1 || isset($context['parcel_amounts']);
+        if ($multi) {
+            $cod['amount'] = number_format(array_sum($context['parcel_amounts'] ?? []) / 100, 2, '.', '');
+            $cod['enabled'] = $context['payment'] === 'cod' && !$context['paid'];
+        }
+        elseif (empty($cod['enabled'])) $cod['amount'] = number_format((float)$context['total'], 2, '.', '');
         echo '<fieldset class="pnpm-cod"><legend>' . esc_html__('Cash on delivery', 'paint-nova-poshta-multishipping') . '</legend>';
-        echo '<p>' . esc_html__('For orders paid on receipt, the order total is suggested. Check payments already received and enter only the amount still to collect. This does not change the order payment method.', 'paint-nova-poshta-multishipping') . '</p>';
-        echo '<label><input type="checkbox" name="cod_enabled" value="1"' . checked(!empty($cod['enabled']), true, false) . '> ' . esc_html__('Collect payment from the recipient', 'paint-nova-poshta-multishipping') . '</label>';
+        if ($multi) {
+            echo '<p>' . esc_html__('Each TTN collects only its unpaid goods. Check the amounts before saving. Delivery and transfer fees are separate.', 'paint-nova-poshta-multishipping') . '</p>';
+            if (($context['profile']['cod'][count($context['groups']) > 1 ? 'multi_shipment' : 'single_shipment'] ?? 'no') !== 'yes') {
+                echo '<p>' . esc_html__('COD is disabled by the customer delivery policy.', 'paint-nova-poshta-multishipping') . '</p>';
+            } elseif ($context['payment'] === 'cod' && !$context['paid'] && empty($context['parcel_amounts'])) {
+                echo '<p role="alert">' . esc_html__('The unpaid goods do not match the collection total. Check the invoices and payments for each parcel.', 'paint-nova-poshta-multishipping') . '</p>';
+            }
+            foreach ($context['parcel_amounts'] ?? [] as $id=>$cents) {
+                echo '<p><strong>' . esc_html($context['groups'][$id]['location_name']) . '</strong> — '
+                    . wp_kses_post(wc_price($cents / 100, ['currency'=>'UAH'])) . '</p>';
+            }
+        } else {
+            echo '<p>' . esc_html__('For orders paid on receipt, the order total is suggested. Check payments already received and enter only the amount still to collect. This does not change the order payment method.', 'paint-nova-poshta-multishipping') . '</p>';
+        }
+        echo '<label><input type="checkbox" name="cod_enabled" value="1"' . checked(!empty($cod['enabled']), true, false)
+            . disabled($multi, true, false) . '> ' . esc_html__('Collect payment from the recipient', 'paint-nova-poshta-multishipping') . '</label>';
         if ($context['paid']) echo '<p class="description">' . esc_html__('This order is already paid. Cash on delivery would collect payment again.', 'paint-nova-poshta-multishipping') . '</p>';
-        if (count($context['groups']) !== 1) echo '<p class="description">' . esc_html__('Cash on delivery currently requires one warehouse. Do not repeat the order amount on several shipments.', 'paint-nova-poshta-multishipping') . '</p>';
-        echo '<div class="pnpm-cod-fields"><label>' . esc_html__('Amount to collect, UAH', 'paint-nova-poshta-multishipping') . '<input name="cod_amount" type="number" min="0.01" max="' . esc_attr($context['total']) . '" step="0.01" value="' . esc_attr($cod['amount']) . '"></label>';
+        echo '<div class="pnpm-cod-fields"><label>' . esc_html__('Amount to collect, UAH', 'paint-nova-poshta-multishipping') . '<input name="cod_amount" type="number" min="0.01" max="' . esc_attr($context['total']) . '" step="0.01" value="' . esc_attr($cod['amount']) . '"' . ($multi ? ' readonly' : '') . '></label>';
         echo '<label>' . esc_html__('Payment return service', 'paint-nova-poshta-multishipping') . '<select name="cod_service">';
         foreach ([''=>__('Choose a payment return service', 'paint-nova-poshta-multishipping'),
             'payment_control'=>__('To the FOP account under the NovaPay contract (payment control)', 'paint-nova-poshta-multishipping'),

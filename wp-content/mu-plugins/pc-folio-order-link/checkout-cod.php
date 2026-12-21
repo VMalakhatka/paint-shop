@@ -4,6 +4,8 @@ defined('ABSPATH') || exit;
 
 final class PC_Folio_COD_Checkout {
     private static bool $validated = false;
+    /** @var array<int,int> Request-local approved kopecks by location. */
+    private static array $amounts = [];
     private static int $accepted = 0;
     private static bool $dispatch = false;
     private const RECEIPT = 'pc_cod_received';
@@ -11,20 +13,39 @@ final class PC_Folio_COD_Checkout {
     /** Called only by the live PSU validation of the posted NP rate, policy and cart. */
     public static function validated(): void {
         self::$validated = true;
+        self::$amounts = [];
+    }
+
+    /** Called only for a split verified against the live cart before reservation. */
+    public static function validatedParcels(array $amounts): void {
+        self::$validated = count($amounts) > 1;
+        self::$amounts = $amounts;
     }
 
     /** Called after the submitted Woo order and Folio result have both been saved. */
     public static function accepted(WC_Order $order): void {
-        if (self::$accepted || !self::$validated || !self::received($order)) return;
+        if (self::$accepted || !self::$validated) return;
+        $amounts = self::$amounts;
+        self::$amounts = [];
+        self::$validated = false;
+        if (!self::received($order)) return;
         $quote = $order->get_meta('_pnpm_checkout_quote');
         $shipping = $order->get_shipping_methods();
         if (count($shipping) !== 1 || reset($shipping)->get_method_id() !== 'pnpm_nova_poshta'
             || $order->get_meta('_pnpm_external_plan') || !empty($quote['errors'])
-            || !is_array($quote['shipments'] ?? null) || count($quote['shipments']) !== 1
+            || !is_array($quote['shipments'] ?? null) || count($quote['shipments']) !== ($amounts ? count($amounts) : 1)
             || ($quote['policy']['cod_allowed'] ?? false) !== true) return;
 
+        // After reservation use the persisted order, never a new stock check or an empty session.
+        if ($amounts && ($order->get_currency() !== 'UAH' || $order->get_transaction_id() || $order->get_fees()
+            || ($quote['payment_collection'] ?? '') !== 'carrier'
+            || ($quote['policy']['shipment_count'] ?? null) !== count($amounts)
+            || !in_array($quote['recipient']['delivery_type'] ?? '', ['branch', 'parcel_locker'], true)
+            || (float) $order->get_shipping_total() !== 0.0 || (float) $order->get_shipping_tax() !== 0.0
+            || !is_callable([\Paint\NovaPoshta\Domain\ParcelCollection::class, 'checkout'])
+            || $amounts !== \Paint\NovaPoshta\Domain\ParcelCollection::checkout($quote['shipments'], (float) $order->get_total()))) return;
+
         self::$accepted = (int) $order->get_id();
-        self::$validated = false;
         add_action('shutdown', [self::class, 'incomplete'], 1);
         do_action('pc_folio_cod_outcome', 'accepted');
     }

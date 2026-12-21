@@ -15,7 +15,11 @@ NP manager preparation (2026-10-18, local): PCOE's existing-order hook
 lock name. `manager_draft` is NOT a carrier-created TTN or a notification event.
 Never turn preparation save into a carrier call or update the customer profile.
 Import confirmation explicitly and verify the current source revision. Child
-orders, external/locked shipments and multi-warehouse COD remain fail-closed.
+orders and external/locked shipments remain fail-closed. For multi-warehouse COD
+(0.20.0, local HPOS 2026-12-21), check each location against the customer's quote.
+Group active unpaid child invoices by physical location. Use ParcelCollection
+and CashOnDelivery::forShipment under the order lock. Never send order_amount as
+a parcel charge. See [the COD contract](../../../../docs/api/NOVA_POSHTA_SHIPMENT_CONTRACT.md#parcel-cod).
 Lifecycle 0.9.0 adds explicit preview/create, private PDF and at-most-once order-customer
 email. Keep the same PCOE lock; commit the create claim BEFORE either recipient or
 document save. Unknown/rejected/creating states never auto-retry. The first attempt

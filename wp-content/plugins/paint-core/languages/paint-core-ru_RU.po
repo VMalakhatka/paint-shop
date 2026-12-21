@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Core 1.1.0\n"
+"Project-Id-Version: Paint Core 1.1.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-core\n"
 "POT-Creation-Date: 2026-09-03T10:09:24+00:00\n"
 "PO-Revision-Date: 2026-09-03T12:15:00+02:00\n"
@@ -339,8 +339,8 @@ msgid "Items in your cart stay with their original stores. Adding items from ano
 msgstr "Товары в корзине останутся в выбранных ранее магазинах. Если добавите товары из другого города, получите отдельные посылки. Стоимость доставки рассчитываем для каждой отдельно. Сроки могут отличаться."
 
 #: inc/header-allocation-switcher.php
-msgid "Our store currently offers cash on delivery only for a single parcel."
-msgstr "В нашем магазине наложенный платёж пока доступен только для одной посылки."
+msgid "If cash on delivery is available, you can pay for each parcel separately on receipt."
+msgstr "Если доступен наложенный платёж, вы сможете оплатить каждую посылку отдельно при получении."
 
 #: inc/header-allocation-switcher.php
 msgid "Stay"

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Shop UX 1.15.0\n"
+"Project-Id-Version: Paint Shop UX 1.16.0\n"
 "PO-Revision-Date: 2026-12-21 17:00+0000\n"
 "Last-Translator: Project maintainers\n"
 "Language-Team: Lavka\n"
@@ -347,11 +347,11 @@ msgstr "Для мастеров"
 msgid "Payment on receipt (Nova Poshta)"
 msgstr "Наложенный платёж (Новая почта)"
 
-msgid "Pay for the goods when receiving your Nova Poshta parcel. The manager confirms the collection amount before shipment. Delivery and money-transfer fees are separate and follow the agreed delivery terms."
-msgstr "Оплатите товары при получении посылки Новой почты. Менеджер подтвердит сумму наложенного платежа перед отправкой. Доставка и комиссия за перевод средств оплачиваются отдельно согласно согласованным условиям доставки."
+msgid "Pay for the goods in each parcel separately when you receive it. The manager confirms the amounts before shipping. Delivery and money transfer fees are calculated separately for each parcel."
+msgstr "При получении каждой посылки оплачивайте только товары в ней. Менеджер подтвердит суммы перед отправкой. Стоимость доставки и комиссию за перевод рассчитывают отдельно для каждой посылки."
 
-msgid "Payment on receipt is available only for an eligible single Nova Poshta parcel. Check delivery or choose another payment method."
-msgstr "Наложенный платёж доступен только для одной посылки Новой почты, если это разрешено условиями доставки. Проверьте доставку или выберите другой способ оплаты."
+msgid "Payment on receipt is unavailable for this order. Check your Nova Poshta delivery details or choose another payment method."
+msgstr "Для этого заказа наложенный платёж недоступен. Проверьте данные доставки Новой почтой или выберите другой способ оплаты."
 
 msgid "Continue to card payment"
 msgstr "Перейти к оплате картой"
@@ -712,8 +712,8 @@ msgid "Check the quantities and stores before checkout. The shipment plan is inc
 msgstr "Проверьте количество и магазины перед оформлением. Распределение товаров ещё не завершено."
 
 #: inc/cart-stores.php:100
-msgid "Nova Poshta ships separately from each store. Prepayment is required. Store pickup is unavailable for this cart."
-msgstr "Новая почта доставит товары из каждого магазина отдельно. Нужна предоплата. Самовывоз для этой корзины недоступен."
+msgid "Nova Poshta ships separately from each store. No store pickup. If you choose cash on delivery at checkout, pay for each parcel separately."
+msgstr "Новая почта доставит товары из каждого магазина отдельно. Самовывоз недоступен. Если при оформлении доступен наложенный платёж, можно оплатить каждую посылку отдельно."
 
 #. translators: %d is the number of distinct editable rows in this group.
 #: inc/cart-stores.php:115

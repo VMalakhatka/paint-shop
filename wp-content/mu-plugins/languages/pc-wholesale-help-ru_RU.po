@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.17\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.18\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "POT-Creation-Date: 2026-09-04T11:01:07+00:00\n"
-"PO-Revision-Date: 2026-12-21 18:52+0000\n"
+"PO-Revision-Date: 2026-12-21 19:11+0000\n"
 "Last-Translator: PaintCore\n"
 "Language-Team: PaintCore\n"
 "Language: ru_RU\n"
@@ -1569,8 +1569,11 @@ msgstr "Наложенный платёж (Новая почта)"
 msgid "Submit the order once. If you are signed in, look for the original order number in My orders. If you checked out without signing in, look for it on the confirmation page."
 msgstr "Нажмите кнопку оформления один раз. Если вы вошли в кабинет, проверьте исходный номер заказа в разделе «Мои заказы». Если оформляли без входа, ищите его на странице подтверждения."
 
-msgid "The “Order #… has been received” message and Folio documents do not prove payment or the creation of a TTN. Pay for the goods when you receive the parcel. The manager checks the amount before shipment. Delivery and money-transfer fees are separate and follow the agreed terms."
-msgstr "Сообщение «Заказ №… принят» и документы ФОЛИО не подтверждают оплату или создание ТТН. Оплатите товар при получении посылки. Менеджер проверит сумму перед отправкой. Доставка и комиссия за перевод денег учитываются отдельно по согласованным условиям."
+msgid "The order confirmation and Folio documents do not prove payment or TTN creation. The amount due on a TTN does not confirm that the store received the money. The manager checks each amount before dispatch. Delivery and transfer fees are calculated separately for each parcel under the agreed terms."
+msgstr "Подтверждение заказа и документы ФОЛИО не означают, что заказ оплачен или создана ТТН. Сумма наложенного платежа в ТТН не подтверждает получение денег магазином. Перед отправкой менеджер проверит каждую сумму. Доставку и комиссию за перевод денег рассчитывают отдельно для каждой посылки по согласованным условиям."
+
+msgid "Collecting or refusing one parcel does not settle the entire order. If a TTN amount differs from what you agreed, contact the manager before paying and provide the order and TTN numbers."
+msgstr "Получение одной посылки или отказ от неё не означает, что весь заказ оплачен. Если сумма в ТТН отличается от согласованной, до оплаты сообщите менеджеру номер заказа и номер ТТН."
 
 msgid "No confirmation? Do not pay online or place the order again. Check My orders if you can. Ask the store to check whether the order was received. Give the order number if available, or the approximate time and amount."
 msgstr "Нет подтверждения? Не платите онлайн и не оформляйте заказ повторно. По возможности проверьте «Мои заказы». Попросите магазин проверить, принят ли заказ. Сообщите номер заказа или примерное время и сумму."
@@ -1593,20 +1596,23 @@ msgstr "Оптовая позиция, распределённая между �
 msgid "Several Nova Poshta parcels"
 msgstr "Несколько посылок Новой почты"
 
-msgid "For regular Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores can arrive at different times. Choose an available prepayment method for the goods."
-msgstr "Для обычной доставки Новой почтой укажите одного получателя и одно место получения для всех посылок. Подтвердите всю корзину один раз. Посылки из разных магазинов могут прийти в разное время. Для нескольких посылок выберите доступный способ предоплаты товаров."
+msgid "For Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores may arrive on different days."
+msgstr "Для доставки Новой почтой укажите одного получателя и одно место получения для всех посылок. Подтвердите всю корзину один раз. Посылки из разных магазинов могут прийти в разные дни."
 
 msgid "Check the estimated rate for each parcel before the store contribution. The amount due to Nova Poshta is your share of delivery for all parcels. The estimated total with delivery includes the goods and your share."
 msgstr "Проверьте ориентировочный тариф каждой посылки до покрытия магазином. «К оплате Новой почте» показывает вашу часть доставки за все посылки. «Всего с доставкой» включает товары и вашу часть доставки."
 
-msgid "For example, if the rates are 80 and 90 UAH and the store covers 50 UAH, you pay Nova Poshta about 120 UAH separately. With goods worth 1,000 UAH, the estimated total is 1,120 UAH."
-msgstr "Например, при тарифах 80 и 90 грн и покрытии магазином 50 грн вы отдельно заплатите Новой почте около 120 грн. Вместе с товарами на 1 000 грн это ориентировочно 1 120 грн."
+msgid "For example, with rates of 80 and 90 UAH and a store contribution of 50 UAH, you pay about 120 UAH for delivery. With goods worth 1,000 UAH, the estimate is 1,120 UAH before any money transfer fees."
+msgstr "Например, при тарифах 80 и 90 грн магазин покрывает 50 грн, поэтому за доставку вы заплатите около 120 грн. Вместе с товарами на 1 000 грн это примерно 1 120 грн без учёта возможной комиссии за перевод денег."
 
 msgid "Select the destination city to calculate delivery. If a rate is unavailable, Nova Poshta will determine the cost. Delivery may still be chargeable. You can continue if there are no other errors."
 msgstr "Выберите город получения для расчёта доставки. Если тариф неизвестен, стоимость определит Новая почта. Это не означает бесплатную доставку. Если других ошибок нет, можно продолжить оформление."
 
-msgid "Our store currently offers payment on receipt only for one Nova Poshta parcel if enabled for your customer group. Enter the destination to see the available methods. Payment on receipt is unavailable for store pickup and customer-provided TTNs."
-msgstr "Наш магазин сейчас предлагает наложенный платёж только для одной посылки Новой почты, если этот способ включён для вашей группы покупателей. Укажите место получения, чтобы увидеть доступные способы оплаты. Для самовывоза и отправки по вашей ТТН наложенный платёж недоступен."
+msgid "For payment on receipt with multiple parcels, choose a Nova Poshta branch or parcel locker. This option is unavailable for courier delivery of multiple parcels, store pickup and customer-provided TTNs. Wait for the total to update. If your customer group or shipment does not qualify, choose another payment method."
+msgstr "Для наложенного платежа по нескольким посылкам выберите отделение или почтомат Новой почты. При адресной доставке нескольких посылок, самовывозе и отправке по вашей ТТН наложенный платёж магазина недоступен. Дождитесь пересчёта. Если для вашей группы покупателей или отправления наложенный платёж недоступен, выберите другой способ оплаты."
+
+msgid "If you choose payment on receipt, check the goods amount for each parcel at checkout. For example, for goods worth 1,000 UAH, you might pay 600 UAH when you collect the Kyiv parcel and 400 UAH when you collect the Odesa parcel."
+msgstr "Если выбрали наложенный платёж, при оформлении проверьте стоимость товаров в каждой посылке. Например, из 1 000 грн за товары вы заплатите 600 грн при получении посылки из Киева и 400 грн при получении посылки из Одессы."
 
 msgid "After changing the quantity or removing an item, check the store groups and totals. Wait for “Updating cart…” to disappear before making the same change again."
 msgstr "После изменения количества или удаления позиции проверьте группы по магазинам и итоги. Дождитесь, пока исчезнет надпись «Обновление корзины…», прежде чем повторять то же действие."

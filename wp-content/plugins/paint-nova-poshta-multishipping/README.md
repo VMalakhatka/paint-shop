@@ -1,5 +1,20 @@
 # Paint Nova Poshta Multishipping
 
+## Payment on receipt per TTN (0.20.0)
+
+One Woo package can contain several physical shipments. Multi-parcel COD
+requires the customer profile's explicit permission and the native Woo gateway.
+Defaults stay off. Use the original Woo order and a single recipient branch or
+locker. The server allocates discounted goods with tax in kopecks, caps each
+origin at the accepted amount and reconciles unpaid Folio invoices. The manager
+chooses the return service and confirms each TTN separately. Recheck all shares
+before a carrier call. Never collect delivery or a transfer commission as goods.
+No database migration, automatic payment, refund or email.
+
+See [operations](../../../docs/OPERATIONS_RUNBOOK.md#parcel-cod) and
+[the collection contract](../../../docs/api/NOVA_POSHTA_SHIPMENT_CONTRACT.md#parcel-cod).
+
+
 ## Parcel preview at checkout (0.19.0)
 
 The classic cart and order review show a single destination and the planned NP
@@ -871,8 +886,8 @@ Woo status transitions. Created means prepared, not physically handed over.
 
 Scope: private-person recipient with confirmed Ukrainian first/last names and
 optional patronymic, branch drop-off to branch/locker, Cash carrier payment,
-reviewed single-warehouse COD (0.11.0). Courier addresses, origin lockers,
-NonCash carrier payment and multi-warehouse COD fail closed.
+reviewed COD for a single origin (0.11.0) or eligible multiple origins (0.20.0).
+Courier destinations, origin lockers and NonCash carrier payment fail closed.
 `RecipientIdentity` suggests structured order shipping/billing names, then customer
 card names, only when the saved recipient name and normalized phone match. Never
 split a free-text full name, overwrite a dropship recipient, or update a profile.
@@ -951,7 +966,7 @@ revisions reject repeat writes. No profile/address/stock/payment changes. Existi
 external or non-draft shipments block preparation, including mixed-source orders.
 Child orders must use the original; missing allocations and refunds fail closed.
 The manager's profile never determines the customer's COD policy. Multi-origin COD
-remains blocked; no duplicated full-order COD is stored. Single-origin collection
+requires a verified allocation and explicit profile permission (0.20.0). Single-origin collection
 requires an explicit amount and return service saved with the order payment basis,
 then a fresh carrier preview and separate creation confirmation (0.11.0).
 
@@ -1068,7 +1083,7 @@ without weakening the default full check. No production acceptance claimed.
 одержувач; строго понад 1200 грн базовий тариф кожної посилки покриває магазин,
 страхування та додаткові послуги — одержувач. Поріг рахують із суми товарів після
 знижок у shipping package. COD для однієї посилки дозволено, для кількох складів —
-заборонено. Збережена політика `pnpm_delivery_policy_v1` має пріоритет над defaults
+вимкнено за замовчуванням. Збережена політика `pnpm_delivery_policy_v1` має пріоритет над defaults
 і автоматично не перезаписується. На deploy обов'язково звірити обидва профілі:
 поріг 1200, нижній рівень customer, верхній store без cap, base_transport та
 extra_shipments — budget, решта — customer. Збережені індивідуальні правила

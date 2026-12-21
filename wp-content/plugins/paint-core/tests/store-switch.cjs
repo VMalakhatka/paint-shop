@@ -95,6 +95,7 @@ async function test(browser, width, role, locale, js=true) {
         assert.equal(await page.locator('dialog[open]').count(),1);
         assert.equal(await page.locator('#pc-store-title').textContent(),uk ? 'Змінити магазин?' : 'Сменить магазин?');
         assert.equal(await page.locator('#pc-store-route').textContent(),uk ? 'Київ → Одеса' : 'Киев → Одесса');
+        assert.match(await page.locator('#pc-store-cod').textContent(),uk ? /кожну посилку окремо/ : /каждую посылку отдельно/);
         assert.equal(await select.inputValue(),'11');
         const stay = dialog.locator('button[value="stay"]'), go = dialog.locator('button[value="switch"]');
         assert.ok(await stay.evaluate(el => document.activeElement===el));

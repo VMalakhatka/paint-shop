@@ -5,7 +5,7 @@ namespace Paint\NovaPoshta\Domain {
         public function build($package) { return $GLOBALS['plan']; }
     }
     class PolicyCalculator {
-        public function calculate($components, $total, $count) { return ['cod_allowed' => $GLOBALS['policy_allowed']]; }
+        public function calculate($components, $total, $count) { return ['profile'=>'retail', 'cod_allowed'=>$GLOBALS['policy_allowed'] && ($count === 1 || $GLOBALS['allow_split'])]; }
     }
 }
 namespace {
@@ -19,6 +19,14 @@ namespace {
     function wp_doing_ajax() { return $GLOBALS['ajax']; }
     function is_wc_endpoint_url($endpoint) { return $GLOBALS['pay']; }
     function get_option($name, $default = []) { return $GLOBALS['settings']; }
+    function get_woocommerce_currency() { return $GLOBALS['currency']; }
+    class WC_Product { public function needs_shipping() { return true; } }
+    class PC_Folio_COD_Checkout {
+        public static $split = [];
+        public static function validated() { self::$split = []; }
+        public static function validatedParcels($amounts) { self::$split = $amounts; }
+        public static function dispatching() { return false; }
+    }
     class WC_Shipping_Rate {
         public function __construct(private $method = 'pnpm_nova_poshta') {}
         public function get_method_id() { return $this->method; }
@@ -38,7 +46,16 @@ namespace {
         public $cart; public $session; public $shipping;
         public function shipping() { return $this->shipping; }
     };
-    $wc->cart = new class { public $physical = true; public function needs_shipping() { return $this->physical; } };
+    $wc->cart = new class {
+        public $physical = true, $shipping = 0, $tax = 0, $fees = [], $total = 100;
+        public function needs_shipping() { return $this->physical; }
+        public function get_total($context) { return $context === 'edit' ? $this->total : 'formatted'; }
+        public function get_shipping_total() { return $this->shipping; }
+        public function get_shipping_tax() { return $this->tax; }
+        public function get_fees() { return $this->fees; }
+        public function get_cart_contents_total() { return 85.50; }
+        public function get_cart_contents_tax() { return 14.50; }
+    };
     $wc->session = new class {
         public $data = [];
         public function get($key, $default = []) { return $this->data[$key] ?? $default; }
@@ -51,10 +68,14 @@ namespace {
     $reset = static function () use ($wc, $package, $recipient, $quote) {
         $GLOBALS['settings'] = []; $GLOBALS['pay'] = false; $GLOBALS['admin'] = false; $GLOBALS['ajax'] = false;
         $GLOBALS['plan'] = ['shipments' => [['location_id' => 7]], 'errors' => []]; $GLOBALS['policy_allowed'] = true;
+        $GLOBALS['currency'] = 'UAH'; $GLOBALS['allow_split'] = false;
+        $wc->cart->total = 100; $wc->cart->tax = $wc->cart->shipping = 0; $wc->cart->fees = [];
         $wc->cart->physical = true; $wc->shipping->packages = [3 => $package];
         $wc->session->data = ['chosen_shipping_methods' => [3 => 'np:7'], 'pnpm_recipient' => $recipient, 'pnpm_quote' => $quote];
     };
     $assert = static function ($ok, $label) use (&$checks) { if (!$ok) throw new \RuntimeException($label); $checks++; };
+    require_once dirname(__DIR__, 2) . '/paint-nova-poshta-multishipping/src/Domain/ParcelCollection.php';
+    require_once dirname(__DIR__, 2) . '/paint-nova-poshta-multishipping/src/Shipping/CheckoutRates.php';
     require dirname(__DIR__) . '/inc/checkout-cod.php';
     $reset();
     $assert(psu_checkout_cod_allowed(), 'Eligible single parcel, unknown tariff/weight allowed');
@@ -86,6 +107,69 @@ namespace {
         $errors = new WP_Error(); $errors->add('other', 'Keep');
         psu_checkout_cod_validate(['payment_method'=>'cod','shipping_method'=>[3=>'np:7']], $errors);
         $assert(isset($errors->errors['psu_cod_unavailable'], $errors->errors['other']), 'Forged POST rejected without clearing other errors');
+    }
+    $split = static function ($type = 'branch') use ($reset, $wc) {
+        $reset();
+        $GLOBALS['allow_split'] = true;
+        $pkg = &$wc->shipping->packages[3];
+        $pkg['destination'] = ['country'=>'UA'];
+        $pkg['contents'] = ['shared'=>['data'=>new WC_Product(),'quantity'=>3,'pc_alloc_plan'=>[7=>1, 8=>2]]];
+        $line = ['cart_item_key'=>'shared','line_amount_cents'=>10000,'line_units'=>3];
+        $shipments = [
+            ['location_id'=>7,'quantity'=>1,'items'=>[$line + ['quantity'=>1]]],
+            ['location_id'=>8,'quantity'=>2,'items'=>[$line + ['quantity'=>2]]],
+        ];
+        $GLOBALS['plan']['shipments'] = $shipments;
+        $wc->session->data['pnpm_recipient'] = ['city_ref'=>'city','point_ref'=>'point','delivery_type'=>$type];
+        $wc->session->data['pnpm_quote'] = [
+            'recipient'=>$wc->session->data['pnpm_recipient'], 'shipments'=>$shipments,
+            'payment_collection'=>'carrier','errors'=>[], 'estimate_available'=>false,
+            'policy'=>['shipment_count'=>2, 'profile'=>'retail', 'cod_allowed'=>true],
+        ];
+    };
+    foreach (['branch','parcel_locker'] as $type) {
+        $split($type);
+        $assert(psu_checkout_cod_allowed(null, $amounts) && $amounts === [7=>3333,8=>6667], 'Per-parcel goods incl. tax reconciled to cents');
+        $assert(psu_checkout_cod_gateways($gateways) === $gateways, 'Eligible native COD remains');
+        $assert(!isset(psu_checkout_cod_gateways(['bacs'=>true])['cod']), 'Admin-disabled gateway remains disabled');
+        $errors = new WP_Error();
+        psu_checkout_cod_validate(['payment_method'=>'cod','shipping_method'=>[3=>'np:7']], $errors);
+        $assert(!$errors->errors && PC_Folio_COD_Checkout::$split === $amounts, 'Pass validated amounts to Folio hand-off');
+        PC_Folio_COD_Checkout::$split = [];
+        $errors->add('payment', 'Gateway disabled');
+        psu_checkout_cod_validate(['payment_method'=>'cod','shipping_method'=>[3=>'np:7']], $errors);
+        $assert(!PC_Folio_COD_Checkout::$split, 'A rejected gateway cannot authorize a split');
+    }
+    foreach ([
+        'profile disabled' => static function () { $GLOBALS['allow_split'] = false; },
+        'session disabled' => static function () use ($wc) { $wc->session->data['pnpm_quote']['policy']['cod_allowed'] = false; },
+        'stale role' => static function () use ($wc) { $wc->session->data['pnpm_quote']['policy']['profile'] = 'partner'; },
+        'another country' => static function () use ($wc) { $wc->shipping->packages[3]['destination']['country'] = 'PL'; },
+        'not UAH' => static function () { $GLOBALS['currency'] = 'EUR'; },
+        'address' => static function () use ($split) { $split('address'); },
+        'missing point' => static function () use ($wc) {
+            $wc->session->data['pnpm_recipient']['point_ref'] = $wc->session->data['pnpm_quote']['recipient']['point_ref'] = '';
+        },
+        'external' => static function () use ($wc) { $wc->session->data['chosen_shipping_methods'] = [3=>'external:4']; },
+        'charge in Woo' => static function () use ($wc) { $wc->session->data['pnpm_quote']['payment_collection'] = 'order'; },
+        'shipping' => static function () use ($wc) { $wc->cart->shipping = 10; },
+        'shipping tax' => static function () use ($wc) { $wc->cart->tax = 0.01; },
+        'fee' => static function () use ($wc) { $wc->cart->fees = ['other']; },
+        'mismatched total' => static function () use ($wc) { $wc->cart->total += 0.01; },
+        'old quote' => static function () use ($wc) { $wc->session->data['pnpm_quote']['shipments'][0]['location_id'] = 1; },
+        'changed split' => static function () use ($wc) { $wc->shipping->packages[3]['contents']['shared']['pc_alloc_plan'] = [7=>2,8=>1]; },
+        'blocked line' => static function () use ($wc) { $wc->shipping->packages[3]['contents']['shared']['pc_retail_location_review'] = 1; },
+        'amount cannot be reconciled' => static function () use ($wc) {
+            $bad = &$GLOBALS['plan']['shipments'];
+            foreach ($bad as &$group) $group['items'][0]['line_amount_cents']++;
+            $wc->session->data['pnpm_quote']['shipments'] = $bad;
+        },
+    ] as $case=>$mutate) {
+        $split(); $mutate();
+        $assert(!psu_checkout_cod_allowed(null, $amounts) && !$amounts, 'Deny split for '.$case);
+        $errors = new WP_Error();
+        psu_checkout_cod_validate(['payment_method'=>'cod','shipping_method'=>[3=>'np:7']], $errors);
+        $assert(isset($errors->errors['psu_cod_unavailable']), 'Reject forged split for '.$case);
     }
     $reset(); $errors = new WP_Error();
     psu_checkout_cod_validate(['payment_method'=>'cod','shipping_method'=>[3=>'np:7']], $errors);

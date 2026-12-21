@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Nova Poshta Multishipping plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.19.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.20.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -522,10 +522,6 @@ msgstr ""
 
 #: src/Admin/SettingsPage.php:552
 msgid "Cash on delivery commission"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:560
-msgid "When multi-shipment cash on delivery is disabled, checkout must offer prepayment methods instead."
 msgstr ""
 
 #: src/Admin/SettingsPage.php:572
@@ -2876,9 +2872,6 @@ msgstr ""
 msgid "Amount to collect: %s UAH."
 msgstr ""
 
-msgid "Cash on delivery currently requires one warehouse. Do not repeat the order amount on several shipments."
-msgstr ""
-
 msgid "Cash on delivery: none."
 msgstr ""
 
@@ -4095,10 +4088,51 @@ msgstr ""
 msgid "Nova Poshta will determine the price. Delivery is paid separately from the order."
 msgstr ""
 
-#: src/Checkout/ParcelSummary.php:121
-msgid "Choose prepayment for this order. The store offers payment on receipt only for a single parcel."
-msgstr ""
-
 #: src/Checkout/CheckoutIntegration.php:348
 msgid "Cash on delivery is not available for this order. Choose prepayment."
+msgstr ""
+
+#: src/Admin/ManagerPreparationPanel.php:116
+msgid "Each TTN collects only its unpaid goods. Check the amounts before saving. Delivery and transfer fees are separate."
+msgstr ""
+
+#: src/Admin/ManagerPreparationPanel.php:120 src/Domain/CashOnDelivery.php:34
+msgid "The unpaid goods do not match the collection total. Check the invoices and payments for each parcel."
+msgstr ""
+
+#: src/Domain/CashOnDelivery.php:51
+msgid "Verify payment before disabling collection for these parcels."
+msgstr ""
+
+#: src/Domain/CashOnDelivery.php:95
+msgid "The amounts for the parcels changed. Review all shipments before creating a TTN."
+msgstr ""
+
+#: src/Infrastructure/ShipmentLifecycle.php:401
+#, php-format
+msgid "Payment for goods on this TTN: %s UAH. Delivery and any transfer fee are separate."
+msgstr ""
+
+#: src/Checkout/ParcelSummary.php:134
+msgid "If you choose payment on receipt"
+msgstr ""
+
+#: src/Checkout/ParcelSummary.php:140
+msgid "Pay for the goods in each parcel separately. Delivery and any transfer fee follow the shipment terms."
+msgstr ""
+
+#: src/Checkout/ParcelSummary.php:143
+msgid "Choose a branch or parcel locker to see the available payment methods."
+msgstr ""
+
+#: src/Checkout/ParcelSummary.php:145
+msgid "Payment on receipt is unavailable for these shipments. Choose another payment method."
+msgstr ""
+
+#: src/Checkout/ParcelSummary.php:115
+msgid "Goods total"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:563
+msgid "For multiple shipments, each TTN collects only its unpaid goods. Available for branches and parcel lockers. Check the return service before issuing each TTN."
 msgstr ""

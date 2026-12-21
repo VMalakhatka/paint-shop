@@ -5,8 +5,10 @@ use Paint\NovaPoshta\Domain\DeliveryPolicy;
 
 require __DIR__ . '/checkout-delivery.php';
 foreach (['Domain/ExternalShipmentPolicy', 'Infrastructure/RecipientDirectory', 'Infrastructure/WarehouseDirectory',
-    'Checkout/CheckoutIntegration', 'Checkout/ParcelSummary'] as $class) require_once __DIR__ . '/../src/' . $class . '.php';
+    'Domain/ParcelCollection', 'Checkout/CheckoutIntegration', 'Checkout/ParcelSummary'] as $class) require_once __DIR__ . '/../src/' . $class . '.php';
 
+class PC_Folio_COD_Checkout { public static function validatedParcels(array $parts) {} }
+function psu_checkout_cod_allowed() { return true; }
 function is_admin() { return false; }
 function esc_attr($value) { return htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); }
 function esc_html($value) { return esc_attr($value); }
@@ -21,6 +23,9 @@ $wc = new class($wc->session) {
     public float $balance = 1000;
     public $cart;
     public function __construct(public $session) { $this->cart = $this; }
+    public bool $cod = false;
+    public function payment_gateways() { return $this; }
+    public function get_available_payment_gateways() { return $this->cod ? ['cod'=>true] : []; }
     public function shipping() { return $this; }
     public function get_packages() { return $this->packages; }
     public function get_shipping_total() { return $this->freight; }
@@ -63,7 +68,7 @@ $quote = calculate($multi);
 $html = parcel_fragment();
 check(substr_count($html, 'pnpm-parcel-origin"') === 2 && str_contains($html, '1200.00'), 'Two estimates plus discounted Woo total');
 check(!isset($integration->filterPaymentGateways(['cod' => true])['cod']), 'No COD on two parcels');
-check(str_contains($html, 'Choose prepayment') && !str_contains($html, 'Covered by the store'), 'Explain restriction without fake store credit');
+check(str_contains($html, 'Choose another payment method') && !str_contains($html, 'Covered by the store'), 'Explain restriction without fake store credit');
 
 $quote['shipments'][0]['customer_label'] = 'Kyiv';
 $quote['shipments'][1]['customer_label'] = 'Odesa';
@@ -75,6 +80,27 @@ $wc->session->set('pnpm_quote', $quote);
 $example = parcel_fragment();
 check(preg_match('~Kyiv</dt><dd>80.00</dd>.*Odesa</dt><dd>90.00</dd>~s', $example), 'Match by location, independent of quote order');
 check(str_contains($example, '−50.00') && str_contains($example, '≈ 120.00') && str_contains($example, '≈ 1120.00'), 'Deduct store contribution only once');
+$allowed = $quote;
+$allowed['policy']['cod_allowed'] = true;
+$allowed['shipments'][0]['items'][0]['line_units'] = 1;
+$allowed['shipments'][0]['items'][0]['line_amount_cents'] = 60000;
+$allowed['shipments'][1]['items'][0]['cart_item_key'] = 'another';
+$allowed['shipments'][1]['items'][0]['line_units'] = 2;
+$allowed['shipments'][1]['items'][0]['line_amount_cents'] = 40000;
+$wc->session->set('pnpm_quote', $allowed);
+check(!str_contains(parcel_fragment(), 'If you choose'), 'A disabled Woo gateway cannot be offered');
+check(str_contains(parcel_fragment(), 'Choose a branch or parcel locker'), 'Do not rule out COD while the recipient is choosing a branch');
+$allowed['recipient']['point_ref'] = 'selected';
+$wc->session->set('pnpm_recipient', $allowed['recipient']);
+$wc->session->set('pnpm_quote', $allowed);
+check(str_contains(parcel_fragment(), 'Choose another payment method'), 'Disabled COD after branch selection');
+$wc->cod = true;
+$codExample = parcel_fragment();
+check(str_contains($codExample, 'If you choose') && str_contains($codExample, '600.00') && str_contains($codExample, '400.00')
+    && str_contains($codExample, '1120.00') && !str_contains($codExample, 'Choose another'), 'Two separate collections without transfer or delivery charges');
+$wc->cod = false;
+$wc->session->set('pnpm_recipient', $address);
+$wc->session->set('pnpm_quote', $quote);
 $wc->packages = [package(1000, 200, [1 => 2, 2 => 1])];
 check(parcel_fragment() === '', 'Hide a stale estimate after reallocating quantities');
 $wc->packages = [package(1000, 200, [2 => 3])];

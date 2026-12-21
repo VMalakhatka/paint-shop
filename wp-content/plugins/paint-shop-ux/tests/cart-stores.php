@@ -54,6 +54,8 @@ check($view['stores']===['Київ','Одеса'] && array_column($view['groups'
 check($view['groups'][0]['keys']===['blue','lime'] && $view['groups'][1]['keys']===['red','gold'], 'Preserve keys and relative order');
 $html=['initial'=>render_summary()];
 check(str_contains($html['initial'],'Нова пошта') && substr_count($html['initial'],'2 позиції')===2, 'No-JS summary with localized counts');
+check(str_contains($html['initial'],'доступна післяплата') && str_contains($html['initial'],'кожну посилку окремо'),
+    'Do not promise a specific payment method before checkout');
 foreach ($base as $key=>$line) {
     ob_start(); PSU_Cart_Stores::marker($line,$key);
     $html['markers'][$key]=ob_get_clean();

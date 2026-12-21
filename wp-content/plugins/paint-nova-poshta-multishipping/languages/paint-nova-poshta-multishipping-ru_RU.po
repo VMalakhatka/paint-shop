@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.19.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.20.0\n"
 "PO-Revision-Date: 2026-12-17 15:10+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Russian\n"
@@ -1992,9 +1992,6 @@ msgstr "Сумма к получению, грн"
 msgid "Amount to collect: %s UAH."
 msgstr "Сумма к получению: %s грн."
 
-msgid "Cash on delivery currently requires one warehouse. Do not repeat the order amount on several shipments."
-msgstr "Наложенный платёж пока доступен для одного склада. Не повторяйте сумму заказа в нескольких отправлениях."
-
 msgid "Cash on delivery: none."
 msgstr "Без наложенного платежа."
 
@@ -3235,10 +3232,6 @@ msgstr "Укажите город получения для расчёта до�
 msgid "Nova Poshta will determine the price. Delivery is paid separately from the order."
 msgstr "Стоимость определит Новая почта. Доставка оплачивается отдельно от товаров."
 
-#: src/Checkout/ParcelSummary.php:121
-msgid "Choose prepayment for this order. The store offers payment on receipt only for a single parcel."
-msgstr "Выберите предоплату. В нашем магазине наложенный платёж доступен только для одной посылки."
-
 #: src/Checkout/CheckoutIntegration.php:348
 msgid "Cash on delivery is not available for this order. Choose prepayment."
 msgstr "Для этого заказа наложенный платёж недоступен. Выберите предоплату."
@@ -3258,3 +3251,48 @@ msgid_plural "%d parcels"
 msgstr[0] "%d посылка"
 msgstr[1] "%d посылки"
 msgstr[2] "%d посылок"
+
+#: src/Admin/ManagerPreparationPanel.php:116
+msgid "Each TTN collects only its unpaid goods. Check the amounts before saving. Delivery and transfer fees are separate."
+msgstr "В каждой ТТН учтены только неоплаченные товары этой посылки. Проверьте суммы перед сохранением. Доставка и комиссия за перевод оплачиваются отдельно."
+
+#: src/Admin/ManagerPreparationPanel.php:120 src/Domain/CashOnDelivery.php:34
+msgid "The unpaid goods do not match the collection total. Check the invoices and payments for each parcel."
+msgstr "Сумма наложенного платежа не совпадает со стоимостью неоплаченных товаров. Проверьте счета и оплаты каждой посылки."
+
+#: src/Domain/CashOnDelivery.php:51
+msgid "Verify payment before disabling collection for these parcels."
+msgstr "Прежде чем отключить наложенный платёж для этих посылок, проверьте оплату."
+
+#: src/Domain/CashOnDelivery.php:95
+msgid "The amounts for the parcels changed. Review all shipments before creating a TTN."
+msgstr "Суммы по посылкам изменились. Проверьте все отправления перед созданием ТТН."
+
+#: src/Infrastructure/ShipmentLifecycle.php:401
+#, php-format
+msgid "Payment for goods on this TTN: %s UAH. Delivery and any transfer fee are separate."
+msgstr "К оплате за товары по этой ТТН — %s грн. Доставка и возможная комиссия за перевод оплачиваются отдельно."
+
+#: src/Checkout/ParcelSummary.php:134
+msgid "If you choose payment on receipt"
+msgstr "Если выберете оплату при получении"
+
+#: src/Checkout/ParcelSummary.php:140
+msgid "Pay for the goods in each parcel separately. Delivery and any transfer fee follow the shipment terms."
+msgstr "Товары в каждой посылке оплачиваете отдельно. Доставка и возможная комиссия за перевод оплачиваются по условиям отправления."
+
+#: src/Checkout/ParcelSummary.php:143
+msgid "Choose a branch or parcel locker to see the available payment methods."
+msgstr "Выберите отделение или почтомат, чтобы увидеть доступные способы оплаты."
+
+#: src/Checkout/ParcelSummary.php:145
+msgid "Payment on receipt is unavailable for these shipments. Choose another payment method."
+msgstr "Оплата при получении для этих отправлений недоступна. Выберите другой способ оплаты."
+
+#: src/Checkout/ParcelSummary.php:115
+msgid "Goods total"
+msgstr "Стоимость товаров"
+
+#: src/Admin/SettingsPage.php:563
+msgid "For multiple shipments, each TTN collects only its unpaid goods. Available for branches and parcel lockers. Check the return service before issuing each TTN."
+msgstr "В каждой ТТН учтены только неоплаченные товары этой посылки. Доступно для отделений и почтоматов. Перед созданием каждой ТТН проверьте способ получения денег."

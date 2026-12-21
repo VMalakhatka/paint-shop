@@ -23,6 +23,10 @@ final class SplitShipmentPlan
         $original = $order->get_items();
         $groups = $quantities = $skipped = $seen = [];
         $unpaid = 0.0;
+        // Kept outside shipments: this must not change existing allocation fingerprints.
+        $collection = $invoiced = [];
+        $reconciled = true;
+        $goods = 0;
         foreach ($ids as $id) {
             if (!is_scalar($id) || !ctype_digit((string)$id) || (int)$id <= 0 || isset($seen[(int)$id])) self::invalid();
             $id = (int)$id;
@@ -45,6 +49,11 @@ final class SplitShipmentPlan
 
             $lines = $child->get_items();
             if (!$lines) self::invalid();
+            $paid = (bool)$child->get_date_paid();
+            $invoice = 0;
+            if ($child->get_payment_method() !== 'cod' || (!$paid && $child->get_transaction_id())
+                || $child->get_items('fee') || (float)$child->get_shipping_total() !== 0.0
+                || (float)$child->get_shipping_tax() !== 0.0) $reconciled = false;
             foreach ($lines as $item) {
                 $sourceId = (int)$item->get_meta('_folio_source_order_item_id');
                 $source = $original[$sourceId] ?? null;
@@ -61,6 +70,11 @@ final class SplitShipmentPlan
                     $groups[$location] = ['location_id'=>$location, 'location_name'=>$term->name,
                         'items'=>[], 'quantity'=>0.0, 'child_order_ids'=>[]];
                 }
+                $value = (int)round(((float)$item->get_total() + (float)$item->get_total_tax()) * 100);
+                if ($value < 0) $reconciled = false;
+                $invoice += $value;
+                $invoiced[$location] = ($invoiced[$location] ?? 0) + $value;
+                $collection[$location] = ($collection[$location] ?? 0) + ($paid ? 0 : $value);
                 $group = &$groups[$location];
                 $group['child_order_ids'][$id] = $id;
                 if (!isset($group['items'][$sourceId])) {
@@ -78,7 +92,9 @@ final class SplitShipmentPlan
                 $group['quantity'] += $qty;
                 unset($group);
             }
-            if (!$child->get_date_paid()) $unpaid += (float)$child->get_total();
+            if ($invoice !== (int)round((float)$child->get_total() * 100)) $reconciled = false;
+            $goods += $invoice;
+            if (!$paid) $unpaid += (float)$child->get_total();
         }
         if (!$groups) throw new \RuntimeException(__('No active warehouse invoices are ready for shipment.', 'paint-nova-poshta-multishipping'));
         ksort($groups, SORT_NUMERIC);
@@ -89,7 +105,12 @@ final class SplitShipmentPlan
         }
         unset($group);
         sort($skipped, SORT_NUMERIC);
-        return ['shipments'=>array_values($groups),'errors'=>[],'skipped'=>$skipped,'unpaid'=>round($unpaid, 2)];
+        ksort($collection, SORT_NUMERIC);
+        ksort($invoiced, SORT_NUMERIC);
+        $limit = (int)round((float)$order->get_total() * 100);
+        if ($goods > $limit || (!$skipped && $goods !== $limit)) $reconciled = false;
+        return ['shipments'=>array_values($groups), 'errors'=>[], 'skipped'=>$skipped, 'unpaid'=>round($unpaid, 2),
+            'collection'=>$reconciled ? $collection : [], 'invoiced'=>$invoiced];
     }
 
     private static function invalid(): never

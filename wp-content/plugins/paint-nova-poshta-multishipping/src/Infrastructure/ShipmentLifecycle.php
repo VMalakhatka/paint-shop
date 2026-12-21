@@ -103,7 +103,7 @@ final class ShipmentLifecycle
         }
         $group = $context['groups'][(int)$row['location_id']] ?? null;
         if (!$group || $group['saved_id'] !== (int)$row['id']) self::fail();
-        $cod = CashOnDelivery::saved($group['cod_settings'], $context);
+        $cod = CashOnDelivery::forShipment($context, (int)$row['location_id']);
         $collection = CashOnDelivery::carrier($cod);
         $sender = $group['sender'];
         $courier = ($sender['sender_type'] ?? '') === 'doors';
@@ -173,6 +173,7 @@ final class ShipmentLifecycle
             $declared += (float)$allocated['line_total'] + (float)$item->get_total_tax()*$allocated['quantity']/$item->get_quantity();
         }
         $declared = max(1, (int)ceil(round($declared, 2)));
+        if (isset($cod['order_amount']) && (float)$cod['amount'] > $declared) self::fail();
         $points = new WarehouseDirectory($this->api);
         $origin = $courier ? ['kind'=>'address','label'=>$pickupAddress['description']] : $points->find($sender['city_ref'], $sender['handover_warehouse_ref']);
         self::checkApiAvailability($origin);
@@ -396,6 +397,10 @@ final class ShipmentLifecycle
             try {
                 $subject=sprintf(__('Nova Poshta TTN for order #%s', 'paint-nova-poshta-multishipping'), $order->get_order_number());
                 $body=sprintf(__('TTN %s has been created for your order. This does not yet confirm handover to Nova Poshta.', 'paint-nova-poshta-multishipping'),$row['ttn_number']) . "\n\n" . self::tracking($row['ttn_number']);
+                $collection = json_decode((string)$row['request_snapshot'], true)['cod_settings'] ?? [];
+                if (isset($collection['order_amount']) && !empty($collection['enabled'])) {
+                    $body .= "\n\n" . sprintf(__('Payment for goods on this TTN: %s UAH. Delivery and any transfer fee are separate.', 'paint-nova-poshta-multishipping'), $collection['amount']);
+                }
                 $sender=json_decode($row['sender_snapshot'],true) ?: [];
                 if (!empty($sender['customer_label'])) $body.="\n\n".sanitize_text_field($sender['customer_label']);
                 $status=wp_mail($email,$subject,$body) ? 'np_email_accepted' : 'np_email_failed';

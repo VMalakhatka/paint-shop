@@ -97,7 +97,7 @@ final class PSU_Cart_Stores {
         if (!$view) return;
         $message = $view['incomplete']
             ? __('Check the quantities and stores before checkout. The shipment plan is incomplete.', 'paint-shop-ux')
-            : __('Nova Poshta ships separately from each store. Prepayment is required. Store pickup is unavailable for this cart.', 'paint-shop-ux');
+            : __('Nova Poshta ships separately from each store. No store pickup. If you choose cash on delivery at checkout, pay for each parcel separately.', 'paint-shop-ux');
         ?>
         <section class="psu-cart-stores">
             <div class="psu-cart-stores__intro">

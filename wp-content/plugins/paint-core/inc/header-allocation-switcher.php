@@ -355,7 +355,7 @@ function pc_render_alloc_control() {
         <h2 id="pc-store-title"><?php echo esc_html__('Change store?', 'paint-core'); ?></h2>
         <p id="pc-store-route"></p>
         <p id="pc-store-note"><?php echo esc_html__('Items in your cart stay with their original stores. Adding items from another city means separate parcels. Delivery is priced per parcel and arrival dates may differ.', 'paint-core'); ?></p>
-        <p id="pc-store-cod"><?php echo esc_html__('Our store currently offers cash on delivery only for a single parcel.', 'paint-core'); ?></p>
+        <p id="pc-store-cod"><?php echo esc_html__('If cash on delivery is available, you can pay for each parcel separately on receipt.', 'paint-core'); ?></p>
         <div>
           <button type="button" value="stay" autofocus><?php echo esc_html__('Stay', 'paint-core'); ?></button>
           <button type="button" value="switch"><?php echo esc_html__('Switch', 'paint-core'); ?></button>

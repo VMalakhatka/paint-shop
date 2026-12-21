@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.17\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.18\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1541,7 +1541,10 @@ msgstr ""
 msgid "Submit the order once. If you are signed in, look for the original order number in My orders. If you checked out without signing in, look for it on the confirmation page."
 msgstr ""
 
-msgid "The “Order #… has been received” message and Folio documents do not prove payment or the creation of a TTN. Pay for the goods when you receive the parcel. The manager checks the amount before shipment. Delivery and money-transfer fees are separate and follow the agreed terms."
+msgid "The order confirmation and Folio documents do not prove payment or TTN creation. The amount due on a TTN does not confirm that the store received the money. The manager checks each amount before dispatch. Delivery and transfer fees are calculated separately for each parcel under the agreed terms."
+msgstr ""
+
+msgid "Collecting or refusing one parcel does not settle the entire order. If a TTN amount differs from what you agreed, contact the manager before paying and provide the order and TTN numbers."
 msgstr ""
 
 msgid "No confirmation? Do not pay online or place the order again. Check My orders if you can. Ask the store to check whether the order was received. Give the order number if available, or the approximate time and amount."
@@ -1565,19 +1568,22 @@ msgstr ""
 msgid "Several Nova Poshta parcels"
 msgstr ""
 
-msgid "For regular Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores can arrive at different times. Choose an available prepayment method for the goods."
+msgid "For Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores may arrive on different days."
 msgstr ""
 
 msgid "Check the estimated rate for each parcel before the store contribution. The amount due to Nova Poshta is your share of delivery for all parcels. The estimated total with delivery includes the goods and your share."
 msgstr ""
 
-msgid "For example, if the rates are 80 and 90 UAH and the store covers 50 UAH, you pay Nova Poshta about 120 UAH separately. With goods worth 1,000 UAH, the estimated total is 1,120 UAH."
+msgid "For example, with rates of 80 and 90 UAH and a store contribution of 50 UAH, you pay about 120 UAH for delivery. With goods worth 1,000 UAH, the estimate is 1,120 UAH before any money transfer fees."
 msgstr ""
 
 msgid "Select the destination city to calculate delivery. If a rate is unavailable, Nova Poshta will determine the cost. Delivery may still be chargeable. You can continue if there are no other errors."
 msgstr ""
 
-msgid "Our store currently offers payment on receipt only for one Nova Poshta parcel if enabled for your customer group. Enter the destination to see the available methods. Payment on receipt is unavailable for store pickup and customer-provided TTNs."
+msgid "For payment on receipt with multiple parcels, choose a Nova Poshta branch or parcel locker. This option is unavailable for courier delivery of multiple parcels, store pickup and customer-provided TTNs. Wait for the total to update. If your customer group or shipment does not qualify, choose another payment method."
+msgstr ""
+
+msgid "If you choose payment on receipt, check the goods amount for each parcel at checkout. For example, for goods worth 1,000 UAH, you might pay 600 UAH when you collect the Kyiv parcel and 400 UAH when you collect the Odesa parcel."
 msgstr ""
 
 msgid "After changing the quantity or removing an item, check the store groups and totals. Wait for “Updating cart…” to disappear before making the same change again."

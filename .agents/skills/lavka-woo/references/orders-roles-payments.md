@@ -846,8 +846,12 @@ Release limits and rollback: the manager guide's `#payment-recipient` section.
 ### Checkout COD (2026-12-21)
 
 PSU `inc/checkout-cod.php` guards native Woo `cod`; never reinsert a disabled or
-filtered gateway. Require one real NP rate/package and one locally revalidated
-warehouse parcel, current recipient/quote and allowed role policy. No pickup,
+filtered gateway. Require one real NP rate/package, locally revalidated
+allocations, current recipient/quote and allowed role policy. For multiple
+parcels require explicit multi_shipment, UAH goods only, branch or locker.
+Pass validated location amounts through PC_Folio_COD_Checkout. New multi-COD
+invoices wait on-hold to avoid Woo setting date_paid at reservation.
+See [activation and reconciliation](../../../../docs/OPERATIONS_RUNBOOK.md#parcel-cod). No pickup,
 external TTN or order-pay. Keep selection separate from payment/TTN creation;
 the default unpaid NP status is on-hold. If Folio has already assigned a
 fulfilment status, keep it, including processing or the split parent pc-draft.

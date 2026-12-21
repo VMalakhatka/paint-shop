@@ -41,6 +41,8 @@ final class ApprovalQuoteService {
         $quote = (new TariffQuoteService(new ApiClient()))->quote($plan['shipments'], $city['ref'], $type);
         if ($quote['errors']) throw new \RuntimeException(implode(' ', $quote['errors']));
         $policy = (new PolicyCalculator())->calculate($quote['components'], $plan['merchandise_total'], count($plan['shipments']));
+        // The current store TTN flow supports multi-parcel collection at a branch or locker.
+        if (count($plan['shipments']) > 1 && $type === 'address') $policy['cod_allowed'] = false;
         return ['recipient'=>$recipient, 'quotes'=>$quote['quotes'], 'policy'=>$policy,
             'warnings'=>array_values(array_unique(array_merge($plan['warnings'], $quote['warnings']))), 'fingerprint'=>$plan['fingerprint']];
     }

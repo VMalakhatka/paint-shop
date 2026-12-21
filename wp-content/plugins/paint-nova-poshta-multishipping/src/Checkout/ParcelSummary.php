@@ -1,6 +1,8 @@
 <?php
 namespace Paint\NovaPoshta\Checkout;
 
+use Paint\NovaPoshta\Domain\ParcelCollection;
+
 defined('ABSPATH') || exit;
 
 /** A read-only view of one Woo checkout with several physical NP origins. */
@@ -15,7 +17,16 @@ final class ParcelSummary
 
     public static function render(array $quote): void
     {
-        self::output($quote['shipments'], self::estimate($quote), false);
+        $parts = [];
+        // Check the final gateway list too. A profile flag alone cannot offer a disabled gateway.
+        if (!empty($quote['policy']['cod_allowed']) && function_exists('psu_checkout_cod_allowed')
+            && is_callable(['PC_Folio_COD_Checkout', 'validatedParcels'])
+            && isset(WC()->payment_gateways()->get_available_payment_gateways()['cod'])) {
+            $parts = ParcelCollection::checkout($quote['shipments'], (float) WC()->cart->get_total('edit'));
+        }
+        $awaitingPoint = !empty($quote['policy']['cod_allowed']) && empty($quote['recipient']['point_ref'])
+            && in_array($quote['recipient']['delivery_type'] ?? '', ['branch', 'parcel_locker'], true);
+        self::output($quote['shipments'], self::estimate($quote), false, $parts, $awaitingPoint);
     }
 
     /** Use cents. A missing tariff must never look like free delivery. */
@@ -73,7 +84,7 @@ final class ParcelSummary
         echo '<dd>' . esc_html($prefix) . wp_kses_post(wc_price($amount / 100)) . '</dd></div>';
     }
 
-    private static function output(array $shipments, ?array $estimate, bool $awaitingCity): void
+    private static function output(array $shipments, ?array $estimate, bool $awaitingCity, array $parts = [], bool $awaitingPoint = false): void
     {
         $count = count($shipments);
         if ($count < 2) return;
@@ -101,7 +112,8 @@ final class ParcelSummary
                 if ($cart && (float) $cart->get_shipping_total() === 0.0 && (float) $cart->get_shipping_tax() === 0.0) {
                     $balance = self::cents($cart->get_total('edit'));
                     if ($balance !== null) {
-                        self::row(__('Payable to the store', 'paint-nova-poshta-multishipping'), $balance, 'goods');
+                        $label = $parts ? __('Goods total', 'paint-nova-poshta-multishipping') : __('Payable to the store', 'paint-nova-poshta-multishipping');
+                        self::row($label, $balance, 'goods');
                         self::row(__('Total including delivery', 'paint-nova-poshta-multishipping'), $balance + $estimate['customer'], 'combined', '≈ ');
                     }
                 }
@@ -118,7 +130,21 @@ final class ParcelSummary
                   ? __('Enter the destination city to estimate delivery.', 'paint-nova-poshta-multishipping')
                   : __('Nova Poshta will determine the price. Delivery is paid separately from the order.', 'paint-nova-poshta-multishipping')); ?></p>
             <?php endif; ?>
-            <p class="pnpm-parcel-note"><?php esc_html_e('Choose prepayment for this order. The store offers payment on receipt only for a single parcel.', 'paint-nova-poshta-multishipping'); ?></p>
+            <?php if ($parts) : ?>
+              <div class="pnpm-parcel-note">
+                <strong><?php esc_html_e('If you choose payment on receipt', 'paint-nova-poshta-multishipping'); ?></strong>
+                <dl>
+                  <?php foreach (array_values($shipments) as $index => $shipment) {
+                      self::row(self::origin($shipment, $index + 1), $parts[(int)$shipment['location_id']], 'collection');
+                  } ?>
+                </dl>
+                <p><?php esc_html_e('Pay for the goods in each parcel separately. Delivery and any transfer fee follow the shipment terms.', 'paint-nova-poshta-multishipping'); ?></p>
+              </div>
+            <?php elseif ($awaitingPoint) : ?>
+              <p class="pnpm-parcel-note"><?php esc_html_e('Choose a branch or parcel locker to see the available payment methods.', 'paint-nova-poshta-multishipping'); ?></p>
+            <?php elseif (!$awaitingCity) : ?>
+              <p class="pnpm-parcel-note"><?php esc_html_e('Payment on receipt is unavailable for these shipments. Choose another payment method.', 'paint-nova-poshta-multishipping'); ?></p>
+            <?php endif; ?>
           </div>
         </td></tr>
         <?php

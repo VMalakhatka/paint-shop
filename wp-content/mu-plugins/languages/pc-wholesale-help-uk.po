@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.17\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.18\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "POT-Creation-Date: 2026-09-04T11:01:07+00:00\n"
-"PO-Revision-Date: 2026-12-21 18:52+0000\n"
+"PO-Revision-Date: 2026-12-21 19:11+0000\n"
 "Last-Translator: PaintCore\n"
 "Language-Team: PaintCore\n"
 "Language: uk\n"
@@ -1570,8 +1570,11 @@ msgstr "Оплата при отриманні (Нова пошта)"
 msgid "Submit the order once. If you are signed in, look for the original order number in My orders. If you checked out without signing in, look for it on the confirmation page."
 msgstr "Натисніть кнопку оформлення один раз. Якщо ви ввійшли в кабінет, перевірте початковий номер замовлення в розділі «Мої замовлення». Якщо оформлювали без входу, шукайте його на сторінці підтвердження."
 
-msgid "The “Order #… has been received” message and Folio documents do not prove payment or the creation of a TTN. Pay for the goods when you receive the parcel. The manager checks the amount before shipment. Delivery and money-transfer fees are separate and follow the agreed terms."
-msgstr "Повідомлення «Замовлення №… прийнято» та документи ФОЛІО не підтверджують оплату чи створення ТТН. Оплатіть товар під час отримання посилки. Менеджер перевірить суму перед відправленням. Доставка й комісія за переказ коштів враховуються окремо за узгодженими умовами."
+msgid "The order confirmation and Folio documents do not prove payment or TTN creation. The amount due on a TTN does not confirm that the store received the money. The manager checks each amount before dispatch. Delivery and transfer fees are calculated separately for each parcel under the agreed terms."
+msgstr "Підтвердження замовлення та документи ФОЛІО не свідчать про оплату чи створення ТТН. Сума післяплати в ТТН не підтверджує, що магазин отримав кошти. Перед відправленням менеджер перевірить кожну суму. Доставку й комісію за переказ коштів розраховують окремо для кожної посилки за погодженими умовами."
+
+msgid "Collecting or refusing one parcel does not settle the entire order. If a TTN amount differs from what you agreed, contact the manager before paying and provide the order and TTN numbers."
+msgstr "Якщо ви отримали одну посилку або відмовилися від неї, це не означає, що все замовлення оплачено. Якщо сума в ТТН відрізняється від погодженої, до оплати повідомте менеджеру номер замовлення та номер ТТН."
 
 msgid "No confirmation? Do not pay online or place the order again. Check My orders if you can. Ask the store to check whether the order was received. Give the order number if available, or the approximate time and amount."
 msgstr "Немає підтвердження? Не платіть онлайн і не оформлюйте замовлення повторно. За можливості перевірте «Мої замовлення». Попросіть магазин перевірити, чи прийнято замовлення. Повідомте його номер або орієнтовний час і суму."
@@ -1594,20 +1597,23 @@ msgstr "Гуртова позиція, розподілена між магаз�
 msgid "Several Nova Poshta parcels"
 msgstr "Кілька посилок Нової пошти"
 
-msgid "For regular Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores can arrive at different times. Choose an available prepayment method for the goods."
-msgstr "Для звичайної доставки Новою поштою вкажіть одного одержувача й одне місце отримання для всіх посилок. Підтвердьте весь кошик один раз. Посилки з різних магазинів можуть надійти в різний час. Для кількох посилок виберіть доступний спосіб передоплати товарів."
+msgid "For Nova Poshta delivery, enter one recipient and one destination for all parcels. Confirm the whole cart once. Parcels from different stores may arrive on different days."
+msgstr "Для доставки Новою поштою вкажіть одного одержувача й одне місце отримання для всіх посилок. Підтвердьте весь кошик один раз. Посилки з різних магазинів можуть надійти в різні дні."
 
 msgid "Check the estimated rate for each parcel before the store contribution. The amount due to Nova Poshta is your share of delivery for all parcels. The estimated total with delivery includes the goods and your share."
 msgstr "Перевірте орієнтовний тариф кожної посилки до покриття магазином. «До сплати Новій пошті» показує вашу частину доставки за всі посилки. «Разом із доставкою» включає товари й вашу частину доставки."
 
-msgid "For example, if the rates are 80 and 90 UAH and the store covers 50 UAH, you pay Nova Poshta about 120 UAH separately. With goods worth 1,000 UAH, the estimated total is 1,120 UAH."
-msgstr "Наприклад, за тарифів 80 і 90 грн та покриття магазином 50 грн ви окремо сплатите Новій пошті близько 120 грн. Разом із товарами на 1 000 грн це орієнтовно 1 120 грн."
+msgid "For example, with rates of 80 and 90 UAH and a store contribution of 50 UAH, you pay about 120 UAH for delivery. With goods worth 1,000 UAH, the estimate is 1,120 UAH before any money transfer fees."
+msgstr "Наприклад, за тарифів 80 і 90 грн магазин покриває 50 грн, тож за доставку ви сплатите близько 120 грн. Разом із товарами на 1 000 грн це орієнтовно 1 120 грн без урахування можливої комісії за переказ коштів."
 
 msgid "Select the destination city to calculate delivery. If a rate is unavailable, Nova Poshta will determine the cost. Delivery may still be chargeable. You can continue if there are no other errors."
 msgstr "Виберіть місто отримання для розрахунку доставки. Якщо тариф невідомий, вартість визначить Нова пошта. Це не означає безкоштовну доставку. Якщо інших помилок немає, можна продовжити оформлення."
 
-msgid "Our store currently offers payment on receipt only for one Nova Poshta parcel if enabled for your customer group. Enter the destination to see the available methods. Payment on receipt is unavailable for store pickup and customer-provided TTNs."
-msgstr "Наш магазин наразі пропонує післяплату лише для однієї посилки Нової пошти, якщо цей спосіб увімкнено для вашої групи покупців. Укажіть місце отримання, щоб побачити доступні способи оплати. Для самовивозу та відправлення за вашою ТТН післяплата недоступна."
+msgid "For payment on receipt with multiple parcels, choose a Nova Poshta branch or parcel locker. This option is unavailable for courier delivery of multiple parcels, store pickup and customer-provided TTNs. Wait for the total to update. If your customer group or shipment does not qualify, choose another payment method."
+msgstr "Для післяплати за кілька посилок виберіть відділення або поштомат Нової пошти. За адресної доставки кількох посилок, самовивозу й відправлення за вашою ТТН післяплата магазину недоступна. Дочекайтеся перерахунку. Якщо для вашої групи покупців або відправлення післяплата недоступна, виберіть інший спосіб оплати."
+
+msgid "If you choose payment on receipt, check the goods amount for each parcel at checkout. For example, for goods worth 1,000 UAH, you might pay 600 UAH when you collect the Kyiv parcel and 400 UAH when you collect the Odesa parcel."
+msgstr "У блоці «Якщо оберете післяплату» звірте вартість товарів у кожній посилці. Наприклад, із загальної суми 1 000 грн сплатіть 600 грн під час отримання посилки з Києва й 400 грн під час отримання посилки з Одеси."
 
 msgid "After changing the quantity or removing an item, check the store groups and totals. Wait for “Updating cart…” to disappear before making the same change again."
 msgstr "Після зміни кількості чи видалення позиції перевірте групи за магазинами та підсумки. Дочекайтеся, поки зникне напис «Оновлення кошика…», перш ніж повторювати ту саму дію."

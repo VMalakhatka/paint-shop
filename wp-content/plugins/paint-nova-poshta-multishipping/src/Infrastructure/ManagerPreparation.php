@@ -5,6 +5,7 @@ use Paint\NovaPoshta\Domain\AllocationSnapshotBuilder;
 use Paint\NovaPoshta\Domain\SplitShipmentPlan;
 use Paint\NovaPoshta\Domain\DeliveryPolicy;
 use Paint\NovaPoshta\Domain\CashOnDelivery;
+use Paint\NovaPoshta\Domain\ParcelCollection;
 
 defined('ABSPATH') || exit;
 
@@ -113,7 +114,25 @@ final class ManagerPreparation
                 $context['paid'] = $context['paid'] || $split['unpaid'] <= 0;
             }
         }
-        $context['cod_settings'] = $groups ? (reset($groups)['cod_settings'] ?? CashOnDelivery::defaults($context)) : CashOnDelivery::defaults($context);
+        $separate = count($groups) > 1 || (int)$order->get_meta('_pnpm_shipment_count') > 1
+            || count((array)($context['quote']['shipments'] ?? [])) > 1;
+        if ($separate && $context['payment'] === 'cod' && !$context['paid']) {
+            $context['parcel_amounts'] = ParcelCollection::forOrder($order, $groups, $split);
+            // An invoice can be paid while the other parcel is being prepared. Preserve
+            // the immutable, already-issued amount only on its own TTN; never reassign it.
+            if ($lifecycle && $split && $context['parcel_amounts']) {
+                foreach ($groups as $location=>$group) {
+                    $issued = $saved[$location] ?? [];
+                    if (($issued['status'] ?? '') !== 'np_created' || empty($issued['ttn_number'])) continue;
+                    $previous = (int)round((float)($group['cod_settings']['amount'] ?? 0) * 100);
+                    if ($previous >= $context['parcel_amounts'][$location] && $previous <= $split['invoiced'][$location]) {
+                        $context['parcel_amounts'][$location] = $previous;
+                    }
+                }
+            }
+            if ($context['parcel_amounts'] && !array_sum($context['parcel_amounts'])) $context['paid'] = true;
+        }
+        $context['cod_settings'] = CashOnDelivery::orderSettings($context);
         if ($saved) $context['recipient'] = json_decode((string)reset($saved)['recipient_snapshot'], true) ?: $recipient;
         $shipping = [];
         foreach ($order->get_items('shipping') as $item) $shipping[] = [$item->get_id(),$item->get_method_id(),$item->get_instance_id(),$item->get_total()];
@@ -155,7 +174,7 @@ final class ManagerPreparation
             $recipient['address'] = '';
         }
         if (($input['agreed'] ?? '') !== '1') throw new PreparationFieldError('agreed', __('Confirm that recipient details and packaging were agreed and checked.', 'paint-nova-poshta-multishipping'));
-        $cod = CashOnDelivery::review((array)($input['cod_settings'] ?? []), $context);
+        $collections = CashOnDelivery::byLocation((array)($input['cod_settings'] ?? []), $context);
         $groups = [];
         if (!is_array($input['groups'] ?? null) || count($input['groups']) !== count($context['groups'])) $this->fail(__('Check all warehouse parcels.', 'paint-nova-poshta-multishipping'));
         foreach ($context['groups'] as $location => $group) {
@@ -197,6 +216,10 @@ final class ManagerPreparation
             }
             $group['boxes'] = $clean;
             $group['payer'] = $value['payer'];
+            $cod = $collections[$location];
+            if (isset($cod['order_amount']) && $recipient['delivery_type'] === 'address') {
+                $this->fail(__('This release supports drop-off at a branch and delivery to a branch or parcel locker only.', 'paint-nova-poshta-multishipping'));
+            }
             $group['cod_settings'] = $cod;
             $group['cod'] = (float)$cod['amount'];
             $group['cod_summary'] = CashOnDelivery::summary($cod);

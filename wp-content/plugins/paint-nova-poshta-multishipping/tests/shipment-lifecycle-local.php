@@ -82,12 +82,12 @@ $noWait=new class extends Paint\NovaPoshta\Infrastructure\ApiRequestThrottle {
 };
 $orders=[]; $tokens=[]; $customerId=0; $service=new ShipmentLifecycle(new Paint\NovaPoshta\Infrastructure\ApiClient($noWait)); $prep=new ManagerPreparation();
 $names=['FirstName'=>'Тест','LastName'=>'Приклад','MiddleName'=>'Тестович'];
-$make=static function ($two=false, $cod=null, $payment='bacs') use (&$orders,$locations,$refs,$prep) {
+$make=static function ($two=false, $cod=null, $payment='bacs', $discounted=false) use (&$orders,$locations,$refs,$prep) {
     $order=new WC_Order();$order->set_currency('UAH');$order->set_payment_method($payment);$order->set_billing_email('np-fixture@example.invalid');
     $order->set_shipping_first_name('Тест');$order->set_shipping_last_name('Приклад');$order->set_shipping_phone('380000000000');
     $order->update_meta_data('_pnpm_recipient',['city_ref'=>$refs[1],'city_label'=>'Fixture city','point_ref'=>$refs[5],'point_label'=>'Fixture locker','delivery_type'=>'parcel_locker']);
-    $item=new WC_Order_Item_Product();$item->set_name('Fixture goods');$item->set_quantity($two?2:1);$item->set_subtotal($two?200:100);$item->set_total($two?200:100);
-    $alloc=[$locations[0]=>['quantity_subtracted'=>1]];if($two)$alloc[$locations[1]]=['quantity_subtracted'=>1];$item->add_meta_data('_slw_data',$alloc);$order->add_item($item);$order->set_total($two?200:100);$order->save();$orders[]=$order;
+    $item=new WC_Order_Item_Product();$item->set_name('Fixture goods');$item->set_quantity($two?2:1);$item->set_subtotal($two?200:100);$item->set_total($discounted?'199.99':($two?200:100));
+    $alloc=[$locations[0]=>['quantity_subtracted'=>1]];if($two)$alloc[$locations[1]]=['quantity_subtracted'=>1];$item->add_meta_data('_slw_data',$alloc);$order->add_item($item);$order->set_total($discounted?'199.99':($two?200:100));$order->save();$orders[]=$order;
     $order=wc_get_order($order->get_id());
     $context=$prep->context($order);$input=['revision'=>$context['revision'],'agreed'=>'1','recipient'=>$context['recipient'],'cod_settings'=>$cod ?? ['enabled'=>false],'groups'=>[]];
     foreach ($context['groups'] as $id=>$group)$input['groups'][$id]=['payer'=>'Recipient','boxes'=>[['weight'=>0.1,'length'=>18,'width'=>2,'height'=>3]]];
@@ -213,6 +213,67 @@ try {
         ob_start();(new Paint\NovaPoshta\Admin\ShipmentLifecyclePanel())->render(wc_get_order($oid));$panel=ob_get_clean();
         $check(str_contains($panel,'75.25') && str_contains($panel,'pnpm_shipment_pdf'),'Created card shows saved collection and label actions');
     }
+    // No real TTNs. An opt-in policy must result in two independent carrier payloads.
+    $multiPolicy = static function () {
+        $policy = \Paint\NovaPoshta\Domain\DeliveryPolicy::defaults();
+        $policy['profiles']['retail']['cod']['multi_shipment'] = 'yes';
+        return $policy;
+    };
+    $multiSettings = ['enabled'=>true, 'service'=>'money_transfer', 'amount'=>'199.99', 'fee_payer'=>'Recipient'];
+    $reject(fn()=>$make(true, $multiSettings, 'cod', true), 'Multiple collections require the profile flag');
+    add_filter('pre_option_pnpm_delivery_policy_v1', $multiPolicy);
+    try {
+        $reject(fn()=>$make(true, $multiSettings, 'bacs', true), 'No automatic collection for prepayment');
+        $reject(fn()=>$make(true, ['amount'=>'199.98'] + $multiSettings, 'cod', true), 'Do not prorate an unexplained difference');
+        foreach (['money_transfer','payment_control'] as $channel) {
+            $o = $make(true, ['service'=>$channel] + $multiSettings, 'cod', true);
+            $oid = $o->get_id();
+            $multiRows = (new ShipmentRepository())->findByOrder($oid);
+            $check(count($multiRows) === 2, 'One saved preparation per location');
+            $review = $prep->context(wc_get_order($oid));
+            $check($review['cod_settings']['amount'] === '199.99', 'Reopen with full balance, not first saved share');
+            $check($review['parcel_amounts'] == [min($locations)=>10000, max($locations)=>9999], 'Stable cent tie-break');
+            $total = 0;
+            $numbers = [];
+            foreach (array_reverse($multiRows) as $row) {
+                $sid = (int)$row['id'];
+                $expected = (int)$row['location_id'] === min($locations) ? '100.00' : '99.99';
+                $preview = $service->preview($oid, $sid, $names);
+                $tokens[] = $preview['token'];
+                $check($preview['cod_settings']['amount'] === $expected, 'Manager reviews the specific parcel');
+                $before = $writes;
+                $created = $service->create($oid, $sid, $preview['token']);
+                $check(!empty($created['ttn']) && !isset($numbers[$created['ttn']]), 'Independent synthetic TTN');
+                $numbers[$created['ttn']] = true;
+                $service->create($oid, $sid, $preview['token']);
+                $check($writes === $before + 2, 'Repeated click does not reissue the TTN');
+                $sent = array_values(array_filter($requests,static fn($p)=>$p['modelName']==='InternetDocumentGeneral' && $p['calledMethod']==='save'));
+                $payload = end($sent)['methodProperties'];
+                $charge = $payload['BackwardDeliveryData'][0]['RedeliveryString'] ?? $payload['AfterpaymentOnGoodsCost'] ?? null;
+                $check($charge === $expected && isset($payload['BackwardDeliveryData']) === ($channel === 'money_transfer')
+                    && isset($payload['AfterpaymentOnGoodsCost']) === ($channel === 'payment_control'), 'Only the reviewed share and one service in this TTN');
+                $total += (int)round((float)$charge * 100);
+                $service->email($oid, $sid, hash('sha256',$o->get_billing_email()));
+                $check(str_contains(end($mails)['message'], $expected) && !str_contains(end($mails)['message'], '199.99'), 'Optional email states only this parcel charge');
+            }
+            $check($total === 19999 && !wc_get_order($oid)->get_date_paid(), 'Exactly the goods total and no implied payment');
+        }
+        $o = $make(true, $multiSettings, 'cod', true);
+        $oid = $o->get_id();
+        [$one,$two] = (new ShipmentRepository())->findByOrder($oid);
+        $sid = (int)$one['id'];
+        $preview = $service->preview($oid,$sid,$names);
+        $tokens[] = $preview['token'];
+        $before = $writes;
+        $tampered = json_decode($two['request_snapshot'], true);
+        $tampered['cod_settings']['amount'] = '199.99';
+        $wpdb->update($wpdb->prefix.'pnpm_shipments', ['request_snapshot'=>wp_json_encode($tampered)], ['id'=>$two['id']]);
+        $reject(fn()=>$service->preview($oid,$sid,$names),'A different parcel has an invalid share');
+        $reject(fn()=>$service->create($oid,$sid,$preview['token']),'Changed sibling after preview');
+        $check($writes === $before, 'No carrier write on mismatch');
+        $wpdb->update($wpdb->prefix.'pnpm_shipments', ['request_snapshot'=>$two['request_snapshot']], ['id'=>$two['id']]);
+    } finally { remove_filter('pre_option_pnpm_delivery_policy_v1', $multiPolicy); }
+    $reject(fn()=>$service->preview($oid,$sid,$names),'Policy revoked before creation');
     $o=$make(false,['enabled'=>true,'amount'=>'75','service'=>'money_transfer','fee_payer'=>'Recipient'],'cod');
     $oid=$o->get_id();$sid=(int)(new ShipmentRepository())->findByOrder($oid)[0]['id'];
     $p=$service->preview($oid,$sid,$names);$tokens[]=$p['token'];$beforeWrites=$writes;

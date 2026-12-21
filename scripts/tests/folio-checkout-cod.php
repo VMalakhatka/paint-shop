@@ -10,10 +10,10 @@ namespace Automattic\WooCommerce\StoreApi\Utilities {
 }
 namespace Paint\NovaPoshta\Domain {
     class CartShipmentBuilder {
-        public function build($package) { return ['shipments'=>$GLOBALS['reserved'] ? [] : [['location_id'=>1]]]; }
+        public function build($package) { return ['shipments'=>$GLOBALS['reserved'] ? [] : $GLOBALS['quote']['shipments']]; }
     }
     class PolicyCalculator {
-        public function calculate(...$args) { return ['cod_allowed'=>true]; }
+        public function calculate(...$args) { return ['cod_allowed'=>true,'profile'=>'retail']; }
     }
 }
 namespace {
@@ -55,6 +55,8 @@ function wc_get_string_before_colon($rate) { return explode(':',$rate)[0]; }
 function WC() { return $GLOBALS['wc']; }
 function wc_get_order($id) { return isset($GLOBALS['orders'][$id]) ? clone $GLOBALS['orders'][$id] : false; }
 class WP_Error { public $errors=[]; function add($key,$text){ $this->errors[$key]=$text; } }
+function get_woocommerce_currency() { return 'UAH'; }
+class WC_Product { function needs_shipping(){return true;} }
 class WC_Shipping_Rate {
     function get_method_id() { return 'pnpm_nova_poshta'; }
     function get_instance_id() { return 7; }
@@ -73,7 +75,13 @@ class WC_Order {
         return apply_filters('woocommerce_get_checkout_order_received_url','/received/'.$this->id,$this);
     }
     function has_downloadable_item() { return false; }
-    function get_total() { return 100; }
+    public $total=100,$transaction='';
+    function get_transaction_id() { return $this->transaction; }
+    function get_total() { return $this->total; }
+    function get_currency() { return 'UAH'; }
+    function get_shipping_total() { return 0; }
+    function get_shipping_tax() { return 0; }
+    function get_fees() { return []; }
     function get_created_via() { return 'checkout'; }
     function get_shipping_methods() { return [new WC_Shipping_Rate()]; }
     function get_date_paid() { return $this->paid; }
@@ -120,7 +128,12 @@ $wpdb=new class {
 $wc=new class {
     public $session,$cart,$payment_gateways;
     function shipping() { return $this; }
-    function get_packages(){return [['rates'=>['np:7'=>new WC_Shipping_Rate()]]];}
+    function get_packages(){
+        return [[
+            'rates'=>['np:7'=>new WC_Shipping_Rate()], 'destination'=>['country'=>'UA'],
+            'contents'=>['product'=>['data'=>new WC_Product(),'quantity'=>2,'pc_alloc_plan'=>[1=>1,2=>1]]],
+        ]];
+    }
 };
 $wc->session=new class {
     public $data=[];
@@ -131,6 +144,12 @@ $wc->session=new class {
 $wc->cart=new class {
     public $lines=0,$cleared=0;
     function needs_shipping(){return $this->lines>0;}
+    function get_total($context){return 100;}
+    function get_cart_contents_total(){return 100;}
+    function get_cart_contents_tax(){return 0;}
+    function get_shipping_total(){return 0;}
+    function get_shipping_tax(){return 0;}
+    function get_fees(){return [];}
     function get_cart_hash(){return 'fixture-cart';}
     function is_empty(){return !$this->lines;}
     function empty_cart($persistent=true){$this->cleared++;$this->lines=0;}
@@ -138,6 +157,8 @@ $wc->cart=new class {
 };
 $base=dirname(__DIR__,2).'/wp-content/';
 require $base.'mu-plugins/pc-folio-order-link.php';
+require_once $base.'plugins/paint-nova-poshta-multishipping/src/Domain/ParcelCollection.php';
+require_once $base.'plugins/paint-nova-poshta-multishipping/src/Shipping/CheckoutRates.php';
 require $base.'plugins/paint-shop-ux/inc/checkout-cod.php';
 $woo=(getenv('WP_ROOT') ?: dirname(__DIR__,2)).'/wp-content/plugins/woocommerce';
 $native=is_file($woo.'/includes/class-wc-checkout.php');
@@ -185,12 +206,17 @@ if ($native) {
         'Premature clear reproduces the empty failure');
     echo "OK premature clear produces blank failure (".strlen(json_encode($failure))." bytes)\n";
 }
+$line=['cart_item_key'=>'product','line_amount_cents'=>10000,'line_units'=>2,'quantity'=>1];
+$splitQuote=['recipient'=>['delivery_type'=>'branch','city_ref'=>'city','point_ref'=>'point'],
+    'payment_collection'=>'carrier','policy'=>['shipment_count'=>2,'profile'=>'retail','cod_allowed'=>true],
+    'shipments'=>[['location_id'=>1,'quantity'=>1,'items'=>[$line]],['location_id'=>2,'quantity'=>1,'items'=>[$line]]]];
 $id=0;
-foreach ([['processing',15,0],['pc-draft',9,0],['pc-draft',3,10],['on-hold',120,10]] as [$status,$lines,$owner]) {
+foreach ([['processing',15,0,false],['pc-draft',9,0,false],['pc-draft',3,10,false],
+    ['pc-draft',2,0,true],['pc-draft',2,10,true],['on-hold',120,10,false]] as [$status,$lines,$owner,$split]) {
     ++$id;
     $reserved=false; $events=[]; $notice=''; $requests=$native_calls=0;
     $wc->cart->lines=$lines; $wc->cart->cleared=0;
-    $quote=['recipient'=>['type'=>'fixture'],'shipments'=>[['location_id'=>1]],'policy'=>['cod_allowed'=>true]];
+    $quote=$split ? $splitQuote : ['recipient'=>['type'=>'fixture'],'shipments'=>[['location_id'=>1]],'policy'=>['cod_allowed'=>true]];
     $wc->session->data=['pnpm_quote'=>$quote,'pnpm_recipient'=>$quote['recipient'],'chosen_shipping_methods'=>['np:7']];
     $data=['payment_method'=>'cod','shipping_method'=>['np:7']];
     $errors=new WP_Error();
@@ -242,11 +268,25 @@ foreach ([['processing',15,0],['pc-draft',9,0],['pc-draft',3,10],['on-hold',120,
     }
     $order->status='cancelled';
     check(PC_Folio_COD_Checkout::thankyou('default',$order)==='default','Cancelled order is not confirmed');
-    echo "OK $lines lines, $status, ".($owner?'account':'guest')."\n";
+    echo "OK $lines lines, $status, ".($owner?'account':'guest').($split?', two COD parcels':'')."\n";
 }
 $order->status='processing'; $events=[];
 PC_Folio_COD_Checkout::accepted($order);
 check(!$events,'No carry-over from a previous validation');
+$multi=clone $order; $multi->meta['_pnpm_checkout_quote']=$splitQuote;
+foreach (['no split validation','amounts changed','total changed','removed parcel','changed delivery','transaction','paid'] as $reason) {
+    $bad=clone $multi;
+    if ($reason==='total changed') $bad->total=101;
+    if ($reason==='removed parcel') $bad->meta['_pnpm_checkout_quote']=$quote;
+    if ($reason==='paid') $bad->paid=true;
+    if ($reason==='transaction') $bad->transaction='fixture';
+    if ($reason==='changed delivery') $bad->meta['_pnpm_checkout_quote']['recipient']['delivery_type']='address';
+    if ($reason==='no split validation') PC_Folio_COD_Checkout::validated();
+    else PC_Folio_COD_Checkout::validatedParcels($reason==='amounts changed' ? [1=>6000,2=>4000] : [1=>5000,2=>5000]);
+    PC_Folio_COD_Checkout::accepted($bad);
+    PC_Folio_COD_Checkout::accepted($multi);
+    check(!$events,'Reject multi COD hand-off and never reuse it: '.$reason);
+}
 foreach (['external','multi','disabled','paid','error'] as $case) {
     $bad=clone $order;
     if ($case==='external') $bad->meta['_pnpm_external_plan']=['ttn'=>true];

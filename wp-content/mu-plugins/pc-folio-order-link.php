@@ -3,7 +3,7 @@
  * Plugin Name: PC Folio Order Link
  * Description: Stores and displays the Folio document link for WooCommerce orders.
  * Author: PaintCore
- * Version: 1.0.1
+ * Version: 1.1.0
  * Text Domain: pc-folio-order-link
  */
 
@@ -957,6 +957,14 @@ if (!function_exists('pc_folio_order_should_wait_for_online_payment')) {
     }
 }
 
+// For a new split COD order, processing can set date_paid before the carrier collects money.
+function pc_folio_wait_for_parcel_cod(\WC_Order $order): bool
+{
+    return $order->get_payment_method() === 'cod'
+        && (int) $order->get_meta('_pnpm_shipment_count', true) > 1
+        && !$order->get_date_paid();
+}
+
 if (!function_exists('pc_folio_apply_saved_response_to_order')) {
     /**
      * Apply the saved Java response only as Woo meta/status preparation.
@@ -1023,7 +1031,7 @@ if (!function_exists('pc_folio_apply_saved_response_to_order')) {
             }
 
             pc_folio_set_order_document_link($order, $single_link);
-            $status = pc_folio_is_waiting_transfer_document($real_documents[0]) ? 'on-hold' : 'processing';
+            $status = (pc_folio_wait_for_parcel_cod($order) || pc_folio_is_waiting_transfer_document($real_documents[0])) ? 'on-hold' : 'processing';
             if (pc_folio_is_waiting_transfer_document($real_documents[0])) pc_folio_set_order_customer_notice($order, pc_folio_build_child_order_notice($real_documents[0]));
             if ($order->get_status() !== $status) {
                 $order->update_status($status, __('Saved Folio response applied: linked one Folio account.', 'pc-folio-order-link'));
@@ -1175,7 +1183,7 @@ if (!function_exists('pc_folio_create_child_order_from_document')) {
         pc_folio_set_order_document_link($child_order, pc_folio_get_single_document_link($document));
         pc_folio_set_order_customer_notice($child_order, pc_folio_build_child_order_notice($document));
 
-        $status = (pc_folio_is_missing_document($document) || pc_folio_is_waiting_transfer_document($document)) ? 'on-hold' : 'processing';
+        $status = (pc_folio_wait_for_parcel_cod($parent_order) || pc_folio_is_missing_document($document) || pc_folio_is_waiting_transfer_document($document)) ? 'on-hold' : 'processing';
         $note = pc_folio_is_missing_document($document)
             ? __('Created from parent order as missing-stock Folio child order.', 'pc-folio-order-link')
             : __('Created from parent order as Folio child order.', 'pc-folio-order-link');
