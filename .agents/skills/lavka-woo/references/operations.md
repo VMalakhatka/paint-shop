@@ -1,5 +1,11 @@
 # Операции и регламенты
 
+Супервизор 0.17.0 проверен локально 22.12.2026 по checkout-outcomes.php и
+observation-receipts.php. Различайте попытки классической кассы без идентификаторов,
+наблюдения после согласия, журнал поддержки и фактическую оплату. Для проверки
+готовности квитанций нужен обычный admin_init, не выставляйте флаг вручную.
+См. `docs/OPERATIONS_RUNBOOK.md#lca-017` и `docs/CUSTOMER_ANALYTICS.md#supervisor-checkout`.
+
 После выпуска витрины сравнивайте интервалы UTC по `docs/CUSTOMER_ANALYTICS.md#storefront-window`.
 Проверено 20.12.2026 по `scripts/storefront_window.py` и `scripts/storefront-window.php`.
 Источники — HTTP, Apache, Woo, журнал с отдельным согласием и опциональный GA4.

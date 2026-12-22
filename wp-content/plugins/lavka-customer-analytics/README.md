@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.16.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.17.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,34 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Checkout health and retry receipts (0.17.0)
+
+The storefront prints its configuration and a deferred script at
+`wp_body_open`. WP's footer queue remains the fallback. Consent controls
+still wait for the DOM. Loading this local file does not grant consent.
+
+The classic checkout observer records one attempt and one outcome per
+observed request. Validation failures also increment a subset counter.
+The existing daily upsert stores totals only. See the [operator definitions](../../../docs/CUSTOMER_ANALYTICS.md#supervisor-checkout).
+
+For detailed analytics consent, a queue read with a valid observation and
+random batch key claims one receipt and updates daily counts in the same
+InnoDB transaction. It runs only in the collector, outside checkout.
+The receipt holds a SHA-256 digest of a random batch key and an expiry only.
+It contains no account, order, topic, URL, device, Woo session or Google IDs.
+Expiry is three minutes. The daily WordPress cleanup removes expired rows.
+The unique key suppresses replays until cleanup. The browser retries once,
+withdrawing cancels the pending retry and a write failure can retry just
+the counters without consuming newly queued events. Older clients without a
+batch and installations awaiting [schema verification](../../../docs/OPERATIONS_RUNBOOK.md#lca-017)
+retain one-shot collection.
+
+Run `php tests/checkout-outcomes.php`, `php tests/checkout-health-view.php`,
+`php tests/observation-retry.php`, `node tests/early-loader.cjs` and
+`node tests/observation-retry.cjs`. For an installed local WooCommerce also run
+`WP_ROOT=/path/to/local/wp php tests/checkout-outcomes-woo.php`. The latter
+uses the local Woo class with in-memory dependencies and never loads wp-config.
 
 ## Cash on delivery server outcomes (0.16.0)
 
@@ -41,7 +69,7 @@ The browser validates the payment event separately and can recheck on an
 otherwise empty receipt page. Closing the tab can still prevent delivery.
 
 The existing queue read carries a signed, fixed form or search outcome only
-with updated permission. A transport retry adds no observation. The admin
+with updated permission. For retry handling since 0.17.0 see above. The admin
 summary separates permissions, form observations, Google script readiness,
 purchase preparation and acceptance. Search misses use the store dictionary
 when available. Never put customer queries, IDs or payment references in

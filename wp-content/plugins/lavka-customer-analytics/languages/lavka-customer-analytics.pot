@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.16.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.17.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -917,4 +917,40 @@ msgid "Repeat requests served with the existing result"
 msgstr ""
 
 msgid "Requests blocked while busy or awaiting a result"
+msgstr ""
+
+msgid "Some checkout attempts have no recorded outcome. Check WooCommerce orders and server logs before retrying."
+msgstr ""
+
+msgid "Classic checkout attempts by all shoppers"
+msgstr ""
+
+msgid "The server counts each checkout submission it processes, including repeat attempts, regardless of analytics consent. The totals exclude cart recalculations and contain no personal data."
+msgstr ""
+
+msgid "Checkout outcome"
+msgstr ""
+
+msgid "Attempts started in WooCommerce"
+msgstr ""
+
+msgid "WooCommerce reported an error"
+msgstr ""
+
+msgid "Of these, cart or form validation errors"
+msgstr ""
+
+msgid "No outcome recorded"
+msgstr ""
+
+msgid "A dash means no attempts were recorded. Zero means none of the attempts had that outcome. A redirect does not confirm payment or that the shopper saw the next page. See verified card payments below."
+msgstr ""
+
+msgid "Events with consent"
+msgstr ""
+
+msgid "Retries that recovered consent, checkout or search events"
+msgstr ""
+
+msgid "Only the first delivery attempt counts for consent, checkout views and search results. Check the database upgrade to enable retries."
 msgstr ""

@@ -7,10 +7,11 @@ final class Lavka_Delivery_Health {
     const CODES = ['cart_queued','cart_dropped','cart_sent','batch_sent','batch_ack','batch_retry','batch_replay',
         'issue_received','issue_stored','issue_duplicate','issue_failed','issue_limited'];
     // Keep absent metrics distinct from a measured zero in older windows.
-    private const COVERAGE = ['grant_saved','checkout_open','order_tag_ready','order_tag_wait','order_prepared','order_accepted','search_found','miss_filtered'];
+    private const COVERAGE = ['grant_saved','checkout_open','order_tag_ready','order_tag_wait','order_prepared','order_accepted','search_found','miss_filtered','observation_retry'];
     // Server-only COD milestones. Never accept these via the browser queue or record().
     private const COD = ['accepted'=>'cod_accepted', 'success'=>'cod_success', 'incomplete'=>'cod_incomplete',
         'replay'=>'cod_replay', 'busy'=>'cod_busy'];
+    private const CHECKOUT = ['checkout_attempt', 'checkout_success', 'checkout_failed', 'checkout_validation', 'checkout_incomplete'];
     private static array $counts = [];
 
     private static function topic(string $code): bool {
@@ -33,15 +34,28 @@ final class Lavka_Delivery_Health {
     }
 
     /** Part of the existing same-origin queue read. No new request or pre-consent counter. */
-    public static function observe(): void {
-        if (($_POST['retry'] ?? '') === '1' || (empty($_POST['observation']) && empty($_POST['grant_saved']))
-            || !Lavka_Customer_Analytics::maker_consent()) return;
-        if (($_POST['grant_saved'] ?? '') === '1') self::record('grant_saved');
+    public static function observe(): ?bool {
+        if ((empty($_POST['observation']) && empty($_POST['grant_saved']))
+            || !Lavka_Customer_Analytics::maker_consent()) return null;
+        $observed = [];
+        if (($_POST['grant_saved'] ?? '') === '1') $observed['grant_saved'] = 1;
         $value = $_POST['observation'] ?? '';
-        if (!is_string($value) || !preg_match('/^([a-z_]{1,24})\.([a-zA-Z0-9]{1,16})$/D', $value, $parts)) return;
-        $code = $parts[1];
-        if ((in_array($code, ['checkout_open','search_found','miss_filtered'], true) || self::topic($code))
-            && wp_verify_nonce($parts[2], 'lca_observe/' . $code)) self::record($code);
+        if (is_string($value) && preg_match('/^([a-z_]{1,24})\.([a-zA-Z0-9]{1,16})$/D', $value, $parts)) {
+            $code = $parts[1];
+            if ((in_array($code, ['checkout_open','search_found','miss_filtered'], true) || self::topic($code))
+                && wp_verify_nonce($parts[2], 'lca_observe/' . $code)) $observed[$code] = 1;
+        }
+        if (!$observed) return null;
+        $batch = $_POST['batch'] ?? '';
+        $retry = ($_POST['retry'] ?? '') === '1';
+        if (is_string($batch) && preg_match('/^[a-f0-9]{32}$/D', $batch) && self::ready()
+            && Lavka_Observation_Receipts::ready()) {
+            if ($retry) $observed['observation_retry'] = 1;
+            return Lavka_Observation_Receipts::store($batch, $observed);
+        }
+        // Legacy browser or pending schema upgrade: retain one-shot semantics.
+        if (!$retry) foreach ($observed as $metric=>$count) self::record($metric, $count);
+        return null;
     }
 
     public static function ready(): bool {
@@ -84,6 +98,19 @@ final class Lavka_Delivery_Health {
         }
     }
 
+    /** One server-side result per classic submission. Validation is a subset of failures. */
+    public static function checkout_outcome(string $result): void {
+        if (!in_array($result, self::CHECKOUT, true) || $result === 'checkout_attempt') return;
+        try {
+            if (!Lavka_Customer_Analytics::enabled()) return;
+            $codes = ['checkout_attempt', $result];
+            if ($result === 'checkout_validation') $codes[] = 'checkout_failed';
+            foreach ($codes as $code) self::$counts[$code] = (self::$counts[$code] ?? 0) + 1;
+        } catch (Throwable $ignored) {
+            // A settings failure must not affect the Woo response or other counters.
+        }
+    }
+
     /** Called only by validated support writes or consented analytics actions. */
     public static function record(string $code, int $count = 1): void {
         if ($count > 0 && (in_array($code, self::CODES, true) || in_array($code, self::COVERAGE, true) || self::topic($code))) {
@@ -99,15 +126,21 @@ final class Lavka_Delivery_Health {
         try {
             if (!self::ready()) return;
             global $wpdb;
-            $values = [];
-            $day = wp_date('Y-m-d');
-            ksort($counts);
-            foreach ($counts as $metric=>$count) $values[] = $wpdb->prepare('(%s,%s,%d)', $day, $metric, $count);
-            $wpdb->query("INSERT INTO {$wpdb->prefix}lca_health (local_day,metric,hits) VALUES "
-                . implode(',', $values) . ' ON DUPLICATE KEY UPDATE hits=hits+VALUES(hits)');
+            $wpdb->query(self::upsert_sql($counts));
         } catch (Throwable $ignored) {
             // Diagnostics must never interfere with a shopping or payment response.
         }
+    }
+
+    /** Prepare before entering any transaction. Only internal allowlisted counters reach here. */
+    public static function upsert_sql(array $counts): string {
+        global $wpdb;
+        $values = [];
+        $day = wp_date('Y-m-d');
+        ksort($counts);
+        foreach ($counts as $metric=>$count) $values[] = $wpdb->prepare('(%s,%s,%d)', $day, $metric, $count);
+        return "INSERT INTO {$wpdb->prefix}lca_health (local_day,metric,hits) VALUES "
+            . implode(',', $values) . ' ON DUPLICATE KEY UPDATE hits=hits+VALUES(hits)';
     }
 
     public static function prune(): void {
@@ -125,11 +158,13 @@ final class Lavka_Delivery_Health {
             "SELECT metric,SUM(hits) AS hits FROM {$wpdb->prefix}lca_health
              WHERE local_day BETWEEN %s AND %s GROUP BY metric", $range['startDate'], $range['endDate']), ARRAY_A);
         if (!$rows || $wpdb->last_error) return null;
-        $out = array_fill_keys(self::CODES, 0);
+        $out = [];
         foreach ($rows as $row) {
             $code = $row['metric'];
+            if (in_array($code, self::CODES, true)) $out += array_fill_keys(self::CODES, 0);
             // A window predating the COD hook has no baseline, even if other counters exist.
             if (in_array($code, self::COD, true)) $out += array_fill_keys(self::COD, 0);
+            if (in_array($code, self::CHECKOUT, true)) $out += array_fill_keys(self::CHECKOUT, 0);
             if (isset($out[$code]) || in_array($code, self::COVERAGE, true) || self::topic($code)) {
                 $out[$code] = (int) $row['hits'];
             }

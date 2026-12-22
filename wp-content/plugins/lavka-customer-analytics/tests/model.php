@@ -16,6 +16,7 @@ function wc_get_product($id) { return new WC_Product; }
 function wp_generate_uuid4() { static $n=0; return 'fixture-' . ++$n; }
 function add_action(...$args) {
     if ($args[0] === 'pc_wholesale_help_after_sections') $GLOBALS['guide_callback'] = $args[1];
+    if ($args[0] === 'wp_body_open') $GLOBALS['body_loader'] = $args;
 }
 function add_filter(...$args) {}
 function get_option($key, $default = false) { global $options; return $options[$key] ?? $default; }
@@ -204,7 +205,15 @@ function get_post_status($id) { return 'publish'; }
 function get_permalink($id) { return '/notice/'; }
 function __($s, $domain) { return $s; }
 function plugins_url($p,$f='') { return $p; }
-function wp_enqueue_script(...$a) {}
+function wp_enqueue_script($handle, ...$args) { $GLOBALS['scripts'][$handle] = $args; }
+function wp_script_is($handle, $status) {
+    return $status === 'enqueued' ? isset($GLOBALS['scripts'][$handle]) : in_array($handle, $GLOBALS['printed'], true);
+}
+function wp_scripts() {
+    return new class {
+        function do_items($handle) { $GLOBALS['printed'][] = $handle; }
+    };
+}
 function wp_enqueue_style(...$a) {}
 function wp_json_encode($v,$flags) { return json_encode($v,$flags); }
 function wp_add_inline_script($id,$s,$pos) { $GLOBALS['inline']=$s; }
@@ -230,6 +239,13 @@ $maker_enabled=true;
 $_GET=['catalog_search'=>'private@example.invalid','product_cat'=>'test'];
 Lavka_Customer_Analytics::assets();
 check(!str_contains($inline,'makerNonce'), 'No maker collector on bot render');
+check(isset($scripts['jquery']) && $scripts['lca-storefront'][1] === [], 'Keep jQuery in its own script group');
+check($scripts['lca-storefront'][3] === ['in_footer'=>true, 'strategy'=>'defer'], 'Defer with standard footer fallback');
+check($body_loader[2] < 5 && str_starts_with($inline,'window.lavkaAnalyticsConfig='), 'Before storefront header');
+$printed = [];
+$body_loader[1]();
+$body_loader[1]();
+check($printed === ['lca-storefront'], 'Print only the supervisor once, even if the body hook runs twice');
 $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0';
 $maker_enabled=false;
 Lavka_Customer_Analytics::assets();
@@ -248,10 +264,10 @@ $landing_url='';
 Lavka_Customer_Analytics::assets();
 check(str_contains($inline, '"makerNonce":"test"') && str_contains($inline, '"makerUrl":""'), 'Other offers independent of the makers page');
 unset($landing_url);
-$inline='';
+$inline=''; $scripts=[]; $body_loader=null;
 $_POST=['pcoe_guest_submit'=>'1', 'pcoe_guest_contact'=>'private@example.invalid'];
 Lavka_Customer_Analytics::assets();
-check($inline==='', 'No analytics or visitors tag on guest contact submission responses');
+check($inline==='' && !$scripts && !$body_loader, 'No analytics or visitors tag on guest contact submission responses');
 $_POST=[]; $checkout_fixture=true;
 Lavka_Customer_Analytics::assets();
 check(substr_count($inline,'TEST-SKU')===1 && str_contains($inline,'begin_checkout'), 'Cart encoded only once at checkout');

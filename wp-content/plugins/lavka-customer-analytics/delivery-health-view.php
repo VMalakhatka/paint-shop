@@ -12,8 +12,12 @@ $latest = $report[0]['orders'] ?? [];
 $marked = array_sum($latest['segments'] ?? []);
 $alerts = [];
 if (!Lavka_Customer_Analytics::enabled()) $alerts[] = __('Store analytics is disabled.', 'lavka-customer-analytics');
-if (!Lavka_Delivery_Health::ready() || !Lavka_Shopper_Issues::delivery_ready()) {
+$health_ready = Lavka_Delivery_Health::ready();
+if (!$health_ready || !Lavka_Shopper_Issues::delivery_ready()) {
     $alerts[] = __('Delivery counters or journal retries are not ready. Check the database upgrade.', 'lavka-customer-analytics');
+}
+if ($health_ready && !Lavka_Observation_Receipts::ready()) {
+    $alerts[] = __('Only the first delivery attempt counts for consent, checkout views and search results. Check the database upgrade to enable retries.', 'lavka-customer-analytics');
 }
 if (!empty($latest['total_created']) && !$marked) {
     $alerts[] = __('No consent marks on orders in the selected week. Check the consent panel and cookies. This does not prove refusal.', 'lavka-customer-analytics');
@@ -22,11 +26,14 @@ if (!empty($latest['total_created']) && !$marked) {
 }
 foreach (array_slice($windows, 0, 2) as [, $stats]) {
     if (!$stats) continue;
+    if (!empty($stats['checkout_incomplete'])) {
+        $alerts[] = __('Some checkout attempts have no recorded outcome. Check WooCommerce orders and server logs before retrying.', 'lavka-customer-analytics');
+    }
     if (!empty($stats['cod_incomplete'])) {
         $alerts[] = __('Some accepted cash on delivery requests have no recorded success response. Check WooCommerce and FOLIO before creating another order.', 'lavka-customer-analytics');
     }
-    if ($stats['cart_dropped']) $alerts[] = __('Some cart events expired or exceeded the queue limit.', 'lavka-customer-analytics');
-    if ($stats['issue_failed'] || $stats['issue_limited']) {
+    if (!empty($stats['cart_dropped'])) $alerts[] = __('Some cart events expired or exceeded the queue limit.', 'lavka-customer-analytics');
+    if (!empty($stats['issue_failed']) || !empty($stats['issue_limited'])) {
         $alerts[] = __('Check journal write errors and rate limits. A later retry may have succeeded.', 'lavka-customer-analytics');
     }
 }
@@ -44,6 +51,13 @@ $render_health = static function (string $heading, array $rows) use ($windows): 
 </tbody></table></div>
 <?php
 };
+$checkout_rows = [
+    'checkout_attempt'=>__('Attempts started in WooCommerce', 'lavka-customer-analytics'),
+    'checkout_success'=>__('Success responses prepared with a redirect', 'lavka-customer-analytics'),
+    'checkout_failed'=>__('WooCommerce reported an error', 'lavka-customer-analytics'),
+    'checkout_validation'=>__('Of these, cart or form validation errors', 'lavka-customer-analytics'),
+    'checkout_incomplete'=>__('No outcome recorded', 'lavka-customer-analytics'),
+];
 $rows = [
     'grant_saved'=>__('New or updated analytics permissions saved', 'lavka-customer-analytics'),
     'checkout_open'=>__('Checkout forms opened with updated permission', 'lavka-customer-analytics'),
@@ -58,6 +72,7 @@ $rows = [
     'batch_ack'=>__('Browser receipts returned on a later read', 'lavka-customer-analytics'),
     'batch_retry'=>__('Queue read retries', 'lavka-customer-analytics'),
     'batch_replay'=>__('Batches restored from the session', 'lavka-customer-analytics'),
+    'observation_retry'=>__('Retries that recovered consent, checkout or search events', 'lavka-customer-analytics'),
     'issue_received'=>__('Validated support log attempts', 'lavka-customer-analytics'),
     'issue_stored'=>__('Support log entries saved', 'lavka-customer-analytics'),
     'issue_duplicate'=>__('Duplicate support entries prevented', 'lavka-customer-analytics'),
@@ -71,6 +86,11 @@ $rows = [
 <p><strong><?php echo esc_html($alert); ?></strong></p>
 <?php endforeach; ?>
 <p><?php esc_html_e('All shoppers. Today and two weeks in store time. A dash means no counters are available. Support entries require separate permission. Only the last 35 days since activation are available. Some weeks may be partial.', 'lavka-customer-analytics'); ?></p>
+<h3><?php esc_html_e('Classic checkout attempts by all shoppers', 'lavka-customer-analytics'); ?></h3>
+<p><?php esc_html_e('The server counts each checkout submission it processes, including repeat attempts, regardless of analytics consent. The totals exclude cart recalculations and contain no personal data.', 'lavka-customer-analytics'); ?></p>
+<?php $render_health(__('Checkout outcome', 'lavka-customer-analytics'), $checkout_rows); ?>
+<p><?php esc_html_e('A dash means no attempts were recorded. Zero means none of the attempts had that outcome. A redirect does not confirm payment or that the shopper saw the next page. See verified card payments below.', 'lavka-customer-analytics'); ?></p>
+<h3><?php esc_html_e('Events with consent', 'lavka-customer-analytics'); ?></h3>
 <?php $render_health(__('Delivery stage', 'lavka-customer-analytics'), $rows); ?>
 <p><?php esc_html_e('A batch may contain several events. Closing the tab may prevent a receipt. A receipt shows that the browser read the response. Check GA4 separately for recorded events.', 'lavka-customer-analytics'); ?></p>
 <p><?php esc_html_e('Only positive choices are counted. The form and tag checks require updated permission. A loaded tag does not confirm delivery to GA4. Attempts can repeat. A dash means no observation.', 'lavka-customer-analytics'); ?></p>

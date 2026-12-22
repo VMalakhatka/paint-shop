@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.16.0
+ * Version: 0.17.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.16.0';
+    const VERSION = '0.17.0';
     const QUEUE = 'lca_event_queue';
     private static int $resuming = 0;
 
@@ -170,8 +170,13 @@ final class Lavka_Customer_Analytics {
             WC()->session->set(Lavka_Event_Delivery::LAST, []);
             wp_send_json_success(['events'=>[]]);
         }
-        Lavka_Delivery_Health::observe();
-        wp_send_json_success(Lavka_Event_Delivery::read() + ['segment'=>self::segment()]);
+        $observed = Lavka_Delivery_Health::observe();
+        if (($_POST['observation_only'] ?? '') === '1') {
+            wp_send_json_success(['events'=>[], 'observation_saved'=>$observed]);
+        }
+        $response = Lavka_Event_Delivery::read() + ['segment'=>self::segment()];
+        if ($observed !== null) $response['observation_saved'] = $observed;
+        wp_send_json_success($response);
     }
 
     public static function resume($id): void {
@@ -336,7 +341,11 @@ final class Lavka_Customer_Analytics {
                 if (Lavka_Shopper_Issues::delivery_ready()) $config['journalRetry'] = true;
             }
         }
-        wp_enqueue_script('lca-storefront', plugins_url('assets/storefront.js', __FILE__), ['jquery'], self::VERSION, true);
+        // Keep jQuery in its normal WordPress group. Printing the supervisor at
+        // body open must not pull any Woo or jQuery dependencies forward.
+        wp_enqueue_script('jquery');
+        wp_enqueue_script('lca-storefront', plugins_url('assets/storefront.js', __FILE__), [], self::VERSION,
+            ['in_footer'=>true, 'strategy'=>'defer']);
         if (!$receipt) {
             // Install before our catalog scripts, without another network request.
             $file = __DIR__ . '/assets/script-faults.js';
@@ -344,6 +353,14 @@ final class Lavka_Customer_Analytics {
             if ($listener) wp_add_inline_script('jquery-core', $listener . '(' . wp_json_encode(Lavka_Checkout_Report::SCRIPTS, JSON_HEX_TAG) . ');', 'before');
         }
         wp_add_inline_script('lca-storefront', 'window.lavkaAnalyticsConfig=' . wp_json_encode($config, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';', 'before');
+        // Get the configuration and deferred script out before the catalog.
+        // WP_Scripts marks this handle done. Themes without wp_body_open()
+        // still print it once with the regular footer queue.
+        add_action('wp_body_open', static function () {
+            if (wp_script_is('lca-storefront', 'enqueued') && !wp_script_is('lca-storefront', 'done')) {
+                wp_scripts()->do_items('lca-storefront');
+            }
+        }, 1);
         wp_enqueue_style('lca-consent', plugins_url('assets/consent.css', __FILE__), [], self::VERSION);
     }
 
@@ -423,10 +440,15 @@ final class Lavka_Customer_Analytics {
     }
 }
 require_once __DIR__ . '/delivery-health.php';
+require_once __DIR__ . '/observation-receipts.php';
+require_once __DIR__ . '/checkout-outcomes.php';
+Lavka_Checkout_Outcomes::boot();
 require_once __DIR__ . '/event-delivery.php';
 require_once __DIR__ . '/checkout-report.php';
 require_once __DIR__ . '/issues.php';
 add_action('admin_init', [Lavka_Delivery_Health::class, 'install']);
+add_action('admin_init', [Lavka_Observation_Receipts::class, 'install'], 11);
+add_action('wp_scheduled_delete', [Lavka_Observation_Receipts::class, 'prune']);
 add_action('wp_scheduled_delete', [Lavka_Delivery_Health::class, 'prune']);
 add_action('pc_folio_cod_outcome', [Lavka_Delivery_Health::class, 'cod_outcome']);
 // The COD producer flags incomplete requests at shutdown priority 1, before the shared flush.

@@ -1,6 +1,14 @@
 /* Basic consent mode: no Google library/request before a positive choice. */
-(function () {
+(function bootStorefront() {
     'use strict';
+    // Normally deferred. Also tolerate a theme stripping defer or loading
+    // jQuery later among the deferred scripts. EOF may precede the footer.
+    if (document.readyState === 'loading' ||
+        (document.readyState === 'interactive' && !window.jQuery && document.currentScript?.defer)) {
+        document.addEventListener('DOMContentLoaded', bootStorefront, {once:true});
+        return;
+    }
+    if (!document.body || typeof window.lavkaAnalyticsConsent === 'function') return;
     var c = window.lavkaAnalyticsConfig;
     if (!c || !/^G-[A-Z0-9]{6,20}$/.test(c.id)) return;
     var basket = c.cart || c.events.find(function (e) {
@@ -425,6 +433,7 @@
     async function readQueue(body, epoch) {
         for (var attempt = 0; attempt < 2; attempt++) {
             if (epoch !== queueEpoch || !granted || !permitted()) return;
+            if ((body.has('observation') || body.has('grant_saved')) && cookie() !== 'granted_v2') return;
             var controller = window.AbortController ? new AbortController() : null;
             var timeout = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
             try {
@@ -433,12 +442,23 @@
                 if (response.ok) {
                     var result = await response.json();
                     if (result && result.success === false) return;
-                    if (result && result.success && result.data && Array.isArray(result.data.events)) return result.data;
+                    if (result && result.success && result.data && Array.isArray(result.data.events)) {
+                        // A failed observation write must not hold up the cart or a purchase.
+                        // Retry only those counters, once, with the original idempotency key.
+                        if (result.data.observation_saved === false && body.has('batch') && !body.has('retry')) {
+                            var counters = new URLSearchParams(body);
+                            counters.delete('received');
+                            counters.set('retry', '1');
+                            counters.set('observation_only', '1');
+                            setTimeout(function () { readQueue(counters, epoch).catch(function () {}); }, 850);
+                        }
+                        return result.data;
+                    }
                 } else if (![408,500,502,503,504].includes(response.status)) return;
             } catch (_) {
                 // Transport failure, timeout or truncated JSON. Only re-read this batch.
             } finally { clearTimeout(timeout); }
-            if (attempt || !body.has('batch')) return;
+            if (attempt || !body.has('batch') || body.has('retry')) return;
             body.set('retry', '1');
             await new Promise(function (resolve) { setTimeout(resolve, 850); });
         }
