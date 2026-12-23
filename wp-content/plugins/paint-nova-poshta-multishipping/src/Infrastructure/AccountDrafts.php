@@ -106,8 +106,9 @@ final class AccountDrafts
     public static function check(array $input): void
     {
         $data = self::current(self::read(), $input['draft'], $input['revision']);
-        foreach ($data+['document_type'=>'ACCOUNT','document_ids'=>''] as $field=>$value) {
-            if (($input[$field] ?? ($field==='document_type'?'ACCOUNT':'')) !== $value) self::conflict();
+        $defaults=['document_type'=>'ACCOUNT','document_ids'=>'','cod_enabled'=>'0','cod_amount'=>'','cod_service'=>'','cod_fee_payer'=>''];
+        foreach ($data+$defaults as $field=>$value) {
+            if (($input[$field] ?? $defaults[$field] ?? '') !== $value) self::conflict();
         }
     }
 

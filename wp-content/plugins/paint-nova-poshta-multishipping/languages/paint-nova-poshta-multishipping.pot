@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Nova Poshta Multishipping plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.20.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.21.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3640,16 +3640,7 @@ msgstr ""
 msgid "House"
 msgstr ""
 
-msgid "I checked the full shipment, declared value and private recipient. Create the recipient, address if needed and one real TTN."
-msgstr ""
-
 msgid "Invoice numbers separated by commas"
-msgstr ""
-
-msgid "No COD"
-msgstr ""
-
-msgid "One customer, one dispatch location, up to 20 complete invoices. No Woo order, COD or automatic courier call."
 msgstr ""
 
 msgid "One line per box. Weight in kg, length × width × height in cm."
@@ -3984,10 +3975,6 @@ msgid "For a courier TTN, use customer shipment by Folio documents."
 msgstr ""
 
 #: src/Admin/AccountPanel.php
-msgid "Select up to 20 accounts or expense documents for one customer and one dispatch location. No Woo order, COD or automatic courier call."
-msgstr ""
-
-#: src/Admin/AccountPanel.php
 msgid "Select documents or enter boxes to start autosaving. Shipment managers can reopen drafts on this site."
 msgstr ""
 
@@ -4139,4 +4126,35 @@ msgstr ""
 
 #: src/Admin/SettingsPage.php:563
 msgid "For multiple shipments, each TTN collects only its unpaid goods. Available for branches and parcel lockers. Check the return service before issuing each TTN."
+msgstr ""
+
+msgid "Select up to 20 accounts or expense documents for one customer and one dispatch location. Cash on delivery is optional. No Woo order or automatic courier call."
+msgstr ""
+
+msgid "I checked the recipient, boxes, declared value, delivery payer, payments and COD settings. Create the recipient, address if needed and one real TTN."
+msgstr ""
+
+msgid "NovaPay payment control (FOP)"
+msgstr ""
+
+msgid "Separate money transfer"
+msgstr ""
+
+msgid "Check all advances and payments, including those on related accounts. Enter only the unpaid amount for this shipment. Delivery and fees are separate. The full declared value stays unchanged."
+msgstr ""
+
+msgid "Maximum collection after linked payments, UAH"
+msgstr ""
+
+msgid "Check the documents and enter the amount to collect."
+msgstr ""
+
+msgid "Cannot verify the payments for these Folio documents. Check the documents and linked payments before collecting money."
+msgstr ""
+
+#, php-format
+msgid "Check advances and payments. The maximum collection for the selected documents is %s UAH."
+msgstr ""
+
+msgid "Nova Poshta did not confirm payment control for this sender. Check the NovaPay agreement and sender settings."
 msgstr ""

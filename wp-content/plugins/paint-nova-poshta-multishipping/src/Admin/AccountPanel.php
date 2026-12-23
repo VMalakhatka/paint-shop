@@ -53,7 +53,8 @@ final class AccountPanel
     {
         Service::authorize();
         if (!CourierStorage::accountsReady()) throw new \RuntimeException('Initialize courier storage before continuing.');
-        $fields=array_merge(self::ADDRESS,['numbers','document_type','document_ids','origin','payer','customer','partner','date_from','date_to','handover','dispatch_ref']);
+        $fields=array_merge(self::ADDRESS,['numbers','document_type','document_ids','origin','payer','customer','partner','date_from','date_to','handover','dispatch_ref',
+            'cod_enabled','cod_amount','cod_service','cod_fee_payer']);
         $input=array_intersect_key($post,array_flip($fields));
         foreach ($input as $k=>$v) {
             if (!is_string($v) || strlen($v)>($k==='numbers'?4096:1024)) throw new \InvalidArgumentException('Invalid preparation request.');
@@ -100,7 +101,9 @@ final class AccountPanel
             $verified=AccountDispatch::invoices($input);
             $items=[];
             foreach ($verified['documents'] as $d) $items[]=['number'=>$d['number'],'date'=>$d['date'],'warehouse'=>$d['warehouse'],'amount'=>$d['values']['document_amount']];
-            return ['items'=>$items,'total'=>$verified['total'],'declared'=>$verified['declared']];
+            $limit=($input['cod_enabled'] ?? '0')==='1'
+                ? number_format(array_sum(array_column($verified['documents'],'collection_limit'))/100,2,'.','') : null;
+            return ['items'=>$items,'total'=>$verified['total'],'declared'=>$verified['declared'],'collection_limit'=>$limit];
         }
         if ($cmd==='account_preview') {
             $input['kind']='customer';
@@ -151,7 +154,7 @@ final class AccountPanel
         ?>
         <details id="pnpm-accounts" <?= $partner!==''?'open':'' ?> data-customer="<?=esc_attr($id)?>">
         <summary><strong><?=self::e('Customer shipment by Folio documents')?></strong></summary>
-        <p><?=self::e('Select up to 20 accounts or expense documents for one customer and one dispatch location. No Woo order, COD or automatic courier call.')?></p>
+        <p><?=self::e('Select up to 20 accounts or expense documents for one customer and one dispatch location. Cash on delivery is optional. No Woo order or automatic courier call.')?></p>
         <fieldset id="pnpm-account-fields">
             <div class="pnpm-draft-bar">
                 <label for="pnpm-drafts"><strong><?=self::e('Saved shipment drafts')?></strong></label>
@@ -212,6 +215,32 @@ final class AccountPanel
                 </div>
             </section>
             <div id="pnpm-account-invoices" aria-live="polite"></div>
+            <section id="pnpm-folio-cod" aria-labelledby="pnpm-folio-cod-title">
+                <h3 id="pnpm-folio-cod-title"><?=self::e('Cash on delivery')?></h3>
+                <label><input type="checkbox" name="cod_enabled" value="1"> <?=self::e('Collect payment from the recipient')?></label>
+                <div id="pnpm-folio-collection" hidden>
+                    <div class="pnpm-fields">
+                        <label><?=self::e('Amount to collect, UAH')?>
+                            <input name="cod_amount" type="text" inputmode="decimal" maxlength="12" autocomplete="off">
+                        </label>
+                        <label class="pnpm-service"><?=self::e('Payment return service')?>
+                            <select name="cod_service">
+                                <option value=""><?=self::e('Choose a payment return service')?></option>
+                                <option value="payment_control"><?=self::e('NovaPay payment control (FOP)')?></option>
+                                <option value="money_transfer"><?=self::e('Separate money transfer')?></option>
+                            </select>
+                        </label>
+                        <label hidden><?=self::e('Money transfer fee payer')?>
+                            <select name="cod_fee_payer">
+                                <option value=""><?=self::e('Choose the money transfer fee payer')?></option>
+                                <option value="Recipient"><?=self::e('Recipient')?></option>
+                                <option value="Sender"><?=self::e('Sender')?></option>
+                            </select>
+                        </label>
+                    </div>
+                    <p class="description"><?=self::e('Check all advances and payments, including those on related accounts. Enter only the unpaid amount for this shipment. Delivery and fees are separate. The full declared value stays unchanged.')?></p>
+                </div>
+            </section>
             <h3><?=self::e('Recipient')?></h3>
             <div id="pnpm-account-book"></div>
             <div class="pnpm-fields">
@@ -279,7 +308,7 @@ final class AccountPanel
         </fieldset>
         <div id="pnpm-account-review" hidden>
             <div></div>
-            <p><label><input type="checkbox" id="pnpm-account-agree"> <?=self::e('I checked the full shipment, declared value and private recipient. Create the recipient, address if needed and one real TTN.')?></label></p>
+            <p><label><input type="checkbox" id="pnpm-account-agree"> <?=self::e('I checked the recipient, boxes, declared value, delivery payer, payments and COD settings. Create the recipient, address if needed and one real TTN.')?></label></p>
             <button class="button button-primary" type="button" data-account="create" disabled><?=self::e('Create customer TTN')?></button>
         </div>
         <p id="pnpm-account-result" role="status"></p>

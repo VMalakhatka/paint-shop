@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.20.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.21.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-nova-poshta-multishipping\n"
 "POT-Creation-Date: 2026-08-24T18:51:18+00:00\n"
 "PO-Revision-Date: 2026-12-17 15:10+0000\n"
@@ -3476,17 +3476,8 @@ msgstr "Знайти клієнтів"
 msgid "House"
 msgstr "Будинок"
 
-msgid "I checked the full shipment, declared value and private recipient. Create the recipient, address if needed and one real TTN."
-msgstr "Я перевірив(-ла) повну комплектацію, оголошену вартість та одержувача — фізичну особу. Підтверджую створення одержувача, за потреби адреси й однієї реальної ТТН."
-
 msgid "Invoice numbers separated by commas"
 msgstr "Номери рахунків через кому"
-
-msgid "No COD"
-msgstr "Без післяплати"
-
-msgid "One customer, one dispatch location, up to 20 complete invoices. No Woo order, COD or automatic courier call."
-msgstr "Один клієнт, одне місце відправлення, до 20 повністю зібраних рахунків. Без замовлення Woo, післяплати й автоматичного виклику кур’єра."
 
 msgid "One line per box. Weight in kg, length × width × height in cm."
 msgstr "Один рядок на коробку. Вага в кг, довжина × ширина × висота в см."
@@ -3820,10 +3811,6 @@ msgid "For a courier TTN, use customer shipment by Folio documents."
 msgstr "Для кур’єрської ТТН скористайтеся відправленням клієнту за документами ФОЛІО."
 
 #: src/Admin/AccountPanel.php
-msgid "Select up to 20 accounts or expense documents for one customer and one dispatch location. No Woo order, COD or automatic courier call."
-msgstr "Виберіть до 20 рахунків або видаткових накладних одного клієнта з одного місця відправлення. Без замовлення Woo, післяплати й автоматичного виклику кур’єра."
-
-#: src/Admin/AccountPanel.php
 msgid "Select documents or enter boxes to start autosaving. Shipment managers can reopen drafts on this site."
 msgstr "Позначте документи або введіть дані коробок для автозбереження. Чернетку зможуть відкрити менеджери з доступом до відправлень."
 
@@ -3976,3 +3963,34 @@ msgstr "Вартість товарів"
 #: src/Admin/SettingsPage.php:563
 msgid "For multiple shipments, each TTN collects only its unpaid goods. Available for branches and parcel lockers. Check the return service before issuing each TTN."
 msgstr "Для кількох відправлень у кожній ТТН враховано лише неоплачені товари цієї посилки. Доступно для відділень і поштоматів. Перед створенням кожної ТТН перевірте спосіб отримання коштів."
+
+msgid "Select up to 20 accounts or expense documents for one customer and one dispatch location. Cash on delivery is optional. No Woo order or automatic courier call."
+msgstr "Виберіть до 20 рахунків або видаткових накладних одного клієнта з одного місця відправлення. За потреби ввімкніть післяплату. Замовлення Woo та виклик кур’єра не створюються."
+
+msgid "I checked the recipient, boxes, declared value, delivery payer, payments and COD settings. Create the recipient, address if needed and one real TTN."
+msgstr "Я перевірив(-ла) одержувача, коробки, оголошену вартість, платника доставки, отримані платежі й умови післяплати. Підтверджую створення одержувача, за потреби адреси й однієї реальної ТТН."
+
+msgid "NovaPay payment control (FOP)"
+msgstr "NovaPay · ФОП (контроль оплати)"
+
+msgid "Separate money transfer"
+msgstr "Окремий грошовий переказ"
+
+msgid "Check all advances and payments, including those on related accounts. Enter only the unpaid amount for this shipment. Delivery and fees are separate. The full declared value stays unchanged."
+msgstr "Звірте аванси й оплати, зокрема за пов’язаними рахунками. Укажіть лише несплачений залишок за товари в цій посилці. Доставка та комісії оплачуються окремо. Оголошена вартість залишається повною."
+
+msgid "Maximum collection after linked payments, UAH"
+msgstr "Максимальна післяплата з урахуванням пов’язаних платежів, грн"
+
+msgid "Check the documents and enter the amount to collect."
+msgstr "Перевірте документи та вкажіть суму до отримання."
+
+msgid "Cannot verify the payments for these Folio documents. Check the documents and linked payments before collecting money."
+msgstr "Не вдалося перевірити оплати за цими документами ФОЛІО. Перед оформленням післяплати звірте документи та пов’язані платежі."
+
+#, php-format
+msgid "Check advances and payments. The maximum collection for the selected documents is %s UAH."
+msgstr "Звірте аванси й оплати. Максимальна післяплата за вибраними документами — %s грн."
+
+msgid "Nova Poshta did not confirm payment control for this sender. Check the NovaPay agreement and sender settings."
+msgstr "Нова пошта не підтвердила доступність контролю оплати для цього відправника. Перевірте договір NovaPay та налаштування відправника."

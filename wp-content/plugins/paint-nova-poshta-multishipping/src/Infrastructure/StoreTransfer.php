@@ -1,5 +1,6 @@
 <?php
 namespace Paint\NovaPoshta\Infrastructure;
+use Paint\NovaPoshta\Domain\CashOnDelivery;
 use Paint\NovaPoshta\Registry\{Service,Schema,Store};
 defined('ABSPATH') || exit;
 
@@ -96,7 +97,18 @@ final class StoreTransfer
         if (!in_array($handover,['doors','branch'],true) || !in_array($payment,['Cash','NonCash'],true)) self::fail();
         if ($customer) {
             $invoices=AccountDispatch::invoices($input);
+            $cod=($input['cod_enabled'] ?? '0')==='1' ? AccountDispatch::collection($input,$invoices) : ['enabled'=>false];
             $route=(new AccountDispatch($this->api))->route($input,$boxes,$invoices['declared']);
+            if (($cod['service'] ?? '')==='payment_control') {
+                $options=$this->api->call('Counterparty','getCounterpartyOptions',['Ref'=>$route['sender']['counterparty_ref']]);
+                if (is_wp_error($options) || ($options['success'] ?? false)!==true || !empty($options['errors'])
+                    || !is_array($options['data'] ?? null) || count($options['data'])!==1
+                    || !in_array($options['data'][0]['CanAfterpaymentOnGoodsCost'] ?? null,[true,1,'1'],true)) {
+                    throw new \RuntimeException(__('Nova Poshta did not confirm payment control for this sender. Check the NovaPay agreement and sender settings.','paint-nova-poshta-multishipping'));
+                }
+            }
+            $route['cod_settings']=$cod;
+            $route['carrier']+=CashOnDelivery::carrier($cod);
         } else {
             $invoices=(new TransferInvoices())->verified($input);
             $route=$this->storeRoute($input,$boxes,$invoices['declared']);
@@ -130,7 +142,8 @@ final class StoreTransfer
         foreach ($plan['documents'] as $document) {
             $amounts[]=['number'=>$document['number'],'warehouse'=>$document['warehouse'],'date'=>$document['date'],'amount'=>$document['values']['document_amount']];
         }
-        return ['document_type'=>$plan['documents'][0]['type'],'invoices'=>$amounts,'token'=>$token,'enabled'=>$this->api->writesEnabled(),'pickup'=>$plan['courier_origin_label'],'sender'=>$plan['sender_name'],
+        return ['cod_summary'=>isset($plan['cod_settings']) ? CashOnDelivery::summary($plan['cod_settings']) : [],
+            'document_type'=>$plan['documents'][0]['type'],'invoices'=>$amounts,'token'=>$token,'enabled'=>$this->api->writesEnabled(),'pickup'=>$plan['courier_origin_label'],'sender'=>$plan['sender_name'],
             'phone'=>$plan['sender']['phone'],'weight'=>$plan['carrier']['Weight'],'service'=>$plan['carrier']['ServiceType'],
             'payer'=>$plan['carrier']['PayerType'],'payment'=>$plan['carrier']['PaymentMethod'],'numbers'=>array_column($plan['documents'],'number')]
             +array_intersect_key($plan,array_flip(['recipient','from','to','estimate','boxes','total','declared']));
@@ -244,7 +257,7 @@ final class StoreTransfer
             $response=json_decode($row['response_snapshot'],true);
             if (!empty($response['registry_id'])) return (int)$response['registry_id'];
             $plan=json_decode($row['request_snapshot'],true);
-            $snapshot=array_intersect_key($plan['carrier'],array_flip(['Cost','DateTime','Weight','SeatsAmount','PayerType','ServiceType']));
+            $snapshot=array_intersect_key($plan['carrier'],array_flip(['Cost','DateTime','Weight','SeatsAmount','PayerType','ServiceType','AfterpaymentOnGoodsCost','BackwardDeliveryData']));
             $snapshot+=['RecipientDescription'=>$plan['recipient']['company'],'RecipientContactPerson'=>$plan['recipient']['name'],
                 'CityRecipientDescription'=>$plan['recipient']['city_label'],'RecipientAddressDescription'=>$plan['recipient']['address']];
             if (isset($response['CostOnSite'])) $snapshot['CostOnSite']=$response['CostOnSite'];

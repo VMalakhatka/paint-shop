@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Nova Poshta Multishipping 0.20.0\n"
+"Project-Id-Version: Paint Nova Poshta Multishipping 0.21.0\n"
 "PO-Revision-Date: 2026-12-17 15:10+0000\n"
 "Last-Translator: Paint / Lavka\n"
 "Language-Team: Russian\n"
@@ -2760,17 +2760,8 @@ msgstr "Найти клиентов"
 msgid "House"
 msgstr "Дом"
 
-msgid "I checked the full shipment, declared value and private recipient. Create the recipient, address if needed and one real TTN."
-msgstr "Я проверил(-а) полную комплектацию, объявленную стоимость и получателя — физическое лицо. Подтверждаю создание получателя, при необходимости адреса и одной реальной ТТН."
-
 msgid "Invoice numbers separated by commas"
 msgstr "Номера счетов через запятую"
-
-msgid "No COD"
-msgstr "Без наложенного платежа"
-
-msgid "One customer, one dispatch location, up to 20 complete invoices. No Woo order, COD or automatic courier call."
-msgstr "Один клиент, одно место отправки, до 20 полностью собранных счетов. Без заказа Woo, наложенного платежа и автоматического вызова курьера."
 
 msgid "One line per box. Weight in kg, length × width × height in cm."
 msgstr "Одна строка на коробку. Вес в кг, длина × ширина × высота в см."
@@ -3128,10 +3119,6 @@ msgid "For a courier TTN, use customer shipment by Folio documents."
 msgstr "Для курьерской ТТН используйте отправку клиенту по документам ФОЛІО."
 
 #: src/Admin/AccountPanel.php
-msgid "Select up to 20 accounts or expense documents for one customer and one dispatch location. No Woo order, COD or automatic courier call."
-msgstr "Выберите до 20 счетов или расходных накладных одного клиента из одного места отправки. Без заказа Woo, наложенного платежа и автоматического вызова курьера."
-
-#: src/Admin/AccountPanel.php
 msgid "Select documents or enter boxes to start autosaving. Shipment managers can reopen drafts on this site."
 msgstr "Отметьте документы или введите данные коробок для автосохранения. Черновик смогут открыть менеджеры с доступом к отправлениям."
 
@@ -3300,3 +3287,34 @@ msgstr "Стоимость товаров"
 #: src/Admin/SettingsPage.php:563
 msgid "For multiple shipments, each TTN collects only its unpaid goods. Available for branches and parcel lockers. Check the return service before issuing each TTN."
 msgstr "В каждой ТТН учтены только неоплаченные товары этой посылки. Доступно для отделений и почтоматов. Перед созданием каждой ТТН проверьте способ получения денег."
+
+msgid "Select up to 20 accounts or expense documents for one customer and one dispatch location. Cash on delivery is optional. No Woo order or automatic courier call."
+msgstr "Выберите до 20 счетов или расходных накладных одного клиента с одного места отправки. При необходимости включите наложенный платёж. Заказ Woo и вызов курьера не создаются."
+
+msgid "I checked the recipient, boxes, declared value, delivery payer, payments and COD settings. Create the recipient, address if needed and one real TTN."
+msgstr "Я проверил(а) получателя, коробки, объявленную стоимость, плательщика доставки, полученные платежи и условия наложенного платежа. Подтверждаю создание получателя, при необходимости адреса и одной реальной ТТН."
+
+msgid "NovaPay payment control (FOP)"
+msgstr "NovaPay · ФОП (контроль оплаты)"
+
+msgid "Separate money transfer"
+msgstr "Отдельный денежный перевод"
+
+msgid "Check all advances and payments, including those on related accounts. Enter only the unpaid amount for this shipment. Delivery and fees are separate. The full declared value stays unchanged."
+msgstr "Сверьте авансы и оплаты, в том числе по связанным счетам. Укажите только неоплаченный остаток за товары в этой посылке. Доставка и комиссии оплачиваются отдельно. Объявленная стоимость остаётся полной."
+
+msgid "Maximum collection after linked payments, UAH"
+msgstr "Максимальный наложенный платёж с учётом привязанных оплат, грн"
+
+msgid "Check the documents and enter the amount to collect."
+msgstr "Проверьте документы и укажите сумму к получению."
+
+msgid "Cannot verify the payments for these Folio documents. Check the documents and linked payments before collecting money."
+msgstr "Не удалось проверить оплаты по этим документам ФОЛИО. Перед оформлением наложенного платежа сверьте документы и привязанные платежи."
+
+#, php-format
+msgid "Check advances and payments. The maximum collection for the selected documents is %s UAH."
+msgstr "Сверьте авансы и оплаты. Максимальный наложенный платёж по выбранным документам — %s грн."
+
+msgid "Nova Poshta did not confirm payment control for this sender. Check the NovaPay agreement and sender settings."
+msgstr "Новая почта не подтвердила доступность контроля оплаты для этого отправителя. Проверьте договор NovaPay и настройки отправителя."

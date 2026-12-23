@@ -587,3 +587,6 @@ msgstr ""
 
 msgid "In Conversations, open Guest requests. The number shows how many are waiting. Open a request by number, reply by email or phone and choose Mark as answered. Reopen request returns it to the queue. The store sends nothing when you change the status. Guest requests are deleted after 30 days. They are counted separately from registrations and orders."
 msgstr ""
+
+msgid "For COD on a customer shipment by Folio documents, turn on Collect payment from the recipient. Check the selected documents and subtract any advances still missing from Folio. Choose NovaPay payment control for an active FOP agreement or a separate money transfer with a fee payer. Check the amount once for the whole TTN, separately from declared value and delivery. A saved draft or an issued TTN does not confirm payment."
+msgstr ""

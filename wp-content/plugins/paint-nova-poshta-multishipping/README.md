@@ -1,5 +1,22 @@
 # Paint Nova Poshta Multishipping
 
+## Cash on delivery for customer shipments by Folio documents (0.21.0)
+
+One customer TTN can collect a reviewed amount for up to 20 accounts or expense
+documents at one origin, including branch drop-off with delivery to a street.
+The customer profile must allow single-shipment COD. Managers opt in, check
+advances and explicitly choose payment control or a separate money transfer.
+Each linked payment reduces the cap for its own document. The payment lists
+do not establish whether other payments exist. Verify advances separately,
+including those on the account underlying an expense. Never add delivery or
+fees. The full declared value remains independent of the amount to collect.
+
+The draft keeps the selection and exact amount without consent or a token.
+The preview and create calls independently verify the documents and the
+sender's payment-control permission. Store transfers stay free of COD.
+No schema change. See the [API contract](../../../docs/api/NOVA_POSHTA_SHIPMENT_CONTRACT.md#folio-cod)
+and [release checks](../../../docs/OPERATIONS_RUNBOOK.md#folio-cod).
+
 ## Payment on receipt per TTN (0.20.0)
 
 One Woo package can contain several physical shipments. Multi-parcel COD
@@ -80,7 +97,7 @@ EXPENSE IDs in the existing transfer table, with separate namespaces.
 The original source name is retained for history, grouping, labels and repair.
 See the [selection contract](../../../docs/api/NOVA_POSHTA_SHIPMENT_CONTRACT.md).
 The customer ID in the shipment snapshot identifies both paths on the customer card.
-Registry and courier write controls still apply. No COD or automatic pickup.
+Registry and courier write controls still apply. Pickup requires a separate request.
 
 AccountDrafts stores up to 100 shared, unfinished preparations in the site option
 `pnpm_folio_dispatch_drafts` with autoload disabled. No schema upgrade from v3 is

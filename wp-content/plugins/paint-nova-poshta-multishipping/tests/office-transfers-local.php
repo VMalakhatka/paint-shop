@@ -96,6 +96,9 @@ add_filter('pre_http_request',static function($pre,$args,$url) use ($ref,&$draft
     } elseif ($m==='save' && $request['modelName']==='Address') {
         $writes[]=$p;
         $data=[['Ref'=>$ref[19]]];
+    } elseif ($m==='getCounterpartyOptions') {
+        if ($p!==['Ref'=>$ref[1]]) throw new RuntimeException('Unexpected payment control sender');
+        $data=[['CanAfterpaymentOnGoodsCost'=>$mode!=='sale_denied']];
     } elseif ($m==='getCounterparties') {
         $data=[['Ref'=>$sender?$ref[1]:$ref[7],'Description'=>'Test Co','EDRPOU'=>!$sender && $mode==='foreign'?'87654321':'12345678']];
     } elseif ($m==='getCounterpartyAddresses') {
@@ -482,7 +485,85 @@ try {
     $_GET=$oldGet;
     $check(str_contains($card,$exSale['ttn']) && str_contains($card,$sent['ttn']),'Customer shortcut includes both types');
     unset($GLOBALS['transferBasis']);
+    // Customer document COD is independent of the delivery payer, declared value and Woo.
+    foreach ([11=>'20.11',12=>'4.18'] as $i=>$amount) {
+        $GLOBALS['testInvoices'][$i]=['documentId'=>$i,'documentNumber'=>'F'.$i,'documentNumberSuffix'=>'',
+            'totalAmount'=>$amount,'accounted'=>true,'linkedPayments'=>[],'allocations'=>[]]+$GLOBALS['testInvoices'][1];
+    }
+    $cod=['cod_enabled'=>'1','cod_amount'=>'24,29','cod_service'=>'payment_control','cod_fee_payer'=>'',
+        'numbers'=>'F11, F12','document_type'=>'ACCOUNT','document_ids'=>'11,12','handover'=>'branch','dispatch_ref'=>$ref[4],
+        'packages'=>'2.7 kg 38*48*7','boxes'=>[['weight'=>'2.7','length'=>'38','width'=>'48','height'=>'7']]]+$door;
+    $before=count($writes);
+    foreach ([['cod_enabled'=>'true'],['cod_amount'=>''],['cod_amount'=>'0'],['cod_amount'=>'-1'],['cod_amount'=>'1.222'],
+        ['cod_amount'=>'24.30'],['cod_service'=>''],['cod_service'=>'money_transfer'],['cod_service'=>'other'],['cod_amount'=>[]]] as $bad) {
+        $reject(fn()=>AccountPanel::request('account_preview',$bad+$cod),'Reject invalid COD');
+    }
+    $mode='sale_denied';
+    $reject(fn()=>AccountPanel::request('account_preview',$cod),'Payment control must be available to the sender');
+    $mode='sale';
+    $disableCod=static function() {
+        $p=\Paint\NovaPoshta\Domain\DeliveryPolicy::defaults();
+        foreach (array_keys($p['profiles']) as $key) $p['profiles'][$key]['cod']['single_shipment']='no';
+        return $p;
+    };
+    add_filter('pre_option_pnpm_delivery_policy_v1',$disableCod);
+    $reject(fn()=>AccountPanel::request('account_preview',$cod),'Disabled by customer policy');
+    remove_filter('pre_option_pnpm_delivery_policy_v1',$disableCod);
+    $GLOBALS['testInvoices'][11]['linkedPayments']=null;
+    $reject(fn()=>AccountPanel::request('account_preview',$cod),'Missing payment information');
+    $GLOBALS['testInvoices'][11]['linkedPayments']=[['amount'=>'-1']];
+    $reject(fn()=>AccountPanel::request('account_preview',$cod),'Ambiguous payment');
+    $GLOBALS['testInvoices'][11]['linkedPayments']=[['amount'=>'20.11']];
+    $reject(fn()=>AccountPanel::request('account_preview',$cod),'Already paid goods');
+    $check(AccountPanel::request('account_invoices',$cod)['collection_limit']==='4.18','Partial payment caps collection per document');
+    $GLOBALS['testInvoices'][12]['linkedPayments']=[['amount'=>'4.18']];
+    $reject(fn()=>AccountPanel::request('account_preview',['cod_amount'=>'0.01']+$cod),'No collection on settled accounts');
+    $GLOBALS['testInvoices'][12]['linkedPayments']=[];
+    $GLOBALS['testInvoices'][11]['linkedPayments']=[];
+    $codDraft=$bind(AccountPanel::request('account_draft_save',$cod));
+    $check(AccountPanel::request('account_draft_open',$codDraft)['data']['cod_amount']==='24,29','COD persists on draft open');
+    $reject(fn()=>AccountPanel::request('account_preview',['cod_enabled'=>'0']+$codDraft+$cod),'Cannot silently drop COD from draft');
+    $view=AccountPanel::request('account_preview',$codDraft+$cod);
+    $check(str_contains($view['cod_summary'][0],'24.29') && $view['declared']===25 && $view['service']==='WarehouseDoors','One visible exact collection to door');
+    $GLOBALS['testInvoices'][11]['linkedPayments']=[['amount'=>'1']];
+    $reject(fn()=>$service->create($view['token'],true),'Payment arrived since preview');
+    $GLOBALS['testInvoices'][11]['linkedPayments']=[];
+    $mode='sale_denied';
+    $reject(fn()=>$service->create($view['token'],true),'Sender eligibility changed before issuing');
+    $mode='sale';
+    $check(count($writes)===$before,'Failed checks did not write to carrier');
+    $issued=$service->create($view['token'],true);
+    $payload=end($writes);
+    $check(count($writes)===$before+3 && $payload['ServiceType']==='WarehouseDoors' && $payload['PayerType']==='Recipient'
+        && $payload['AfterpaymentOnGoodsCost']==='24.29' && !isset($payload['BackwardDeliveryData']) && $payload['Cost']===25
+        && $payload['PaymentMethod']==='Cash' && $payload['SeatsAmount']===1,'One COD for two accounts, from branch to address');
+    $snapshot=json_decode($service->row($issued['id'])['request_snapshot'],true);
+    $check($snapshot['cod_settings']['service']==='payment_control' && $snapshot['cod_settings']['amount']==='24.29'
+        && $issued['registry']>0 && !str_contains(wp_json_encode($snapshot),'linkedPayments'),'Saved instructions and registry links, no payment details');
+    $reject(fn()=>$service->create($view['token'],true),'No COD double click');
+    $reject(fn()=>AccountPanel::request('account_preview',$cod),'No COD duplicate by document');
+    $GLOBALS['testInvoices'][13]=['documentId'=>13,'documentNumber'=>'E13','documentType'=>'EXPENSE',
+        'linkedPayments'=>[['amount'=>'0.02']]]+$GLOBALS['testInvoices'][12];
+    $transferCod=['document_type'=>'EXPENSE','numbers'=>'E13','document_ids'=>'13','cod_service'=>'money_transfer',
+        'cod_fee_payer'=>'Sender','cod_amount'=>'4.16','handover'=>'doors','delivery'=>'branch',
+        'point'=>$ref[16],'point_query'=>'1']+$cod;
+    $preview=AccountPanel::request('account_preview',$transferCod);
+    $service->create($preview['token'],true);
+    $payload=end($writes);
+    $check($payload['ServiceType']==='DoorsWarehouse' && $payload['PayerType']==='Recipient' && $payload['Cost']===5
+        && !isset($payload['AfterpaymentOnGoodsCost']) && $payload['BackwardDeliveryData']===[
+            ['PayerType'=>'Sender','CargoType'=>'Money','RedeliveryString'=>'4.16']],'One partial transfer for an expense, independent fee payer');
+    $GLOBALS['testInvoices'][14]=['documentId'=>14,'documentNumber'=>'F14','totalAmount'=>'2429.00']+$GLOBALS['testInvoices'][11];
+    $single=['numbers'=>'F14','document_ids'=>'14','cod_amount'=>'2429.00']+$cod;
+    $one=AccountPanel::request('account_preview',$single);
+    $service->create($one['token'],true);
+    $payload=end($writes);
+    $check($payload['AfterpaymentOnGoodsCost']==='2429.00' && $payload['Cost']===2429 && $payload['Weight']===2.7
+        && $payload['ServiceType']==='WarehouseDoors' && $payload['SenderAddress']===$ref[4]
+        && $payload['OptionsSeat'][0]['volumetricLength']===38 && $payload['OptionsSeat'][0]['volumetricWidth']===48
+        && $payload['OptionsSeat'][0]['volumetricHeight']===7,'Single full collection for branch drop-off with door delivery');
     ob_start(); (new CourierPage())->render(); $html=ob_get_clean();
+    $check(str_contains($html,'24.29') && str_contains($html,'4.16'),'COD shown in history');
     $check(str_contains($html,'pnpm-transfer-history') && !str_contains($html,'synthetic-test-key'),'History and safe HTML');
     if ($dir=getenv('PNPM_COURIER_FIXTURE_DIR')) {
         file_put_contents($dir.'/transfer.html','<!doctype html><meta charset="utf-8">'.$html.'<script>window.pnpmTransfer='.wp_json_encode(TransferPanel::labels()).'</script>');

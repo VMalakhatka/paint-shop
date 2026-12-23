@@ -9,7 +9,7 @@ final class Folio
     public const TYPES = ['ACCOUNT','EXPENSE','RECEIPT','RETURN'];
     public const ROLES = ['sale_account','sale_expense','purchase','customer_return','supplier_return','other'];
 
-    public function preview(array $input, array $shipment): array
+    public function preview(array $input, array $shipment, bool $forCollection=false): array
     {
         $type=Record::text($input['type']??'',24); $role=Record::text($input['role']??'',24);
         $mode=Record::text($input['verification']??'',24);
@@ -67,8 +67,31 @@ final class Folio
             ])));
         }
         $doc['values']=DocumentValues::capture($doc,$found);
+        if ($forCollection) {
+            // Keep only the conservative per-document cap, never payment notes or identities.
+            $doc['collection_limit']=self::collectionLimit($found,$doc['values']['document_amount']);
+        }
         if ($role==='sale_expense' && empty($doc['account_link_id'])) $doc=$this->basisAccount($doc);
         return $doc;
+    }
+
+    /** Linked payments can only lower the limit. Unlinked advances still need manager review. */
+    private static function collectionLimit(array $header,?string $total): int
+    {
+        $error=__('Cannot verify the payments for these Folio documents. Check the documents and linked payments before collecting money.','paint-nova-poshta-multishipping');
+        $payments=$header['linkedPayments'] ?? null;
+        if ($total===null || ($header['accounted'] ?? null)!==true || !is_array($payments)
+            || !array_is_list($payments) || ($header['allocations'] ?? null)!==[]) {
+            throw new \RuntimeException($error);
+        }
+        $cents=(int)str_replace('.','',$total);
+        foreach ($payments as $payment) {
+            $amount=DocumentValues::money($payment['amount'] ?? null);
+            $linked=(int)str_replace('.','',$amount ?? '0');
+            if ($linked<=0) throw new \RuntimeException($error);
+            $cents=max(0,$cents-$linked);
+        }
+        return $cents;
     }
 
     /** Read a verified EXPENSE reference without changing the role or creating a link. */

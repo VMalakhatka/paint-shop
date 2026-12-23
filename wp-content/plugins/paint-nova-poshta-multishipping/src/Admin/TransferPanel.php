@@ -1,5 +1,6 @@
 <?php
 namespace Paint\NovaPoshta\Admin;
+use Paint\NovaPoshta\Domain\CashOnDelivery;
 use Paint\NovaPoshta\Infrastructure\{BusinessDirectory,CarrierWriteFailure,CourierStorage,StoreTransfer,TransferInvoices};
 use Paint\NovaPoshta\Registry\{Catalog,Schema,Service};
 defined('ABSPATH') || exit;
@@ -34,7 +35,9 @@ final class TransferPanel
             'choose'=>'Choose a customer and a directory entry. Check the search text if it is missing.',
             'confirmRemove'=>'Remove this preferred address from this customer?',
             'saved'=>'Address book updated.','invalid'=>'Check the preparation file and all selected fields.',
-            'noCod'=>'No COD','warehouse'=>'Folio warehouse code','customer'=>'Customer','date'=>'Document date',
+            'codLimit'=>'Maximum collection after linked payments, UAH',
+            'codMissing'=>'Check the documents and enter the amount to collect.',
+            'warehouse'=>'Folio warehouse code','customer'=>'Customer','date'=>'Document date',
             'empty'=>'Select an address, contact and transfer documents.',
             'draftSaving'=>'Saving preparation…','draftSaved'=>'Preparation saved on the site.',
             'draftDirty'=>'Unsaved changes.','draftError'=>'Preparation was not saved. Keep this page open and try again.',
@@ -185,6 +188,9 @@ final class TransferPanel
             echo '<p>'.esc_html(get_date_from_gmt($row['created_at']).' · '.$plan['recipient']['address']).' · '.self::documentLabel($plan).' · '.esc_html($plan['total'].' UAH').'</p>';
             if ($row['source']==='folio_account') {
                 echo '<p><a href="'.esc_url(admin_url('admin.php?page=pcoe-customers&customer_id='.(int)$plan['customer'])).'">'.self::e('Customer').' #'.(int)$plan['customer'].'</a> · '.esc_html($plan['recipient']['name'].' · '.$plan['documents'][0]['partner']).'</p>';
+            }
+            if (!empty($plan['cod_settings']['enabled'])) {
+                echo '<p><strong>'.esc_html(implode(' · ',array_slice(CashOnDelivery::summary($plan['cod_settings']),0,2))).'</strong></p>';
             }
             if ($row['status']==='np_created') {
                 if (isset($result['registry_id'])) {

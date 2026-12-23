@@ -12,7 +12,7 @@ final class ApiClient
 
     // Explicit read allowlist: unknown methods and every mutation are single-attempt.
     private const RETRYABLE_READS = [
-        'Counterparty.getCounterparties', 'Counterparty.getCounterpartyAddresses',
+        'Counterparty.getCounterparties', 'Counterparty.getCounterpartyOptions', 'Counterparty.getCounterpartyAddresses',
         'Counterparty.getCounterpartyContactPersons', 'Address.getWarehouses', 'Address.getCities',
         'AddressGeneral.searchSettlements', 'InternetDocument.getDocumentPrice',
         'InternetDocumentGeneral.getDocumentPrice', 'TrackingDocument.getStatusDocuments',

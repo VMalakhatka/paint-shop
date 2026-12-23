@@ -1,5 +1,6 @@
 <?php
 namespace Paint\NovaPoshta\Infrastructure;
+use Paint\NovaPoshta\Domain\{CashOnDelivery,DeliveryPolicy};
 use Paint\NovaPoshta\Registry\{DocumentValues,Folio,Service};
 defined('ABSPATH') || exit;
 
@@ -80,13 +81,15 @@ final class AccountDispatch
         $accounts=$type==='ACCOUNT';
         $chosen=self::selection($input,(new TransferInvoices())->listing($input,true));
         TransferInvoices::checkAvailable(array_keys($chosen),$accounts);
+        $enabled=$input['cod_enabled'] ?? '0';
+        if (!in_array($enabled,['0','1'],true)) throw new \InvalidArgumentException('Invalid preparation request.');
         $docs=[];
         $total=0;
         $folio=new Folio();
         foreach ($chosen as $item) {
             $doc=$folio->preview(['type'=>$type,'role'=>$accounts?'sale_account':'sale_expense',
                 'verification'=>'api','document_id'=>$item['id']]+$item,
-                ['partner_code'=>$partner,'direction'=>'outgoing']);
+                ['partner_code'=>$partner,'direction'=>'outgoing'],$enabled==='1');
             $amount=$doc['values']['document_amount'];
             if ($amount===null || $amount!==DocumentValues::money($item['amount']) || (float)$amount<=0
                 || ($doc['api_snapshot']['accounted'] ?? null)===false) self::badNumbers();
@@ -100,6 +103,26 @@ final class AccountDispatch
         }
         TransferInvoices::checkAvailable(array_column($docs,'dispatch_basis_id'),true,true);
         return ['documents'=>$docs,'total'=>number_format($total/100,2,'.',''),'declared'=>intdiv($total+99,100)];
+    }
+
+    /** One shipment, possibly several documents. Never take amounts from a Woo order or rounded Cost. */
+    public static function collection(array $input,array $invoices): array
+    {
+        $policy=DeliveryPolicy::load();
+        $role=get_userdata((int)$input['customer'])->roles[0] ?? 'customer';
+        $profile=($policy['role_segments'][$role] ?? 'retail')==='partner'?'partner':'retail';
+        $limit=array_sum(array_column($invoices['documents'],'collection_limit'));
+        $cod=CashOnDelivery::review([
+            'enabled'=>'1','amount'=>$input['cod_amount'] ?? '','service'=>$input['cod_service'] ?? '',
+            'fee_payer'=>$input['cod_fee_payer'] ?? '',
+        ],[
+            'payment'=>'cod','total'=>$invoices['total'],'paid'=>false,
+            'groups'=>[$input['origin']=>[]],'profile'=>$policy['profiles'][$profile],
+        ]);
+        if ((int)str_replace('.','',$cod['amount'])>$limit) {
+            throw new \RuntimeException(sprintf(__('Check advances and payments. The maximum collection for the selected documents is %s UAH.','paint-nova-poshta-multishipping'),number_format($limit/100,2,'.','')));
+        }
+        return $cod;
     }
 
     private static function badNumbers(): never

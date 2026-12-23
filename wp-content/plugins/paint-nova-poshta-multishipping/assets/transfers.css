@@ -13,6 +13,11 @@
 #pnpm-account-invoices:not(:empty) { border-left:4px solid #2271b1; background:#f0f6fc; padding:2px 12px; }
 #pnpm-account-invoices p:last-child { font-weight:600; }
 #pnpm-account-review { overflow-wrap:anywhere; }
+#pnpm-folio-cod { margin:16px 0; padding:14px; background:#f6f7f7; border:1px solid #c3c4c7; }
+#pnpm-folio-cod h3 { margin:0 0 10px; }
+#pnpm-folio-cod .pnpm-fields label.pnpm-service { flex:2 1 400px; }
+#pnpm-folio-cod input { box-sizing:border-box; }
+#pnpm-account-review .pnpm-collection { font-weight:600; }
 #pnpm-office table { min-width:740px; }
 #pnpm-office th { position:sticky; top:0; background:#f0f0f1; }
 #pnpm-office [role="status"] { font-weight:600; overflow-wrap:anywhere; }

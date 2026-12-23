@@ -10,10 +10,23 @@
     const create = find('[data-account="create"]'), invoices = find('#pnpm-account-invoices');
     const destination = ['LastName','FirstName','MiddleName','phone','delivery','city_query','point_query','house','flat','note'];
     const filters = ['partner','customer','origin','document_type','date_from','date_to'];
-    const settings = ['partner','origin','handover','payer','numbers','document_type','document_ids','date_from','date_to'];
+    const settings = ['partner','origin','handover','payer','numbers','document_type','document_ids','date_from','date_to','cod_amount','cod_service','cod_fee_payer'];
     const dispatch = find('.pnpm-dispatch');
-    const keys = [...settings,'dispatch_ref','customer',...destination,'city','point'];
-    const values = names => Object.fromEntries(names.map(k => [k,field(k).value.trim()]));
+    const collect = field('cod_enabled'), amount = field('cod_amount');
+    let documentTotal = '';
+    function collectionFields() {
+        find('#pnpm-folio-collection').hidden = !collect.checked;
+        const transfer = field('cod_service').value === 'money_transfer';
+        field('cod_fee_payer').closest('label').hidden = !transfer;
+        if (!transfer) field('cod_fee_payer').value = '';
+    }
+    function resetAmount(total = '') {
+        documentTotal = total;
+        amount.value = collect.checked ? total : '';
+    }
+    const documentFields = [...settings,'cod_enabled','customer'];
+    const keys = [...documentFields,'dispatch_ref',...destination,'city','point'];
+    const values = names => Object.fromEntries(names.map(k => [k,k==='cod_enabled' ? (collect.checked?'1':'0') : field(k).value.trim()]));
     let book = [], token = '', expiry, debounce, busy = false;
 
     const drafts = find('#pnpm-drafts'), draftStatus = find('#pnpm-draft-status');
@@ -123,6 +136,8 @@
             if (el.tagName==='SELECT') el.selectedIndex=0;
             else el.value=el.defaultValue;
         }
+        collect.checked=false;
+        collectionFields();
         field('partner').value=initialPartner;
         setSelection();
         dispatch.restore?.();
@@ -304,11 +319,12 @@
         select('city',[]); select('point',[]);
         find('#pnpm-account-door').hidden = true;
     }
-    function lines(area,rows) {
+    function lines(area,rows,highlight) {
         area.replaceChildren();
         for (const row of rows) {
             const el = document.createElement('p');
             el.textContent = row.join(' · ');
+            if (highlight && row[0]===highlight) el.className='pnpm-collection';
             area.append(el);
         }
     }
@@ -398,6 +414,7 @@
         invoices.replaceChildren();
     }
     function setSelection(ids='',text='') {
+        resetAmount();
         docIds.value=ids;
         numbers.value=text;
         numbers.readOnly=!!ids;
@@ -408,6 +425,9 @@
         for (const k of [...settings,'packages']) field(k).value=data[k] || '';
         field('document_type').value=data.document_type || 'ACCOUNT';
         setSelection(data.document_ids,data.numbers);
+        collect.checked=data.cod_enabled==='1';
+        amount.value=data.cod_amount || '';
+        collectionFields();
     }
     function drawSelection() {
         const ids=selectedIds(), origin=field('origin').value;
@@ -425,6 +445,7 @@
             row.box.closest('tr').classList.toggle('pnpm-picked',checked);
             if (checked && !stale) cents+=Math.round(Number(row.amount)*100);
         }
+        documentTotal=ids.length && !stale ? (cents/100).toFixed(2) : '';
         docTotal.textContent=!ids.length || stale ? '' :
             [t.selected+' '+ids.length+' / 20', t.amount+' '+(cents/100).toFixed(2), t.declared+' '+Math.ceil(cents/100)].join(' · ');
         docMessage(stale?t.docReload:choices.length?'':t.docNone,stale);
@@ -463,6 +484,7 @@
         invalidate();
         setSelection(picked.map(row=>row.id).join(','),picked.map(row=>row.number).join(', '));
         drawSelection();
+        resetAmount(documentTotal);
         changed();
     });
     function queueCatalogue(delay=0) {
@@ -489,11 +511,12 @@
             ...(p.invoices||[]).map(r=>[r.number,r.date,t.warehouse,r.warehouse,r.amount+' UAH']),
             [p.from,p.sender,p.phone,p.pickup,p.service],
             [to.name,to.phone,to.city_label,to.address],
-            [t.amount,p.total,t.declared,p.declared,t.noCod],
+            [t.amount,p.total,t.declared,p.declared],
+            ...p.cod_summary.map(line=>[line]),
             [t.estimate,p.estimate,p.payer==='Sender'?t.sender:t.recipient],
             [t.places,p.boxes.length,t.weight,p.weight],
             ...p.boxes.map((b,i)=>['#'+(i+1),t.weight,b.weight,[b.length,b.width,b.height].join(' × ')+' cm'])
-        ]);
+        ],p.cod_summary[0]);
         review.hidden=false;
         agree.disabled=!p.enabled;
         if (!p.enabled) { status.textContent=c.disabled; return; }
@@ -525,12 +548,20 @@
         }
         if (key==='book') return;
         invalidate();
+        if (key==='cod_enabled') {
+            invoices.replaceChildren();
+            if (collect.checked && !amount.value) amount.value=documentTotal;
+            collectionFields();
+        }
+        if (key==='cod_service') collectionFields();
         if (key==='numbers') {
+            resetAmount();
             invoices.replaceChildren();
             if (choices.length) drawSelection();
         }
         if (key==='partner') {select('customer',[]);showBook([]);clearRecipient();}
         if (filters.includes(key)) {
+            resetAmount();
             if (docIds.value || ['partner','customer','document_type'].includes(key)) setSelection();
             queueCatalogue(key.startsWith('date_') ? 500 : 150);
         }
@@ -580,8 +611,15 @@
             if (cmd==='points') {await directory('point');changed();return;}
             if (cmd==='invoices') {
                 try {
-                    const p=await request('account_invoices',values([...settings,'customer']));
-                    lines(invoices,[...p.items.map(r=>[r.number,r.date,t.warehouse,r.warehouse,r.amount+' UAH']),[t.amount,p.total,t.declared,p.declared]]);
+                    const p=await request('account_invoices',values(documentFields));
+                    const suggested=amount.value===documentTotal;
+                    documentTotal=p.collection_limit ?? p.total;
+                    if (collect.checked && (!amount.value || suggested) && documentTotal!==amount.value) {
+                        amount.value=documentTotal;
+                        changed();
+                    }
+                    lines(invoices,[...p.items.map(r=>[r.number,r.date,t.warehouse,r.warehouse,r.amount+' UAH']),[t.amount,p.total,t.declared,p.declared],
+                        ...(p.collection_limit!=null?[[t.codLimit,p.collection_limit]]:[])]);
                 } catch (err) {
                     invoices.replaceChildren();
                     docMessage(err.message || c.failed,true);
@@ -611,6 +649,7 @@
             }
             if (cmd==='preview') {
                 const packed=boxes();
+                if (collect.checked && !amount.value.trim()) throw new Error(t.codMissing);
                 await saveDraft();
                 preview(await request('account_preview',{...draftData(),boxes:packed}));
             }
