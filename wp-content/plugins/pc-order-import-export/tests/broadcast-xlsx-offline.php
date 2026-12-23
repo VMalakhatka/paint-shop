@@ -1,5 +1,5 @@
 <?php
-/** php -d memory_limit=64M tests/broadcast-xlsx-offline.php. No database or email. */
+/** php -d memory_limit=32M tests/broadcast-xlsx-offline.php. No database or email. */
 use PaintCore\PCOE\{BroadcastStore, BroadcastXlsx, PriceList};
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -23,9 +23,14 @@ $path = BroadcastStore::temporary_file();
 try {
     BroadcastXlsx::save($path,$headers,$rows);
     $peak=memory_get_peak_usage(true);
-    check($peak <= 64*1048576, 'Price workbook exceeded 64 MB in the isolated fixture');
+    check($peak <= 32*1048576, 'Price workbook exceeded 32 MB in the isolated fixture');
     $zip=new ZipArchive();
     check($zip->open($path,ZipArchive::CHECKCONS)===true,'Unreadable workbook');
+    foreach (['[Content_Types].xml','_rels/.rels','xl/_rels/workbook.xml.rels','docProps/app.xml',
+        'docProps/core.xml','xl/theme/theme1.xml','xl/styles.xml','xl/workbook.xml',
+        'xl/sharedStrings.xml','xl/worksheets/sheet1.xml','xl/worksheets/_rels/sheet1.xml.rels'] as $part) {
+        check(($zip->statName($part)['size']??0)>0,'Empty or missing XLSX part '.$part);
+    }
     check(!str_contains($zip->getFromName('xl/sharedStrings.xml'),'INTERNAL'),'Internal supplier leaked');
     $reader=new XMLReader();
     $reader->open('zip://'.$path.'#xl/worksheets/sheet1.xml',null,LIBXML_NONET);

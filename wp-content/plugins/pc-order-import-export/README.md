@@ -723,9 +723,15 @@ worker never sends an email.
 
 BroadcastXlsx streams the standard eight-column worksheet, shared strings and
 hyperlinks through private temporary files using PHP ZIP and DOM. Only a tiny
-style template uses PhpSpreadsheet cells. Commercial offers keep their photo
-renderer. Run php -d memory_limit=64M tests/broadcast-xlsx-offline.php to check
-the standard workbook, including grouping, text identifiers and order entry.
+style template uses PhpSpreadsheet cells. Its XML parts go directly into the
+same ZipArchive to avoid a 16 MiB ZipStream read buffer. Commercial offers
+keep their photo renderer. Run php -d memory_limit=32M tests/broadcast-xlsx-offline.php
+to check grouping, text identifiers, order entry and package contents.
+
+Check SKU holds for products and stock-owning parents while their batch is
+loaded. Calling get_post_meta during the final stock sum caches every product's
+metadata again. Keep one location query for the whole campaign and check this
+boundary with php -d memory_limit=64M tests/broadcast-stock-offline.php.
 
 During preparation BroadcastFailure records an interrupted stage and any PHP
 memory or time limit for the next worker. A retry requires manage_woocommerce,

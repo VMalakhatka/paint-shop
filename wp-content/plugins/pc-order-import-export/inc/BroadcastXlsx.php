@@ -28,7 +28,7 @@ final class BroadcastXlsx {
     }
 
     /** Obtain styles, print settings, translated headers and validation from the same renderer as small exports. */
-    private static function template(string $path, array $headers): void {
+    private static function template(\ZipArchive $archive, array $headers): string {
         $samples = [];
         for ($depth = 0; $depth <= 7; ++$depth) $samples[] = ['heading'=>' ', 'depth'=>$depth];
         $samples[] = ['depth'=>1, 'values'=>[' ', ' ', ' ', '', ' ', 1, 1, null, 'https://example.invalid/']];
@@ -36,7 +36,25 @@ final class BroadcastXlsx {
         try {
             $writer = new Xlsx($book);
             $writer->setPreCalculateFormulas(false);
-            $writer->save($path);
+            // ZipStream requests a 16 MiB buffer even for a tiny template. Use the same
+            // ZipArchive for fixed workbook parts and streamed catalogue data.
+            $book->garbageCollect();
+            $strings = $writer->createStringTable();
+            $writer->createStyleDictionaries();
+            $parts = [
+                '[Content_Types].xml' => $writer->getWriterPartContentTypes()->writeContentTypes($book, false),
+                '_rels/.rels' => $writer->getWriterPartRels()->writeRelationships($book),
+                'xl/_rels/workbook.xml.rels' => $writer->getWriterPartRels()->writeWorkbookRelationships($book),
+                'docProps/app.xml' => $writer->getWriterPartDocProps()->writeDocPropsApp($book),
+                'docProps/core.xml' => $writer->getWriterPartDocProps()->writeDocPropsCore($book),
+                'xl/theme/theme1.xml' => $writer->getWriterPartTheme()->writeTheme($book),
+                'xl/styles.xml' => $writer->getWriterPartStyle()->writeStyles($book),
+                'xl/workbook.xml' => $writer->getWriterPartWorkbook()->writeWorkbook($book, false),
+            ];
+            foreach ($parts as $name => $xml) {
+                if (!$archive->addFromString($name, $xml)) throw self::failed();
+            }
+            return $writer->getWriterPartWorksheet()->writeWorksheet($book->getActiveSheet(), $strings, false);
         } finally {
             $book->disconnectWorksheets();
         }
@@ -157,9 +175,8 @@ final class BroadcastXlsx {
         if (!class_exists(\ZipArchive::class) || !class_exists(\DOMDocument::class)) {
             throw new \RuntimeException(__('Excel export requires PHP ZIP and DOM. Contact the administrator.', 'pc-order-import-export'));
         }
-        self::template($path, $headers);
         $archive = new \ZipArchive();
-        if ($archive->open($path) !== true) throw self::failed();
+        if ($archive->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) throw self::failed();
         $paths = $streams = [];
         try {
             foreach ([self::SHEET, self::RELS, self::STRINGS] as $part) {
@@ -167,7 +184,7 @@ final class BroadcastXlsx {
                 $streams[$part] = fopen($paths[$part], 'wb');
                 if (!$streams[$part]) throw self::failed();
             }
-            self::worksheet($archive->getFromName(self::SHEET), $entries, $streams[self::SHEET], $streams[self::RELS], $streams[self::STRINGS], $headers);
+            self::worksheet(self::template($archive, $headers), $entries, $streams[self::SHEET], $streams[self::RELS], $streams[self::STRINGS], $headers);
             foreach ($paths as $part => $file) {
                 if (!fflush($streams[$part]) || !fclose($streams[$part]) || !$archive->addFile($file, $part)) throw self::failed();
             }

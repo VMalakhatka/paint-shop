@@ -62,10 +62,19 @@ class PriceList
             ? (int) $product->get_parent_id() : 0;
     }
 
-    /** The account export and the mailing snapshot use identical warehouse and inheritance rules. */
+    public static function stock_blocked(int $id, int $parent): bool
+    {
+        return function_exists('pc_stock_sale_blocked') && (pc_stock_sale_blocked($id) || ($parent && pc_stock_sale_blocked($parent)));
+    }
+
     public static function stock_total(array $locations, int $id, int $parent, callable $read): ?float
     {
-        if (function_exists('pc_stock_sale_blocked') && (pc_stock_sale_blocked($id) || ($parent && pc_stock_sale_blocked($parent)))) return 0.0;
+        return self::stock_blocked($id, $parent) ? 0.0 : self::sum_locations($locations, $id, $parent, $read);
+    }
+
+    /** Sum previously checked products without loading product metadata again. */
+    public static function sum_locations(array $locations, int $id, int $parent, callable $read): ?float
+    {
         $total = 0.0;
         foreach ($locations as $location) {
             $key = '_stock_at_' . $location;
@@ -201,8 +210,13 @@ class PriceList
                 if (isset($used[$child])) yield from $walk($child, $depth + 1);
             }
         };
-        foreach ($children[0] ?? [] as $root) {
-            if (isset($used[$root])) yield from $walk($root, 0);
+        try {
+            foreach ($children[0] ?? [] as $root) {
+                if (isset($used[$root])) yield from $walk($root, 0);
+            }
+        } finally {
+            // Break the recursive closure's reference to all catalogue buckets before writing XLSX.
+            $walk = null;
         }
     }
 

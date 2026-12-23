@@ -10,10 +10,15 @@ final class BroadcastStock {
         if (!$locations) throw new \RuntimeException(__('Selling warehouses are not mapped.','pc-order-import-export'));
         wp_raise_memory_limit('admin');
         wc_set_time_limit(180);
-        $parents = [];
+        $parents = $held = [];
         foreach (BroadcastPricing::products($ids) as $product) {
-            $parents[$product->get_id()] = PriceList::stock_parent($product);
+            $id = $product->get_id();
+            $parent = $parents[$id] = PriceList::stock_parent($product);
+            // The SKU hold check reads post meta. Run it inside the primed product batch,
+            // before products() releases that batch's runtime cache.
+            if (PriceList::stock_blocked($id, $parent)) $held[$id] = true;
         }
+        unset($product);
         $owners = array_unique(array_merge(array_keys($parents), array_filter($parents)));
         if (!$owners) throw new \RuntimeException(__('No published products are available for this mailing.','pc-order-import-export'));
 
@@ -35,7 +40,7 @@ final class BroadcastStock {
         $read = static fn($id, $key) => $meta[$id][$key] ?? '';
         $values = array_fill_keys($ids, null);
         foreach ($parents as $id => $parent) {
-            $values[$id] = PriceList::stock_total($locations, $id, $parent, $read);
+            $values[$id] = isset($held[$id]) ? 0.0 : PriceList::sum_locations($locations, $id, $parent, $read);
         }
         return ['at'=>$at, 'locations'=>$locations, 'values'=>$values];
     }
