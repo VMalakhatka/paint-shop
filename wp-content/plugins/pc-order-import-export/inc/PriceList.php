@@ -3,7 +3,6 @@ namespace PaintCore\PCOE;
 
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 defined('ABSPATH') || exit;
 
@@ -297,11 +296,9 @@ class PriceList
             $path = wp_tempnam('lavka-price-list-');
             if (!$path) throw new \RuntimeException('Temporary file unavailable');
             register_shutdown_function(static function () use ($path) { if (file_exists($path)) @unlink($path); });
-            $book = self::workbook(self::products(), $locations);
-            $writer = new Xlsx($book);
-            $writer->setPreCalculateFormulas(false);
-            $writer->save($path);
-            $book->disconnectWorksheets();
+            $entries = iterator_to_array(self::catalogue_rows(self::products(), $locations), false);
+            BroadcastXlsx::save($path, self::headers(), $entries);
+            unset($entries);
             nocache_headers();
             header('Cache-Control: private, no-store, max-age=0');
             header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

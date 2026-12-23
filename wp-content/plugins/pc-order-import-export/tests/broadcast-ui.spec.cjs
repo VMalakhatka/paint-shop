@@ -64,6 +64,14 @@ const assert=require('node:assert/strict');
             await page.screenshot({path:path.join(dir,'compose-'+width+'.png'),fullPage:true});
         }
         await kind.selectOption('text');assert(!await receipt.isVisible());assert(!await doc.evaluate(el=>el.required));
+        await render('interrupted');
+        const retry=page.locator('form:has(input[name=operation][value=retry_preparation])');
+        assert.equal(await retry.count(),1);
+        assert(await retry.locator('button').isVisible());
+        assert(await retry.locator('input[name=_retry_nonce]').inputValue());
+        assert.equal(await retry.locator('input[name=revision]').inputValue(),'0');
+        assert.equal(await page.locator('input[name=confirm]').count(),0);
+        assert(await page.locator('[role=alert]').first().isVisible());
         await render('review');const confirm=page.locator('input[name="confirm"]');assert.equal(await confirm.count(),1);assert(!await confirm.isChecked());assert(!await confirm.evaluate(el=>el.form.checkValidity()));
         await confirm.check();assert(await confirm.evaluate(el=>el.form.checkValidity()));
         for(const width of [390,1280]){await page.setViewportSize({width,height:960});assert(await page.evaluate(()=>document.documentElement.scrollWidth)<=width+1,`Review fits ${width}`);await page.screenshot({path:path.join(dir,'review-'+width+'.png'),fullPage:true});}

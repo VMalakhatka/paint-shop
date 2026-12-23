@@ -721,6 +721,19 @@ delivery at creation for a full standard price list only. The default is review.
 If preparation takes more than 24 hours it requires review. A preparation-only
 worker never sends an email.
 
+BroadcastXlsx streams the standard eight-column worksheet, shared strings and
+hyperlinks through private temporary files using PHP ZIP and DOM. Only a tiny
+style template uses PhpSpreadsheet cells. Commercial offers keep their photo
+renderer. Run php -d memory_limit=64M tests/broadcast-xlsx-offline.php to check
+the standard workbook, including grouping, text identifiers and order entry.
+
+During preparation BroadcastFailure records an interrupted stage and any PHP
+memory or time limit for the next worker. A retry requires manage_woocommerce,
+a matching revision, a failed preparation and only untouched pending recipients.
+Under the mailing lock it keeps ready files and their common stock snapshot,
+recapturing stock only when no file is ready. It queues preparation with automatic
+sending disabled. Every recovered campaign requires review and manual start.
+
 `BroadcastPricing` temporarily scopes the current user/customer/locale and clears
 the manager session from price calculation, restoring everything in `finally`.
 Group keys include ordered roles, locale, currency, tax settings/address/VAT.

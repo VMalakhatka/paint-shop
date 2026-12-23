@@ -5432,3 +5432,67 @@ msgstr ""
 
 msgid "Send message"
 msgstr ""
+
+msgid "Could not write the Excel file. Check temporary storage and free disk space."
+msgstr ""
+
+msgid "Excel export requires PHP ZIP and DOM. Contact the administrator."
+msgstr ""
+
+msgid "Preparing product photos"
+msgstr ""
+
+msgid "Capturing stock"
+msgstr ""
+
+msgid "Building the Excel file"
+msgstr ""
+
+msgid "Saving the attachment"
+msgstr ""
+
+msgid "Preparing the product list"
+msgstr ""
+
+#, php-format
+msgid "%1$s failed because PHP reached its memory limit of %2$d MB."
+msgstr ""
+
+#, php-format
+msgid "%1$s exceeded the PHP time limit of %2$d seconds."
+msgstr ""
+
+#, php-format
+msgid "%s stopped after a PHP error. Ask the administrator to check the error log."
+msgstr ""
+
+msgid "Excel preparation stopped before the file was saved. The server reported no further details."
+msgstr ""
+
+msgid "No emails were sent. The queue is stopped."
+msgstr ""
+
+msgid "The message and recipients will be kept. After preparation, check the files and start sending manually."
+msgstr ""
+
+msgid "Retry preparation"
+msgstr ""
+
+msgid "Automatic sending is off after a retry. Check the files before starting the mailing."
+msgstr ""
+
+msgid "The Excel template is missing expected columns or formatting. Ask the administrator to check the spreadsheet library."
+msgstr ""
+
+#, php-format
+msgid "Invalid price or stock for SKU %s. Check the product data."
+msgstr ""
+
+msgid "Excel preparation needs a private temporary directory outside the site folder."
+msgstr ""
+
+msgid "Could not read the completed Excel file. Check temporary storage and retry preparation."
+msgstr ""
+
+msgid "Could not encode the product data for price list comparison."
+msgstr ""

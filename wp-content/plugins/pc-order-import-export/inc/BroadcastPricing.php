@@ -71,7 +71,7 @@ final class BroadcastPricing {
         $separator = '';
         foreach ($items as $item) {
             $json = wp_json_encode($item);
-            if ($json === false) throw new \RuntimeException('File comparison failed');
+            if ($json === false) throw new \RuntimeException(__('Could not encode the product data for price list comparison.', 'pc-order-import-export'));
             hash_update($hash, $separator);
             hash_update($hash, $json);
             $separator = ',';
@@ -106,7 +106,7 @@ final class BroadcastPricing {
         hash_update($hash, ',');
         self::hash_list($hash, $format === 'offer' ? self::offer_details($rows) : []);
         $tail = wp_json_encode([PriceList::headers(), get_locale(), get_woocommerce_currency(), $format]);
-        if ($tail === false) throw new \RuntimeException('File comparison failed');
+        if ($tail === false) throw new \RuntimeException(__('Could not encode the product data for price list comparison.', 'pc-order-import-export'));
         hash_update($hash, ','.substr($tail, 1));
         return hash_final($hash);
     }
@@ -173,25 +173,34 @@ final class BroadcastPricing {
             if(isset($prepared[$signature]))return ['reuse'=>$prepared[$signature]];
             if ($options['format']==='offer' && $check_photos) self::check_photo_size($rows,$photos);
             $comparison=self::comparison($rows);
-            $offer=$options['format']==='offer'?CommercialOffer::workbook($rows,$options['quantity'],$photos):null;
-            $book=$offer?$offer['book']:PriceList::from_rows(PriceList::headers(),$rows);
-            unset($rows);
+            BroadcastFailure::stage('excel');
+            $offer = $book = null;
             $path=BroadcastStore::temporary_file();
             try {
-                $writer=new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book);$writer->setPreCalculateFormulas(false);$writer->save($path);
+                if ($options['format'] === 'offer') {
+                    $offer = CommercialOffer::workbook($rows, $options['quantity'], $photos);
+                    $book = $offer['book'];
+                    unset($rows);
+                    $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book);
+                    $writer->setPreCalculateFormulas(false);
+                    $writer->save($path);
+                } else {
+                    BroadcastXlsx::save($path, PriceList::headers(), $rows);
+                    unset($rows);
+                }
                 clearstatcache(true,$path);
                 $size=filesize($path);
-                if(!$size)throw new \RuntimeException(__('The prepared file is unavailable. Create a new mailing.','pc-order-import-export'));
+                if(!$size)throw new \RuntimeException(__('Could not read the completed Excel file. Check temporary storage and retry preparation.', 'pc-order-import-export'));
                 if($size>self::MAX_ATTACHMENT_BYTES)throw new \RuntimeException(__('The attachment exceeds the 8 MB mailing limit.','pc-order-import-export'));
                 $bytes=file_get_contents($path);
-                if($bytes===false || strlen($bytes)!==$size)throw new \RuntimeException(__('The prepared file is unavailable. Create a new mailing.','pc-order-import-export'));
+                if($bytes===false || strlen($bytes)!==$size)throw new \RuntimeException(__('Could not read the completed Excel file. Check temporary storage and retry preparation.', 'pc-order-import-export'));
                 return ['signature'=>$signature,'comparison'=>$comparison,'content'=>base64_encode($bytes),'sha256'=>hash('sha256',$bytes),'count'=>$count,'photos'=>$offer['photos']??0,'at'=>gmdate('c')];
             } finally {
                 if(is_file($path))unlink($path);
-                if($photos)foreach($book->getAllSheets() as $sheet)foreach($sheet->getDrawingCollection() as $drawing){
+                if($photos && $book)foreach($book->getAllSheets() as $sheet)foreach($sheet->getDrawingCollection() as $drawing){
                     if($drawing instanceof \PhpOffice\PhpSpreadsheet\Worksheet\Drawing && is_file($drawing->getPath()))unlink($drawing->getPath());
                 }
-                $book->disconnectWorksheets();
+                $book?->disconnectWorksheets();
             }
         });
     }

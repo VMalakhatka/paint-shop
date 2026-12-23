@@ -5624,3 +5624,67 @@ msgstr "Политика конфиденциальности"
 
 msgid "Send message"
 msgstr "Отправить сообщение"
+
+msgid "Could not write the Excel file. Check temporary storage and free disk space."
+msgstr "Не удалось записать файл Excel. Проверьте доступ к папке временных файлов и свободное место на диске."
+
+msgid "Excel export requires PHP ZIP and DOM. Contact the administrator."
+msgstr "Для экспорта в Excel нужны расширения PHP ZIP и DOM. Обратитесь к администратору."
+
+msgid "Preparing product photos"
+msgstr "Подготовка фото товаров"
+
+msgid "Capturing stock"
+msgstr "Сохранение остатков"
+
+msgid "Building the Excel file"
+msgstr "Формирование файла Excel"
+
+msgid "Saving the attachment"
+msgstr "Сохранение вложения"
+
+msgid "Preparing the product list"
+msgstr "Подготовка списка товаров"
+
+#, php-format
+msgid "%1$s failed because PHP reached its memory limit of %2$d MB."
+msgstr "Этап «%1$s» остановлен. Исчерпан лимит памяти PHP (%2$d МБ)."
+
+#, php-format
+msgid "%1$s exceeded the PHP time limit of %2$d seconds."
+msgstr "Этап «%1$s» превысил лимит времени выполнения PHP (%2$d с)."
+
+#, php-format
+msgid "%s stopped after a PHP error. Ask the administrator to check the error log."
+msgstr "Этап «%s» остановлен из-за ошибки PHP. Попросите администратора проверить журнал ошибок."
+
+msgid "Excel preparation stopped before the file was saved. The server reported no further details."
+msgstr "Подготовка Excel прервалась до сохранения файла. Сервер не сообщил подробностей."
+
+msgid "No emails were sent. The queue is stopped."
+msgstr "Ни одно письмо не отправлено. Очередь остановлена."
+
+msgid "The message and recipients will be kept. After preparation, check the files and start sending manually."
+msgstr "Текст письма и получатели сохранятся. После подготовки проверьте файлы и запустите рассылку вручную."
+
+msgid "Retry preparation"
+msgstr "Повторить подготовку"
+
+msgid "Automatic sending is off after a retry. Check the files before starting the mailing."
+msgstr "После повторной подготовки автоматическая отправка отключена. Проверьте файлы перед запуском рассылки."
+
+msgid "The Excel template is missing expected columns or formatting. Ask the administrator to check the spreadsheet library."
+msgstr "В шаблоне Excel отсутствуют нужные столбцы или форматирование. Попросите администратора проверить библиотеку для работы с таблицами."
+
+#, php-format
+msgid "Invalid price or stock for SKU %s. Check the product data."
+msgstr "Некорректная цена или остаток для артикула %s. Проверьте данные товара."
+
+msgid "Excel preparation needs a private temporary directory outside the site folder."
+msgstr "Для подготовки Excel нужна закрытая папка временных файлов за пределами каталога сайта."
+
+msgid "Could not read the completed Excel file. Check temporary storage and retry preparation."
+msgstr "Не удалось прочитать сформированный файл Excel. Проверьте папку временных файлов и повторите подготовку."
+
+msgid "Could not encode the product data for price list comparison."
+msgstr "Не удалось закодировать данные товаров для сравнения прайсов."

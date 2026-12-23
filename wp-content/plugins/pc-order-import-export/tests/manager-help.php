@@ -23,11 +23,21 @@ namespace {
     function render_help() { ob_start(); \PaintCore\PCOE\ManagerHelp::render(); return ob_get_clean(); }
     if (($argv[1]??'')==='--render') { $locale=$argv[2]??'uk'; echo render_help(); exit; }
     $canon=file_get_contents($root.'/docs/MANAGER_CUSTOMER_GUIDE_UK.md');
+    $retryOnly=($argv[1]??'')==='--mailing-retry';
     $npOnly=($argv[1]??'')==='--np-preparation';
     $makersOnly=($argv[1]??'')==='--makers';
     $documentsOnly=($argv[1]??'')==='--documents';
     foreach (['uk','ru_RU'] as $locale) {
         $html=render_help(); $sections=\PaintCore\PCOE\ManagerHelp::sections();
+        if ($retryOnly) {
+            $button = $locale==='uk' ? 'Повторити підготовку' : 'Повторить подготовку';
+            $instructions = array_filter($sections['mailings'][1] ?? [], static fn($p)=>str_contains($p,$button));
+            if (count($instructions)!==1 || !str_contains($html,$button)
+                || ($locale==='uk' && !str_contains($canon,reset($instructions)))) {
+                throw new \RuntimeException('Mailing retry help is missing or out of sync');
+            }
+            continue;
+        }
         if($documentsOnly && !isset($sections['documents'])) throw new \RuntimeException('Documents help missing');
         if ($makersOnly && !isset($sections['queue'])) throw new \RuntimeException('Maker help missing');
         if(!$npOnly && !$documentsOnly && !$makersOnly && count($sections)!==31) throw new \RuntimeException('Section count');
@@ -55,6 +65,10 @@ namespace {
     }
     if ($makersOnly) {
         echo "PASS: Maker queue UK/RU, anchor, canonical parity and capability gate\n";
+        exit;
+    }
+    if ($retryOnly) {
+        echo "PASS: Mailing retry UK/RU, canonical instructions and capability gate\n";
         exit;
     }
     if ($documentsOnly) {

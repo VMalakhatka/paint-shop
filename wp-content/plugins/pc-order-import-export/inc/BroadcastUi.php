@@ -48,7 +48,12 @@ final class BroadcastUi {
         try {
             $input=wp_unslash($_POST);$operation=(string)($input['operation']??'');$id=absint($input['mailing']??0);
             if($operation==='create')$id=Broadcasts::create($input);
-            elseif($operation==='recover_offer'){
+            elseif ($operation === 'retry_preparation') {
+                $revision = filter_var($input['revision'] ?? null, FILTER_VALIDATE_INT);
+                if ($revision === false) throw new \RuntimeException('Invalid revision');
+                check_admin_referer('pcoe_retry_preparation_'.$id.'_'.$revision, '_retry_nonce');
+                BroadcastRecovery::retry($id, $revision);
+            } elseif($operation==='recover_offer'){
                 BroadcastRecovery::prepare($id,is_string($input['skus']??null)?$input['skus']:'');
             }elseif($operation==='prepare'){
                 Broadcasts::queue_preparation($id);
@@ -56,7 +61,7 @@ final class BroadcastUi {
                 if(in_array($operation,['start','resume','retry'],true) && ($input['confirm']??'')!=='1')throw new \RuntimeException(__('Confirm sending after reviewing the mailing.','pc-order-import-export'));
                 Broadcasts::control($id,$operation);
             }
-            wp_safe_redirect($operation==='prepare' ? add_query_arg('preparation_requested',1,self::url($id)) : self::url($id));exit;
+            wp_safe_redirect(in_array($operation, ['prepare','retry_preparation'], true) ? add_query_arg('preparation_requested',1,self::url($id)) : self::url($id));exit;
         }catch(\Throwable $e){wp_die(esc_html($e->getMessage()),'',['response'=>409,'back_link'=>true]);}
     }
     public static function receipts(): void {

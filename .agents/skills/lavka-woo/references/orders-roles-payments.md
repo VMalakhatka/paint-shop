@@ -465,6 +465,11 @@ email профиля владельца, после прежних nonce/capabil
 
 ## Manager email mailings (2026-10-05)
 
+Keep standard XLSX exports memory-bounded and test their ordering/import layout.
+Retry preparation only for failed mailings with no delivery attempts. Preserve
+ready files and their stock snapshot. A retry must always stop for manual review.
+Expose the failed stage and available PHP limits without logging recipient data.
+
 - Owner: `pc-order-import-export/inc/Broadcast*.php`, manager Mailings tab.
   Follow WordPress `docs/OPERATIONS_RUNBOOK.md` email-mailings section and
   `docs/MANAGER_CUSTOMER_GUIDE_UK.md#mailings`; API contract is Java

@@ -5,6 +5,8 @@ $id=absint($_GET['mailing']??0);
 if($id):
 $d=BroadcastStore::get($id);$counts=array_count_values(array_column($d['recipients'],'status'));
 $hasGroupSnapshot=isset($d['customer_group_labels']);
+$retryPreparation = BroadcastRecovery::can_retry($d);
+$revision = (int)($d['preparation_revision'] ?? 0);
 ?>
 <section class="pcoe-card">
 <h3><?php echo esc_html($d['subject']); ?></h3>
@@ -14,11 +16,37 @@ $hasGroupSnapshot=isset($d['customer_group_labels']);
 <?php if(!empty($d['customer_group_filter'])): ?>
 <p><?php esc_html_e('Customer group','pc-order-import-export'); ?> · <strong><?php echo esc_html($d['customer_group_labels'][$d['customer_group_filter']]??'—'); ?></strong></p>
 <?php endif; ?>
-<?php if($d['error']): ?><p role="alert"><?php echo esc_html(BroadcastRecovery::available($d) && $d['error'] === __('File preparation was interrupted. Create a new mailing.','pc-order-import-export') ? __('Excel preparation stopped before the file was saved. Narrow the offer by SKU and prepare it again.', 'pc-order-import-export') : $d['error']); ?></p><?php endif; ?>
+<?php if ($d['error']):
+    $message = $d['error'];
+    if ($retryPreparation && $message === __('File preparation was interrupted. Create a new mailing.','pc-order-import-export')) {
+        $message = __('Excel preparation stopped before the file was saved. The server reported no further details.', 'pc-order-import-export');
+    }
+?>
+<div class="notice notice-error inline" role="alert">
+    <p><?php echo esc_html($message); ?></p>
+    <?php if ($retryPreparation): ?>
+    <p><strong><?php esc_html_e('No emails were sent. The queue is stopped.', 'pc-order-import-export'); ?></strong></p>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
+<?php if ($retryPreparation): ?>
+<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+    <?php wp_nonce_field('pcoe_broadcast');
+    wp_nonce_field('pcoe_retry_preparation_'.$id.'_'.$revision, '_retry_nonce', false);
+    BroadcastUi::hidden('action', 'pcoe_broadcast');
+    BroadcastUi::hidden('operation', 'retry_preparation');
+    BroadcastUi::hidden('mailing', $id);
+    BroadcastUi::hidden('revision', $revision); ?>
+    <p><?php esc_html_e('The message and recipients will be kept. After preparation, check the files and start sending manually.', 'pc-order-import-export'); ?></p>
+    <button class="button button-primary"><?php esc_html_e('Retry preparation', 'pc-order-import-export'); ?></button>
+</form>
+<?php elseif (!empty($d['preparation_retried']) && in_array($d['status'], ['preparing','ready'], true)): ?>
+<p><strong><?php esc_html_e('Automatic sending is off after a retry. Check the files before starting the mailing.', 'pc-order-import-export'); ?></strong></p>
+<?php endif; ?>
 <div style="white-space:pre-wrap;overflow-wrap:anywhere"><?php echo esc_html($d['message']); ?></div>
 <?php if($d['kind']!=='text'): ?><p><?php echo esc_html(CommercialOffer::format_label($d['format']??'price')); ?></p><?php endif; ?>
 <?php if($d['source']): ?><p><?php echo esc_html(sprintf(__('Document selection: warehouse %1$s, date %2$s, document ID %3$s','pc-order-import-export'),$d['source']['warehouse'],$d['source']['date'],$d['source']['document'])); ?></p><?php endif; ?>
-<?php if (!empty($d['auto_send'])): ?>
+<?php if (!empty($d['auto_send']) && !$retryPreparation): ?>
 <p><strong><?php echo esc_html($d['status'] === 'ready'
     ? __('Automatic start expired after 24 hours. Review the files and start manually.', 'pc-order-import-export')
     : __('Automatic sending selected for this price list', 'pc-order-import-export')); ?></strong></p>
@@ -76,7 +104,8 @@ if(!in_array($d['status'],['finished','cancelled'],true))BroadcastUi::action($id
 <th scope="col"><?php esc_html_e('Status','pc-order-import-export'); ?></th></tr></thead><tbody>
 <?php foreach($d['recipients'] as $r): ?><tr><td><?php echo esc_html($r['name']); ?></td><td><?php echo esc_html($r['email']); ?></td>
 <?php if($hasGroupSnapshot): ?><td class="pcoe-directory-group"><?php echo esc_html($d['customer_group_labels'][$r['customer_group']??'']??__('No group','pc-order-import-export')); ?></td><?php endif; ?>
-<td><?php echo esc_html(BroadcastUi::label($r['skip_reason']??$r['status'])); ?></td></tr><?php endforeach; ?>
+<td><?php echo esc_html($r['status'] === 'pending' && in_array($d['status'], ['error','cancelled'], true)
+    ? __('Not sent', 'pc-order-import-export') : BroadcastUi::label($r['skip_reason']??$r['status'])); ?></td></tr><?php endforeach; ?>
 </tbody></table></div></section>
 <?php return; endif;
 try {

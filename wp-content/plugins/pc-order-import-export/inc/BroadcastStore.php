@@ -40,6 +40,7 @@ final class BroadcastStore {
     public static function delete_files(int $id): void {
         if(get_post_type($id)!==self::TYPE)return;
         $data=get_post_meta($id,'_pcoe_mailing',true);
+        BroadcastFailure::forget($id);
         BroadcastPhotos::delete($id,is_array($data)?$data:[]);
         foreach(array_keys(is_array($data['groups']??null)?$data['groups']:[]) as $group)delete_option(self::file_key($id,$group));
     }
@@ -51,9 +52,9 @@ final class BroadcastStore {
     }
     public static function temporary_file(): string {
         $path=tempnam(sys_get_temp_dir(),'pcoe-mail-');
-        if(!$path)throw new \RuntimeException('Temporary file unavailable');
+        if(!$path)throw new \RuntimeException(__('Could not write the Excel file. Check temporary storage and free disk space.', 'pc-order-import-export'));
         if(str_starts_with(realpath($path),rtrim(realpath(ABSPATH),DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR)){
-            unlink($path);throw new \RuntimeException('Private temporary directory required');
+            unlink($path);throw new \RuntimeException(__('Excel preparation needs a private temporary directory outside the site folder.', 'pc-order-import-export'));
         }
         register_shutdown_function(static function()use($path){if(is_file($path))unlink($path);});
         return $path;

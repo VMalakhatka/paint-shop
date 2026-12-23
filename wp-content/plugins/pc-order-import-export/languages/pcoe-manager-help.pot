@@ -590,3 +590,6 @@ msgstr ""
 
 msgid "For COD on a customer shipment by Folio documents, turn on Collect payment from the recipient. Check the selected documents and subtract any advances still missing from Folio. Choose NovaPay payment control for an active FOP agreement or a separate money transfer with a fee payer. Check the amount once for the whole TTN, separately from declared value and delivery. A saved draft or an issued TTN does not confirm payment."
 msgstr ""
+
+msgid "If preparation fails before any delivery attempt, read the error and click Retry preparation in the same mailing. The message and recipients stay the same. If no file is ready, stock is captured again. Otherwise the ready files and their stock snapshot are kept. Automatic sending is off after a retry. At Ready for review, check the files and recipients, confirm and click Start mailing."
+msgstr ""

@@ -5,6 +5,8 @@ use PaintCore\PCOE\BroadcastStore as Store;
 use PaintCore\PCOE\BroadcastPricing as Pricing;
 use PaintCore\PCOE\BroadcastSources as Sources;
 use PaintCore\PCOE\BroadcastUi as Ui;
+use PaintCore\PCOE\BroadcastRecovery as Recovery;
+use PaintCore\PCOE\BroadcastFailure as Failure;
 use PaintCore\PCOE\PriceList;
 use PaintCore\PCOE\CommercialOffer;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -113,6 +115,51 @@ try{
     $prior=Store::get($badAuto);$prior['groups'][array_key_first($prior['groups'])]['building']=true;Store::save($badAuto,$prior);
     Mailings::tick($badAuto);Mailings::tick($badAuto);
     $check(Store::get($badAuto)['status']==='error' && !count($mails),'An interrupted workbook cannot start delivery');
+    $failed=Store::get($badAuto);
+    $check(Recovery::can_retry($failed),'An interrupted preparation can be retried');
+    $failed['error']=__('File preparation was interrupted. Create a new mailing.','pc-order-import-export');
+    Store::save($badAuto,$failed);
+    if($dir=getenv('PCOE_BROADCAST_PREVIEW')){
+        $_GET=['mailing'=>$badAuto];ob_start();Ui::render();file_put_contents($dir.'/interrupted.html','<meta charset="utf-8">'.ob_get_clean());
+    }
+    foreach(['sending','accepted','failed','unknown','skipped','pending'] as $attempt){
+        $unsafe=$failed;
+        $first=array_key_first($unsafe['recipients']);
+        $unsafe['recipients'][$first]['status']=$attempt;
+        if($attempt==='pending')$unsafe['recipients'][$first]['at']=time();
+        $check(!Recovery::can_retry($unsafe),'No recovery after a delivery attempt');
+    }
+    $check(!Recovery::can_retry(['ready_at'=>time()]+$failed) && !Recovery::can_retry(['auto_started_at'=>time()]+$failed),'Already released files cannot be retried');
+    update_option('_pcoe_preparation_failure_'.$badAuto,['revision'=>0,'stage'=>'excel','seconds'=>90],false);
+    $check(str_contains(Failure::diagnostic($badAuto,0),'90') && Failure::diagnostic($badAuto,1)==='','Time limit diagnostic applies only to the failed revision');
+    wp_set_current_user($a);$deny(fn()=>Recovery::retry($badAuto,0));wp_set_current_user($manager);
+    $deny(fn()=>Recovery::retry($badAuto,3));
+    Recovery::retry($badAuto,0);
+    $deny(fn()=>Recovery::retry($badAuto,0));
+    $queued=Store::get($badAuto);
+    $check($queued['status']==='preparing' && $queued['preparation_revision']===1 && !$queued['auto_send'] && empty($queued['error'])
+        && !isset($queued['stock_snapshot']) && !array_filter(array_column($queued['groups'],'building'))
+        && $queued['message']===$failed['message'] && $queued['recipients']===$failed['recipients']
+        && wp_next_scheduled(Mailings::PREPARE_HOOK,[$badAuto]) && Failure::diagnostic($badAuto,0)==='','Retry resets failure, keeps audience and queues only preparation');
+    Mailings::tick($badAuto,true);Mailings::tick($badAuto);
+    $check(Store::get($badAuto)['status']==='ready' && !count($mails),'Retrying an automatic mailing always stops for review');
+    $deny(fn()=>Recovery::retry($badAuto,1));
+    // Let the first file finish, then simulate an interruption on the next price group.
+    $partial=$create(['request_key'=>wp_generate_uuid4()]+$automatic);
+    $prior=Store::get($partial);
+    [$done,$unfinished]=array_keys($prior['groups']);
+    $prior['groups'][$unfinished]['building']=true;Store::save($partial,$prior);
+    Mailings::tick($partial);
+    $saved=Store::get($partial);
+    $check(Recovery::can_retry($saved) && $saved['groups'][$done]['ready'] && isset($saved['stock_snapshot']),'Partial preparation keeps completed files');
+    $hash=Store::file($partial,$done)['sha256'];
+    update_post_meta($products[0]->get_id(),$metaKey,91);
+    Recovery::retry($partial,0);
+    $check(Store::get($partial)['stock_snapshot']===$saved['stock_snapshot'],'Retry uses the same stock as the first file');
+    Mailings::tick($partial,true);Mailings::tick($partial);
+    $check(Store::get($partial)['status']==='ready' && !count($mails) && Store::file($partial,$done)['sha256']===$hash
+        && Store::get($partial)['groups'][$done]===$saved['groups'][$done],'Retry keeps the finished file and requires confirmation');
+    update_post_meta($products[0]->get_id(),$metaKey,4);
     $id=$create($base);$check(Mailings::create($base)===$id,'Repeated preparation request is idempotent');
     $data=Store::get($id);$check($data['ids']===[$products[0]->get_id()] && count($data['missing'])===1,'Only receipt SKUs selected; missing item is shown, duplicate removed');
     $check(count($data['groups'])===2 && count($mails)===0,'Two files for three recipients; preview sends no emails');
@@ -259,7 +306,7 @@ try{
     $check(!wp_next_scheduled(Mailings::HOOK,[$id]),'Test fixtures never schedule a real delivery');
     echo "PASS: $checks mailing checks; separate role prices, grouped files, receipt SKU isolation, queue/idempotence/privacy, HTTP and mail mocked.\n";
 }finally{
-    foreach($campaigns as $id){wp_clear_scheduled_hook(Mailings::HOOK,[$id]);wp_delete_post($id,true);}
+    foreach($campaigns as $id){wp_clear_scheduled_hook(Mailings::HOOK,[$id]);wp_clear_scheduled_hook(Mailings::PREPARE_HOOK,[$id]);wp_delete_post($id,true);}
     foreach($products as $p)$p->delete(true);
     wp_set_current_user($original);require_once ABSPATH.'wp-admin/includes/user.php';foreach($users as $u)wp_delete_user($u);
     if($quota===null)delete_option('_pcoe_broadcast_quota');else update_option('_pcoe_broadcast_quota',$quota,false);

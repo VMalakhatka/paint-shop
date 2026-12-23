@@ -157,7 +157,12 @@ final class Broadcasts {
             self::schedule($id,60);
             if(!user_can($d['actor'],'manage_woocommerce')){$d['status']='paused';$d['error']=__('The sending manager no longer has access.','pc-order-import-export');BroadcastStore::save($id,$d);return;}
             if($d['status']==='preparing'){
+                $diagnostic = BroadcastFailure::diagnostic($id, $preparation_revision);
+                if ($diagnostic !== '') throw new \RuntimeException($diagnostic);
+                BroadcastFailure::begin($id, $preparation_revision);
+                BroadcastFailure::stage('photos');
                 if(($d['format']??'price')==='offer' && !BroadcastPhotos::prepare($id,$d))return;
+                BroadcastFailure::stage('stock');
                 if (($d['pricing_version'] ?? 0) === 2 && !isset($d['stock_snapshot'])) {
                     if (isset($d['stock_at'])) throw new \RuntimeException(__('Could not capture stock for the mailing. No emails were sent.', 'pc-order-import-export'));
                     $d['stock_snapshot'] = BroadcastStock::capture($d['ids']);
@@ -169,11 +174,13 @@ final class Broadcasts {
                 foreach(array_keys($d['groups']) as $key){
                     $group=$d['groups'][$key];
                     if($group['ready'])continue;
-                    if(!empty($group['building']))throw new \RuntimeException(__('File preparation was interrupted. Create a new mailing.','pc-order-import-export'));
+                    if (!empty($group['building'])) throw new \RuntimeException(__('Excel preparation stopped before the file was saved. The server reported no further details.', 'pc-order-import-export'));
+                    BroadcastFailure::stage('catalogue');
                     $d['groups'][$key]['building']=true;BroadcastStore::save($id,$d);
                     // This account supplies a shared price snapshot. Its mailing override is checked separately for delivery.
                     if(!self::subscribed_customer($group['user']) || BroadcastPricing::group($group['user'], ($d['pricing_version'] ?? 0) === 2)!==($group['pricing_context']??$key))throw new \RuntimeException(__('Customer pricing conditions changed. Create a new mailing.','pc-order-import-export'));
                     $file=BroadcastPricing::file($group['user'],BroadcastSelection::group_ids($group,$d),$d,$prepared,($d['format']??'price')==='offer'?static fn($product)=>BroadcastPhotos::bytes($id,$product,$d):null);
+                    BroadcastFailure::stage('save');
                     if(isset($file['reuse'])){
                         $target=$file['reuse'];
                         // Preserve each recipient's context for the independent pre-send check.
@@ -224,6 +231,8 @@ final class Broadcasts {
                 elseif($d['status']==='running')$d['status']='paused';
                 BroadcastStore::save($id,$d);
             });}catch(\Throwable $ignored){if (!$prepare_only) self::schedule($id,60);}
+        } finally {
+            if ($preparation_revision !== null) BroadcastFailure::end();
         }
     }
     private static function deliver(int $id,array $d): void {
