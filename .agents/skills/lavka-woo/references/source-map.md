@@ -14,6 +14,11 @@
 
 - WordPress/WooCommerce: корень, содержащий этот skill.
 - Java/Folio: `/Users/admin/Documents/Toleran/Proect_Lavka/kreul_com_ua`.
+- До переезда рабочая ветка Java для старой VPS — `main`. Для новой VPS
+  используй `codex/kreul-vps-full` в соседнем рабочем каталоге `kreul-vps-full`.
+  Перед правкой проверь ветку через `git worktree list` и примени ограничение
+  из [правил проекта](../SKILL.md). Источник — решение владельца и сверка
+  рабочих каталогов Git от 24.12.2026.
 - Skill по ФОЛИО: `/Users/admin/Documents/Toleran/Proect_Lavka/kreul_com_ua/.agents/skills/work-with-folio-mssql/`.
 - Java Docker/build/env/deploy: personal skill `$build-java-docker-runtime`.
 - Структура, актуализация и контроль документации проекта:
