@@ -96,5 +96,35 @@ foreach ([['success'=>false], ['success'=>true,'data'=>null]] as $failure) {
 }
 $responses[] = response([]);
 check($directory->find('city', row()['Ref'])->get_error_code()==='pnpm_point_unavailable', 'Empty successful lookup requires reselection');
+$before = count($calls);
+$responses[] = response([
+    row(7, ['Number'=>'7', 'Description'=>'Відділення №7 (до 10 кг)']),
+    row(99, ['Number'=>'99', 'ShortAddress'=>'вул. Хрещатик, 10']),
+    row(100, ['Number'=>'100']),
+    row(110, ['Number'=>'110']),
+    row(10, ['Number'=>10, 'PlaceMaxWeightAllowed'=>'1100']),
+    row(101, ['Number'=>'101', 'DenyToSelect'=>'1']),
+    row(102, ['Number'=>'102', 'CityRef'=>'another']),
+    row(103, ['Number'=>'103', 'CategoryOfWarehouse'=>'Postomat']),
+    row(104, ['Description'=>'Unavailable number']),
+], 51);
+foreach (['10', '№10', '№ 10', '#10', "№\u{00a0}10"] as $query) {
+    $result = $directory->searchRecipientPage('city', $query, 1, 'branch');
+    check(array_column($result['items'], 'number') === ['10', '100', '101'], 'Exact number then prefixes, never weight, house number, wrong kind or city');
+    check($result['nextPage'] === 2, 'Filtered numbers keep raw pagination');
+}
+check(count($calls) === $before + 1 && end($calls)['methodProperties']['FindByString'] === '№10', 'Equivalent inputs share a single carrier query');
+check($result['items'][0]['placeWeight'] === 1100.0 && !$result['items'][2]['selectable'], 'Limits and availability remain visible');
+check(array_column($directory->searchRecipientPage('city', '10', 1, 'postomat')['items'], 'number') === ['103'], 'Filter lockers separately');
+$responses[] = response([row(109, ['Number'=>'109'])], 51);
+$result = $directory->searchRecipientPage('city', '10', 2, 'branch');
+check(array_column($result['items'], 'number') === ['109'] && $result['nextPage'] === null && end($calls)['methodProperties']['Page'] === 2, 'Continue using the same number query');
+$responses[] = response([row(7, ['Number'=>'7'])]);
+check($directory->searchRecipientPage('city', 'Хрещатик, 10', 1, 'branch')['items'][0]['number'] === '7'
+    && end($calls)['methodProperties']['FindByString'] === 'Хрещатик, 10', 'A street with digits stays an address search');
+$responses[] = response([row(7, ['Number'=>'7'])]);
+check($directory->search('city', '10')[0]['number'] === '7' && end($calls)['methodProperties']['FindByString'] === '10', 'Sender search unchanged');
+$responses[] = new WP_Error('timeout', 'timeout');
+check(is_wp_error($directory->searchRecipientPage('city', '12345', 1, 'postomat')), 'A directory failure is not an empty number search');
 check($responses === [], 'All mocked responses consumed');
 echo "Point directory: {$checks} checks passed; no database/network.\n";

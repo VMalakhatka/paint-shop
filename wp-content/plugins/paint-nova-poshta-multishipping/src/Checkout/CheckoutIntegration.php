@@ -406,7 +406,7 @@ final class CheckoutIntegration
         $query = sanitize_text_field(wp_unslash((string) ($_GET['query'] ?? '')));
         $kind = sanitize_key(wp_unslash((string) ($_GET['kind'] ?? 'branch')));
         $expected = $kind === 'parcel_locker' ? 'postomat' : 'branch';
-        $result = $this->warehouses->searchPage($city_ref, $query, max(1, (int) ($_GET['page'] ?? 1)), $expected);
+        $result = $this->warehouses->searchRecipientPage($city_ref, $query, max(1, (int) ($_GET['page'] ?? 1)), $expected);
         if (is_wp_error($result)) {
             wp_send_json_error(['message' => $result->get_error_message()], 400);
         }

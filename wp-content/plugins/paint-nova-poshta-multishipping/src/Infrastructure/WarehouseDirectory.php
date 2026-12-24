@@ -24,6 +24,32 @@ final class WarehouseDirectory
         return array_values(array_filter($page['items'], static fn(array $item): bool => $item['selectable']));
     }
 
+    /** Checkout and the address book share the recipient search. */
+    public function searchRecipientPage(string $city_ref, string $query, int $page, string $kind)
+    {
+        $query = sanitize_text_field($query);
+        if (!preg_match('/^(?:№|#)?\s*([0-9]+)$/uD', $query, $match)) {
+            return $this->searchPage($city_ref, $query, $page, $kind);
+        }
+
+        // A bare "10" also matches "до 10 кг" and street numbers. Narrow the
+        // carrier query before pagination, then verify the actual point number.
+        $digits = $match[1];
+        $result = $this->searchPage($city_ref, '№' . $digits, $page, $kind);
+        if (is_wp_error($result)) { return $result; }
+
+        $exact = $prefix = [];
+        foreach ($result['items'] as $point) {
+            if ($point['number'] === $digits) {
+                $exact[] = $point;
+            } elseif (str_starts_with($point['number'], $digits)) {
+                $prefix[] = $point;
+            }
+        }
+        $result['items'] = array_merge($exact, $prefix);
+        return $result;
+    }
+
     /** One bounded API request. Pagination refers to RAW API rows, before type filtering. */
     public function searchPage(string $city_ref, string $query, int $page = 1, string $kind = '')
     {

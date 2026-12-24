@@ -1427,6 +1427,9 @@ msgstr "Для выбора доступны те же бренды, что и �
 msgid "For a Nova Poshta branch or locker, select the city and point. For a courier, enter the street and building. Agree to the store terms, then select Continue to card payment to pay by card."
 msgstr "Для отделения или почтомата Новой почты выберите город и пункт получения. Для курьера укажите улицу и дом. Примите правила магазина и нажмите «Перейти к оплате картой», если оплачиваете картой."
 
+msgid "Enter 10 or №10 to find point 10. The exact number comes first on each page, followed by numbers starting with 10. To look up a house number, include the street name."
+msgstr "Введите 10 или №10. На каждой странице сначала появится точное совпадение, если оно есть, затем номера, начинающиеся с 10. Для поиска по номеру дома добавьте название улицы."
+
 msgid "Open Point restrictions and hours below the selected address to see weight, dimensions, declared value and the weekly schedule. Check any missing or zero limit with the manager. Only available points can be selected."
 msgstr "Под выбранным адресом раскройте «Ограничения и график точки», чтобы посмотреть вес, габариты, объявленную стоимость и расписание. Отсутствующие или нулевые лимиты уточните у менеджера. Выбрать можно только доступный пункт."
 
