@@ -308,7 +308,8 @@ foreach (['bacs','wayforpay','store-api'] as $case) {
     $other=new WC_Order(++$id); $other->method=$case==='store-api'?'cod':$case; $other->save();
     $wc->cart->lines=1; $wc->cart->cleared=0; $requests=0;
     pc_folio_auto_process_checkout_order($id);
-    check($wc->cart->cleared===($case==='wayforpay'?0:1) && $requests===$wc->cart->cleared,"Preserve $case");
+    // A positive bank transfer now also keeps the cart until the native BACS gateway runs.
+    check($wc->cart->cleared===($case==='store-api'?1:0) && $requests===($case==='wayforpay'?0:1),"Preserve $case");
 }
 echo 'PASS COD dispatch, receipts, failure and control paths'.($native?' with native WooCommerce':' (standalone)')."\n";
 }

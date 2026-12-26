@@ -1627,3 +1627,11 @@ msgstr "Після зміни кількості чи видалення поз�
 
 msgid "Example cart with separate Kyiv and Odesa groups. Products and prices are illustrative."
 msgstr "Приклад кошика з окремими групами товарів із Києва й Одеси. Товари та ціни умовні."
+
+#: pc-wholesale-help.php:195 pc-wholesale-help.php:204 pc-wholesale-help.php:212 pc-wholesale-help.php:601
+msgid "How to continue a bank transfer"
+msgstr "Як продовжити оплату на рахунок"
+
+#: pc-wholesale-help.php:602
+msgid "Open the main order from the email or choose Continue payment in My orders. After a password reset, sign in with the new password if asked. Use the total and reference of the main order once. Warehouse records do not confirm payment. If you see Review and confirm, check the request first. If details are missing or different, ask your manager before paying."
+msgstr "Відкрийте основне замовлення з листа або натисніть «Продовжити оплату» в списку замовлень. Після зміни пароля за потреби увійдіть із новим паролем. Переказуйте кошти один раз за сумою та призначенням з основного замовлення. Статус на складі не підтверджує оплату. Якщо бачите «Перевірити й підтвердити», спочатку перегляньте запит. Якщо реквізитів немає або вони відрізняються, перед оплатою зверніться до менеджера."

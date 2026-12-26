@@ -4,6 +4,7 @@ define('ABSPATH', __DIR__);
 function __($value, $domain = '') { return $value; }
 function wp_json_encode($value) { return json_encode($value); }
 function sanitize_textarea_field($value) { return strip_tags($value); }
+require dirname(__DIR__) . '/inc/ApprovalDelivery.php';
 require dirname(__DIR__) . '/inc/CustomerApproval.php';
 use PaintCore\PCOE\CustomerApproval as Approval;
 $checks = 0;

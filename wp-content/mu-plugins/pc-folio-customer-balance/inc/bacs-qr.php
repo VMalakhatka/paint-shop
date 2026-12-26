@@ -33,6 +33,8 @@ function pc_folio_bacs_qr_order($order): array {
         || $order->get_currency() !== 'UAH' || $order->get_parent_id()
         || !$order->has_status(['pending', 'on-hold']) || $order->is_paid()
         || $order->get_date_paid() || (float) $order->get_total_refunded() !== 0.0) return [];
+    if (function_exists('pc_folio_bacs_managed') && pc_folio_bacs_managed($order)
+        && pc_folio_bacs_stage($order) !== 'pay') return [];
     $recipient = pc_folio_payment_details();
     if (!$recipient) return [];
     /* translators: %s: order number. Used as the bank transfer payment reference. */
@@ -72,16 +74,20 @@ function pc_folio_bacs_render_qr($order): void {
 add_action('woocommerce_view_order', static function ($order_id): void {
     $order = wc_get_order($order_id);
     if (!$order || !get_current_user_id() || ((int) $order->get_customer_id() !== get_current_user_id() && !current_user_can('manage_woocommerce'))) return;
+    if (function_exists('pc_folio_bacs_managed') && pc_folio_bacs_managed($order)) {
+        pc_folio_bacs_transfer_panel($order);
+        return;
+    }
     if (!pc_folio_bacs_qr_order($order)) return;
     pc_folio_bacs_render_details();
     pc_folio_bacs_render_qr($order);
-}, 25);
+}, 6);
 
-/** The email points to the order's live, key-protected page, not a stale QR. */
+/** Link account owners straight to the protected order, even when checkout redirects to the list. */
 function pc_folio_bacs_qr_email_link($order, bool $plain_text): void {
     if (!pc_folio_bacs_qr_order($order)) return;
     $label = __('View bank QR and current payment details', 'pc-folio-customer-balance');
-    $url = $order->get_checkout_order_received_url();
+    $url = $order->get_customer_id() ? $order->get_view_order_url() : $order->get_checkout_order_received_url();
     echo $plain_text ? $label . ': ' . esc_url_raw($url) . "\n\n"
         : '<p><a href="' . esc_url($url) . '">' . esc_html($label) . '</a></p>';
 }

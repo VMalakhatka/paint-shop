@@ -543,3 +543,106 @@ msgstr ""
 
 msgid "Your cart or session has changed. Check your orders and refresh checkout before continuing."
 msgstr ""
+
+#: pc-folio-order-link/bacs-mail.php:90
+#, php-format
+msgid "One transfer for order #%1$s · %2$s"
+msgstr ""
+
+#: pc-folio-order-link/bacs-mail.php:93
+msgid "Warehouse documents are parts of this order. Do not pay them separately. If you have already transferred the money, do not pay again."
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:8
+msgid "Please check the payment with your manager before transferring funds. If you have already paid, do not pay again."
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:31
+msgid "Review and confirm"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:33
+msgid "Continue payment"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:36
+#, php-format
+msgid "Main order #%s"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:69
+msgid "Order received"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:70
+msgid "Bank transfer"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:71
+msgid "Fulfilment"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:76
+msgid "Your confirmation is needed"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:77
+msgid "Check the items and delivery details requested by your manager. Confirming does not transfer money."
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:78
+msgid "Confirmation"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:81
+#, php-format
+msgid "Bank transfer for order #%s"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:82
+msgid "If you have already transferred the money, do not pay again. The manager checks incoming transfers."
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:85
+msgid "Warehouse part of an order"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:86
+msgid "Do not pay for this part separately. Its warehouse status does not confirm payment. Check the main order."
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:91
+msgid "Order completed"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:91
+msgid "Order in progress"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:92
+msgid "This is the fulfilment status. Ask your manager to verify the transfer. Do not pay again."
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:96
+msgid "Payment unavailable"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:97
+msgid "Do not transfer funds for this order. Contact your manager if money was debited."
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:101
+msgid "Payment needs checking"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:103
+msgid "Payment check"
+msgstr ""
+
+#: pc-folio-order-link/bacs-view.php:117
+msgid "One transfer covers all warehouses. Do not pay for each part separately."
+msgstr ""
+
+#: pc-folio-order-link/order-return.php:52
+msgid "Sign in with the email you used at checkout to return to your order. If you have just reset your password, use the new one."
+msgstr ""

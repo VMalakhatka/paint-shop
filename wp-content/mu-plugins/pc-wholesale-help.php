@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PC Wholesale Customer Help
  * Description: Role-gated customer guide, My Account endpoint and contextual help links for wholesale ordering.
- * Version: 1.2.21
+ * Version: 1.2.22
  * Author: PaintCore
  * Text Domain: pc-wholesale-help
  * Domain Path: /languages
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 const PC_WHOLESALE_HELP_ENDPOINT = 'yak-zamovyty';
-const PC_WHOLESALE_HELP_VERSION = '1.2.21';
+const PC_WHOLESALE_HELP_VERSION = '1.2.22';
 
 /**
  * One allow-list shared by the quick-order page and the customer guide.
@@ -192,6 +192,7 @@ function pc_wholesale_help_checkout_link(): void {
         'rozpodil'    => __('Warehouse split', 'pc-wholesale-help'),
         'np-parcels' => __('Several Nova Poshta parcels', 'pc-wholesale-help'),
         'checkout-cod' => __('When is payment on receipt available?', 'pc-wholesale-help'),
+        'bank-transfer' => __('How to continue a bank transfer', 'pc-wholesale-help'),
     ]);
 }
 add_action('woocommerce_before_checkout_form', 'pc_wholesale_help_checkout_link', 4);
@@ -200,12 +201,16 @@ function pc_wholesale_help_orders_link(): void {
     pc_wholesale_help_render_context_links(__('Drafts and repeating previous orders', 'pc-wholesale-help'), [
         'chernetky'        => __('Save a draft', 'pc-wholesale-help'),
         'stari-zamovlennia'=> __('Process a draft', 'pc-wholesale-help'),
+        'bank-transfer' => __('How to continue a bank transfer', 'pc-wholesale-help'),
     ]);
 }
 add_action('woocommerce_before_account_orders', 'pc_wholesale_help_orders_link', 2);
 
 function pc_wholesale_help_order_details_link(): void {
-    pc_wholesale_help_render_context_link('stari-zamovlennia', __('Export or repeat this order', 'pc-wholesale-help'));
+    pc_wholesale_help_render_context_links(__('Export or repeat this order', 'pc-wholesale-help'), [
+        'stari-zamovlennia' => __('Open instructions', 'pc-wholesale-help'),
+        'bank-transfer' => __('How to continue a bank transfer', 'pc-wholesale-help'),
+    ]);
 }
 add_action('woocommerce_order_details_after_order_table', 'pc_wholesale_help_order_details_link', 3);
 
@@ -593,6 +598,9 @@ function pc_wholesale_help_render_endpoint(): void {
             <p><?php esc_html_e('After WayForPay, the website shows payment confirmation or a waiting message. If money was charged but confirmation is pending, refresh the page later and check My orders. Do not pay again; contact the manager if the status does not update.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('If WayForPay is temporarily unavailable, the site explains the problem and stops automatic redirects to payment. Choose another available method or contact the manager. An existing order is saved. If money was charged, do not pay again; ask the manager to check the payment. Refresh checkout after the service recovers.', 'pc-wholesale-help'); ?></p>
             <p><?php esc_html_e('For a Folio invoice, use the recipient and IBAN on the latest invoice. They can differ from the WooCommerce order email, QR code or contacts page. If the details differ for the same order, check with your manager before paying. Previously sent emails and downloaded files do not update automatically.', 'pc-wholesale-help'); ?></p>
+            <h3 id="bank-transfer"><?php esc_html_e('How to continue a bank transfer', 'pc-wholesale-help'); ?></h3>
+            <p><?php esc_html_e('Open the main order from the email or choose Continue payment in My orders. After a password reset, sign in with the new password if asked. Use the total and reference of the main order once. Warehouse records do not confirm payment. If you see Review and confirm, check the request first. If details are missing or different, ask your manager before paying.', 'pc-wholesale-help'); ?></p>
+            <?php pc_wholesale_help_image('bank-transfer-step.png', __('How to continue a bank transfer', 'pc-wholesale-help'), __('How to continue a bank transfer', 'pc-wholesale-help')); ?>
             <p><?php esc_html_e('For an unpaid bank-transfer order in UAH, the order result page and My account show a bank QR with the amount and order number. Scan it inside your banking app, or use Open banking app on the same phone. Camera links depend on your bank and phone settings. Check the details before confirming. If you have already paid, do not pay again: the manager must confirm receipt of the funds.', 'pc-wholesale-help'); ?></p>
             <div class="pc-help-card" id="np-address-book">
                 <h3><?php esc_html_e('Nova Poshta delivery addresses', 'pc-wholesale-help'); ?></h3>

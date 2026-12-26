@@ -48,9 +48,63 @@ class CustomerApproval {
     }
 
     public static function order_link($order): void {
-        if (!$order instanceof \WC_Order || (int) $order->get_customer_id() !== get_current_user_id()) return;
-        $post = self::find(['customer_id' => (int) $order->get_customer_id(), 'order_id' => $order->get_id()]);
-        if ($post) echo '<p><a class="button" href="' . esc_url(self::customer_url($post->ID)) . '">' . esc_html__('Review and confirm order', 'pc-order-import-export') . '</a></p>';
+        if (!$order instanceof \WC_Order || (function_exists('pc_folio_bacs_managed') && pc_folio_bacs_managed($order))) return;
+        $url = self::pending_order_url($order);
+        if ($url) echo '<p><a class="button" href="' . esc_url($url) . '">' . esc_html__('Review and confirm order', 'pc-order-import-export') . '</a></p>';
+    }
+
+    /** Local lookups only. A single shared account must never select an unrelated larger bundle. */
+    private static function order_requests(\WC_Order $order): array {
+        $owner = (int) $order->get_customer_id();
+        if (!$owner || !$order->get_id()) return [];
+        $keys = [self::key(['customer_id' => $owner, 'order_id' => $order->get_id()])];
+        $ids = self::document_ids($order);
+        if ($ids && count($ids) <= 20) {
+            $keys[] = self::key(['customer_id' => $owner, 'document_ids' => implode(',', $ids)]);
+            if (count($ids) === 1) $keys[] = self::key(['customer_id' => $owner, 'type' => 'ACCOUNT', 'document_id' => $ids[0]]);
+        }
+        return get_posts(['post_type' => self::TYPE, 'post_status' => 'private', 'post_name__in' => $keys,
+            'orderby' => 'post_name__in', 'numberposts' => count($keys)]);
+    }
+
+    /** Also used by background emails. Even a confirmed request may have separate payment terms. */
+    public static function has_payment_review($order): bool {
+        if (!$order instanceof \WC_Order) return false;
+        try { return (bool) self::order_requests($order); }
+        catch (\Throwable $e) { return true; } // Never suggest a transfer if the check failed.
+    }
+
+    /** A navigation hint only. The confirmation page and POST always re-read Folio. */
+    public static function pending_order_url($order, bool $verify_folio = false): string {
+        $user = get_current_user_id();
+        if (!$order instanceof \WC_Order || !self::authorize_customer((int) $order->get_customer_id(), $user)
+            || !function_exists('pc_wholesale_customer_can_access') || !pc_wholesale_customer_can_access()
+            || $order->has_status(['cancelled', 'refunded', 'failed', 'completed'])) return '';
+        try {
+            foreach (self::order_requests($order) as $post) {
+                if ((int) $post->post_author !== $user) continue;
+                $data = self::data($post);
+                $source = $data['source'];
+                if ($data['status'] !== 'pending' || (int) ($source['customer_id'] ?? 0) !== $user
+                    || empty($data['requested_by']) || $post->post_name !== self::key($source)
+                    || !hash_equals($data['revision'], self::revision($data['snapshot']))) continue;
+                $snapshot = $data['snapshot'];
+                if ($verify_folio) {
+                    $snapshot = self::snapshot($source);
+                } elseif (!empty($source['order_id'])) {
+                    // Rebuild local fields, retaining only the matching saved Folio details.
+                    $docs = $snapshot['documents'] ?? [];
+                    if (array_column($docs, 'id') !== self::document_ids($order)) continue;
+                    $snapshot = self::order_snapshot($order, $docs);
+                } elseif (!empty($source['document_ids']) && ($source['include_payment'] ?? '0') === '1') {
+                    $recipient = pc_folio_wholesale_default();
+                    if (!$recipient || is_wp_error(pc_folio_invoice_validate_settings($recipient))) continue;
+                    $snapshot['payment_details'] = array_intersect_key($recipient, ApprovalBundle::payment_labels());
+                }
+                if (hash_equals($data['revision'], self::revision($snapshot))) return self::customer_url((int) $post->ID);
+            }
+        } catch (\Throwable $e) { return ''; }
+        return '';
     }
 
     private static function fail(string $message): void { throw new \RuntimeException($message); }
@@ -192,6 +246,26 @@ class CustomerApproval {
         $order = wc_get_order($source['order_id']);
         if (!$order || (int) $order->get_customer_id() !== (int) $source['customer_id']
             || $order->has_status(['cancelled', 'refunded', 'failed', 'completed'])) self::unavailable();
+        $documents = [];
+        foreach (self::document_ids($order) as $id) $documents[] = self::folio($source, $id);
+        return self::order_snapshot($order, $documents);
+    }
+
+    private static function document_ids(\WC_Order $order): array {
+        $ids = [];
+        $id = absint($order->get_meta('_folio_document_id'));
+        if ($id) $ids[$id] = $id;
+        if (function_exists('pc_folio_get_order_documents_result')) {
+            foreach ((pc_folio_get_order_documents_result($order)['documents'] ?? []) as $doc) {
+                $id = absint($doc['document_id'] ?? $doc['documentId'] ?? 0);
+                if ($id) $ids[$id] = $id;
+            }
+        }
+        ksort($ids);
+        return array_values($ids);
+    }
+
+    private static function order_snapshot(\WC_Order $order, array $documents): array {
         $items = [];
         foreach ($order->get_items() as $item) {
             $product = $item->get_product();
@@ -201,16 +275,6 @@ class CustomerApproval {
                 'quantity' => (string) $qty, 'price' => $qty ? (string) ($amount / $qty) : '0', 'amount' => (string) $amount];
         }
         if (!$items) self::unavailable();
-        $documents = [];
-        $id = absint($order->get_meta('_folio_document_id'));
-        if ($id) $documents[$id] = self::folio($source, $id);
-        if (function_exists('pc_folio_get_order_documents_result')) {
-            foreach ((pc_folio_get_order_documents_result($order)['documents'] ?? []) as $doc) {
-                $id = absint($doc['document_id'] ?? $doc['documentId'] ?? 0);
-                if ($id && !isset($documents[$id])) $documents[$id] = self::folio($source, $id);
-            }
-        }
-        ksort($documents);
         $snapshot = ['title' => __('Website order', 'pc-order-import-export') . ' #' . $order->get_order_number(),
             'items' => $items, 'total' => $order->get_total(), 'currency' => $order->get_currency(),
             'shipping' => $order->get_shipping_total(), 'fees' => $order->get_total_fees(),

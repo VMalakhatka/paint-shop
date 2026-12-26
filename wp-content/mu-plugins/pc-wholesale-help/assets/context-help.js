@@ -28,6 +28,7 @@
         ['form:has(input[name="action"][value="pcoe_cart_to_draft"]) button[type="submit"]', 'chernetky'],
         ['form:has(input[name="action"][value="pcoe_approval_confirm"]) button[type="submit"]', 'customer-confirmation'],
         ['.pcoe-waitlist h2, .pcoe-waitlist button[type="submit"], .pcoe-track-consent', 'waiting-list'],
+        ['.pc-bank-step h2', 'bank-transfer'],
         ['.woocommerce-order-details__title', 'order-details'],
         ['#pcoe-draft-folio h2, #pcoe-draft-folio h3, #pcoe-draft-folio button[type="submit"]', 'stari-zamovlennia'],
         ['#pc-folio-balance-title, [data-pc-folio-form] button, [data-pc-folio-export], [data-pc-folio-print]', 'balans'],

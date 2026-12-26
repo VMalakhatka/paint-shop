@@ -3,7 +3,7 @@
  * Plugin Name: PC Folio Order Link
  * Description: Stores and displays the Folio document link for WooCommerce orders.
  * Author: PaintCore
- * Version: 1.1.1
+ * Version: 1.2.0
  * Text Domain: pc-folio-order-link
  */
 
@@ -760,7 +760,8 @@ if (!function_exists('pc_folio_render_customer_order_message')) {
             echo '<ul class="pc-folio-customer-notice__orders">';
             foreach ($child_order_ids as $child_order_id) {
                 $child_order = wc_get_order($child_order_id);
-                if (!$child_order instanceof \WC_Order) {
+                if (!$child_order instanceof \WC_Order || (int) $child_order->get_customer_id() !== (int) $order->get_customer_id()
+                    || (int) $child_order->get_parent_id() !== (int) $order->get_id()) {
                     continue;
                 }
 
@@ -1043,6 +1044,9 @@ if (!function_exists('pc_folio_apply_saved_response_to_order')) {
             pc_folio_set_order_document_link($order, $single_link);
             $status = (pc_folio_wait_for_parcel_cod($order) || pc_folio_is_waiting_transfer_document($real_documents[0])) ? 'on-hold' : 'processing';
             if (pc_folio_is_waiting_transfer_document($real_documents[0])) pc_folio_set_order_customer_notice($order, pc_folio_build_child_order_notice($real_documents[0]));
+            // Leave an unpaid BACS checkout pending until the gateway transitions to on-hold.
+            // Processing would stamp date_paid and send a misleading receipt before the transfer.
+            if (pc_folio_bacs_await_gateway($order)) $status = $order->get_status();
             if ($order->get_status() !== $status) {
                 $order->update_status($status, __('Saved Folio response applied: linked one Folio account.', 'pc-folio-order-link'));
             } else {
@@ -1326,6 +1330,7 @@ if (!function_exists('pc_folio_auto_process_checkout_order')) {
             return;
         }
 
+        if ($clear_cart && $method === 'bacs') pc_folio_bacs_capture($order);
         $order->update_meta_data('_folio_auto_status', 'running');
         $order->update_meta_data('_folio_auto_started_at', current_time('mysql'));
         $order->delete_meta_data('_folio_auto_error');
@@ -1373,6 +1378,11 @@ if (!function_exists('pc_folio_auto_process_checkout_order')) {
                     // Classic COD still needs a shippable cart for WC_Checkout::process_order_payment().
                     if ($order->get_payment_method() === 'cod' && current_filter() === 'woocommerce_checkout_order_processed') {
                         PC_Folio_COD_Checkout::accepted($order);
+                    } elseif (pc_folio_bacs_await_gateway($order)) {
+                        // BACS empties the cart itself after accepting the transfer instructions.
+                        if ($order->has_status('pc-draft')) {
+                            pc_folio_bacs_dispatch($order);
+                        }
                     } else {
                         pc_folio_clear_current_checkout_cart();
                     }
@@ -2806,6 +2816,10 @@ add_action('woocommerce_process_shop_order_meta', function ($order_id) {
 
 require_once __DIR__ . '/pc-folio-order-link/recovery.php';
 
+require_once __DIR__ . '/pc-folio-order-link/bacs-stage.php';
+require_once __DIR__ . '/pc-folio-order-link/bacs-mail.php';
+require_once __DIR__ . '/pc-folio-order-link/order-return.php';
+require_once __DIR__ . '/pc-folio-order-link/bacs-view.php';
 require_once __DIR__ . '/pc-folio-order-link/progress.php';
 require_once __DIR__ . '/pc-folio-order-link/checkout-cod.php';
 require_once __DIR__ . '/pc-folio-order-link/checkout-retry.php';

@@ -574,3 +574,106 @@ msgstr "Заказ уже обрабатывается. Не оформляйт�
 
 msgid "Your cart or session has changed. Check your orders and refresh checkout before continuing."
 msgstr "Корзина или сеанс изменились. Проверьте свои заказы и обновите страницу оформления, прежде чем продолжить."
+
+#: pc-folio-order-link/bacs-mail.php:90
+#, php-format
+msgid "One transfer for order #%1$s · %2$s"
+msgstr "Один перевод за заказ №%1$s · %2$s"
+
+#: pc-folio-order-link/bacs-mail.php:93
+msgid "Warehouse documents are parts of this order. Do not pay them separately. If you have already transferred the money, do not pay again."
+msgstr "Складские документы относятся к одному заказу. Не оплачивайте их отдельно. Если вы уже перевели деньги, не платите повторно."
+
+#: pc-folio-order-link/bacs-view.php:8
+msgid "Please check the payment with your manager before transferring funds. If you have already paid, do not pay again."
+msgstr "Перед переводом уточните оплату у менеджера. Если вы уже заплатили, не платите повторно."
+
+#: pc-folio-order-link/bacs-view.php:31
+msgid "Review and confirm"
+msgstr "Проверить и подтвердить"
+
+#: pc-folio-order-link/bacs-view.php:33
+msgid "Continue payment"
+msgstr "Продолжить оплату"
+
+#: pc-folio-order-link/bacs-view.php:36
+#, php-format
+msgid "Main order #%s"
+msgstr "Основной заказ №%s"
+
+#: pc-folio-order-link/bacs-view.php:69
+msgid "Order received"
+msgstr "Заказ принят"
+
+#: pc-folio-order-link/bacs-view.php:70
+msgid "Bank transfer"
+msgstr "Перевод на счёт"
+
+#: pc-folio-order-link/bacs-view.php:71
+msgid "Fulfilment"
+msgstr "Выполнение"
+
+#: pc-folio-order-link/bacs-view.php:76
+msgid "Your confirmation is needed"
+msgstr "Требуется ваше подтверждение"
+
+#: pc-folio-order-link/bacs-view.php:77
+msgid "Check the items and delivery details requested by your manager. Confirming does not transfer money."
+msgstr "По просьбе менеджера проверьте товары и условия доставки. При подтверждении деньги не списываются."
+
+#: pc-folio-order-link/bacs-view.php:78
+msgid "Confirmation"
+msgstr "Подтверждение"
+
+#: pc-folio-order-link/bacs-view.php:81
+#, php-format
+msgid "Bank transfer for order #%s"
+msgstr "Оплата на счёт за заказ №%s"
+
+#: pc-folio-order-link/bacs-view.php:82
+msgid "If you have already transferred the money, do not pay again. The manager checks incoming transfers."
+msgstr "Если вы уже перевели деньги, не платите повторно. Менеджер проверит поступление."
+
+#: pc-folio-order-link/bacs-view.php:85
+msgid "Warehouse part of an order"
+msgstr "Часть заказа со склада"
+
+#: pc-folio-order-link/bacs-view.php:86
+msgid "Do not pay for this part separately. Its warehouse status does not confirm payment. Check the main order."
+msgstr "Не оплачивайте эту часть отдельно. Статус на складе не подтверждает оплату. Откройте основной заказ."
+
+#: pc-folio-order-link/bacs-view.php:91
+msgid "Order completed"
+msgstr "Заказ выполнен"
+
+#: pc-folio-order-link/bacs-view.php:91
+msgid "Order in progress"
+msgstr "Заказ в обработке"
+
+#: pc-folio-order-link/bacs-view.php:92
+msgid "This is the fulfilment status. Ask your manager to verify the transfer. Do not pay again."
+msgstr "Этот статус показывает, как выполняется заказ. Поступление денег уточните у менеджера. Не платите повторно."
+
+#: pc-folio-order-link/bacs-view.php:96
+msgid "Payment unavailable"
+msgstr "Оплата недоступна"
+
+#: pc-folio-order-link/bacs-view.php:97
+msgid "Do not transfer funds for this order. Contact your manager if money was debited."
+msgstr "Не переводите деньги за этот заказ. Если деньги списаны, свяжитесь с менеджером."
+
+#: pc-folio-order-link/bacs-view.php:101
+msgid "Payment needs checking"
+msgstr "Нужно уточнить оплату"
+
+#: pc-folio-order-link/bacs-view.php:103
+msgid "Payment check"
+msgstr "Проверка оплаты"
+
+#: pc-folio-order-link/bacs-view.php:117
+msgid "One transfer covers all warehouses. Do not pay for each part separately."
+msgstr "Один перевод за все склады. Не оплачивайте каждую часть отдельно."
+
+#: pc-folio-order-link/order-return.php:52
+msgid "Sign in with the email you used at checkout to return to your order. If you have just reset your password, use the new one."
+msgstr "Чтобы вернуться к заказу, войдите с адресом почты, указанным при оформлении. Если вы только что сменили пароль, введите новый."

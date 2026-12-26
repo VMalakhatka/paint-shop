@@ -39,6 +39,7 @@ class WC_Order {
     public function get_order_number() { return $this->number; }
     public function get_customer_id() { return $this->customer; }
     public function get_formatted_order_total() { return $this->amount . ' UAH'; }
+    public function get_view_order_url() { return 'https://example.invalid/account/view-order/123/'; }
     public function get_checkout_order_received_url() { return 'https://example.invalid/order/QR-123?key=fixture-only'; }
     public function save() { throw new RuntimeException('Rendering must not save orders'); }
     public function payment_complete() { throw new RuntimeException('Rendering must not mark paid'); }
@@ -108,6 +109,10 @@ $viewer = 9;
 $assert(str_contains($capture(static fn() => $hooks['woocommerce_view_order'][0](1)), 'data-payment-qr='), 'Owner can see QR in account');
 foreach ([false, true] as $plain) {
     $email = $capture(static fn() => pc_folio_bacs_qr_email_link($order, $plain));
-    $assert(str_contains($email, 'fixture-only') && !str_contains($email, 'qr.bank.gov.ua'), 'Email links to protected current order, never frozen bank QR');
+    $assert(str_contains($email, '/account/view-order/123/') && !str_contains($email, 'key=') && !str_contains($email, 'qr.bank.gov.ua'), 'Email links the owner to this order without a key or frozen QR');
+    $guest = clone $order; $guest->customer = 0;
+    $assert(str_contains($capture(static fn() => pc_folio_bacs_qr_email_link($guest, $plain)), 'fixture-only'), 'Genuine guests retain the protected order-received URL');
+    $child = clone $order; $child->parent = 123;
+    $assert($capture(static fn() => pc_folio_bacs_qr_email_link($child, $plain)) === '', 'No independent bank payment for a warehouse child');
 }
 echo "PASS: $checks bank QR contract, access and repeat-payment checks\n";

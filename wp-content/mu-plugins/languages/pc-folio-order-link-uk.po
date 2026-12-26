@@ -575,3 +575,106 @@ msgstr "Замовлення вже обробляється. Не оформл�
 
 msgid "Your cart or session has changed. Check your orders and refresh checkout before continuing."
 msgstr "Кошик або сеанс змінився. Перевірте свої замовлення й оновіть сторінку оформлення, перш ніж продовжити."
+
+#: pc-folio-order-link/bacs-mail.php:90
+#, php-format
+msgid "One transfer for order #%1$s · %2$s"
+msgstr "Один переказ за замовлення №%1$s · %2$s"
+
+#: pc-folio-order-link/bacs-mail.php:93
+msgid "Warehouse documents are parts of this order. Do not pay them separately. If you have already transferred the money, do not pay again."
+msgstr "Складські документи стосуються одного замовлення. Не сплачуйте за ними окремо. Якщо ви вже переказали кошти, не платіть повторно."
+
+#: pc-folio-order-link/bacs-view.php:8
+msgid "Please check the payment with your manager before transferring funds. If you have already paid, do not pay again."
+msgstr "Перед переказом коштів уточніть оплату в менеджера. Якщо ви вже заплатили, не платіть повторно."
+
+#: pc-folio-order-link/bacs-view.php:31
+msgid "Review and confirm"
+msgstr "Перевірити й підтвердити"
+
+#: pc-folio-order-link/bacs-view.php:33
+msgid "Continue payment"
+msgstr "Продовжити оплату"
+
+#: pc-folio-order-link/bacs-view.php:36
+#, php-format
+msgid "Main order #%s"
+msgstr "Основне замовлення №%s"
+
+#: pc-folio-order-link/bacs-view.php:69
+msgid "Order received"
+msgstr "Замовлення прийнято"
+
+#: pc-folio-order-link/bacs-view.php:70
+msgid "Bank transfer"
+msgstr "Переказ на рахунок"
+
+#: pc-folio-order-link/bacs-view.php:71
+msgid "Fulfilment"
+msgstr "Виконання"
+
+#: pc-folio-order-link/bacs-view.php:76
+msgid "Your confirmation is needed"
+msgstr "Потрібне ваше підтвердження"
+
+#: pc-folio-order-link/bacs-view.php:77
+msgid "Check the items and delivery details requested by your manager. Confirming does not transfer money."
+msgstr "На прохання менеджера перевірте товари й умови доставки. Підтвердження не списує кошти."
+
+#: pc-folio-order-link/bacs-view.php:78
+msgid "Confirmation"
+msgstr "Підтвердження"
+
+#: pc-folio-order-link/bacs-view.php:81
+#, php-format
+msgid "Bank transfer for order #%s"
+msgstr "Оплата на рахунок за замовлення №%s"
+
+#: pc-folio-order-link/bacs-view.php:82
+msgid "If you have already transferred the money, do not pay again. The manager checks incoming transfers."
+msgstr "Якщо ви вже переказали кошти, не платіть повторно. Менеджер перевірить надходження."
+
+#: pc-folio-order-link/bacs-view.php:85
+msgid "Warehouse part of an order"
+msgstr "Частина замовлення зі складу"
+
+#: pc-folio-order-link/bacs-view.php:86
+msgid "Do not pay for this part separately. Its warehouse status does not confirm payment. Check the main order."
+msgstr "Не оплачуйте цю частину окремо. Статус на складі не підтверджує оплату. Перегляньте основне замовлення."
+
+#: pc-folio-order-link/bacs-view.php:91
+msgid "Order completed"
+msgstr "Замовлення виконано"
+
+#: pc-folio-order-link/bacs-view.php:91
+msgid "Order in progress"
+msgstr "Замовлення в обробці"
+
+#: pc-folio-order-link/bacs-view.php:92
+msgid "This is the fulfilment status. Ask your manager to verify the transfer. Do not pay again."
+msgstr "Цей статус показує, як виконується замовлення. Надходження коштів уточніть у менеджера. Не платіть повторно."
+
+#: pc-folio-order-link/bacs-view.php:96
+msgid "Payment unavailable"
+msgstr "Оплата недоступна"
+
+#: pc-folio-order-link/bacs-view.php:97
+msgid "Do not transfer funds for this order. Contact your manager if money was debited."
+msgstr "Не переказуйте кошти за це замовлення. Якщо гроші списано, зверніться до менеджера."
+
+#: pc-folio-order-link/bacs-view.php:101
+msgid "Payment needs checking"
+msgstr "Потрібно уточнити оплату"
+
+#: pc-folio-order-link/bacs-view.php:103
+msgid "Payment check"
+msgstr "Перевірка оплати"
+
+#: pc-folio-order-link/bacs-view.php:117
+msgid "One transfer covers all warehouses. Do not pay for each part separately."
+msgstr "Один переказ за всі склади. Не сплачуйте за кожну частину окремо."
+
+#: pc-folio-order-link/order-return.php:52
+msgid "Sign in with the email you used at checkout to return to your order. If you have just reset your password, use the new one."
+msgstr "Щоб повернутися до замовлення, увійдіть з електронною адресою, вказаною під час оформлення. Якщо ви щойно змінили пароль, введіть новий."

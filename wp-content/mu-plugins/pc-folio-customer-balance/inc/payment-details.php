@@ -135,6 +135,12 @@ function pc_folio_bacs_email_instructions($order, $sent_to_admin, $plain_text = 
     if ($sent_to_admin || !$order || $order->get_payment_method() !== 'bacs') return;
     $status = apply_filters('woocommerce_bacs_email_instructions_order_status', 'on-hold', $order);
     if ($order->has_status($status)) {
+        if (function_exists('pc_folio_bacs_managed') && pc_folio_bacs_managed($order)
+            && pc_folio_bacs_stage($order) !== 'pay') {
+            $notice = pc_folio_bacs_check_message();
+            echo $plain_text ? $notice . "\n\n" : '<p>' . esc_html($notice) . '</p>';
+            return;
+        }
         pc_folio_bacs_render_details((bool) $plain_text);
         pc_folio_bacs_qr_email_link($order, (bool) $plain_text);
     }
@@ -145,6 +151,10 @@ function pc_folio_bacs_thankyou($order_id): void {
     pc_folio_bacs_remove_native_output();
     $order = wc_get_order($order_id);
     if ($order && $order->get_payment_method() === 'bacs') {
+        if (function_exists('pc_folio_bacs_managed') && pc_folio_bacs_managed($order)) {
+            pc_folio_bacs_transfer_panel($order);
+            return;
+        }
         pc_folio_bacs_render_details();
         pc_folio_bacs_render_qr($order);
     }

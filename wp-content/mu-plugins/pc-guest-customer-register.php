@@ -3,7 +3,7 @@
 Plugin Name: PC Guest Customer Register
 Description: Converts WooCommerce guest checkout orders into customer users and assigns the default Folio internet client mapping.
 Author: PaintCore
-Version: 1.1.0
+Version: 1.1.1
 Text Domain: pc-guest-customer-register
 Domain Path: /languages
 */
@@ -115,7 +115,7 @@ if (!function_exists('pc_guest_customer_send_new_account_email')) {
     /**
      * Send WooCommerce's standard new account email with a set-password link.
      */
-    function pc_guest_customer_send_new_account_email(int $user_id): bool
+    function pc_guest_customer_send_new_account_email(int $user_id, ?\WC_Order $order = null): bool
     {
         if ($user_id <= 0 || !function_exists('WC')) {
             return false;
@@ -137,10 +137,22 @@ if (!function_exists('pc_guest_customer_send_new_account_email')) {
         $observe = static function ($success, $id, $instance) use (&$sent, $email): void {
             if ($id === 'customer_new_account' && $instance === $email) $sent = (bool) $success;
         };
+        // Woo constructs the setup link before checking whether the email is enabled.
+        // Scope the optional return hint to this newly created account and this send.
+        $setup = static function ($enabled, $user, $instance) use ($email, $user_id, $order) {
+            if ($enabled && $instance === $email && $order && $user instanceof \WP_User
+                && (int) $user->ID === $user_id && (int) $order->get_customer_id() === $user_id
+                && !empty($instance->set_password_url)) {
+                $instance->set_password_url = apply_filters('pc_guest_customer_set_password_url', $instance->set_password_url, $order);
+            }
+            return $enabled;
+        };
+        add_filter('woocommerce_email_enabled_customer_new_account', $setup, 10, 3);
         add_action('woocommerce_email_sent', $observe, 10, 3);
         try {
             $email->trigger($user_id, '', true);
         } finally {
+            remove_filter('woocommerce_email_enabled_customer_new_account', $setup, 10);
             remove_action('woocommerce_email_sent', $observe, 10);
         }
         return $sent;
@@ -239,7 +251,7 @@ if (!function_exists('pc_guest_customer_attach_order')) {
         $order->save();
         if ($created_user) {
             try {
-                $sent = pc_guest_customer_send_new_account_email($user_id);
+                $sent = pc_guest_customer_send_new_account_email($user_id, $order);
             } catch (\Throwable $error) {
                 $sent = false;
             }
@@ -271,8 +283,10 @@ add_action('woocommerce_thankyou', static function ($order_id): void {
             ? __('Check your email for the password setup link, including your spam folder.', 'pc-guest-customer-register')
             : __('The password setup email could not be sent. Use password recovery to access your account.', 'pc-guest-customer-register'));
     }
-    echo ' <a href="' . esc_url(wc_get_page_permalink('myaccount')) . '">' . esc_html__('My account', 'pc-guest-customer-register') . '</a>';
-    echo ' · <a href="' . esc_url(wc_lostpassword_url()) . '">' . esc_html__('Set or recover password', 'pc-guest-customer-register') . '</a></div>';
+    $account_url = apply_filters('pc_guest_customer_account_url', wc_get_page_permalink('myaccount'), $order);
+    $password_url = apply_filters('pc_guest_customer_set_password_url', wc_lostpassword_url(), $order);
+    echo ' <a href="' . esc_url($account_url) . '">' . esc_html__('My account', 'pc-guest-customer-register') . '</a>';
+    echo ' · <a href="' . esc_url($password_url) . '">' . esc_html__('Set or recover password', 'pc-guest-customer-register') . '</a></div>';
 }, 6);
 
 if (defined('WP_CLI') && WP_CLI && !class_exists('PC_Guest_Customer_Register_CLI')) {

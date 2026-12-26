@@ -1598,3 +1598,11 @@ msgstr ""
 
 msgid "Example cart with separate Kyiv and Odesa groups. Products and prices are illustrative."
 msgstr ""
+
+#: pc-wholesale-help.php:195 pc-wholesale-help.php:204 pc-wholesale-help.php:212 pc-wholesale-help.php:601
+msgid "How to continue a bank transfer"
+msgstr ""
+
+#: pc-wholesale-help.php:602
+msgid "Open the main order from the email or choose Continue payment in My orders. After a password reset, sign in with the new password if asked. Use the total and reference of the main order once. Warehouse records do not confirm payment. If you see Review and confirm, check the request first. If details are missing or different, ask your manager before paying."
+msgstr ""

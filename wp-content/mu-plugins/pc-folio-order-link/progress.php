@@ -42,6 +42,10 @@ function pc_folio_render_progress($order): void {
     static $shown = [];
     if (isset($shown[$order->get_id()])) return;
     $shown[$order->get_id()] = true;
+    if (pc_folio_bacs_managed($order)) {
+        pc_folio_bacs_progress($order);
+        return;
+    }
     $view = pc_folio_customer_progress($order);
     echo '<section class="pc-folio-customer-notice" role="status" aria-live="polite">';
     if ($view['payment']) echo '<p>'.esc_html($view['payment']).'</p>';
@@ -81,6 +85,6 @@ add_action('woocommerce_before_account_orders', static function(){
     if ($order && get_current_user_id() > 0 && (int)$order->get_customer_id() === get_current_user_id()) {
         PC_Folio_COD_Checkout::account($order);
         pc_folio_render_progress($order);
-        pc_folio_render_customer_order_message($order);
+        if (!pc_folio_bacs_managed($order)) pc_folio_render_customer_order_message($order);
     }
-});
+}, 1);

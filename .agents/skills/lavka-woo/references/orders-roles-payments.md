@@ -840,9 +840,21 @@ an exact match with previously verified details or a fresh explicit review. Code
 rollback can reactivate obsolete Folio settings, so verify those privately first. Canonical operator
 steps and historical-file boundaries: `docs/MANAGER_CUSTOMER_GUIDE_UK.md#payment-recipient`.
 
-Bank QR (2026-11-14, local code): `inc/bacs-qr.php` in the same MU component
+Checkout bank transfer (2026-12-26, local code and Woo 11.3.2 hook review).
+See [acceptance and rollback](../../../../docs/OPERATIONS_RUNBOOK.md#bacs-resume).
+For BACS checkout/store-api keep the native gateway handoff and original account
+ownership checks. Only the on-hold root with matching checkout recipient/amount
+fingerprint and reconciled local documents can offer payment. Use
+`pc-folio-order-link/bacs-stage.php` across orders, mail and QR. Do not infer a
+bank deposit from processing/date_paid on a warehouse child. No backfill on
+legacy orders. Keep the one split mail on pc-draft → on-hold and its attempt
+marker. CustomerApproval resolves only the owner's matching request locally.
+Revalidate on the approval screen. `order-return.php` carries a numeric route hint
+through password setup/reset. Woo may still require sign-in after reset.
+
+Bank QR (2026-12-26, local code): `inc/bacs-qr.php` in the same MU component
 extends existing `bacs`, not a new gateway. Use only the confirmed Woo recipient
-and full pending/on-hold UAH parent-order total with no paid date/refunds.
+and full UAH parent-order total with no paid date/refunds. The generic pending/on-hold gate is further restricted for checkout as above.
 NBU format 002 uses a bank-domain link, UTF-8 fields and empty reserved fields;
 reject malformed/oversized values rather than trimming a recipient or amount.
 Render locally, with symbol versions 10–17, ECC Q (M for longer payloads) and the hryvnia circle from
