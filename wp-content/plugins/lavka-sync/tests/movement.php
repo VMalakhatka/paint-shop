@@ -60,7 +60,12 @@ function wp_remote_post($url, $args) {
 }
 $wpdb = new class {
     public $prefix = 'test_', $last_error = '', $insert_id = 0, $full = '', $logs = [];
-    function get_var($sql) { return $this->full; }
+    public $postmeta = 'test_postmeta';
+    function query($sql) { return 0; }
+    function get_var($sql) {
+        if (preg_match('/post_id IN \(([0-9,]+)\)/',$sql,$m)) return count(explode(',', $m[1]));
+        return $this->full;
+    }
     function update($table, $data, $where) { $this->logs[$where['id'] - 1] = $data; }
     function insert($table, $data) { $this->logs[] = $data; $this->insert_id++; }
 };

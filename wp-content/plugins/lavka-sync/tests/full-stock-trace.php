@@ -20,10 +20,12 @@ function lavka_write_stock_for_sku($sku,$lines,$flags) {
     check(str_contains(end($wpdb->rows)['message'],'stage=APPLY_WOO_STOCK'),'apply stage');
     if ($mode === 'fatal' && str_contains(end($wpdb->rows)['message'], 'page=2/3'))
         trigger_error('Maximum execution time of 90 seconds exceeded; private data', E_USER_ERROR);
-    return ['sku'=>$sku,'found'=>true];
+    return ['sku'=>$sku,'found'=>true,'product_id'=>7];
 }
 $wpdb = new class {
-    public $rows = [];
+    public $rows = [], $postmeta = 'wp_postmeta', $last_error = '';
+    function query($sql) { return 0; }
+    function get_var($sql) { return 1; }
     public $prefix = 'wp_';
     function update($t,$data,$where) {
         $i = $where['id'] - 1;

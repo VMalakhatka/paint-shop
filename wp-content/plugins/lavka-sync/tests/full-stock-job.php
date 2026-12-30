@@ -47,14 +47,20 @@ function lavka_map_collect() { return [['term_id'=>1,'codes'=>['1']]]; }
 function wp_json_encode($v) { return json_encode($v); }
 function lavka_sync_debug_log($s) {}
 function is_wp_error($v) { return false; }
-function wp_remote_retrieve_response_code($v) { return 200; }
+function wp_remote_retrieve_response_code($v) { return isset(json_decode($v)->code) ? 409 : 200; }
 function wp_remote_retrieve_body($v) { return $v; }
 function wp_remote_post($url,$params) {
     global $requests,$mode;
     check(wp_next_scheduled(LAVKA_STOCK_TICK),'recovery must be scheduled before IO');
     $list=json_decode($params['body'],true)['skus'];
     $requests[]=$list[0];
-    if ($mode==='partial' && $list[0]==='SKU-1') array_pop($list);
+    if ($mode==='conflict' && in_array('SKU-1', $list, true)) {
+        return json_encode(['code'=>'STOCK_SKU_AMBIGUOUS','indexes'=>[0,2,6,9,175]]);
+    }
+    if ($mode==='all') return json_encode(['code'=>'STOCK_SKU_AMBIGUOUS','indexes'=>array_keys($list)]);
+    if ($mode==='again') return json_encode(['code'=>'STOCK_SKU_AMBIGUOUS','indexes'=>[0]]);
+    if ($mode==='invalid') return json_encode(['code'=>'STOCK_SKU_AMBIGUOUS','indexes'=>$GLOBALS['bad']]);
+    if ($mode==='partial'  && $list[0]==='SKU-1') array_pop($list);
     if ($mode==='lost') update_option('lease',['token'=>'foreign']);
     return json_encode(['items'=>array_map(fn($s)=>['sku'=>$s,'lines'=>[['id'=>1,'qty'=>1]]],$list)]);
 }
@@ -62,7 +68,7 @@ function lavka_write_stock_for_sku($sku,$lines,$flags) {
     global $mode, $written;
     if ($mode==='crash' && $sku==='SKU-8855') throw new RuntimeException('fixture');
     $written[$sku]=($written[$sku]??0)+1;
-    return ['sku'=>$sku,'found'=>true];
+    return ['sku'=>$sku,'found'=>true,'product_id'=>(int)substr($sku,4)];
 }
 function fire($hook=LAVKA_STOCK_TICK) {
     wp_clear_scheduled_hook($hook);
@@ -70,6 +76,15 @@ function fire($hook=LAVKA_STOCK_TICK) {
 }
 $wpdb=new class {
     public $rows=[], $prefix='wp_', $last_error='';
+    public $postmeta='wp_postmeta';
+    function query($sql) {
+        check(str_starts_with($sql,'UPDATE wp_wc_product_meta_lookup') && !str_contains($sql,'price'), 'targeted update');
+        return 0;
+    }
+    function get_var($sql) {
+        preg_match('/post_id IN \(([0-9,]+)\)/',$sql,$m);
+        return count(explode(',', $m[1]));
+    }
     function update($t,$data,$where) {
         $i=$where['id']-1;
         if (isset($where['status']) && $this->rows[$i]['status']!==$where['status']) return;
@@ -98,6 +113,26 @@ check($last['status']==='OK' && $last['updated']===37220 && count($written)===37
 check(count($requests)===188 && $requests[45]==='SKU-8801' && $written['SKU-8800']===1,'only unfinished page re-read');
 check(!get_option(LAVKA_STOCK_JOB) && wp_next_scheduled('lavka_auto_pull_all')===$next,'calendar preserved');
 
+$size=209; $mode='conflict'; $written=[]; $requests=[];
+fire('lavka_auto_pull_all');
+$last=end($wpdb->rows);
+$details=json_decode($last['errors'],true);
+check($last['status']==='ERR' && $last['updated']===204 && $details['conflict_count']===5,'retain 5 disputes, publish 204');
+check($requests===['SKU-1','SKU-2','SKU-201'] && count($written)===204 && max($written)===1,'retry only remaining reads once, continue next page');
+foreach ([1,3,7,10,176] as $i) check(!isset($written["SKU-$i"]), 'conflict touched');
+check(!get_option(LAVKA_STOCK_JOB) && str_contains($last['message'],'STOCK_SKU_AMBIGUOUS'),'report partial not success');
+$size=10; $mode='all'; $written=[]; $requests=[];
+fire('lavka_auto_pull_all');
+check(!$written && count($requests)===1 && end($wpdb->rows)['status']==='ERR','entire page disputed');
+foreach ([[],[-1],[0,0],[10],[1.5],['1'],(object)['1'=>1]] as $bad) {
+    $mode='invalid'; $requests=[];
+    fire('lavka_auto_pull_all'); fire(); fire(); fire();
+    check(!$written && count($requests)===3 && end($wpdb->rows)['status']==='ERR','invalid indexes must fail closed');
+}
+$mode='again'; $requests=[];
+fire('lavka_auto_pull_all'); fire(); fire(); fire();
+check(!$written && count($requests)===6 && end($wpdb->rows)['status']==='ERR','second conflict never loops');
+echo "5 ambiguous positions retained, 204 confirmed, invalid and repeated conflicts blocked\n";
 $size=209; $mode='partial'; $written=[];
 fire('lavka_auto_pull_all'); fire(); fire();
 check(!$written && get_option(LAVKA_STOCK_JOB)['attempts']===3,'reject partial page before writing');

@@ -103,7 +103,9 @@ final class Lavka_Full_Stock_Trace {
         $this->stage('PAGE_DONE');
     }
 
-    public function pageFailed(string $code): void {
+    public function pageFailed(string $code, int $processed = 0, int $missing = 0): void {
+        $this->processed += $processed;
+        $this->missing += $missing;
         if (++$this->failed === 1) $this->first_failure = $this->page . ':' . $code;
         $this->stage('PAGE_FAILED');
     }

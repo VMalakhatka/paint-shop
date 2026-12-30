@@ -1,5 +1,6 @@
 <?php
 if (!defined('ABSPATH')) exit;
+require_once __DIR__ . '/stock-lookup.php';
 
 // Freeze and request the same identities. Do not lose the literal SKU "0".
 function lavka_stock_query_skus(array $skus): array {
@@ -65,34 +66,50 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
     $path = '/' . ltrim($o['java_stock_query_path'] ?? '/admin/stock/stock/query', '/');
     $url  = $base . $path;
 
-    $payload = [
-        'skus'      => $skus,
-        'locations' => $locations,
-    ];
-    lavka_sync_debug_log('[lavka] stock query payload: '.wp_json_encode($payload));
-
-    if ($trace) $trace->stage('JAVA_STOCK_QUERY');
-    $resp = wp_remote_post($url, [
-        'timeout' => 160,
-        'headers' => [
-            'X-Auth-Token'  => $o['api_token'] ?? '',
-            'Accept'        => 'application/json',
-            'Content-Type'  => 'application/json',
-        ],
-        'body' => wp_json_encode($payload),
-    ]);
-
-    if (is_wp_error($resp)) {
-        $error = $resp->get_error_message();
-        $kind = preg_match('/cURL error (\d{1,3})\b/i', $error, $m) ? 'JAVA_CURL_' . $m[1] : 'JAVA_TRANSPORT';
-        return ['ok'=>false, 'error'=>$error, 'diagnostic'=>$kind];
+    $conflicts = [];
+    // Only the scheduled full job handles an incomplete result. A movement
+    // checkpoint, manual pull or unknown response must still fail closed.
+    $can_split = $trace && !empty($opts['isolate_conflicts']) && !$flags['dry'];
+    while (true) {
+        if ($trace) $trace->stage('JAVA_STOCK_QUERY');
+        $resp = wp_remote_post($url, [
+            'timeout' => 160,
+            'headers' => [
+                'X-Auth-Token' => $o['api_token'] ?? '',
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+            ],
+            'body' => wp_json_encode(['skus' => $skus, 'locations' => $locations]),
+        ]);
+        if (is_wp_error($resp)) {
+            $error = $resp->get_error_message();
+            $kind = preg_match('/cURL error (\d{1,3})\b/i', $error, $m) ? 'JAVA_CURL_' . $m[1] : 'JAVA_TRANSPORT';
+            return ['ok'=>false, 'error'=>$error, 'diagnostic'=>$kind];
+        }
+        $code = (int)wp_remote_retrieve_response_code($resp);
+        $rawBody = wp_remote_retrieve_body($resp);
+        $body = json_decode($rawBody, true);
+        if (!$can_split || $code !== 409 || ($body['code'] ?? null) !== 'STOCK_SKU_AMBIGUOUS') break;
+        $can_split = false;
+        $offsets = json_decode($rawBody)->indexes ?? null;
+        if (!is_array($offsets) || !$offsets || count($body) !== 2) {
+            return ['ok'=>false, 'diagnostic'=>'INVALID_STOCK_CONFLICT'];
+        }
+        $exclude = [];
+        foreach ($offsets as $i) {
+            if (!is_int($i) || !isset($skus[$i]) || isset($exclude[$i])) {
+                return ['ok'=>false, 'diagnostic'=>'INVALID_STOCK_CONFLICT'];
+            }
+            $exclude[$i] = $skus[$i];
+        }
+        if ($guard && !$guard()) throw new RuntimeException('STOCK_LEASE_LOST');
+        $conflicts = array_values($exclude);
+        $skus = array_values(array_diff_key($skus, $exclude));
+        if (!$skus) {
+            return ['ok'=>false, 'diagnostic'=>'STOCK_SKU_AMBIGUOUS', 'conflicts'=>$conflicts,
+                    'processed'=>0, 'not_found'=>0, 'results'=>[]];
+        }
     }
-    $code = wp_remote_retrieve_response_code($resp);
-
-    $rawBody = wp_remote_retrieve_body($resp);
-
-    $body = json_decode($rawBody, true);
-
     if ($code < 200 || $code >= 300) {
         return ['ok'=>false, 'error'=>"Java status $code", 'body'=>$body, 'diagnostic'=>'JAVA_HTTP_' . (int)$code];
     }
@@ -165,8 +182,23 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
     }
     unset($items);
     unset($body);
+    if (($trace || !empty($opts['require_complete'])) && !$flags['dry'] && $flags['upd_status']) {
+        $ids = [];
+        foreach ($results as $result) {
+            if (empty($result['found'])) continue;
+            $ids[] = (int)($result['product_id'] ?? 0);
+        }
+        try {
+            lavka_reconcile_stock_lookup($ids, $guard);
+        } catch (RuntimeException $error) {
+            if ($error->getMessage() === 'STOCK_LEASE_LOST') throw $error;
+            return ['ok'=>false, 'diagnostic'=>'STOCK_LOOKUP_NOT_CONFIRMED'];
+        }
+    }
     return [
-        'ok'        => true,
+        'ok'        => !$conflicts,
+        'conflicts' => $conflicts,
+        'diagnostic'=> $conflicts ? 'STOCK_SKU_AMBIGUOUS' : null,
         'dry'       => (bool)$flags['dry'],
         'processed' => count($results),
         'not_found' => $notFound,

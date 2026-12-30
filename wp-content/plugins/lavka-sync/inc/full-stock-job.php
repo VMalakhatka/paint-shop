@@ -147,9 +147,11 @@ function lavka_full_stock_slice(array $job, Lavka_Full_Stock_Trace $trace, strin
         unset($job['last_error']);
         lavka_full_stock_save($job, $token);
         $trace->stage('PREPARE_MAPPING');
-        $res = lavka_sync_java_query_and_apply($batch, ['dry' => false], $trace,
+        $res = lavka_sync_java_query_and_apply($batch, ['dry' => false, 'isolate_conflicts' => true], $trace,
             static fn() => lavka_full_stock_owns($token));
-        if (empty($res['ok']) || ($res['processed'] ?? 0) !== count($batch)) {
+        $conflicts = $res['conflicts'] ?? [];
+        $partial = $conflicts && ($res['diagnostic'] ?? '') === 'STOCK_SKU_AMBIGUOUS';
+        if ((!$partial && empty($res['ok'])) || ($res['processed'] ?? 0) + count($conflicts) !== count($batch)) {
             $job['last_error'] = $res['diagnostic'] ?? 'INCOMPLETE_PAGE';
             lavka_full_stock_save($job, $token);
             $trace->interrupt($job['last_error'] . ' attempt=' . $job['attempts']);
@@ -166,10 +168,24 @@ function lavka_full_stock_slice(array $job, Lavka_Full_Stock_Trace $trace, strin
         }
         $job['processed'] += $res['processed'];
         $job['missing'] += $res['not_found'];
-        $job['completed']++;
+        if ($partial) {
+            $job['first_failure'] ??= ($page + 1) . ':STOCK_SKU_AMBIGUOUS';
+            $job['failed']++;
+            $job['details']['conflict_count'] = ($job['details']['conflict_count'] ?? 0) + count($conflicts);
+            foreach ($conflicts as $sku) {
+                if (count($job['details']['conflicts'] ?? []) >= 300) {
+                    $job['details']['truncated'] = 1;
+                    break;
+                }
+                $job['details']['conflicts'][] = [$sku];
+            }
+        } else {
+            $job['completed']++;
+        }
         $job['attempts'] = 0;
         lavka_full_stock_save($job, $token);
-        $trace->pageDone($res['processed'], $res['not_found']);
+        if ($partial) $trace->pageFailed('STOCK_SKU_AMBIGUOUS', $res['processed'], $res['not_found']);
+        else $trace->pageDone($res['processed'], $res['not_found']);
         unset($res);
         lavka_sync_release_memory();
         if (microtime(true) >= $deadline) break;
