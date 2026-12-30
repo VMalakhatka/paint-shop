@@ -12,13 +12,13 @@ final class PSU_Product_Sitemaps {
         return self::site_key(home_url(), $page);
     }
 
-    private static function site_key(string $home, int $page): string {
-        return 'rank_math_' . md5(($page ? "product_{$page}_" : '1_1_') . $home) . '.xml';
+    private static function site_key(string $home, int $page, string $type = 'product'): string {
+        return 'rank_math_' . md5(($page ? "{$type}_{$page}_" : '1_1_') . $home) . '.xml';
     }
 
     /** The registry is read/modify/write. Parallel warmers can leave unregistered XML on disk. */
     public static function register_files($allow, $type) {
-        if (!$allow || !in_array($type, ['product', '1'], true)) return $allow;
+        if (!$allow || !in_array($type, ['product', 'product_cat', 'product_brand', '1'], true)) return $allow;
         $cache = \RankMath\Sitemap\Cache::class;
         $directory = $cache::get_cache_directory();
         $files = (array) $cache::cached_files();
@@ -30,7 +30,7 @@ final class PSU_Product_Sitemaps {
         if (!$names) return $allow;
         $names = array_fill_keys($names, true);
         for ($i = $last ? 1 : 0; $i <= $last; $i++) {
-            $name = self::site_key($home, $i);
+            $name = self::site_key($home, $i, $type);
             if (isset($names[$name]) && ($files[$name] ?? null) !== $type
                 && is_file($directory . $name) && !is_link($directory . $name)) $missing[$name] = $type;
         }
@@ -38,19 +38,25 @@ final class PSU_Product_Sitemaps {
         return $allow;
     }
 
-    /** Independent of the cached XML and its registry. Do not equate zero stock with invisibility. */
-    public static function catalog(): array {
+    /** Shared source for both product pages and their taxonomy memberships. No stock predicate. */
+    public static function eligible_sql(): string {
         global $wpdb;
         $where = PSU_Archive_Sitemap::products('', 'product');
         if (!str_contains($where, 'psu_archive') || !str_contains($where, 'psu_catalog')) {
             throw new RuntimeException('visibility');
         }
+        return "p.post_type='product' AND p.post_status='publish' AND p.post_password='' $where
+            AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} AS m WHERE m.post_id=p.ID
+                AND m.meta_key='rank_math_robots' AND m.meta_value LIKE '%noindex%')";
+    }
+
+    /** Independent of the cached XML and its registry. */
+    public static function catalog(): array {
+        global $wpdb;
+        $where = self::eligible_sql();
         $size = (int) \RankMath\Helper::get_settings('sitemap.items_per_page');
         if ($size <= 0 || $size > 5000) throw new RuntimeException('page_size');
-        $slugs = $wpdb->get_col("SELECT p.post_name FROM {$wpdb->posts} p
-            WHERE p.post_type='product' AND p.post_status='publish' AND p.post_password='' $where
-            AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} AS m WHERE m.post_id=p.ID
-                AND m.meta_key='rank_math_robots' AND m.meta_value LIKE '%noindex%')
+        $slugs = $wpdb->get_col("SELECT p.post_name FROM {$wpdb->posts} p WHERE $where
             ORDER BY p.post_modified DESC, p.ID DESC");
         if ($wpdb->last_error || !$slugs || count($slugs) > $size * self::LIMIT) throw new RuntimeException('catalog');
         $slugs = array_map('strtolower', $slugs);

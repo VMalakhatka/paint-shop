@@ -2,9 +2,11 @@
 /** Offline Rank Math index contract. No database or live requests. */
 namespace RankMath\Sitemap\Providers {
     class Taxonomy {
-        public function get_index_links($args, $query) {
+        public function get_index_links($args, $query, $tax='product_cat', $ids=null) {
             \PSU_Sitemap_Index::last_modified($query);
-            return \PSU_Sitemap_Index::taxonomy_pages($args, ['product_cat']);
+            $flat = \PSU_Sitemap_Index::taxonomy_pages($args, [$tax]);
+            if ($ids !== null) \PSU_Sitemap_Index::remember_page_count($ids, [$tax], $flat+['taxonomy'=>[$tax]]);
+            return $flat;
         }
     }
 }
@@ -78,5 +80,16 @@ namespace {
     $count = 1;
     expect($filter(entry(),'term','product_cat') === entry(), 'Rebuild count for next generation');
     $class::end('');
+    $class::begin('1');
+    $queries = [];
+    \RankMath\Helper::$settings['sitemap.tax_product_cat_include_empty'] = false;
+    \RankMath\Helper::$settings['sitemap.tax_product_brand_include_empty'] = true;
+    $brand = $provider->get_index_links($args, $query, 'product_brand', [42]);
+    expect(!$brand['hide_empty'] && $brand['exclude']===[184,205], 'Brand uses its own settings');
+    $provider->get_index_links($args, $query, 'product_cat', range(1,201));
+    expect($filter(entry(2),'term','product_cat')===entry(2) && !$queries, 'Use real provider count');
+    expect($provider->get_index_links($args,$query,'post_tag')===$args, 'Do not change other taxonomies');
+    $class::end('');
+    expect(!isset($hooks['get_terms']), 'Provider count filter removed');
     echo "Sitemap index boundaries and queries: OK\n";
 }

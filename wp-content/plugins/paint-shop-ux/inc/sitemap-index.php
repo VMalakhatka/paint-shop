@@ -10,6 +10,7 @@ final class PSU_Sitemap_Index {
         if ($type === '1') {
             self::$counts = [];
             add_filter('get_terms_args', [self::class, 'taxonomy_pages'], 20, 2);
+            add_filter('get_terms', [self::class, 'remember_page_count'], PHP_INT_MAX, 3);
             add_action('pre_get_posts', [self::class, 'last_modified'], 20);
         }
         return $type;
@@ -18,13 +19,30 @@ final class PSU_Sitemap_Index {
     public static function end($xml) {
         self::$counts = null;
         remove_filter('get_terms_args', [self::class, 'taxonomy_pages'], 20);
+        remove_filter('get_terms', [self::class, 'remember_page_count'], PHP_INT_MAX);
         remove_action('pre_get_posts', [self::class, 'last_modified'], 20);
         return $xml;
     }
 
+    private static function count_key(array $args): string {
+        return get_current_blog_id() . ':' . serialize([(array) $args['taxonomy'], $args['hide_empty'],
+            $args['exclude'], $args['meta_query'], $args['orderby'], $args['hierarchical']]);
+    }
+
+    /** Reuse the provider's full flat ID list. Never trust a partial or unrelated query. */
+    public static function remember_page_count($terms, $taxonomies, $args) {
+        global $wpdb;
+        if (self::$counts !== null && $taxonomies === ['product_cat'] && !empty($args['psu_flat_index'])
+            && empty($args['number']) && empty($args['offset']) && $args['fields'] === 'ids'
+            && is_array($terms) && empty($wpdb->last_error) && self::index_lookup()) {
+            self::$counts[self::count_key($args)] = count($terms);
+        }
+        return $terms;
+    }
+
     public static function term_count(array $args): ?int {
         global $wpdb;
-        $key = self::$counts === null ? '' : get_current_blog_id() . ':' . serialize($args);
+        $key = self::$counts === null ? '' : self::count_key($args);
         if (isset(self::$counts[$key])) return self::$counts[$key];
         $terms = get_terms($args);
         if (!is_array($terms) || !empty($wpdb->last_error)) return null;
@@ -38,7 +56,7 @@ final class PSU_Sitemap_Index {
      * unrelated to the terms in each file. Leave the robots meta query intact.
      */
     public static function taxonomy_pages($args, $taxonomies) {
-        if ($taxonomies !== ['product_cat'] || ($args['fields'] ?? '') !== 'ids'
+        if (!in_array($taxonomies, [['product_cat'], ['product_brand']], true) || ($args['fields'] ?? '') !== 'ids'
             || ($args['orderby'] ?? '') !== 'name' || !empty($args['include'])
             || !empty($args['exclude']) || !empty($args['exclude_tree'])
             || !empty($args['number']) || !empty($args['offset']) || !empty($args['object_ids'])
@@ -50,9 +68,10 @@ final class PSU_Sitemap_Index {
 
         $args['orderby'] = 'term_order';
         $args['hierarchical'] = false;
-        $args['hide_empty'] = !\RankMath\Helper::get_settings('sitemap.tax_product_cat_include_empty');
+        $args['hide_empty'] = !\RankMath\Helper::get_settings('sitemap.tax_' . $taxonomies[0] . '_include_empty');
         $args['exclude'] = wp_parse_id_list(\RankMath\Helper::get_settings('sitemap.exclude_terms'));
         $args['update_term_meta_cache'] = false;
+        $args['psu_flat_index'] = true;
         return $args;
     }
 

@@ -74,6 +74,12 @@ namespace {
         check(isset(Cache::$registry[$keys[2]]) && !isset(Cache::$registry[$keys[0]]) && Cache::$registry['other.xml']==='post','Targeted registry');
         $ps::register_files(true,'1');
         check(Cache::$registry[$keys[0]] === '1', 'Index restored');
+        foreach (['product_brand','product_cat'] as $tax) {
+            $file = 'rank_math_' . md5($tax . '_1_' . home_url()) . '.xml';
+            file_put_contents($dir . $file, 'old');
+            $ps::register_files(true, $tax);
+            check(Cache::$registry[$file] === $tax, 'Restore missing taxonomy entry before invalidation');
+        }
         lts_ecosystem_lock_release('other');
         check(empty($scheduled),'No audit on rejected release');
         lts_ecosystem_lock_release('owned');
