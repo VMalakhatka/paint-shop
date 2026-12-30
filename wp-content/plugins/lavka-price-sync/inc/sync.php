@@ -1,6 +1,8 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
+require_once __DIR__ . '/price-lookup.php';
+
 function lps_lock_error_response(array $lock): void {
     wp_send_json_error([
         'error'   => 'lavka_sync_locked',
@@ -94,10 +96,21 @@ function lps_java_fetch_prices_multi(array $skus, ?array $priceMap = null): arra
  *  - ролевые:   _wpc_price_role_<role>
  */
 function lps_apply_prices_multi(array $items, bool $dry = false, ?callable $guard = null): array {
+    $retail_ids = [];
+    try {
+        return lps_write_price_items($items, $dry, $guard, $retail_ids);
+    } finally {
+        // A subsequent role write can fail after retail was already saved.
+        // Never confirm the page until its lookup matches the stored prices.
+        lps_sync_price_lookup($retail_ids, $guard);
+    }
+}
+
+function lps_write_price_items(array $items, bool $dry, ?callable $guard, array &$retail_ids): array {
     global $wpdb;
     $nextCheck = 0;
-    $write = static function ($pid, $key, $price) use ($guard) {
-        if (update_post_meta($pid, $key, $price) !== false || !$guard) return;
+    $write = static function ($pid, $key, $price) {
+        if (update_post_meta($pid, $key, $price) !== false) return;
         // WordPress also returns false when replaying an already applied price.
         $stored = get_post_meta($pid, $key, true);
         if (!is_numeric($stored) || (float)$stored !== $price) {
@@ -133,6 +146,7 @@ function lps_apply_prices_multi(array $items, bool $dry = false, ?callable $guar
             if (!$dry) {
                 $write($pid, '_regular_price', $ret);
                 $write($pid, '_price', $ret);
+                $retail_ids[] = $pid;
             }
             $updatedRetail++;
             $change['retail'] = $ret;
@@ -199,7 +213,11 @@ add_action('wp_ajax_lps_run_prices', function () {
     $j = lps_java_fetch_prices_multi($skus);
     if (empty($j['ok'])) wp_send_json_error(['error'=>$j['error'] ?? 'java_error', 'body'=>$j['body'] ?? null]);
 
-    $applied = lps_apply_prices_multi($j['items'], $dry);
+    try {
+        $applied = lps_apply_prices_multi($j['items'], $dry);
+    } catch (LPS_Price_Job_Error $e) {
+        wp_send_json_error(['error' => $e->getMessage()]);
+    }
 
     wp_send_json_success([
         'ok'=>true,
@@ -276,7 +294,14 @@ add_action('wp_ajax_lps_run_prices_all_page', function () {
         wp_send_json_error(['error'=>$j['error'] ?? 'java_error', 'body'=>$j['body'] ?? null]);
     }
 
-    $applied = lps_apply_prices_multi($j['items'], $dry);
+    try {
+        $applied = lps_apply_prices_multi($j['items'], $dry);
+    } catch (LPS_Price_Job_Error $e) {
+        if ($owns_lock && function_exists('lavka_ecosystem_lock_release')) {
+            lavka_ecosystem_lock_release($lock_token);
+        }
+        wp_send_json_error(['error' => $e->getMessage()]);
+    }
     $next_page = $page + 1;
     $done = $next_page >= $pages;
 
@@ -335,7 +360,14 @@ add_action('wp_ajax_lps_run_prices_listed', function () {
         wp_send_json_error(['error'=>$j['error'] ?? 'java_error', 'body'=>$j['body'] ?? null]);
     }
 
-    $applied = lps_apply_prices_multi($j['items'], /*dry*/ false);
+    try {
+        $applied = lps_apply_prices_multi($j['items'], /*dry*/ false);
+    } catch (LPS_Price_Job_Error $e) {
+        if ($lock_token && function_exists('lavka_ecosystem_lock_release')) {
+            lavka_ecosystem_lock_release($lock_token);
+        }
+        wp_send_json_error(['error' => $e->getMessage()]);
+    }
     if ($lock_token && function_exists('lavka_ecosystem_lock_release')) {
         lavka_ecosystem_lock_release($lock_token);
     }

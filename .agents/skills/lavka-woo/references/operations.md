@@ -46,6 +46,13 @@ or reuse the product-catalog job. See “Автоматическое продо
 overwrite retail or role metadata. An explicit zero is a price. Release order
 and verification: `docs/OPERATIONS_RUNBOOK.md`, “Ноль и отсутствие цены ФОЛИО”.
 
+Retail lookup (2026-12-30, plugin 0.7.3, isolated WooCommerce 11.3.2):
+even an unchanged retail price must verify the stored `_price` range against
+Woo lookup min/max before confirming a chunk. A role-only update must not
+rebuild that range. Do not replace whole lookup rows or derive retail from
+the index. See “Сверка розничного индекса WooCommerce” in
+`docs/OPERATIONS_RUNBOOK.md` for preview, controlled repair and stop conditions.
+
 ## Durable full sync (2026-10-23)
 
 `lavka-total-sync` 0.2.0 uses `/admin/sync/jobs` protocol 1, persisted ID and short

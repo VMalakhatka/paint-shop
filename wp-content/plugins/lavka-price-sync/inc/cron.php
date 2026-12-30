@@ -203,7 +203,15 @@ function lps_run_price_sync_now(string $mode = 'cron'): array {
             return $finish($result);
         }
 
-        $applied = lps_apply_prices_multi($j['items'], /*dry*/ false);
+        try {
+            $applied = lps_apply_prices_multi($j['items'], /*dry*/ false);
+        } catch (LPS_Price_Job_Error $e) {
+            return $finish([
+                'ok' => false, 'error' => $e->getMessage(), 'total' => $total,
+                'updated_retail' => $updatedRetail, 'updated_roles' => $updatedRoles,
+                'not_found' => $notFound, 'sample' => $sample,
+            ]);
+        }
             // anchor: LOGS-COLLECT-NF
             foreach ($applied['items'] as $it) {
                 if (empty($it['found']) && !empty($it['sku'])) {

@@ -6,7 +6,7 @@ const LPS_OPT_MAPPING = 'map', LPS_OPT_CRON = 'cron', LPS_DEF_BATCH = 500, LPS_M
 const LAVKA_ECOSYSTEM_LOCK_OPTION = 'lock', MINUTE_IN_SECONDS = 60;
 $options = ['map' => ['partner' => 'Partner'], 'cron' => ['enabled' => true]];
 $events = $actions = $logs = $requests = [];
-$wpdb = (object)['last_error' => ''];
+require __DIR__ . '/price-lookup-double.php';
 $size = 37220;
 $mode = 'interrupt';
 function check($ok, $why) { if (!$ok) throw new RuntimeException($why); }
@@ -14,7 +14,6 @@ function add_action($name, $fn) { $GLOBALS['actions'][$name] = $fn; }
 function add_filter(...$args) {}
 function __($s, $domain) { return $s; }
 function wp_generate_uuid4() { static $n = 0; return 'id-' . ++$n; }
-function wp_cache_delete(...$args) {}
 function wp_doing_cron() { return true; }
 function current_time($format) { return 'now'; }
 function get_option($key, $default = false) { return $GLOBALS['options'][$key] ?? $default; }
@@ -75,9 +74,10 @@ function get_transient($key) { return $GLOBALS['mode'] === 'busy'; }
 function set_transient(...$args) {}
 function delete_transient($key) {}
 function update_post_meta($id, $key, $value) {
-    global $mode, $lastPrice;
+    global $mode, $lastPrice, $wpdb;
     if ($mode === 'lose') throw new LogicException('lost lease wrote data');
     if ($mode === 'reject') return false;
+    if ($key === '_price') $wpdb->prices[$id] = $value;
     if ($key === '_price' && $id === 16006) {
         $lastPrice = $value;
         if ($mode === 'interrupt') throw new RuntimeException('simulated fatal; private details');
@@ -141,3 +141,39 @@ update_option('map', ['partner' => 'Changed']);
 tick();
 check(!$logs[5]['ok'] && $logs[5]['sample']['progress']['last_error'] === 'PRICE_MAP_CHANGED', 'do not mix contracts');
 echo "OK: 32/75 -> 75/75 (37,220 SKUs), CSV, lease, lost tick, retries, failed writes, disable, missing snapshot\n";
+
+// Missing lookup in the second chunk must not confirm even the first chunk of that page.
+$mode = 'normal';
+$wpdb = new PriceLookupDouble();
+$wpdb->missing = 51;
+lps_run_price_sync_now();
+$pending = get_option(LPS_PRICE_JOB);
+check($pending['last_error'] === 'PRICE_LOOKUP_NOT_CONFIRMED' && $pending['offset'] === 0
+    && $pending['updated_retail'] === 0 && $pending['updated_roles'] === 0, 'missing index blocked checkpoint');
+check($wpdb->lookup[1] === 200.0 && !isset($wpdb->lookup[51]), 'partial page written before failure');
+tick();
+tick();
+tick();
+$p = $logs[6]['sample']['progress'];
+check(!$logs[6]['ok'] && $p['failed_pages'][1]['error'] === 'PRICE_LOOKUP_NOT_CONFIRMED'
+    && $p['confirmed'] === 15 && $logs[6]['updated_retail'] === 15, 'index failure bounded, next page confirmed');
+
+$size = 2;
+$wpdb = new PriceLookupDouble();
+$wpdb->failWrite = true;
+lps_run_price_sync_now();
+check(get_option(LPS_PRICE_JOB)['last_error'] === 'PRICE_LOOKUP_WRITE_FAILED'
+    && !$logs[7]['sample']['progress']['confirmed'] && !$wpdb->reads, 'failed index write not confirmed');
+$wpdb->last_error = '';
+$wpdb->failWrite = false;
+$wpdb->failRead = true;
+tick();
+check(get_option(LPS_PRICE_JOB)['last_error'] === 'PRICE_LOOKUP_NOT_CONFIRMED'
+    && !$logs[7]['sample']['progress']['confirmed'] && !str_contains(json_encode($logs[7]), 'private'),
+    'failed verification not confirmed or leaked');
+$wpdb->last_error = '';
+$wpdb->failRead = false;
+tick();
+check($logs[7]['ok'] && $logs[7]['updated_retail'] === 2 && $logs[7]['sample']['progress']['confirmed'] === 2
+    && $wpdb->reads === 2, 'unchanged replay verified and confirmed once');
+echo "OK: missing lookup, SQL failures, bounded page retries and verified replay\n";
