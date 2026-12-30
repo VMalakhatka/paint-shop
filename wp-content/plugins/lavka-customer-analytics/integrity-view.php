@@ -12,6 +12,16 @@ $surfaces = [
     'other'=>__('Other public pages', 'lavka-customer-analytics'),
 ];
 $ajax_groups = [
+    'mcloud'=>__('Media Cloud heartbeat', 'lavka-customer-analytics'),
+    'media'=>__('Media Cloud tasks', 'lavka-customer-analytics'),
+    'sync'=>__('Catalog sync progress', 'lavka-customer-analytics'),
+    'manager'=>__('Manager tools', 'lavka-customer-analytics'),
+    'issue'=>__('Support journal', 'lavka-customer-analytics'),
+    'maker'=>__('Maker campaign events', 'lavka-customer-analytics'),
+    'receipt'=>__('Receipt status', 'lavka-customer-analytics'),
+    'report'=>__('Analytics report', 'lavka-customer-analytics'),
+    'wpadmin'=>__('WordPress administration', 'lavka-customer-analytics'),
+    'members'=>__('Signed-in action without a session', 'lavka-customer-analytics'),
     'cart'=>__('Cart', 'lavka-customer-analytics'),
     'stock'=>__('Warehouse choice', 'lavka-customer-analytics'),
     'ship'=>__('Nova Poshta', 'lavka-customer-analytics'),
@@ -26,6 +36,11 @@ $reasons = [
     'missing'=>__('Missing or invalid action', 'lavka-customer-analytics'),
     'unbound'=>__('No handler for this access level', 'lavka-customer-analytics'),
     'other'=>__('Cause unknown', 'lavka-customer-analytics'),
+];
+$options_rows = [
+    'woo_options_session'=>__('Signed-in REST request', 'lavka-customer-analytics'),
+    'woo_options_same'=>__('Same-origin request without a session', 'lavka-customer-analytics'),
+    'woo_options_other'=>__('Other or unknown origin', 'lavka-customer-analytics'),
 ];
 $ajax_rows = [];
 $checks = $windows;
@@ -71,3 +86,4 @@ ksort($ajax_rows);
 } else {
     echo '<p>' . esc_html(__('No rejected requests recorded in these periods.', 'lavka-customer-analytics')) . '</p>';
 }
+$render_health(__('WooCommerce REST requests missing the options parameter (HTTP 400)', 'lavka-customer-analytics'), $options_rows);

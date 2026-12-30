@@ -1,5 +1,13 @@
 # Операции и регламенты
 
+Для товарных XML после Lavka Total Sync 0.2.2 проверяйте отложенное событие
+`psu_verify_product_sitemaps` и `psu_product_sitemap_health` из Paint Shop UX 1.17.0.
+Сопоставляйте реестр с физическими файлами сайта. При `partial` дождитесь
+создания карт. После изменения видимости сравнивайте адреса с текущим каталогом
+и сохраните прямую 404 для скрытых. Супервизор 0.19.0 раздельно учитывает
+служебные AJAX и некорректные GET Woo. Процедура проверки и отката приведена
+в `docs/OPERATIONS_RUNBOOK.md#catalog-integrity`.
+
 Супервизор 0.18.0 проверен локально 30.12.2026 по `tests/page-check.php`,
 `tests/page-check.cjs`, `tests/ajax-rejections.php` и `tests/review-outcomes.cjs`
 плагина `lavka-customer-analytics`. Проверки загрузки требуют расширенного

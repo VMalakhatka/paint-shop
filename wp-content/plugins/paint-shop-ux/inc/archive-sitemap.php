@@ -133,13 +133,7 @@ final class PSU_Archive_Sitemap {
         $version = '3-' . md5(wp_json_encode([$branch, $flags]));
         if (get_option(self::VERSION_KEY) === $version || !\RankMath\Sitemap\Sitemap::is_cache_enabled()) return;
 
-        // Rank Math may lose the index entry from its registry while the XML file survives.
-        // Restore only this site's exact index key so targeted invalidation can remove it.
-        $index = 'rank_math_' . md5('1_1_' . home_url()) . '.xml';
-        $cache = \RankMath\Sitemap\Cache::class;
-        if (($cache::cached_files()[$index] ?? null) !== '1' && is_file($cache::get_cache_directory() . $index)) {
-            $cache::cached_files($index, '1');
-        }
+        // PSU_Product_Sitemaps restores missing registry entries before invalidation.
         foreach (['product', 'product_cat', '1'] as $type) {
             \RankMath\Sitemap\Cache::invalidate_storage($type);
         }
@@ -166,6 +160,7 @@ final class PSU_Archive_Sitemap {
             static $dirty = [];
             if (isset($dirty[$site])) return;
             $dirty[$site] = true;
+            if (class_exists('PSU_Product_Sitemaps')) PSU_Product_Sitemaps::schedule();
             delete_option(self::VERSION_KEY);
             add_action('shutdown', static function () use ($site) {
                 if ($site === get_current_blog_id()) delete_option(self::VERSION_KEY);

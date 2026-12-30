@@ -1,5 +1,13 @@
 # lavka-total-sync
 
+## Catalog release and status polling (0.2.2)
+
+After a confirmed lock release, `lts_catalog_released` schedules a deferred XML
+check in Paint Shop UX. No token or job data is passed. The full-job status panel
+stops polling on HTTP 400, 401 or 403 and backs off on transient failures.
+Reopen the screen after signing in again. Status checks never restart the job.
+See the [operations runbook](../../../docs/OPERATIONS_RUNBOOK.md#catalog-integrity).
+
 ## Background full sync (0.2.0, 2026-10-23)
 
 Manual Java run, force refresh and scheduled full sync now enqueue a durable job

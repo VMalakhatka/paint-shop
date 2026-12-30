@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.18.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.19.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -1043,4 +1043,60 @@ msgid "HTTP status, action group and reason"
 msgstr ""
 
 msgid "No rejected requests recorded in these periods."
+msgstr ""
+
+#: integrity-view.php
+msgid "Media Cloud heartbeat"
+msgstr ""
+
+#: integrity-view.php
+msgid "Media Cloud tasks"
+msgstr ""
+
+#: integrity-view.php
+msgid "Catalog sync progress"
+msgstr ""
+
+#: integrity-view.php
+msgid "Manager tools"
+msgstr ""
+
+#: integrity-view.php
+msgid "Support journal"
+msgstr ""
+
+#: integrity-view.php
+msgid "Maker campaign events"
+msgstr ""
+
+#: integrity-view.php
+msgid "Receipt status"
+msgstr ""
+
+#: integrity-view.php
+msgid "Analytics report"
+msgstr ""
+
+#: integrity-view.php
+msgid "WordPress administration"
+msgstr ""
+
+#: integrity-view.php
+msgid "Signed-in action without a session"
+msgstr ""
+
+#: integrity-view.php
+msgid "Signed-in REST request"
+msgstr ""
+
+#: integrity-view.php
+msgid "Same-origin request without a session"
+msgstr ""
+
+#: integrity-view.php
+msgid "Other or unknown origin"
+msgstr ""
+
+#: integrity-view.php
+msgid "WooCommerce REST requests missing the options parameter (HTTP 400)"
 msgstr ""

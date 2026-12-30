@@ -38,6 +38,12 @@ final class PSU_Hidden_Products {
         if (!$id || !self::hidden($id)) return $handled;
 
         self::$blocked = true;
+        // Remember the feed flag before set_404 clears the query. A normal product
+        // GET keeps the theme's search / navigation, even for an old bookmark.
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        if ($method === 'HEAD' || ($method === 'GET' && !empty($query->is_feed))) {
+            add_action('template_redirect', [self::class, 'empty_404'], -1000);
+        }
         $query->posts = [];
         $query->post = $query->queried_object = null;
         $query->post_count = $query->found_posts = $query->max_num_pages = $query->queried_object_id = 0;
@@ -50,6 +56,15 @@ final class PSU_Hidden_Products {
         nocache_headers();
         if (!headers_sent()) header('X-Robots-Tag: noindex', true);
         return true;
+    }
+
+    /** Skip the expensive theme and related product widgets for bodyless responses. */
+    public static function empty_404(): void {
+        if (!self::$blocked) return;
+        status_header(404);
+        nocache_headers();
+        if (!headers_sent()) header('X-Robots-Tag: noindex', true);
+        exit;
     }
 
     public static function embeddable($allowed, $post) {

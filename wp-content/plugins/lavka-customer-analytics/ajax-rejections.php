@@ -3,7 +3,9 @@
 defined('ABSPATH') || exit;
 
 final class Lavka_Ajax_Rejections {
-    public const GROUPS = ['cart','stock','ship','search','account','events','pulse','other'];
+    public const GROUPS = ['cart','stock','ship','search','account','events','pulse','mcloud','media','sync',
+        'manager','issue','maker','receipt','report','wpadmin','members','other'];
+    public const OPTIONS = ['woo_options_session','woo_options_same','woo_options_other'];
     public const REASONS = ['nonce','missing','unbound','other'];
     private static bool $active = false;
     private static bool $nonce_failed = false;
@@ -27,6 +29,7 @@ final class Lavka_Ajax_Rejections {
     }
 
     public static function valid(string $code): bool {
+        if (in_array($code, self::OPTIONS, true)) return true;
         $parts = explode('_', $code, 5);
         return count($parts) === 4 && $parts[0] === 'ajax' && in_array($parts[1], ['400','403'], true)
             && in_array($parts[2], self::GROUPS, true) && in_array($parts[3], self::REASONS, true);
@@ -44,10 +47,44 @@ final class Lavka_Ajax_Rejections {
             'pc_folio_customer_document_detail','pc_folio_customer_document_repeat','pcoe_approval_quote',
             'pcoe_chat_poll','pcoe_catalog_draft','pcoe_import_cart','pcoe_import_order_draft',
             'pcoe_cart_to_draft','pcoe_draft_to_cart','pcoe_export','pcoe_price_list' => 'account',
-            'lca_events','lca_issue','pcoe_maker_event' => 'events',
+            'lca_events' => 'events',
+            'lca_issue' => 'issue',
+            'pcoe_maker_event' => 'maker',
+            'lca_checkout_ga' => 'report',
+            'mcloud_task_heartbeat' => 'mcloud',
+            'mcloud_all_task_statuses','mcloud_task_status','ilab_upload_process_batch' => 'media',
+            'lts_full_job_status','lts_job_status','lts_bg_status','lts_media_cron_status',
+            'lts_media_reindex_cron_status','lts_media_repair_queue_status' => 'sync',
+            'pcoe_manager','pc_folio_customer_debtors_snapshot_status' => 'manager',
+            'pc_wfp_receipt_status' => 'receipt',
+            'wp-remove-post-lock','wp-refresh-post-lock','autosave','wp-auth-check',
+            'closed-postboxes','meta-box-order','query-attachments' => 'wpadmin',
             'heartbeat' => 'pulse',
             default => 'other',
         };
+    }
+
+    /** Woo's legacy permission callback returns integer 500 for an absent options list.
+     * Preserve every permission check, error code and message. Never touch updates or valid reads.
+     */
+    public static function options_error($response, $handler, $request) {
+        if (!$response instanceof WP_Error || $request->get_method() !== 'GET'
+            || rtrim($request->get_route(), '/') !== '/wc-admin/options'
+            || $request->get_param('options') !== null
+            || $response->get_error_code() !== 'woocommerce_rest_cannot_view'
+            || $response->get_error_data() !== 500) return $response;
+        $check = $handler['permission_callback'] ?? null;
+        if (!is_array($check) || !($check[0] ?? null) instanceof \Automattic\WooCommerce\Admin\API\Options
+            || ($check[1] ?? '') !== 'get_item_permissions_check') return $response;
+        $response->add_data(['status'=>400]);
+        try {
+            $source = is_user_logged_in() ? 'session'
+                : (($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') === 'same-origin' ? 'same' : 'other');
+            Lavka_Delivery_Health::ajax_rejected('woo_options_' . $source);
+        } catch (Throwable $ignored) {
+            // Diagnostics must not change the result.
+        }
+        return $response;
     }
 
     public static function finish(): void {
@@ -69,6 +106,8 @@ final class Lavka_Ajax_Rejections {
             elseif ($status === 400 && $missing) $reason = 'missing';
             // Core stops at 400 after admin_init when no route exists for the current access level.
             elseif ($status === 400 && !$dispatched && did_action('admin_init') && !doing_action('admin_init')) $reason = 'unbound';
+            if ($reason === 'unbound' && $group === 'other' && !is_user_logged_in()
+                && has_action('wp_ajax_' . $action) !== false) $group = 'members';
             Lavka_Delivery_Health::ajax_rejected("ajax_{$status}_{$group}_{$reason}");
         } catch (Throwable $ignored) {
             // Diagnostics must not change the original response.

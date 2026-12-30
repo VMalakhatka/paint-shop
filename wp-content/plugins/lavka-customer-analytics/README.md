@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.18.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.19.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,15 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Background diagnostics (0.19.0)
+
+The closed set of daily counters distinguishes Media Cloud, sync, manager and
+support activity. A separate table counts malformed legacy Woo options reads.
+The Media Cloud timer guard loads only with its own admin script. It pauses on
+a lost session or an explicit rejection of that pulse and resumes on re-login.
+Run `php tests/ajax-rejections.php`, `php tests/options-errors.php` and
+`node tests/background-poll.cjs`. See [interpretation](../../../docs/CUSTOMER_ANALYTICS.md#supervisor-integrity).
 
 ## Page checks, AJAX rejections and observed zeros (0.18.0)
 

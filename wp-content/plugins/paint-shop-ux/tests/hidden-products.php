@@ -3,6 +3,7 @@
 define('ABSPATH', __DIR__);
 $hooks = $removed = [];
 function add_filter($hook, $callback, $priority, $args) { $GLOBALS['hooks'][$hook] = $callback; }
+function add_action($name, $cb, $priority) { $GLOBALS['early'][$name][$priority] = $cb; }
 function remove_action($hook, $callback, $priority = 10) { $GLOBALS['removed'][] = $callback; }
 function is_admin() { return $GLOBALS['admin'] ?? false; }
 function absint($value) { return abs((int) $value); }
@@ -73,6 +74,16 @@ foreach ([2, 6, 8] as $id) {
     expect($handle(false, $q) && $q->missing && $status === 404 && $uncached, 'Real uncached 404');
     expect(!$q->posts && !$q->post && !$q->queried_object && !$q->post_count && !$q->queried_object_id, 'No product data');
     expect(!$add(true, $id) && !$embed(true, get_post($id)), 'No direct cart or embed access');
+}
+expect(empty($early), 'Normal GET keeps the helpful HTML 404');
+foreach ([['GET', true, 2, true], ['GET', true, 3, false], ['HEAD', false, 2, true],
+    ['HEAD', false, 1, false], ['POST', true, 2, false]] as [$method,$feed,$id,$skip]) {
+    $early = [];
+    $_SERVER['REQUEST_METHOD'] = $method;
+    $q = new ProductQuery($id);
+    $q->is_feed = $feed;
+    $handle(false, $q);
+    expect(isset($early['template_redirect'][-1000]) === $skip, 'Only hidden feeds and HEAD skip the template');
 }
 expect(PSU_Hidden_Products::blocked() && in_array('redirect_canonical', $removed, true), 'No SEO redirect');
 foreach (['id' => 2, 'slug' => 'example'] as $name => $value) {

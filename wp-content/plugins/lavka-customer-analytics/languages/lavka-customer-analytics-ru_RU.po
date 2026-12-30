@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.18.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.19.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -1045,3 +1045,59 @@ msgstr "Статус HTTP, группа действий и причина"
 
 msgid "No rejected requests recorded in these periods."
 msgstr "За эти периоды отклонённых запросов не зафиксировано."
+
+#: integrity-view.php
+msgid "Media Cloud heartbeat"
+msgstr "Фоновый сигнал Media Cloud"
+
+#: integrity-view.php
+msgid "Media Cloud tasks"
+msgstr "Задания Media Cloud"
+
+#: integrity-view.php
+msgid "Catalog sync progress"
+msgstr "Ход синхронизации каталога"
+
+#: integrity-view.php
+msgid "Manager tools"
+msgstr "Инструменты менеджера"
+
+#: integrity-view.php
+msgid "Support journal"
+msgstr "Журнал поддержки"
+
+#: integrity-view.php
+msgid "Maker campaign events"
+msgstr "События предложения для мастеров"
+
+#: integrity-view.php
+msgid "Receipt status"
+msgstr "Статус чека"
+
+#: integrity-view.php
+msgid "Analytics report"
+msgstr "Отчёт аналитики"
+
+#: integrity-view.php
+msgid "WordPress administration"
+msgstr "Администрирование WordPress"
+
+#: integrity-view.php
+msgid "Signed-in action without a session"
+msgstr "Действие для авторизованных без активного сеанса"
+
+#: integrity-view.php
+msgid "Signed-in REST request"
+msgstr "REST-запрос с авторизацией"
+
+#: integrity-view.php
+msgid "Same-origin request without a session"
+msgstr "Запрос с сайта без сеанса"
+
+#: integrity-view.php
+msgid "Other or unknown origin"
+msgstr "Другой или неизвестный источник"
+
+#: integrity-view.php
+msgid "WooCommerce REST requests missing the options parameter (HTTP 400)"
+msgstr "REST-запросы WooCommerce без параметра options (HTTP 400)"

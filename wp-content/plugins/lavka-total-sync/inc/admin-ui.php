@@ -73,7 +73,7 @@ add_action('admin_enqueue_scripts', function($hook) {
     // Enqueue styles and scripts
     wp_enqueue_style('lts-admin', plugins_url('../assets/admin.css', __FILE__), [], @filemtime($css) ?: '1.0');
     wp_enqueue_script('lts-admin', plugins_url('../assets/admin.js', __FILE__), ['jquery'], @filemtime($js) ?: '1.0', true);
-    wp_enqueue_script('lts-full-jobs', plugins_url('../assets/full-sync-jobs.js', __FILE__), ['jquery', 'lts-admin'], '0.2.0', true);
+    wp_enqueue_script('lts-full-jobs', plugins_url('../assets/full-sync-jobs.js', __FILE__), ['jquery', 'lts-admin'], '0.2.2', true);
     wp_enqueue_style('lts-full-jobs', plugins_url('../assets/full-sync-jobs.css', __FILE__), [], '0.2.0');
     wp_localize_script('lts-full-jobs', 'LTS_FULL_JOB', [
         'job' => lts_full_job_public(get_option(LTS_FULL_JOB_OPTION, [])),

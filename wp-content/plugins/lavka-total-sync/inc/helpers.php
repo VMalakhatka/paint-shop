@@ -21,7 +21,9 @@ function lts_ecosystem_lock_acquire(string $process, string $source, string $lab
 
 function lts_ecosystem_lock_release(?string $token): void {
     if ($token && function_exists('lavka_ecosystem_lock_release')) {
-        lavka_ecosystem_lock_release($token);
+        if (lavka_ecosystem_lock_release($token)) {
+            do_action('lts_catalog_released');
+        }
     }
 }
 

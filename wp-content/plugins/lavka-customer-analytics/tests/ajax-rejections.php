@@ -12,6 +12,8 @@ function get_option($name, $default=false) {
     if (!empty($GLOBALS['settings_fail'])) throw new RuntimeException('fixture');
     return $GLOBALS['options'][$name] ?? $default;
 }
+function is_user_logged_in() { return $GLOBALS['logged_in'] ?? false; }
+function has_action($action) { return $action === 'wp_ajax_test_private' ? 10 : false; }
 function current_user_can($cap) { return $cap === 'manage_options'; }
 function absint($value) { return abs((int)$value); }
 function wp_date($pattern) { return '2026-12-30'; }
@@ -67,9 +69,16 @@ request_case('pc_cart_adjust',403,'ajax_403_cart_other',[false,2]);
 request_case('pc_bulk_add_to_cart',400,'ajax_400_cart_other',[1]);
 request_case('pc_set_alloc_pref',403,'ajax_403_stock_nonce',[false]);
 request_case('pcoe_cart_to_draft',400,'ajax_400_account_unbound',[],false);
-request_case('lca_issue',400,'ajax_400_events_other',[1]);
+request_case('lca_issue',400,'ajax_400_issue_other',[1]);
 request_case('lca_events',403,'ajax_403_events_nonce',[false]);
 request_case('heartbeat',403,'ajax_403_pulse_other');
+request_case('mcloud_task_heartbeat',400,'ajax_400_mcloud_unbound',[],false);
+request_case('mcloud_all_task_statuses',403,'ajax_403_media_nonce',[false]);
+request_case('lts_full_job_status',400,'ajax_400_sync_unbound',[],false);
+request_case('pcoe_manager',403,'ajax_403_manager_nonce',[false]);
+request_case('pcoe_maker_event',403,'ajax_403_maker_nonce',[false]);
+request_case('test_private',400,'ajax_400_members_unbound',[],false);
+request_case('test_private',400,null,[],false,false);
 request_case('private@example.invalid',403,'ajax_403_other_nonce',[false],true,false);
 request_case('private-query',400,'ajax_400_other_unbound',[],false);
 request_case('private-query',400,null,[],false,false);
