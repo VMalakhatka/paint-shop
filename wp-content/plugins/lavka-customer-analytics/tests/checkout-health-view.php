@@ -58,10 +58,25 @@ row($html, 'Success responses prepared with a redirect', [3,6,'—']);
 row($html, 'WooCommerce reported an error', [0,3,'—']);
 row($html, 'Of these, cart or form validation errors', [0,2,'—']);
 row($html, 'No outcome recorded', [1,1,'—']);
-row($html, 'Retries that recovered consent, checkout or search events', ['—',1,'—']);
+row($html, 'Retries that recovered permissions, page checks, checkout views or search results', ['—',1,'—']);
 row($html, 'Cart events queued by WooCommerce', ['—','—','—']);
 check(substr_count($html,'Some checkout attempts have no recorded outcome')===1, 'One warning for two periods');
 check(!str_contains($html, 'Check the database upgrade'), 'All schemas ready');
+$wpdb->fixtures = [
+    '2026-12-22'=>['cart_queued'=>4, 'cart_sent'=>3, 'batch_ack'=>1],
+    '2026-12-21'=>['batch_sent'=>2, 'issue_duplicate'=>1, 'cod_busy'=>1],
+    '2026-12-14'=>['issue_received'=>3, 'issue_stored'=>3, 'cart_queued'=>0],
+];
+$html = preg_replace('/>\s+</', '><', render($report));
+check(str_contains($html,'A dash (—)') && str_contains($html,'Zero means'), 'Explain missing observations');
+row($html, 'Cart events dropped at expiry or overflow', [0,'—','—']);
+row($html, 'Nonempty batches issued with a receipt', ['—',2,'—']);
+row($html, 'Browser receipts returned on a later read', [1,0,'—']);
+row($html, 'Validated support log attempts', ['—','—',3]);
+row($html, 'Support log write errors', ['—','—',0]);
+row($html, 'Duplicate support entries prevented', ['—',1,0]);
+row($html, 'No success response recorded after acceptance', ['—','—','—']);
+row($html, 'WooCommerce reported an error', ['—','—','—']);
 unset($options['lca_observation_schema']);
 $wpdb->fixtures = [];
 $html = preg_replace('/>\s+</', '><', render($report));

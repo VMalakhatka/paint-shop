@@ -16,6 +16,7 @@ function wc_get_product($id) { return new WC_Product; }
 function wp_generate_uuid4() { static $n=0; return 'fixture-' . ++$n; }
 function add_action(...$args) {
     if ($args[0] === 'pc_wholesale_help_after_sections') $GLOBALS['guide_callback'] = $args[1];
+    if ($args[0] === 'wp_footer') $GLOBALS['footer_marker'] = $args;
     if ($args[0] === 'wp_body_open') $GLOBALS['body_loader'] = $args;
 }
 function add_filter(...$args) {}
@@ -189,6 +190,7 @@ check(!Lavka_Customer_Analytics::maker_consent(), 'Skip crawler');
 // Inline configuration is produced once per page. Heavy cart contents must
 // stay off unrelated pages and appear only once at checkout.
 function is_account_page() { return false; }
+function is_front_page() { return !empty($GLOBALS['front_fixture']); }
 function is_shop() { return !$GLOBALS['checkout_fixture']; }
 function is_product_taxonomy() { return false; }
 function is_product() { return false; }

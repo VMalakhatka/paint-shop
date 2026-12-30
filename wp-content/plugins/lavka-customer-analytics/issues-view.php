@@ -38,6 +38,9 @@ $url = admin_url('admin.php?page=lca-issues');
 <div class="wrap">
 <h1><?php esc_html_e('Customer issues', 'lavka-customer-analytics'); ?></h1>
 <p><?php esc_html_e('Last 14 days with separate permission. Each row is an event. An order means it was created, regardless of payment. An unconfirmed result does not mean the shopper left.', 'lavka-customer-analytics'); ?></p>
+<?php if (!$checkout): ?>
+<p><strong><?php esc_html_e('No checkout problems were recorded in this selection. The support log requires separate permission and cannot rule out errors.', 'lavka-customer-analytics'); ?></strong></p>
+<?php endif; ?>
 <form action="<?php echo esc_url(admin_url('admin.php')); ?>" method="get">
 <input type="hidden" name="page" value="lca-issues">
 <label><?php esc_html_e('Customer category', 'lavka-customer-analytics'); ?>
@@ -70,7 +73,11 @@ $url = admin_url('admin.php?page=lca-issues');
 </div>
 <?php if ($warehouse): ?>
 <h2><?php esc_html_e('Wholesale cart · unique accounts in 14 days', 'lavka-customer-analytics'); ?></h2>
+<?php if (!$warehouse['switches'] && !$warehouse['blocked']): ?>
+<p><?php esc_html_e('No matching events recorded.', 'lavka-customer-analytics'); ?></p>
+<?php else: ?>
 <p><?php echo esc_html(sprintf(__('Changed warehouse in the cart: %d. Saw an availability warning: %d.', 'lavka-customer-analytics'), $warehouse['switches'], $warehouse['blocked'])); ?></p>
+<?php endif; ?>
 <?php if ($warehouse['blocked']): ?>
 <p><?php esc_html_e('After a warning in the same tab, within 30 minutes. One account may have several outcomes. An order does not confirm payment.', 'lavka-customer-analytics'); ?></p>
 <div tabindex="0" style="overflow:auto">

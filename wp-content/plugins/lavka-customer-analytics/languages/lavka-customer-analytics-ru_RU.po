@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.17.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.18.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -845,8 +845,8 @@ msgstr "Попытки записи сверх ограничения часто
 msgid "Supervisor coverage and delivery"
 msgstr "Супервизор — охват и доставка событий"
 
-msgid "All shoppers. Today and two weeks in store time. A dash means no counters are available. Support entries require separate permission. Only the last 35 days since activation are available. Some weeks may be partial."
-msgstr "Все покупатели. Сегодня и две недели по времени магазина. Прочерк означает отсутствие данных счётчиков. Для журнала поддержки нужно отдельное согласие. Доступны последние 35 дней с момента включения. Некоторые недели могут быть неполными."
+msgid "All shoppers. Today and two weeks in store time. Support entries require separate permission. Only the last 35 days since activation are available. Some weeks may be partial."
+msgstr "Все покупатели. Сегодня и две недели по времени магазина. Для журнала поддержки нужно отдельное согласие. Доступны последние 35 дней с момента включения. Некоторые недели могут быть неполными."
 
 msgid "Delivery stage"
 msgstr "Этап доставки события"
@@ -890,8 +890,8 @@ msgstr "Результат поиска или тема без совпаден�
 msgid "First results pages with updated permission. Empty searches without filters are grouped by topic below. Similar products do not count as matches. Search text is not stored in this report."
 msgstr "Учитываем первые страницы результатов при обновлённом согласии. Ниже запросы без фильтров и без совпадений сгруппированы по темам. Похожие товары не засчитываем как совпадения. Текст запроса в отчёте не сохраняем."
 
-msgid "With updated permission the store counts saved permissions, checkout forms, Google tag loads at checkout and search outcomes by topic for 35 days. These totals contain no search text or personal identifiers."
-msgstr "При обновлённом согласии магазин 35 дней хранит общие итоги по полученным согласиям, открытию формы заказа, загрузке тега Google при оформлении и результатам поиска по темам. В этих итогах нет текстов запросов или личных идентификаторов."
+msgid "With updated permission the store counts saved permissions, checkout forms, Google tag loads at checkout and search outcomes by topic for 35 days. These totals include checks for the end of the page and startup of the supervisor and jQuery by page type. They contain no search text or personal identifiers."
+msgstr "При обновлённом согласии магазин в течение 35 дней хранит общие итоги по предоставленным согласиям, открытиям формы заказа, загрузке тега Google при оформлении и результатам поиска по темам. Для каждого типа страниц также учитываем, загрузился ли конец страницы и запустились ли супервизор и jQuery. Эти данные не содержат текстов запросов и личных идентификаторов."
 
 msgid "Some accepted cash on delivery requests have no recorded success response. Check WooCommerce and FOLIO before creating another order."
 msgstr "Для некоторых принятых заказов с наложенным платежом не зафиксирован успешный ответ. Перед созданием нового заказа проверьте WooCommerce и ФОЛИО."
@@ -950,8 +950,98 @@ msgstr "Прочерк означает, что попыток не зафикс
 msgid "Events with consent"
 msgstr "События с согласия покупателей"
 
-msgid "Retries that recovered consent, checkout or search events"
-msgstr "Повторные запросы, восстановившие события согласия, открытия формы или поиска"
+msgid "Retries that recovered permissions, page checks, checkout views or search results"
+msgstr "Повторные запросы, восстановившие данные о согласии, проверках страниц, открытии формы или поиске"
 
 msgid "Only the first delivery attempt counts for consent, checkout views and search results. Check the database upgrade to enable retries."
 msgstr "Для согласия на аналитику, открытия формы заказа и результатов поиска учитывается только первая попытка передачи. Проверьте обновление базы данных, чтобы включить повторные попытки."
+
+msgid "A dash (—) means there are too few observations to assess this metric. Zero means the operation was observed and this outcome was not recorded."
+msgstr "Прочерк (—) означает, что для оценки показателя недостаточно наблюдений. Ноль означает, что действие зафиксировано, но такой результат не зарегистрирован."
+
+msgid "Check coverage for each device and period. A page load alone does not confirm that cart updates or checkout attempts were measured. Missing signals can hide errors."
+msgstr "Проверяйте охват отдельно для каждого устройства и периода. Сама по себе загрузка страницы не подтверждает, что удалось отследить обновление корзины или попытку оформления. Из-за пропущенных сигналов некоторые ошибки могут остаться незамеченными."
+
+msgid "No checkout problems were recorded in this selection. The support log requires separate permission and cannot rule out errors."
+msgstr "Для этой выборки не зарегистрировано проблем при оформлении. Для журнала поддержки нужно отдельное согласие, поэтому отсутствие записей не исключает ошибок."
+
+msgid "Home page"
+msgstr "Главная страница"
+
+msgid "Other public pages"
+msgstr "Другие публичные страницы"
+
+msgid "Warehouse choice"
+msgstr "Выбор склада"
+
+msgid "Nova Poshta"
+msgstr "Новая почта"
+
+msgid "Search"
+msgstr "Поиск"
+
+msgid "Account and drafts"
+msgstr "Кабинет и черновики"
+
+msgid "Analytics and support"
+msgstr "Аналитика и поддержка"
+
+msgid "WordPress heartbeat"
+msgstr "Фоновые запросы WordPress Heartbeat"
+
+msgid "Other actions"
+msgstr "Другие действия"
+
+msgid "Security token check failed"
+msgstr "Не пройдена проверка защитного токена"
+
+msgid "Missing or invalid action"
+msgstr "Действие не указано или указано неверно"
+
+msgid "No handler for this access level"
+msgstr "Нет обработчика для этого уровня доступа"
+
+msgid "Cause unknown"
+msgstr "Причина неизвестна"
+
+msgid "Page checks received"
+msgstr "Получено результатов проверки страниц"
+
+msgid "Pages missing at least one signal"
+msgstr "Страницы, где отсутствует хотя бы один сигнал"
+
+msgid "End of page marker missing"
+msgstr "Нет метки конца страницы"
+
+msgid "Storefront supervisor did not start"
+msgstr "Супервизор витрины не запустился"
+
+msgid "jQuery unavailable at the check"
+msgstr "jQuery недоступна на момент проверки"
+
+msgid "Checked"
+msgstr "Проверено"
+
+msgid "Missing a signal"
+msgstr "Нет сигнала"
+
+msgid "Storefront loading checks"
+msgstr "Проверка загрузки витрины"
+
+msgid "Only browsers with updated permission that returned a check are counted. A missing marker can indicate incomplete HTML or a theme issue. The script checks cover the supervisor and jQuery. A page can lack several signals. If no JavaScript runs, no check can be sent."
+msgstr "Учтены только браузеры, которые отправили результат проверки с обновлённым согласием. Отсутствие метки может указывать на неполный HTML или проблему с темой. Проверяем запуск супервизора и jQuery. На одной странице могут отсутствовать несколько сигналов. Если JavaScript совсем не выполняется, отправить результат невозможно."
+
+msgid "Page signals"
+msgstr "Сигналы загрузки страниц"
+
+msgid "Rejected AJAX requests"
+msgstr "Отклонённые AJAX-запросы"
+
+msgid "The server counts rejected WordPress AJAX requests, including background activity, without personal data. Unrecognized requests without a handler are counted only from the same origin. A dash means no rejection was observed in that group. A rejection does not establish that an order failed."
+msgstr "Сервер считает отклонённые AJAX-запросы WordPress, включая фоновые, без персональных данных. Неопознанные запросы без обработчика учитываются только с этого же сайта. Прочерк означает, что в этой группе отклонений не зафиксировано. Отклонённый запрос не доказывает, что заказ не удалось оформить."
+
+msgid "HTTP status, action group and reason"
+msgstr "Статус HTTP, группа действий и причина"
+
+msgid "No rejected requests recorded in these periods."
+msgstr "За эти периоды отклонённых запросов не зафиксировано."

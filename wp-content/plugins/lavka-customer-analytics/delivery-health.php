@@ -1,6 +1,7 @@
 <?php
 /** Aggregate local counters. No individual event, customer or order identifiers. */
 defined('ABSPATH') || exit;
+require_once __DIR__ . '/ajax-rejections.php';
 
 final class Lavka_Delivery_Health {
     const SCHEMA = 'lca_delivery_schema';
@@ -13,6 +14,12 @@ final class Lavka_Delivery_Health {
         'replay'=>'cod_replay', 'busy'=>'cod_busy'];
     private const CHECKOUT = ['checkout_attempt', 'checkout_success', 'checkout_failed', 'checkout_validation', 'checkout_incomplete'];
     private static array $counts = [];
+    // The three bits mean footer marker, supervisor startup and jQuery availability.
+    private const PAGE_KIND = '(home|catalog|item|cart|checkout|other)';
+
+    private static function page_metric(string $code): bool {
+        return (bool) preg_match('/^page_' . self::PAGE_KIND . '_[01]{3}$/D', $code);
+    }
 
     private static function topic(string $code): bool {
         return str_starts_with($code, 'miss_') && strlen($code) <= 24
@@ -33,9 +40,9 @@ final class Lavka_Delivery_Health {
         return $code . '.' . wp_create_nonce('lca_observe/' . $code);
     }
 
-    /** Part of the existing same-origin queue read. No new request or pre-consent counter. */
+    /** Shared by same-origin queue reads and counter-only delivery. Requires updated consent. */
     public static function observe(): ?bool {
-        if ((empty($_POST['observation']) && empty($_POST['grant_saved']))
+        if ((empty($_POST['observation']) && empty($_POST['grant_saved']) && empty($_POST['page_check']))
             || !Lavka_Customer_Analytics::maker_consent()) return null;
         $observed = [];
         if (($_POST['grant_saved'] ?? '') === '1') $observed['grant_saved'] = 1;
@@ -44,6 +51,11 @@ final class Lavka_Delivery_Health {
             $code = $parts[1];
             if ((in_array($code, ['checkout_open','search_found','miss_filtered'], true) || self::topic($code))
                 && wp_verify_nonce($parts[2], 'lca_observe/' . $code)) $observed[$code] = 1;
+        }
+        $page = $_POST['page_check'] ?? '';
+        if (is_string($page) && preg_match('/^' . self::PAGE_KIND . '\.([a-zA-Z0-9]{1,16})\.([01]{3})$/D', $page, $parts)
+            && wp_verify_nonce($parts[2], 'lca_page/' . $parts[1])) {
+            $observed['page_' . $parts[1] . '_' . $parts[3]] = 1;
         }
         if (!$observed) return null;
         $batch = $_POST['batch'] ?? '';
@@ -54,7 +66,9 @@ final class Lavka_Delivery_Health {
             return Lavka_Observation_Receipts::store($batch, $observed);
         }
         // Legacy browser or pending schema upgrade: retain one-shot semantics.
-        if (!$retry) foreach ($observed as $metric=>$count) self::record($metric, $count);
+        if (!$retry) foreach ($observed as $metric=>$count) {
+            self::$counts[$metric] = (self::$counts[$metric] ?? 0) + $count;
+        }
         return null;
     }
 
@@ -111,6 +125,13 @@ final class Lavka_Delivery_Health {
         }
     }
 
+    /** Server only, before the shared shutdown write. No customer or request fields. */
+    public static function ajax_rejected(string $code): void {
+        if (Lavka_Ajax_Rejections::valid($code) && Lavka_Customer_Analytics::enabled()) {
+            self::$counts[$code] = (self::$counts[$code] ?? 0) + 1;
+        }
+    }
+
     /** Called only by validated support writes or consented analytics actions. */
     public static function record(string $code, int $count = 1): void {
         if ($count > 0 && (in_array($code, self::CODES, true) || in_array($code, self::COVERAGE, true) || self::topic($code))) {
@@ -161,13 +182,23 @@ final class Lavka_Delivery_Health {
         $out = [];
         foreach ($rows as $row) {
             $code = $row['metric'];
-            if (in_array($code, self::CODES, true)) $out += array_fill_keys(self::CODES, 0);
-            // A window predating the COD hook has no baseline, even if other counters exist.
-            if (in_array($code, self::COD, true)) $out += array_fill_keys(self::COD, 0);
-            if (in_array($code, self::CHECKOUT, true)) $out += array_fill_keys(self::CHECKOUT, 0);
-            if (isset($out[$code]) || in_array($code, self::COVERAGE, true) || self::topic($code)) {
+            if ((int) $row['hits'] <= 0) continue;
+            if (self::page_metric($code) || Lavka_Ajax_Rejections::valid($code)
+                || in_array($code, self::CODES, true) || in_array($code, self::COD, true)
+                || in_array($code, self::CHECKOUT, true) || in_array($code, self::COVERAGE, true) || self::topic($code)) {
                 $out[$code] = (int) $row['hits'];
             }
+        }
+        // A receipt can arrive on another day. A cart event says nothing about
+        // support permission. Infer missing outcomes only for observed operations.
+        foreach ([
+            'cart_queued'=>['cart_sent','cart_dropped'],
+            'batch_sent'=>['batch_ack','batch_retry','batch_replay'],
+            'issue_received'=>['issue_stored','issue_duplicate','issue_failed','issue_limited'],
+            'cod_accepted'=>self::COD,
+            'checkout_attempt'=>self::CHECKOUT,
+        ] as $baseline=>$outcomes) {
+            if (isset($out[$baseline])) $out += array_fill_keys($outcomes, 0);
         }
         return $out;
     }

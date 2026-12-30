@@ -28,7 +28,7 @@ $wpdb=new class {
         }
         if (str_starts_with($sql,'INSERT INTO test_lca_health')) {
             if ($this->fail) return false;
-            preg_match_all("/'2026-12-20','([a-z_]+)',([0-9]+)/",$sql,$rows,PREG_SET_ORDER);
+            preg_match_all("/'2026-12-20','([a-z0-9_]+)',([0-9]+)/",$sql,$rows,PREG_SET_ORDER);
             foreach($rows as $item) $this->counts[$item[1]]=($this->counts[$item[1]]??0)+(int)$item[2];
             return count($rows);
         }
@@ -63,6 +63,12 @@ $cache=$wc->session->data;
 check(collect_observation($broken,true,true)['observation_saved'], 'Retry after a database fault');
 check($cache===$wc->session->data,'Counter-only retry cannot consume a cart or a purchase');
 check($wpdb->counts===['checkout_open'=>3,'grant_saved'=>3,'observation_retry'=>2], 'One recovery per newly delivered batch');
+$pageKey=str_repeat('e',32);
+$_POST=['batch'=>$pageKey,'page_check'=>'checkout.test.011','observation'=>'checkout_open.test'];
+check(Lavka_Delivery_Health::observe()===true, 'Both measurements in the same transaction');
+$_POST['retry']='1';
+check(Lavka_Delivery_Health::observe()===true && $wpdb->counts['page_checkout_011']===1 &&
+    $wpdb->counts['checkout_open']===4, 'Page checks and form views deduplicated together');
 $attempts=count($wpdb->commands);
 foreach (['denied','granted',''] as $choice) {
     $_COOKIE['lca_consent']=$choice;

@@ -138,7 +138,11 @@ $_POST['code']='connection';postIssue(200);
 $html=report();
 check(substr_count($html,'#123')===2 && substr_count($html,'Waiting for an order')===2,'correlation or late arrival');
 check(str_contains($html,'&lt;tester&gt;') && str_contains($html,'&lt;test-sku&gt;'),'escaping');
-$_GET['segment']='wholesale';check(str_contains(report(),'No matching events recorded.'),'segment');
+$_GET['segment']='wholesale';
+$emptyReport = report();
+check(str_contains($emptyReport,'No matching events recorded.'),'segment');
+check(str_contains($emptyReport,'cannot rule out errors') && !str_contains($emptyReport,'Saw an availability warning: 0'),
+    'No false all-clear when the support journal has no observations for this group');
 $_GET=[];
 $admin=false;
 try { Lavka_Shopper_Issues::screen();throw new Exception('capability'); }catch(RuntimeException $e){check($e->getMessage()==='blocked','access');}

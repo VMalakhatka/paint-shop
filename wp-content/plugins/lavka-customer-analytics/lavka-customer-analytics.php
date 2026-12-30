@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.17.0
+ * Version: 0.18.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.17.0';
+    const VERSION = '0.18.0';
     const QUEUE = 'lca_event_queue';
     private static int $resuming = 0;
 
@@ -162,6 +162,10 @@ final class Lavka_Customer_Analytics {
         check_ajax_referer('lca_events', 'nonce');
         nocache_headers();
         if (!self::enabled() || self::staff() || !function_exists('WC')) { wp_send_json_success(['events' => []]); }
+        // A missing startup or a counter retry must never consume the cart or purchase queue.
+        if (($_POST['observation_only'] ?? '') === '1') {
+            wp_send_json_success(['events'=>[], 'observation_saved'=>Lavka_Delivery_Health::observe()]);
+        }
         if (!WC()->session && function_exists('wc_load_cart')) { wc_load_cart(); }
         if (!WC()->session) { wp_send_json_success(['events' => []]); }
         if (!self::consent()) {
@@ -171,9 +175,6 @@ final class Lavka_Customer_Analytics {
             wp_send_json_success(['events'=>[]]);
         }
         $observed = Lavka_Delivery_Health::observe();
-        if (($_POST['observation_only'] ?? '') === '1') {
-            wp_send_json_success(['events'=>[], 'observation_saved'=>$observed]);
-        }
         $response = Lavka_Event_Delivery::read() + ['segment'=>self::segment()];
         if ($observed !== null) $response['observation_saved'] = $observed;
         wp_send_json_success($response);
@@ -352,7 +353,20 @@ final class Lavka_Customer_Analytics {
             $listener = is_readable($file) ? file_get_contents($file) : false;
             if ($listener) wp_add_inline_script('jquery-core', $listener . '(' . wp_json_encode(Lavka_Checkout_Report::SCRIPTS, JSON_HEX_TAG) . ');', 'before');
         }
-        wp_add_inline_script('lca-storefront', 'window.lavkaAnalyticsConfig=' . wp_json_encode($config, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';', 'before');
+        $probe = '';
+        if (!$receipt) {
+            $file = __DIR__ . '/assets/page-check.js';
+            $probe = is_readable($file) ? (string) file_get_contents($file) : '';
+            if ($probe !== '') {
+                $kind = is_front_page() && $query === '' && !$filters ? 'home' : $surface;
+                $config['pageProbe'] = $kind . '.' . wp_create_nonce('lca_page/' . $kind);
+                add_action('wp_footer', static function () {
+                    echo '<span hidden id="lca-page-end"></span>';
+                }, PHP_INT_MAX);
+            }
+        }
+        wp_add_inline_script('lca-storefront', 'window.lavkaAnalyticsConfig=' . wp_json_encode($config,
+            JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';' . $probe, 'before');
         // Get the configuration and deferred script out before the catalog.
         // WP_Scripts marks this handle done. Themes without wp_body_open()
         // still print it once with the regular footer queue.
@@ -392,7 +406,7 @@ final class Lavka_Customer_Analytics {
     }
 
     private static function coverage_notice(): string {
-        return __('With updated permission the store counts saved permissions, checkout forms, Google tag loads at checkout and search outcomes by topic for 35 days. These totals contain no search text or personal identifiers.', 'lavka-customer-analytics');
+        return __('With updated permission the store counts saved permissions, checkout forms, Google tag loads at checkout and search outcomes by topic for 35 days. These totals include checks for the end of the page and startup of the supervisor and jQuery by page type. They contain no search text or personal identifiers.', 'lavka-customer-analytics');
     }
 
     private static function retry_notice(): string {
@@ -443,6 +457,7 @@ require_once __DIR__ . '/delivery-health.php';
 require_once __DIR__ . '/observation-receipts.php';
 require_once __DIR__ . '/checkout-outcomes.php';
 Lavka_Checkout_Outcomes::boot();
+Lavka_Ajax_Rejections::boot();
 require_once __DIR__ . '/event-delivery.php';
 require_once __DIR__ . '/checkout-report.php';
 require_once __DIR__ . '/issues.php';

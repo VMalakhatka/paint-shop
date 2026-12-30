@@ -1,5 +1,14 @@
 # Операции и регламенты
 
+Супервизор 0.18.0 проверен локально 30.12.2026 по `tests/page-check.php`,
+`tests/page-check.cjs`, `tests/ajax-rejections.php` и `tests/review-outcomes.cjs`
+плагина `lavka-customer-analytics`. Проверки загрузки требуют расширенного
+согласия и выполнения раннего скрипта. Сверяйте их с независимой проверкой
+полного HTML. Отказы WordPress AJAX могут быть фоновыми. Используйте
+`docs/CUSTOMER_ANALYTICS.md#supervisor-integrity`, отличайте прочерк от нуля
+и успешный пересчёт от завершения заказа. Выпуск и откат в
+`docs/OPERATIONS_RUNBOOK.md#lca-018`.
+
 Супервизор 0.17.0 проверен локально 22.12.2026 по checkout-outcomes.php и
 observation-receipts.php. Различайте попытки классической кассы без идентификаторов,
 наблюдения после согласия, журнал поддержки и фактическую оплату. Для проверки

@@ -5,7 +5,7 @@ ob_start();
 require __DIR__ . '/event-delivery.php';
 ob_end_clean();
 require_once dirname(__DIR__,2) . '/paint-shop-ux/inc/search-intent.php';
-function wp_verify_nonce($value,$action) { return $value==='test' && $action==='lca_observe/'.$GLOBALS['expected']; }
+function wp_verify_nonce($value,$action) { return $value==='test' && in_array($action, ['lca_observe/'.$GLOBALS['expected'], 'lca_page/checkout'], true); }
 $n=0;
 $admin=false; $caps=[]; $checkout_fixture=false; $fixture_user=7; $fixture_roles=['customer'];
 $options['lca_settings']['enabled']=true;
@@ -24,7 +24,7 @@ Lavka_Customer_Analytics::assets();
 check(str_contains($inline,'miss_sku.test') && !str_contains($inline,'050'),'SKU not stored');
 $test_query_vars=['paged'=>2];
 Lavka_Customer_Analytics::assets();
-check(!str_contains($inline,'observation'),'Skip pagination');
+check(!str_contains($inline,'"observation":'),'Skip pagination');
 $test_query_vars=[];
 $wp_query->found_posts=10;
 Lavka_Customer_Analytics::assets();

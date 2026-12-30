@@ -37,7 +37,8 @@ foreach (array_slice($windows, 0, 2) as [, $stats]) {
         $alerts[] = __('Check journal write errors and rate limits. A later retry may have succeeded.', 'lavka-customer-analytics');
     }
 }
-$render_health = static function (string $heading, array $rows) use ($windows): void {
+$render_health = static function (string $heading, array $rows, ?array $series = null) use ($windows): void {
+    $windows = $series ?? $windows;
 ?>
 <div style="overflow-x:auto"><table class="widefat striped" style="min-width:620px">
 <thead><tr><th scope="col"><?php echo esc_html($heading); ?></th>
@@ -72,7 +73,7 @@ $rows = [
     'batch_ack'=>__('Browser receipts returned on a later read', 'lavka-customer-analytics'),
     'batch_retry'=>__('Queue read retries', 'lavka-customer-analytics'),
     'batch_replay'=>__('Batches restored from the session', 'lavka-customer-analytics'),
-    'observation_retry'=>__('Retries that recovered consent, checkout or search events', 'lavka-customer-analytics'),
+    'observation_retry'=>__('Retries that recovered permissions, page checks, checkout views or search results', 'lavka-customer-analytics'),
     'issue_received'=>__('Validated support log attempts', 'lavka-customer-analytics'),
     'issue_stored'=>__('Support log entries saved', 'lavka-customer-analytics'),
     'issue_duplicate'=>__('Duplicate support entries prevented', 'lavka-customer-analytics'),
@@ -82,10 +83,11 @@ $rows = [
 ?>
 <section id="lca-delivery">
 <h2><?php esc_html_e('Supervisor coverage and delivery', 'lavka-customer-analytics'); ?></h2>
+<p><strong><?php esc_html_e('A dash (—) means there are too few observations to assess this metric. Zero means the operation was observed and this outcome was not recorded.', 'lavka-customer-analytics'); ?></strong></p>
 <?php foreach (array_unique($alerts) as $alert): ?>
 <p><strong><?php echo esc_html($alert); ?></strong></p>
 <?php endforeach; ?>
-<p><?php esc_html_e('All shoppers. Today and two weeks in store time. A dash means no counters are available. Support entries require separate permission. Only the last 35 days since activation are available. Some weeks may be partial.', 'lavka-customer-analytics'); ?></p>
+<p><?php esc_html_e('All shoppers. Today and two weeks in store time. Support entries require separate permission. Only the last 35 days since activation are available. Some weeks may be partial.', 'lavka-customer-analytics'); ?></p>
 <h3><?php esc_html_e('Classic checkout attempts by all shoppers', 'lavka-customer-analytics'); ?></h3>
 <p><?php esc_html_e('The server counts each checkout submission it processes, including repeat attempts, regardless of analytics consent. The totals exclude cart recalculations and contain no personal data.', 'lavka-customer-analytics'); ?></p>
 <?php $render_health(__('Checkout outcome', 'lavka-customer-analytics'), $checkout_rows); ?>
@@ -106,6 +108,7 @@ $cod_rows = [
 <h3><?php esc_html_e('Cash on delivery checkout', 'lavka-customer-analytics'); ?></h3>
 <p><?php esc_html_e('These local server totals cover all groups regardless of analytics consent. Several rows can refer to the same request. Success means the server prepared a redirect. Payment and display in the browser remain unconfirmed.', 'lavka-customer-analytics'); ?></p>
 <?php $render_health(__('Server outcome', 'lavka-customer-analytics'), $cod_rows); ?>
+<?php require __DIR__ . '/integrity-view.php'; ?>
 <?php if (class_exists('PSU_Search_Intent')):
     $topics = [];
     foreach (PSU_Search_Intent::labels() as $key=>$name) {

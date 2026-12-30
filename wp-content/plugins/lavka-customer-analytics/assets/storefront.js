@@ -214,6 +214,12 @@
             if (tagReady || !params.transaction_id) storage.set('lca_seen_' + key, '1');
         }
     }
+    function ajaxCanceled(xhr, reason) {
+        return reason === 'abort' || reason === 'canceled' || xhr.statusText === 'abort' || xhr.statusText === 'canceled';
+    }
+    function reviewRejected(data) {
+        return data?.has_errors === true || data?.result === 'failure' || data?.success === false;
+    }
     // Extra diagnostics only after the updated notice. No text, URLs, element
     // identifiers, exact durations, coordinates, exception details or payloads.
     function observeShop() {
@@ -343,12 +349,20 @@
             if (/[?&]wc-ajax=checkout(?:&|$)/.test(url)) responded('checkout');
             if (/[?&]wc-ajax=add_to_cart(?:&|$)/.test(url) || /(?:^|&)action=pc_bulk_add_to_cart(?:&|$)/.test(action)) responded('add');
         }
+        function ajaxFailed(_, xhr, settings, reason) {
+            var req = requests.get(xhr);
+            if (!req) return;
+            // A JSON parser failure can leave HTTP 200 / OK on the jqXHR.
+            // Keep only the outcome until ajaxComplete, never the error text.
+            req.canceled = ajaxCanceled(xhr, reason);
+            req.failed = true;
+        }
         function ajaxEnd(_, xhr) {
             var req = requests.get(xhr);
             if (!req) return;
             requests.delete(xhr);
-            if (!allowed() || xhr.statusText === 'abort') return;
-            if (xhr.status < 200 || xhr.status >= 300 || xhr.responseJSON?.success === false || xhr.responseJSON?.result === 'failure') {
+            if (!allowed() || req.canceled || ajaxCanceled(xhr)) return;
+            if (req.failed || xhr.status < 200 || xhr.status >= 300 || reviewRejected(xhr.responseJSON)) {
                 once(req.key + '_failed'); return;
             }
             if (counts[req.key] >= 3) return;
@@ -366,7 +380,7 @@
         }
         if (page === 'cart') document.addEventListener('pc_cart_diagnostic', cartOutcome);
         if ($) {
-            $(document).on('ajaxSend.lcaUX', ajaxStart).on('ajaxComplete.lcaUX', ajaxEnd);
+            $(document).on('ajaxSend.lcaUX', ajaxStart).on('ajaxError.lcaUX', ajaxFailed).on('ajaxComplete.lcaUX', ajaxEnd);
             $(document.body).on('psu_terms_blocked.lcaUX checkout_error.lcaUX', function () { responded('checkout'); })
                 .on('psu_review_blocked.lcaUX', function () { if (page === 'checkout') once('blocked_checkout'); })
                 .on('added_to_cart.lcaUX', function () { responded('add'); });
@@ -433,7 +447,7 @@
     async function readQueue(body, epoch) {
         for (var attempt = 0; attempt < 2; attempt++) {
             if (epoch !== queueEpoch || !granted || !permitted()) return;
-            if ((body.has('observation') || body.has('grant_saved')) && cookie() !== 'granted_v2') return;
+            if ((body.has('observation') || body.has('grant_saved') || body.has('page_check')) && cookie() !== 'granted_v2') return;
             var controller = window.AbortController ? new AbortController() : null;
             var timeout = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
             try {
@@ -470,6 +484,12 @@
         var data = new URLSearchParams({action:'lca_events', nonce:c.nonce});
         if (cookie() === 'granted_v2') {
             if (savedGrant) { data.set('grant_saved', '1'); savedGrant = false; }
+            if (!c.receipt && typeof c.takePageCheck === 'function') {
+                try {
+                    var check = c.takePageCheck(true);
+                    if (check) data.set('page_check', check);
+                } catch (_) { /* Keep the queue available even if a probe fails. */ }
+            }
             if (observeOnce && c.observation && (c.observation.indexOf('checkout_open.') !== 0 || checkoutForm)) {
                 data.set('observation', c.observation);
                 observeOnce = false;
@@ -956,7 +976,7 @@
             $(document.body).on('updated_checkout', function (_, data) {
                 if (!collecting() || !data || cookie() !== 'granted_v2') return;
                 expireProblems();
-                if (data.has_errors === true || data.result === 'failure') reviewProblem();
+                if (reviewRejected(data)) reviewProblem();
                 else if (reviewFailed && data.result === 'success') {
                     reviewFailed = false;
                     send('checkout_review_fixed', {});
@@ -967,7 +987,7 @@
                 var match = /[?&]wc-ajax=(checkout|update_order_review)(?:&|$)/.exec(settings.url || '');
                 if (!match) return;
                 if (match[1] === 'checkout') clearTimeout(unknownTimer);
-                if (reason === 'abort' || xhr.statusText === 'abort' || xhr.statusText === 'canceled') return;
+                if (ajaxCanceled(xhr, reason)) return;
                 if (match[1] === 'update_order_review') { reviewProblem(); return; }
                 var code = xhr.statusText === 'timeout' || reason === 'timeout' ? 'timeout' :
                     xhr.status >= 500 ? 'server' : xhr.status >= 400 ? 'rejected' :

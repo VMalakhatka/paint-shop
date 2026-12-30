@@ -98,37 +98,76 @@ $ratio = static function (int $a, int $b): string {
 $retryUsers = $cartOutcomes = $signals = $timings = $activity = $funnel = $diagnostics = $recovery = $orders = [];
 foreach ($report as $period) {
     foreach ($devices as $device=>$unused) {
+        // Never fill missing GA4 rows with zero when Google reports suppression
+        // or sampling. Keep every positive count even when its baseline is absent.
+        $complete = empty($period['limited']);
+        $observed = static fn(int $value, bool $covered) => ($value > 0 || ($complete && $covered)) ? $value : '—';
         $previous = 0;
         foreach ($stages as $key=>$label) {
             $count = $period['funnel'][$device][$key] ?? 0;
-            $funnel[$label][] = $period['funnel'] === null ? '—' : $ratio($count, $previous);
+            $funnel[$label][] = $count || ($complete && $previous) ? $ratio($count, $previous) : '—';
             $previous = $count;
         }
         $events = $period['events'][$device] ?? [];
+        $catalog = !empty($events['view_item_list']) || !empty($events['view_search_results']) || !empty($events['catalog_filter']);
+        $cart = !empty($events['view_cart']) || !empty($events['add_to_cart']);
         foreach ($activityLabels as $key=>$label) {
-            $activity[$label][] = $period['events'] === null ? '—' : ($events[$key] ?? 0);
+            $covered = match ($key) {
+                'view_item_list', 'view_search_results', 'catalog_filter' => $catalog,
+                'select_item' => !empty($events['view_item_list']),
+                'view_item' => !empty($events['select_item']),
+                'add_to_cart' => $catalog || !empty($events['view_item']),
+                'view_cart', 'remove_from_cart', 'begin_checkout' => $cart,
+                'purchase' => !empty($events['begin_checkout']) || !empty($events['checkout_accepted']),
+                'payment_confirmed' => !empty($events['checkout_card_continue']),
+                default => false,
+            };
+            $activity[$label][] = $observed($events[$key] ?? 0, $covered);
         }
         $searches = ($events['empty'] ?? 0) + ($events['found'] ?? 0);
         $empty = $events['empty'] ?? 0;
-        $activity[__('Empty searches / searches with a known outcome', 'lavka-customer-analytics')][] = $searches ? $empty . ' / ' . $searches . ' (' . number_format_i18n(100 * $empty / $searches, 1) . '%)' : '—';
-        $hasUX = (bool) preg_grep('/^ux_/', array_keys($events));
-        foreach ($signalLabels as $key=>$label) {
-            $signals[$label][] = $hasUX ? ($events['ux_' . $key] ?? 0) : '—';
-        }
-        foreach ($cartLabels as $key=>$label) {
-            $cartOutcomes[$label][] = $events['ux_' . $key] ?? (!empty($events['ux_cart_watch']) ? 0 : '—');
-        }
+        $activity[__('Empty searches / searches with a known outcome', 'lavka-customer-analytics')][] = $searches && ($empty || $complete) ? $empty . ' / ' . $searches . ' (' . number_format_i18n(100 * $empty / $searches, 1) . '%)' : '—';
+        $timed = [];
         foreach ($timerLabels as $key=>$label) {
             $values = [];
             foreach (['fast','mid','slow'] as $band) $values[] = $events['ux_' . $key . '_' . $band] ?? 0;
-            $timings[$label][] = array_sum($values) ? implode(' / ', $values) : '—';
+            $timed[$key] = array_sum($values) > 0;
+            $timings[$label][] = $timed[$key] ? implode(' / ', array_map(static fn($v) => $observed($v, true), $values)) : '—';
+        }
+        // Basic consent and a page load cannot establish that the extended
+        // diagnostics ran on a particular page or observed a recalculation.
+        $detailed = !empty($events['checkout_diag_v2']);
+        $measured = !empty($events['checkout_diag_ready']);
+        $submitted = !empty($events['checkout_submit']);
+        $cartWatch = !empty($events['ux_cart_watch']);
+        $review = $timed['review'] || !empty($events['ux_review_failed']);
+        $emptySearch = !empty($events['ux_empty_filtered']) || !empty($events['ux_empty_plain']);
+        foreach ($signalLabels as $key=>$label) {
+            $covered = match ($key) {
+                'cart_failed' => $cartWatch || $timed['cart'],
+                'review_failed' => $review,
+                'js_cart' => $cartWatch,
+                'js_checkout', 'blocked_checkout' => $detailed,
+                'repeat_checkout', 'quiet_checkout' => $detailed && $submitted,
+                'js_item', 'repeat_add', 'quiet_add' => $timed['item_add'],
+                'js_catalog', 'repeat_search', 'quiet_search', 'search_wait' => $emptySearch || !empty($events['ux_search_recovered']),
+                'empty_filtered', 'empty_plain', 'search_recovered' => $emptySearch,
+                default => false,
+            };
+            $signals[$label][] = $observed($events['ux_' . $key] ?? 0, $covered);
+        }
+        foreach ($cartLabels as $key=>$label) {
+            $covered = match ($key) {
+                'cart_auto' => !empty($events['ux_cart_retry']),
+                'cart_manual' => !empty($events['ux_cart_unconfirmed']),
+                default => $cartWatch,
+            };
+            $cartOutcomes[$label][] = $observed($events['ux_' . $key] ?? 0, $covered);
         }
         $counts = $period['retries'][$device] ?? null;
         $retryUsers[__('GA4 users with a problem', 'lavka-customer-analytics')][] = $counts['users'] ?? '—';
         $retryUsers[__('Order accepted within 30 minutes', 'lavka-customer-analytics')][] = $counts ? $ratio($counts['completed'], $counts['users']) : '—';
         $retryUsers[__('No acceptance observed within 30 minutes', 'lavka-customer-analytics')][] = $counts ? $ratio($counts['missing'], $counts['users']) : '—';
-        $detailed = !empty($events['checkout_diag_v2']);
-        $measured = !empty($events['checkout_diag_ready']);
         foreach ([
             'checkout_diag_ready'=>__('Checkout page with detailed diagnostics', 'lavka-customer-analytics'),
             'checkout_submit'=>__('Submit attempts', 'lavka-customer-analytics'),
@@ -137,8 +176,14 @@ foreach ($report as $period) {
             'checkout_accepted'=>__('Order accepted in browser', 'lavka-customer-analytics'),
             'checkout_card_continue'=>__('Card payment redirect offered', 'lavka-customer-analytics'),
         ] as $key=>$label) {
-            $legacy = in_array($key, ['checkout_submit','checkout_error'], true);
-            $diagnostics[$label][] = $period['events'] === null || (!$measured && !$legacy) ? '—' : ($events[$key] ?? 0);
+            $covered = match ($key) {
+                'checkout_submit' => $measured,
+                'checkout_error', 'checkout_accepted' => $submitted,
+                'checkout_terms_checked' => !empty($events['checkout_issue_terms']),
+                'checkout_card_continue' => !empty($events['checkout_accepted']),
+                default => false,
+            };
+            $diagnostics[$label][] = $observed($events[$key] ?? 0, $covered);
         }
         foreach ([
             'checkout_diag_v2'=>__('Checkout diagnostics with retry tracking', 'lavka-customer-analytics'),
@@ -146,20 +191,27 @@ foreach ($report as $period) {
             'checkout_recovered'=>__('Orders accepted after a problem', 'lavka-customer-analytics'),
             'checkout_review_fixed'=>__('Total updated after a failed recalculation', 'lavka-customer-analytics'),
         ] as $key=>$label) {
-            $diagnostics[$label][] = $detailed ? ($events[$key] ?? 0) : '—';
+            $covered = $key === 'checkout_review_fixed'
+                ? !empty($events['checkout_issue_review']) : !empty($events['checkout_interrupted']);
+            $diagnostics[$label][] = $observed($events[$key] ?? 0, $covered && $detailed);
         }
         foreach ($issues as $code=>$label) {
             $seen = $events['checkout_issue_' . $code] ?? 0;
             $continued = $events['checkout_resumed_' . $code] ?? 0;
-            $covered = $detailed || ($measured && in_array($code, Lavka_Checkout_Report::ORIGINAL_ISSUES, true));
-            $recovery[$label][] = $covered || $seen || $continued ? $seen . ' / ' . $continued : '—';
+            $covered = match ($code) {
+                'review' => $review,
+                'directory' => $measured,
+                default => $submitted && ($detailed || ($measured && in_array($code, Lavka_Checkout_Report::ORIGINAL_ISSUES, true))),
+            };
+            $recovery[$label][] = ($complete && $covered) || $seen || $continued
+                ? $observed($seen, $covered) . ' / ' . $observed($continued, (bool) $seen) : '—';
         }
         if (!empty($gaOnly)) continue;
         $woo = $period['orders'][$device] ?? [];
-        $orders[__('Orders created', 'lavka-customer-analytics')][] = $woo['created'] ?? 0;
-        $orders[__('Orders with status Failed', 'lavka-customer-analytics')][] = $woo['failed'] ?? 0;
-        $orders[__('Orders with status Cancelled', 'lavka-customer-analytics')][] = $woo['cancelled'] ?? 0;
-        $orders[__('WayForPay orders', 'lavka-customer-analytics')][] = $woo['card'] ?? 0;
+        $orders[__('Orders created', 'lavka-customer-analytics')][] = $woo['created'] ?? '—';
+        $orders[__('Orders with status Failed', 'lavka-customer-analytics')][] = $woo['failed'] ?? '—';
+        $orders[__('Orders with status Cancelled', 'lavka-customer-analytics')][] = $woo['cancelled'] ?? '—';
+        $orders[__('WayForPay orders', 'lavka-customer-analytics')][] = $woo['card'] ?? '—';
         $orders[__('Signed WayForPay confirmations', 'lavka-customer-analytics')][] = isset($woo['verified'])
             ? $ratio($woo['verified'], $woo['card'] ?? 0) : '—';
     }
@@ -331,6 +383,8 @@ if (!empty($pending)):
 <div id="lca-ga-tables">
 <?php endif; ?>
 <?php if (count($pending ?? []) < count($report)): ?>
+<p><strong><?php esc_html_e('A dash (—) means there are too few observations to assess this metric. Zero means the operation was observed and this outcome was not recorded.', 'lavka-customer-analytics'); ?></strong></p>
+<p><?php esc_html_e('Check coverage for each device and period. A page load alone does not confirm that cart updates or checkout attempts were measured. Missing signals can hide errors.', 'lavka-customer-analytics'); ?></p>
 <?php if (array_filter($report, static fn($period) => empty($period['pending']) && ($period['events'] === null || $period['funnel'] === null || !empty($period['retryUnavailable'])))): ?>
 <p role="status"><?php esc_html_e('Some GA4 data could not be loaded. Check the Analytics connection in Rank Math. WooCommerce totals are available separately.', 'lavka-customer-analytics'); ?></p>
 <?php endif; ?>

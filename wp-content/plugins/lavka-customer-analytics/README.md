@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.17.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.18.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,24 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Page checks, AJAX rejections and observed zeros (0.18.0)
+
+The early inline page check pairs a late footer marker with startup of the
+supervisor and availability of jQuery. With updated consent, the first queue
+read includes the signed page kind and three flags. A missing startup can
+report once at window load using a counter-only request. No script can report
+a page cut before its own bootstrap. The separate server observer classifies
+final WordPress AJAX 400/403 responses using a closed set of groups and causes.
+The delivery report distinguishes absent observations from measured zeros.
+A rejected recalculation, including invalid JSON on HTTP 200, cannot also
+contribute a successful timing. Cancellations are excluded.
+
+See [interpretation and limits](../../../docs/CUSTOMER_ANALYTICS.md#supervisor-integrity)
+and [release checks](../../../docs/OPERATIONS_RUNBOOK.md#lca-018).
+Run `php tests/page-check.php`, `php tests/ajax-rejections.php`,
+`php tests/checkout-health-view.php`, `php tests/checkout-report.php`,
+`node tests/page-check.cjs` and `node tests/review-outcomes.cjs`.
 
 ## Checkout health and retry receipts (0.17.0)
 

@@ -144,11 +144,13 @@ check($retryUsers['No acceptance observed within 30 minutes']===['—','1 (25.0%
 check(str_contains($html,'2 (40.0%)') && str_contains($html,'652.12'), 'Gross confirmed amount and card denominator');
 check($activity['Orders placed in GA4 (purchase)'][0]===3 && $activity['Payments observed in GA4 (payment_confirmed)'][0]===1, 'GA order and confirmation events independent');
 check(str_contains($html,'On hold') && preg_match('~<td>0</td>\s*<td>1</td>\s*<td>0</td>\s*<td>2</td>\s*<td>7</td>~', $html), 'Root states including zero');
-check($activity['Search result views'] === [42,0,0,'—','—','—'] && $activity['Filtered or sorted catalog views'][2] === 17, 'Devices, zero and unavailable GA4');
+check($activity['Search result views'] === [42,'—',0,'—','—','—'] && $activity['Filtered or sorted catalog views'][2] === 17, 'Devices, zero and unavailable GA4');
+check($activity['Payments observed in GA4 (payment_confirmed)'][2]==='—' && $activity['Orders placed in GA4 (purchase)'][2]==='—',
+    'Catalog activity cannot establish payment or purchase coverage');
 check(array_keys($signalLabels)===Lavka_Checkout_Report::SIGNALS && array_keys($timerLabels)===Lavka_Checkout_Report::TIMERS,'All metrics rendered');
 check(str_contains($html,'7 / 42 (16.7%)') && str_contains($html,'8 / 0 / 2'), 'Search coverage and timing histogram');
-check($signals['JS errors in catalog or search'] === [1,0,'—','—','—','—'], 'No inferred zero without device diagnostics');
-check($signals['Order button pressed while updating the total'] === [0,4,'—','—','—','—'], 'Blocked checkout separated by device');
+check($signals['JS errors in catalog or search'] === [1,'—','—','—','—','—'], 'Cart observations alone give no catalog coverage');
+check($signals['Order button pressed while updating the total'] === ['—',4,'—','—','—','—'], 'Unrelated page load gives no checkout coverage');
 check(array_keys($cartLabels)===Lavka_Checkout_Report::CART_SIGNALS, 'Cart outcomes queried and rendered');
 check(array_column(array_values($cartOutcomes),1)===[10,5,4,3,2,0], 'Recovery is observed, not inferred');
 check($cartOutcomes['Automatic retry succeeded']===['—',4,'—','—','—','—'], 'No inferred failures before coverage');
@@ -164,6 +166,28 @@ $report[0]['events']['mobile'] += ['ux_jsd_catalog_search_type'=>3, 'ux_jsd_item
 ob_start(); include dirname(__DIR__).'/checkout-report-view.php'; $details = ob_get_clean();
 check($faultRows['Catalog and search · catalog-search.js · TypeError'] === ['—',3,'—','—','—','—'], 'JS detail columns');
 check(count($faultRows)===3 && !str_contains($details,'private') && str_contains($details,'Nova Poshta / checkout.js'), 'Bounded source and distinct same-name checkout scripts');
+// A successful API response may include no events, partial observations or a
+// threshold flag. No zeros should leak across devices, periods or operations.
+$scopes = [
+    'desktop'=>['ux_load_slow'=>1],
+    'mobile'=>['ux_cart_watch'=>2,'ux_review_fast'=>1,'checkout_diag_ready'=>1,'checkout_submit'=>1],
+    'tablet'=>['ux_review_failed'=>1,'checkout_issue_review'=>1],
+];
+$report[0]['events'] = $scopes;
+$report[1]['events'] = $scopes;
+$report[1]['limited'] = true;
+ob_start(); include dirname(__DIR__).'/checkout-report-view.php'; $coverageHtml = ob_get_clean();
+check(str_contains($coverageHtml, 'A dash (—)') && str_contains($coverageHtml, 'Missing signals can hide errors.'), 'Explain observed zero vs missing coverage');
+check($signals['Checkout recalculation failed'] === ['—',0,1,'—','—',1], 'Only a measured review supplies a zero. Keep positive reports without a timer.');
+check($signals['Cart request error (including recovered requests)'] === ['—',0,'—','—','—','—'], 'A page load is not a cart update');
+check($activity['Additions to cart'][0] === '—', 'A timing alone is not shopping activity coverage');
+check($diagnostics['WooCommerce error responses'] === ['—',0,'—','—','—','—'], 'Require checkout attempts, not unrelated data');
+check($diagnostics['Orders accepted after a problem'] === array_fill(0,6,'—'), 'Basic consent gives no retry baseline');
+check($cartOutcomes['Automatic retry succeeded'] === array_fill(0,6,'—'), 'Without an automatic retry, do not claim zero recoveries');
+check($orders['Orders with status Failed'] === ['—',1,'—','—','—','—'], 'Device-level Woo counts do not inherit GA4 limits');
+$report[0]['events'] = [];
+ob_start(); include dirname(__DIR__).'/checkout-report-view.php'; ob_end_clean();
+check($activity['Search result views'][0]==='—' && $diagnostics['Submit attempts'][0]==='—','Empty GA4 response is not a measured zero');
 // Exercise the live query builder with fake GA4 responses and a period without errors.
 class OfflineGA {
     public static array $calls=[];
