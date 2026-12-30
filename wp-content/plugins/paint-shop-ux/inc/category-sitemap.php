@@ -1,5 +1,6 @@
 <?php
 if (!defined('ABSPATH')) exit;
+require_once __DIR__ . '/sitemap-index.php';
 
 /** Rank Math counts hierarchical parents in its index but pages flat terms. */
 function psu_category_sitemap_index_entry($entry, $kind, $type) {
@@ -13,8 +14,8 @@ function psu_category_sitemap_index_entry($entry, $kind, $type) {
     if (!$size) return $entry;
 
     // Match Taxonomy::get_terms(), not the menu's visibility or padded counts.
-    // IDs preserve DISTINCT with meta joins; WP caches the query across entries.
-    $terms = get_terms([
+    // Count flat IDs once, even if the request has no object cache.
+    $count = PSU_Sitemap_Index::term_count([
         'taxonomy' => 'product_cat',
         'fields' => 'ids',
         'orderby' => 'term_order',
@@ -31,7 +32,7 @@ function psu_category_sitemap_index_entry($entry, $kind, $type) {
         ],
     ]);
     // A failed lookup must not silently remove valid pages from the index.
-    if (is_wp_error($terms) || !is_array($terms)) return $entry;
-    return $page <= (int) ceil(count($terms) / $size) ? $entry : false;
+    if ($count === null) return $entry;
+    return $page <= (int) ceil($count / $size) ? $entry : false;
 }
 add_filter('rank_math/sitemap/index/entry', 'psu_category_sitemap_index_entry', 20, 3);

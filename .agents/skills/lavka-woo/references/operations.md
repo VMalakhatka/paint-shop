@@ -1,5 +1,12 @@
 # Операции и регламенты
 
+Для Paint Shop UX 1.17.1 сверяйте холодную генерацию корневого XML по
+`docs/OPERATIONS_RUNBOOK.md#sitemap-index`. Состав категорий для дат должен
+совпадать с порядком в отдельных файлах. Тесты `tests/sitemap-index.php` и
+`tests/category-sitemap.php` запускаются из каталога плагина. Не сбрасывайте
+рабочий кеш для замера. Отдельно сопоставляйте примеры из Search Console
+с текущими XML и HTTP. Для категорий проверяйте видимость с учётом потомков.
+
 Для товарных XML после Lavka Total Sync 0.2.2 проверяйте отложенное событие
 `psu_verify_product_sitemaps` и `psu_product_sitemap_health` из Paint Shop UX 1.17.0.
 Сопоставляйте реестр с физическими файлами сайта. При `partial` дождитесь
