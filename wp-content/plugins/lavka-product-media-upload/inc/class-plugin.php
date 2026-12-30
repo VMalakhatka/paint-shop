@@ -253,10 +253,6 @@ final class Plugin
                 </div>
             <?php endif; ?>
 
-            <div class="notice notice-warning inline">
-                <p><?php echo esc_html__('Before checking a batch, run a fresh Total Sync and refresh the S3 media index so product and conflict data are current.', 'lavka-product-media-upload'); ?></p>
-            </div>
-
             <?php if (!empty($_GET['settings-updated'])) : ?>
                 <div class="notice notice-success is-dismissible">
                     <p><?php echo esc_html__('Validation settings were saved.', 'lavka-product-media-upload'); ?></p>

@@ -101,7 +101,10 @@ Both `s3_media_index` and a prefixed `${wpdb->prefix}s3_media_index` table are
 supported. If neither table exists, the UI explicitly reports that S3 conflicts were
 not checked.
 
-Before checking a production batch, refresh Total Sync and the S3 media index.
+Managers can check a prepared batch directly with “Check without writing”.
+A full Total Sync or manual S3 index refresh is not a routine upload step.
+If the check reports an unavailable index or stale data, ask an administrator
+to investigate before confirming the upload.
 
 Legacy WordPress filenames with an automatically added numeric suffix, such as
 `product-1.jpg`, are reported as warnings when the approved canonical name is

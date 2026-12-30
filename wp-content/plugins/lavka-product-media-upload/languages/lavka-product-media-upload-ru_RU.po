@@ -1019,14 +1019,6 @@ msgid ""
 "This stage does not write files to WordPress, OVH/S3 or product records."
 msgstr "На этом этапе файлы не записываются в WordPress, OVH/S3 или товары."
 
-#: inc/class-plugin.php:226
-msgid ""
-"Before checking a batch, run a fresh Total Sync and refresh the S3 media "
-"index so product and conflict data are current."
-msgstr ""
-"Перед проверкой пакета запустите свежую полную синхронизацию и обновите "
-"индекс медиа S3, чтобы данные товаров и конфликтов были актуальными."
-
 #: inc/class-plugin.php:231
 msgid "Validation settings were saved."
 msgstr "Настройки проверки сохранены."
@@ -1592,16 +1584,16 @@ msgid "Prepare the files"
 msgstr "Подготовьте файлы"
 
 #: inc/operator-help.php
-msgid "Download the XLSX template below. Fill it in and select the matching JPEG, PNG or WebP files."
-msgstr "Скачайте шаблон XLSX ниже. Заполните его и выберите соответствующие файлы JPEG, PNG или WebP."
+msgid "If you prepared supplier photos, the registry and files are already selected. Otherwise, fill in the XLSX template and select the JPEG, PNG or WebP files."
+msgstr "Если вы подготовили фото из каталога поставщика, реестр и файлы уже выбраны. Для своих фото заполните шаблон XLSX и выберите файлы JPEG, PNG или WebP."
 
 #: inc/operator-help.php
 msgid "Check the batch"
 msgstr "Проверьте пакет"
 
 #: inc/operator-help.php
-msgid "Run the check first. Images and product links are not changed at this stage."
-msgstr "Сначала запустите проверку. На этом этапе изображения и их связи с товарами не меняются."
+msgid "Click “Check without writing”. This check leaves product images and their assignments unchanged."
+msgstr "Нажмите «Проверить без записи». Проверка не меняет изображения и их привязки к товарам."
 
 #: inc/operator-help.php
 msgid "Review and upload"
