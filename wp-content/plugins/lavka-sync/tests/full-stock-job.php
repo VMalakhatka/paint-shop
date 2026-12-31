@@ -54,7 +54,7 @@ function wp_remote_post($url,$params) {
     check(wp_next_scheduled(LAVKA_STOCK_TICK),'recovery must be scheduled before IO');
     $list=json_decode($params['body'],true)['skus'];
     $requests[]=$list[0];
-    if ($mode==='conflict' && in_array('SKU-1', $list, true)) {
+    if (in_array($mode, ['conflict', 'conflict-index'], true) && in_array('SKU-1', $list, true)) {
         return json_encode(['code'=>'STOCK_SKU_AMBIGUOUS','indexes'=>[0,2,6,9,175]]);
     }
     if ($mode==='all') return json_encode(['code'=>'STOCK_SKU_AMBIGUOUS','indexes'=>array_keys($list)]);
@@ -70,21 +70,19 @@ function lavka_write_stock_for_sku($sku,$lines,$flags) {
     $written[$sku]=($written[$sku]??0)+1;
     return ['sku'=>$sku,'found'=>true,'product_id'=>(int)substr($sku,4)];
 }
+function lavka_stock_index_error($ids, $status, $guard) {
+    check($ids && $ids[0]>0 && $status && $guard(), 'verify scheduled batch under lock');
+    if (in_array($GLOBALS['mode'], ['conflict', 'conflict-index'], true)) {
+        check(!array_intersect([1,3,7,10,176],$ids), 'disputed items reached the stock index');
+    }
+    return in_array($GLOBALS['mode'], ['index', 'conflict-index'], true) ? 'STOCK_LOOKUP_NOT_CONFIRMED' : null;
+}
 function fire($hook=LAVKA_STOCK_TICK) {
     wp_clear_scheduled_hook($hook);
     $GLOBALS['hooks'][$hook]();
 }
 $wpdb=new class {
     public $rows=[], $prefix='wp_', $last_error='';
-    public $postmeta='wp_postmeta';
-    function query($sql) {
-        check(str_starts_with($sql,'UPDATE wp_wc_product_meta_lookup') && !str_contains($sql,'price'), 'targeted update');
-        return 0;
-    }
-    function get_var($sql) {
-        preg_match('/post_id IN \(([0-9,]+)\)/',$sql,$m);
-        return count(explode(',', $m[1]));
-    }
     function update($t,$data,$where) {
         $i=$where['id']-1;
         if (isset($where['status']) && $this->rows[$i]['status']!==$where['status']) return;
@@ -121,6 +119,20 @@ check($last['status']==='ERR' && $last['updated']===204 && $details['conflict_co
 check($requests===['SKU-1','SKU-2','SKU-201'] && count($written)===204 && max($written)===1,'retry only remaining reads once, continue next page');
 foreach ([1,3,7,10,176] as $i) check(!isset($written["SKU-$i"]), 'conflict touched');
 check(!get_option(LAVKA_STOCK_JOB) && str_contains($last['message'],'STOCK_SKU_AMBIGUOUS'),'report partial not success');
+// A split response must not mask a subsequent Woo verification failure.
+$size=209; $mode='conflict-index'; $written=[]; $requests=[];
+fire('lavka_auto_pull_all');
+$job=get_option(LAVKA_STOCK_JOB);
+check($job['last_error']==='STOCK_LOOKUP_NOT_CONFIRMED' && !$job['completed'] && !$job['failed']
+    && !$job['processed'] && empty($job['details']['conflict_count']), 'failed index keeps split page pending');
+$mode='conflict';
+fire();
+$last=end($wpdb->rows);
+check(!get_option(LAVKA_STOCK_JOB) && $last['status']==='ERR' && $last['updated']===204
+    && json_decode($last['errors'],true)['conflict_count']===5 && count($written)===204,
+    'count the disputed page only once after successful index retry');
+echo "Split batch verified after index retry, disputed IDs excluded\n";
+
 $size=10; $mode='all'; $written=[]; $requests=[];
 fire('lavka_auto_pull_all');
 check(!$written && count($requests)===1 && end($wpdb->rows)['status']==='ERR','entire page disputed');
@@ -139,6 +151,15 @@ check(!$written && get_option(LAVKA_STOCK_JOB)['attempts']===3,'reject partial p
 fire();
 $last=end($wpdb->rows);
 check($last['status']==='ERR' && $last['updated']===9 && str_contains($last['message'],'failedPages=1'),'failed page not counted or reported as OK');
+$size=5; $mode='index'; $written=[];
+fire('lavka_auto_pull_all');
+$job=get_option(LAVKA_STOCK_JOB);
+check(!$job['completed'] && !$job['processed'] && $job['last_error']==='STOCK_LOOKUP_NOT_CONFIRMED',
+    'index failure must not confirm a page');
+$mode='ok';
+fire();
+check(!get_option(LAVKA_STOCK_JOB) && $written['SKU-1']===2 && end($wpdb->rows)['updated']===5,
+    'retry index error with same page, confirm only once');
 $mode='lost'; $written=[];
 fire('lavka_auto_pull_all');
 check(!$written && lavka_ecosystem_lock_get()['token']==='foreign','lost lease during Java call');

@@ -5690,3 +5690,51 @@ msgstr "Не вдалося прочитати сформований файл E
 
 msgid "Could not encode the product data for price list comparison."
 msgstr "Не вдалося закодувати дані товарів для порівняння прайсів."
+
+#: inc/ManagerNotifications.php
+msgid "Payment for goods"
+msgstr "Оплата за товар"
+
+#: inc/ManagerNotifications.php
+msgid "Card via WayForPay"
+msgstr "Карткою через WayForPay"
+
+#: inc/ManagerNotifications.php
+msgid "Check WFP in the Folio invoice comment and the payment for this order. If the amount matches, no bank statement is needed."
+msgstr "Перевірте WFP у коментарі до рахунку ФОЛІО та платіж за цим замовленням. Якщо сума збігається, виписка не потрібна."
+
+#: inc/ManagerNotifications.php
+msgid "Bank transfer to an account"
+msgstr "Оплата на рахунок"
+
+#: inc/ManagerNotifications.php
+msgid "For any bank transfer, call VE and confirm receipt of the funds before picking."
+msgstr "За будь-якого переказу на рахунок зателефонуйте ВЕ. Перед збиранням отримайте підтвердження зарахування коштів."
+
+#: inc/ManagerNotifications.php
+msgid "Pay on receipt at Nova Poshta"
+msgstr "Оплата при отриманні (Нова пошта)"
+
+#: inc/ManagerNotifications.php
+msgid "Pay in store at pickup"
+msgstr "Оплата в магазині при самовивозі"
+
+#: inc/ManagerNotifications.php
+msgid "Pay on receipt"
+msgstr "Оплата при отриманні"
+
+#: inc/ManagerNotifications.php
+msgid "Call the customer before picking. Confirm the items, the amount for the goods and the pickup or delivery location."
+msgstr "До збирання зателефонуйте покупцеві. Підтвердьте товари, суму за товар і місце отримання."
+
+#: inc/ManagerNotifications.php
+msgid "Payment method not specified"
+msgstr "Спосіб оплати не вказано"
+
+#: inc/ManagerNotifications.php
+msgid "Clarify how the goods will be paid for before picking. The shipping fee is separate."
+msgstr "До збирання уточніть спосіб оплати товару. Оплата доставки обліковується окремо."
+
+#: inc/ManagerNotifications.php
+msgid "Check the order total before picking. Do not request payment until verified."
+msgstr "Перевірте суму замовлення до збирання. До перевірки не просіть про оплату."

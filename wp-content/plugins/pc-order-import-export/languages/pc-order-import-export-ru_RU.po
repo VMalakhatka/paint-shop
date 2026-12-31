@@ -5688,3 +5688,51 @@ msgstr "Не удалось прочитать сформированный фа
 
 msgid "Could not encode the product data for price list comparison."
 msgstr "Не удалось закодировать данные товаров для сравнения прайсов."
+
+#: inc/ManagerNotifications.php
+msgid "Payment for goods"
+msgstr "Оплата за товар"
+
+#: inc/ManagerNotifications.php
+msgid "Card via WayForPay"
+msgstr "Картой через WayForPay"
+
+#: inc/ManagerNotifications.php
+msgid "Check WFP in the Folio invoice comment and the payment for this order. If the amount matches, no bank statement is needed."
+msgstr "Проверьте WFP в комментарии к счёту ФОЛІО и платёжку по этому заказу. Если сумма совпадает, выписка не нужна."
+
+#: inc/ManagerNotifications.php
+msgid "Bank transfer to an account"
+msgstr "Оплата на счёт"
+
+#: inc/ManagerNotifications.php
+msgid "For any bank transfer, call VE and confirm receipt of the funds before picking."
+msgstr "При любом переводе на расчётный счёт позвоните ВЕ. До сборки получите подтверждение зачисления денег."
+
+#: inc/ManagerNotifications.php
+msgid "Pay on receipt at Nova Poshta"
+msgstr "Оплата при получении (Новая почта)"
+
+#: inc/ManagerNotifications.php
+msgid "Pay in store at pickup"
+msgstr "Оплата в магазине при самовывозе"
+
+#: inc/ManagerNotifications.php
+msgid "Pay on receipt"
+msgstr "Оплата при получении"
+
+#: inc/ManagerNotifications.php
+msgid "Call the customer before picking. Confirm the items, the amount for the goods and the pickup or delivery location."
+msgstr "До сборки позвоните покупателю. Подтвердите товары, сумму за товар и место получения."
+
+#: inc/ManagerNotifications.php
+msgid "Payment method not specified"
+msgstr "Способ оплаты не указан"
+
+#: inc/ManagerNotifications.php
+msgid "Clarify how the goods will be paid for before picking. The shipping fee is separate."
+msgstr "До сборки уточните способ оплаты товара. Доставка оплачивается отдельно."
+
+#: inc/ManagerNotifications.php
+msgid "Check the order total before picking. Do not request payment until verified."
+msgstr "Проверьте сумму заказа до сборки. До проверки не запрашивайте оплату."

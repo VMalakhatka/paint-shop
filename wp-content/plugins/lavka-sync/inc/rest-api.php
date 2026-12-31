@@ -188,6 +188,10 @@ add_action('rest_api_init', function () {
                 if (empty($res['found'])) $not_found++;
             }
 
+            $error = lavka_stock_batch_error($results, $opts);
+            if ($error !== null) {
+                return new WP_REST_Response(['ok'=>false, 'error'=>$error, 'diagnostic'=>$error], 500);
+            }
             return new WP_REST_Response([
                 'ok'         => true,
                 'dry'        => (bool)$opts['dry'],

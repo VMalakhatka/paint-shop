@@ -2,7 +2,7 @@
 /*
 Plugin Name: Stock Sync → WooCommerce
 Description: Syncs wp_stock_import → product metas (_stock_at_{TERM_ID}), sums into _stock, assigns the 'location' taxonomy and optionally duplicates metas by slug. Can delete processed rows and loop until the table is empty.
-Version: 1.4.0
+Version: 1.4.1
 Author: PaintCore
 Text Domain: stock-sync-to-woo
 Domain Path: /languages
@@ -263,6 +263,7 @@ class PC_Stock_Sync_Woo {
             // 2) group by SKU
             $perSku = [];
             $processed = [];
+            $batch_ids = [];
             foreach ($rows as $r) {
                 $sku = (string)$r['sku'];
                 $loc = (string)$r['location_slug'];
@@ -368,10 +369,17 @@ class PC_Stock_Sync_Woo {
                     }
                 }
                 $sum_by_sku[$sku] = $total;
+                $batch_ids[] = $pid;
                 if (!$o['dry'] && !empty($o['set_primary'])) $this->ensure_primary_location($pid, array_key_first($incoming));
 
                 // per-loop time limit (keep UI reactive)
                 if (microtime(true) - $t_loop0 > $o['hard_loop_sec']) break;
+            }
+
+            // Keep this slice in staging for replay until Lavka Sync confirms its stock index.
+            if (!$o['dry'] && $batch_ids && function_exists('lavka_stock_index_error')) {
+                $error = lavka_stock_index_error($batch_ids, !empty($o['upd_status']));
+                if ($error !== null) return ['ok'=>0, 'error'=>$error, 'processed_rows'=>$total_rows];
             }
 
             // 4) delete processed rows (if enabled)

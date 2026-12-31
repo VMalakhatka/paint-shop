@@ -59,6 +59,9 @@
             if (empty($res['found'])) $notFound++;
         }
 
+        $error = lavka_stock_batch_error($results, $flags);
+        if ($error !== null) return ['ok'=>false, 'error'=>$error, 'diagnostic'=>$error];
+
         // лог по желанию
         lavka_log_write([
             'action'      => 'sync_pull_java',

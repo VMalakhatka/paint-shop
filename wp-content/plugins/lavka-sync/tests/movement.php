@@ -36,6 +36,10 @@ function get_term_meta($id) { return [(string)$id]; }
 function wc_get_product_id_by_sku($sku) { return ['A' => 1, '0' => 2][$sku]; }
 function wc_format_decimal($v, $precision) { return number_format($v, $precision, '.', ''); }
 function wp_set_object_terms(...$args) {}
+function lavka_stock_index_error($ids, $status, $guard) {
+    check($ids && $status, 'movement index batch');
+    return $GLOBALS['indexError'] ?? null;
+}
 function get_post_meta($id, $key) { return $GLOBALS['meta'][$id][$key] ?? ''; }
 function update_post_meta($id, $key, $val) {
     if (!empty($GLOBALS['rejectStock']) || get_post_meta($id, $key) === $val) return false;
@@ -60,12 +64,7 @@ function wp_remote_post($url, $args) {
 }
 $wpdb = new class {
     public $prefix = 'test_', $last_error = '', $insert_id = 0, $full = '', $logs = [];
-    public $postmeta = 'test_postmeta';
-    function query($sql) { return 0; }
-    function get_var($sql) {
-        if (preg_match('/post_id IN \(([0-9,]+)\)/',$sql,$m)) return count(explode(',', $m[1]));
-        return $this->full;
-    }
+    function get_var($sql) { return $this->full; }
     function update($table, $data, $where) { $this->logs[$where['id'] - 1] = $data; }
     function insert($table, $data) { $this->logs[] = $data; $this->insert_id++; }
 };
@@ -117,6 +116,12 @@ $rejectStock = true;
 $log = runAuto(movement(), query(stock()));
 check($log['status'] === 'ERR' && get_option(LAVKA_LAST_TO_OPTION) === OLD_TO, 'write refused');
 $rejectStock = false;
+
+$indexError = 'STOCK_LOOKUP_NOT_CONFIRMED';
+$log = runAuto(movement(), query(stock()));
+check($log['status'] === 'ERR' && get_option(LAVKA_LAST_TO_OPTION) === OLD_TO
+    && $meta[1]['_stock'] === '5.000', 'written stock but unconfirmed index must not advance movement cursor');
+$indexError = null;
 
 $beforeMidnight = '2026-01-30T23:59:59.999Z';
 $log = runAuto(movement(['A'], 0, false, $beforeMidnight), query(stock()), movement(['0'], 1), query());

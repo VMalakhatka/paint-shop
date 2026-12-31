@@ -1,11 +1,21 @@
 <?php
 if (!defined('ABSPATH')) exit;
-require_once __DIR__ . '/stock-lookup.php';
 
 // Freeze and request the same identities. Do not lose the literal SKU "0".
 function lavka_stock_query_skus(array $skus): array {
     return array_values(array_unique(array_filter(array_map('trim', $skus),
         static fn($sku) => $sku !== '')));
+}
+
+/** Common completion barrier for Java pulls, movements and incoming bulk requests. */
+function lavka_stock_batch_error(array $results, array $flags, ?callable $guard = null): ?string {
+    $ids = [];
+    foreach ($results as $item) {
+        if (in_array(false, array_column($item['lines'] ?? [], 'ok'), true)) return 'WOO_STOCK_LINE_FAILED';
+        if (!empty($item['found'])) $ids[] = (int)($item['product_id'] ?? 0);
+    }
+    if (!$ids || !empty($flags['dry'])) return null;
+    return lavka_stock_index_error($ids, !empty($flags['upd_status']), $guard);
 }
 
 /**
@@ -182,19 +192,9 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
     }
     unset($items);
     unset($body);
-    if (($trace || !empty($opts['require_complete'])) && !$flags['dry'] && $flags['upd_status']) {
-        $ids = [];
-        foreach ($results as $result) {
-            if (empty($result['found'])) continue;
-            $ids[] = (int)($result['product_id'] ?? 0);
-        }
-        try {
-            lavka_reconcile_stock_lookup($ids, $guard);
-        } catch (RuntimeException $error) {
-            if ($error->getMessage() === 'STOCK_LEASE_LOST') throw $error;
-            return ['ok'=>false, 'diagnostic'=>'STOCK_LOOKUP_NOT_CONFIRMED'];
-        }
-    }
+    if ($trace) $trace->stage('VERIFY_WOO_STOCK');
+    $error = lavka_stock_batch_error($results, $flags, $guard);
+    if ($error !== null) return ['ok' => false, 'diagnostic' => $error, 'error' => $error];
     return [
         'ok'        => !$conflicts,
         'conflicts' => $conflicts,
