@@ -3,6 +3,7 @@
 defined('ABSPATH') || exit;
 
 final class PSU_Catalog_SEO {
+    private static ?int $schemaBuffer = null;
     private const SUFFIX = '/\s+[-–—]\s*\|\s*$/uD';
 
     private static function context(): string {
@@ -128,6 +129,45 @@ final class PSU_Catalog_SEO {
         return is_array($node) && self::context() === 'product' ? self::product($node) : $node;
     }
 
+    // Rank Math calls wp_kses_post_deep AFTER its final data filter at priority 90.
+    // Only buffer this slice of rank_math/head, never the page or the Woo stream.
+    public static function before_schema(): void {
+        if (self::$schemaBuffer === null && self::context() === 'product' && ob_start()) {
+            self::$schemaBuffer = ob_get_level();
+        }
+    }
+
+    public static function after_schema(): void {
+        $level = self::$schemaBuffer;
+        self::$schemaBuffer = null;
+        if ($level === null || ob_get_level() !== $level) return;
+        $html = ob_get_clean();
+        if (!is_string($html)) return;
+        echo preg_replace_callback(
+            '~(<script type="application/ld\+json" class="rank-math-schema(?:-pro)?">)(.*?)(</script>)~s',
+            static function ($match) {
+                if (!str_contains($match[2], ' &gt; ')) return $match[0];
+                $doc = json_decode($match[2]);
+                if (!is_array($doc->{'@graph'} ?? null)) return $match[0];
+                $flags = JSON_UNESCAPED_SLASHES;
+                if (str_contains($match[2], "\n")) $flags |= JSON_PRETTY_PRINT;
+                // Skip unknown encodings and any JSON that would change on round trip.
+                if (wp_json_encode($doc, $flags) !== $match[2]) return $match[0];
+                $changed = false;
+                foreach ($doc->{'@graph'} as $node) {
+                    if (!in_array('Product', (array) ($node->{'@type'} ?? []), true)
+                        || !is_string($node->category ?? null) || !str_contains($node->category, ' &gt; ')) continue;
+                    $node->category = str_replace(' &gt; ', ' > ', $node->category);
+                    $changed = true;
+                }
+                if (!$changed) return $match[0];
+                // Leave KSES sanitization intact. JSON readers get > without raw HTML delimiters.
+                $json = wp_json_encode($doc, $flags | JSON_HEX_TAG);
+                return $json === false ? $match[0] : $match[1].$json.$match[3];
+            }, $html
+        ) ?? $html;
+    }
+
     public static function graph($graph) {
         if (!is_array($graph) || !($kind = self::context())) return $graph;
         $removed = [];
@@ -158,3 +198,5 @@ final class PSU_Catalog_SEO {
 add_filter('rank_math/frontend/title', [PSU_Catalog_SEO::class, 'title'], 98);
 add_filter('rank_math/json_ld', [PSU_Catalog_SEO::class, 'graph'], 110);
 add_filter('woocommerce_structured_data_product', [PSU_Catalog_SEO::class, 'woo'], 110);
+add_action('rank_math/head', [PSU_Catalog_SEO::class, 'before_schema'], 89, 0);
+add_action('rank_math/head', [PSU_Catalog_SEO::class, 'after_schema'], 91, 0);

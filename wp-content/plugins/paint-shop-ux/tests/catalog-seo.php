@@ -1,6 +1,7 @@
 <?php
 /** Offline snapshots of the filters, without loading a store or changing Woo data. */
 define('ABSPATH', __DIR__);
+function add_action(...$args) {}
 function add_filter($hook, $callback, $priority) { $GLOBALS['hooks'][$hook] = $callback; }
 function is_admin() { return false; }
 function wp_doing_ajax() { return false; }

@@ -4,7 +4,7 @@
 остатки, цены, распределение складов или Java. Пользовательские действия описаны
 в [оптовой инструкции](../../../docs/WHOLESALE_CUSTOMER_GUIDE_UK.md).
 
-## Поиск по артикулам и категории Product · 1.19.0
+## Поиск по артикулам и категории Product · 1.19.1
 
 После промаха точного поиска проверяем до 40 вариантов разделителей
 в одном запросе через индекс SKU. Учитываем кириллицу, составные коды
@@ -15,8 +15,13 @@
 В JSON-LD WooCommerce и Rank Math приводим разделители пути `category`
 к виду `Раздел > Подраздел` по [правилам Google](https://developers.google.com/search/docs/appearance/structured-data/merchant-listing).
 Сохраняем объекты CategoryCode. Не присваиваем товару вымышленные коды.
+В Rank Math 1.0.284 после фильтров выполняется `wp_kses_post_deep`.
+Поэтому на карточке дополнительно проверяется только вывод приоритета 90
+в `rank_math/head`. Обрабатываем строковый путь Product в скрипте Rank Math
+после штатной очистки. При нестандартной сериализации возвращаем исходный
+скрипт. Тест рендера использует реальные функции WordPress без запуска сайта.
 Тесты — `php tests/search-intent.php`, `node tests/search-intent.cjs`,
-`php tests/catalog-seo.php`.
+`php tests/catalog-seo.php` и `WP_ROOT=/path/to/wordpress php tests/catalog-seo-render.php`.
 
 ## Видимость разделов и поисковая разметка · 1.18.0
 
