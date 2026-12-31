@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build both parts of the site-order guide and the one-page order checklist. Run with Python 3 and ReportLab 4.
+"""Build both parts of the site-order guide and the one-page handouts. Run with Python 3 and ReportLab 4.
 Use local Arial or Liberation Sans (regular and bold). No site access required.
 """
 from pathlib import Path
@@ -506,6 +506,23 @@ def dispatch():
     block("lines", ("Накладная / места", "ТТН или место выдачи", "Получено / остаток", "Кто / действие / срок"))
 
 
+def shop_floor():
+    page("МЕНЕДЖЕРУ В ЗАЛЕ", "Памятка менеджеру в зале", "Заказ с сайта",
+         "Почта   /   Счета ФОЛІО   /   Оплата   /   Передача на сборку")
+    step("Проверьте почту",
+         "В письме найдите номер заказа, телефон покупателя, сумму, способ оплаты и получения.")
+    step("Найдите все счета в ФОЛІО",
+         "Сверьте с письмом номер заказа, товары, количество и общую сумму. Если счёта нет или суммы расходятся, отложите сборку и сообщите ответственному.")
+    step("Проверьте оплату",
+         "<b>Картой через WayForPay.</b> Достаточно сверить в ФОЛІО отметку <b>WFP</b> в комментарии к счёту и платёжку по этому заказу. Выписка не нужна.\n\n<b>Перевод на счёт.</b> Проверьте зачисление денег.\nЕсли предоплата не подтверждена, отложите сборку.")
+    stop("До сборки обязательно позвоните в двух случаях",
+         "<b>Нова пошта</b> — клиент платит за товар при получении.\n<b>Самовывоз</b> — клиент оплачивает товар в магазине.\n\nДождитесь подтверждения покупателя. Если не дозвонились, отложите сборку и перезвоните.")
+    say("Что сказать покупателю",
+        "Добрий день! Це Лавка Художника. У замовленні №[номер] — [товари й кількість]. До сплати за товар [сума] грн. Отримання — [місто, відділення НП або магазин]. Усе правильно? Можемо збирати?")
+    step("Передайте заказ на сборку",
+         "Сообщите сборщику номера счетов ФОЛІО, способ получения и сумму к оплате. Если товар уже оплачен, укажите «Доплата 0 грн».")
+
+
 def checklist():
     page("ДЛЯ ПЕЧАТИ", "Лист проверки", "Заказ № ______________",
          "Дата _______________     Менеджер ______________________     Смена __________",
@@ -538,9 +555,10 @@ def text_width(text, size, bold=False):
 
 
 class Sheet:
-    def __init__(self, doc, n, part):
+    def __init__(self, doc, n, part, shop_sheet=False):
         self.c, self.n, self.part = doc, n, part
         self.section, self.short, self.title, self.lead, self.links, self.accent, self.blocks = pages[n-1]
+        self.shop_floor = shop_sheet
         self.paint = False
         self.size = 11
         self.gap = 13
@@ -590,7 +608,7 @@ class Sheet:
             self.cover(*self.blocks[0][1])
         else:
             for i in range(25):
-                self.size = 11.9 - .1*i
+                self.size = (14.5 if self.shop_floor else 11.9) - .1*i
                 self.gap = 10
                 self.body()
                 if self.y <= 767:
@@ -697,7 +715,9 @@ class Sheet:
             self.box(x, 798, w, .4, BLUE)
             self.link(x, 784, w, 17, dest)
             x += w+19
-        if not self.links:
+        if self.shop_floor:
+            self.label(L, 796, "Если вы заняты в зале, пообещайте перезвонить и позвоните, как только освободитесь.", 10, MUTED)
+        elif not self.links:
             self.label(L, 796, "Отмечайте применимые пункты. Храните заполненный лист внутри магазина.", 9.4, MUTED)
         tag = f"Часть {self.part} из 2" if self.part else "Для менеджера"
         self.label(L, 816, f"kreul.com.ua     /     {tag}     /     {EDITION}", 9, MUTED)
@@ -714,9 +734,10 @@ def build(name, part, compose):
     pdf = canvas.Canvas(str(OUT / f"kreul-site-orders-{name}-ru.pdf"), pagesize=A4,
                         pageCompression=1, invariant=True, lang="ru")
     pdf.setAuthor("Лавка Художника · kreul.com.ua")
-    pdf.setTitle(f"Заказы с сайта. Часть {part}. {pages[0][2]}" if part else "Заказы с сайта. Лист проверки")
+    title = f"Часть {part}. {pages[0][2]}" if part else pages[0][1]
+    pdf.setTitle(f"Заказы с сайта. {title}")
     for number in range(1, len(pages)+1):
-        Sheet(pdf, number, part).run()
+        Sheet(pdf, number, part, shop_sheet=compose is shop_floor).run()
     pdf.save()
 
 
@@ -724,3 +745,4 @@ if __name__ == "__main__":
     build("manager", 1, intake)
     build("dispatch", 2, dispatch)
     build("checklist", 0, checklist)
+    build("shop-floor", 0, shop_floor)
