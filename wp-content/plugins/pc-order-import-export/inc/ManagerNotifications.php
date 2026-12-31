@@ -7,9 +7,64 @@ final class ManagerNotifications {
     public static function hooks(): void {
         add_filter('woocommerce_email_subject_new_order', [self::class, 'subject'], 20, 2);
         add_filter('woocommerce_email_headers', [self::class, 'headers'], 20, 3);
+        add_action('woocommerce_email_before_order_table', [self::class, 'payment'], 7, 4);
         add_action('woocommerce_email_before_order_table', [self::class, 'contact'], 20, 4);
         add_action('woocommerce_email_before_order_table', [self::class, 'folio'], 21, 4);
     }
+    /** Use the checkout selection, never an order status or a carrier fee, to describe payment. */
+    private static function goods_payment(\WC_Order $order): array {
+        switch ($order->get_payment_method()) {
+            case 'wayforpay':
+                $label = __('Card via WayForPay', 'pc-order-import-export');
+                $action = __('Check WFP in the Folio invoice comment and the payment for this order. If the amount matches, no bank statement is needed.', 'pc-order-import-export');
+                break;
+            case 'bacs':
+                $label = __('Bank transfer to an account', 'pc-order-import-export');
+                $action = __('For any bank transfer, call VE and confirm receipt of the funds before picking.', 'pc-order-import-export');
+                break;
+            case 'cod':
+                $shipping = $order->get_shipping_methods();
+                // Warehouse children can keep the shipping lines on their checkout order.
+                $source_id = (int) $order->get_meta('_folio_split_from_order_id');
+                if (!$shipping && $source_id && $source_id !== $order->get_id()) {
+                    $source = wc_get_order($source_id);
+                    if ($source instanceof \WC_Order && $source->get_payment_method() === 'cod') {
+                        $shipping = $source->get_shipping_methods();
+                    }
+                }
+                $methods = array_unique(array_map(static fn($item) => $item->get_method_id(), $shipping));
+                $label = match (count($methods) === 1 ? reset($methods) : '') {
+                    'pnpm_nova_poshta' => __('Pay on receipt at Nova Poshta', 'pc-order-import-export'),
+                    'local_pickup', 'pickup_location' => __('Pay in store at pickup', 'pc-order-import-export'),
+                    default => __('Pay on receipt', 'pc-order-import-export'),
+                };
+                $action = __('Call the customer before picking. Confirm the items, the amount for the goods and the pickup or delivery location.', 'pc-order-import-export');
+                break;
+            default:
+                $label = sanitize_text_field((string) $order->get_payment_method_title()) ?: __('Payment method not specified', 'pc-order-import-export');
+                $action = __('Clarify how the goods will be paid for before picking. The shipping fee is separate.', 'pc-order-import-export');
+        }
+        if ((float) $order->get_total() <= 0) {
+            $action = __('Check the order total before picking. Do not request payment until verified.', 'pc-order-import-export');
+        }
+        return [$label, $action];
+    }
+
+    /** Internal instructions for the manager only, in both new-order templates. */
+    public static function payment($order, $admin, $plain, $email): void {
+        if (!$admin || !($order instanceof \WC_Order) || ($email->id ?? '') !== 'new_order') return;
+        [$method, $action] = self::goods_payment($order);
+        $heading = __('Payment for goods', 'pc-order-import-export');
+        if ($plain) {
+            echo "\n" . $heading . " — " . $method . "\n" . $action . "\n\n";
+            return;
+        }
+        echo '<p style="border-left:4px solid #00685e;background:#edf7f4;padding:12px;color:#142e3b;font-size:14px;line-height:1.5">'
+            . '<span style="font-size:12px;color:#00685e">' . esc_html($heading) . '</span><br>'
+            . '<strong style="font-size:16px">' . esc_html($method) . '</strong><br>'
+            . esc_html($action) . '</p>';
+    }
+
     public static function address($order): string {
         $email = $order instanceof \WC_Order ? (string) $order->get_billing_email() : '';
         return !preg_match('/[\r\n]/', $email) && is_email($email) ? $email : '';

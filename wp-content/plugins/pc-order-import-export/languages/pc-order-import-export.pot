@@ -5496,3 +5496,51 @@ msgstr ""
 
 msgid "Could not encode the product data for price list comparison."
 msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Payment for goods"
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Card via WayForPay"
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Check WFP in the Folio invoice comment and the payment for this order. If the amount matches, no bank statement is needed."
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Bank transfer to an account"
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "For any bank transfer, call VE and confirm receipt of the funds before picking."
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Pay on receipt at Nova Poshta"
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Pay in store at pickup"
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Pay on receipt"
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Call the customer before picking. Confirm the items, the amount for the goods and the pickup or delivery location."
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Payment method not specified"
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Clarify how the goods will be paid for before picking. The shipping fee is separate."
+msgstr ""
+
+#: inc/ManagerNotifications.php
+msgid "Check the order total before picking. Do not request payment until verified."
+msgstr ""
