@@ -50,6 +50,7 @@
 | Мастеру: вести расписание МК, статьи и заявки | [WORKSHOPS_GUIDE_RU.md](WORKSHOPS_GUIDE_RU.md) |
 | Пользоваться сайтом и кабинетом | [SITE_USER_GUIDE_UK.md](SITE_USER_GUIDE_UK.md) |
 | Менеджеру: весь раздел «Робота з клієнтами», черновики, документы, баланс, сообщения и Telegram | [MANAGER_CUSTOMER_GUIDE_UK.md](MANAGER_CUSTOMER_GUIDE_UK.md) |
+| Менеджеру по заказам с сайта · розница, опт, WayForPay в ФОЛІО, ТТН и передача смены | [Подробная инструкция, PDF](../output/pdf/kreul-site-orders-manager-ru.pdf) · [Лист проверки на один заказ, PDF](../output/pdf/kreul-site-orders-checklist-ru.pdf) · [Исходник для сборки](../scripts/build_site_orders_guide.py) |
 | Менеджеру: реестр НП, исходящие/входящие/возвраты, импорт с июня и подтверждённые связи с ФОЛИО | [Реестр НП — помесячная загрузка и связи](MANAGER_CUSTOMER_GUIDE_UK.md#np-registry) |
 | Менеджеру: адреса при создании заказа, отправка по счетам ФОЛІО, коробки и общий вызов курьера | [Пошаговая инструкция с памяткой для печати, PDF](../output/pdf/kreul-np-shipping-manager-uk.pdf) · [Работа с адресами](MANAGER_CUSTOMER_GUIDE_UK.md#np-preparation) · [Общий забор](MANAGER_CUSTOMER_GUIDE_UK.md#np-courier) |
 | Менеджеру: НП — порядок кнопок, неактивные состояния, несколько складов, свои/клиентские ТТН, PDF и email | [Инструкция НП 0.9.3](MANAGER_CUSTOMER_GUIDE_UK.md#np-preparation) · [предложение упрощения, не реализовано](MANAGER_CUSTOMER_GUIDE_UK.md#np-simplification-plan) |
