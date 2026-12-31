@@ -48,6 +48,11 @@ function wp_remote_post($url, $args) {
 }
 function apply_filters($key, $value) { return $value; }
 function taxonomy_exists($tax) { return false; }
+function lavka_stock_index_error($ids, $status, $guard = null) {
+    check($ids === [7], 'check only the accepted IDs in this slice');
+    $GLOBALS['indexChecks'][] = $status;
+    return $GLOBALS['indexError'] ?? null;
+}
 function csv(array $lines, array $opts = []) {
     global $wpdb;
     $wpdb = new class {
@@ -67,6 +72,7 @@ $meta = ['_stock_at_right'=>'99', '_stock_at_99'=>'99', '_stock_at_0'=>'99'];
 $writes = $reads = $attachments = [];
 $java = [['id'=>11, 'qty'=>-18], ['id'=>22, 'qty'=>4]];
 $r = lavka_sync_java_query_and_apply(['ITEM'], ['dry'=>true]);
+check(empty($GLOBALS['indexChecks']), 'dry run never writes index');
 check($r['results'][0]['total'] === 4.0 && !$reads && !$writes && !$attachments, 'full Java preview, no reads/writes');
 $r = lavka_sync_java_query_and_apply(['ITEM']);
 check($meta['_stock'] === '4.000' && $meta['_stock_status'] === 'instock', 'standalone Java positive total');
@@ -94,6 +100,7 @@ check($r['results'][0]['lines'] === [] && !in_array('_stock', $writes, true), 'u
 $java = [['id'=>22,'qty'=>4]];
 $meta['_stock_status'] = 'outofstock';
 $r = lavka_sync_java_query_and_apply(['ITEM'], ['upd_status'=>false]);
+check(end($GLOBALS['indexChecks']) === false, 'status setting reaches verification');
 check($meta['_stock'] === '7.000' && $meta['_stock_status'] === 'outofstock', 'partial Java packet keeps previous warehouse and status flag');
 $r = lavka_write_stock_for_sku('ITEM', [['id'=>22,'qty'=>6], ['location_slug'=>'right','qty'=>-5]], []);
 check($r['total'] === 3.0 && $meta['_stock_at_22'] === '-5.000', 'one effective value per location');
@@ -124,4 +131,11 @@ $r = lavka_sync_java_query_and_apply(['ITEM']);
 check(!$r['ok'] && $r['diagnostic'] === 'WOO_STOCK_LINE_FAILED', 'aggregate failures must stop the movement cursor');
 $c = csv([['right',9]]);
 check(!$wpdb->deleted && !$c['processed_rows'], 'keep staging rows if the total cannot be written');
+$reject = false;
+$indexError = 'STOCK_LOOKUP_WRITE_FAILED';
+$c = csv([['right',9]]);
+check(!$wpdb->deleted && !$c['ok'] && $c['error']===$indexError, 'keep staging rows on index error');
+$indexError = null;
+$c = csv([['right',9]]);
+check($wpdb->deleted === ['ITEM','right'] && $c['ok'], 'staging replay acknowledges confirmed slice');
 echo "Java and CSV stock import, partial updates, previews and sale blocks OK\n";

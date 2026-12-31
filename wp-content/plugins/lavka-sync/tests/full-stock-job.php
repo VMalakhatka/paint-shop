@@ -62,7 +62,11 @@ function lavka_write_stock_for_sku($sku,$lines,$flags) {
     global $mode, $written;
     if ($mode==='crash' && $sku==='SKU-8855') throw new RuntimeException('fixture');
     $written[$sku]=($written[$sku]??0)+1;
-    return ['sku'=>$sku,'found'=>true];
+    return ['sku'=>$sku,'found'=>true,'product_id'=>(int)substr($sku,4)];
+}
+function lavka_stock_index_error($ids, $status, $guard) {
+    check($ids && $ids[0]>0 && $status && $guard(), 'verify scheduled batch under lock');
+    return $GLOBALS['mode']==='index' ? 'STOCK_LOOKUP_NOT_CONFIRMED' : null;
 }
 function fire($hook=LAVKA_STOCK_TICK) {
     wp_clear_scheduled_hook($hook);
@@ -104,6 +108,15 @@ check(!$written && get_option(LAVKA_STOCK_JOB)['attempts']===3,'reject partial p
 fire();
 $last=end($wpdb->rows);
 check($last['status']==='ERR' && $last['updated']===9 && str_contains($last['message'],'failedPages=1'),'failed page not counted or reported as OK');
+$size=5; $mode='index'; $written=[];
+fire('lavka_auto_pull_all');
+$job=get_option(LAVKA_STOCK_JOB);
+check(!$job['completed'] && !$job['processed'] && $job['last_error']==='STOCK_LOOKUP_NOT_CONFIRMED',
+    'index failure must not confirm a page');
+$mode='ok';
+fire();
+check(!get_option(LAVKA_STOCK_JOB) && $written['SKU-1']===2 && end($wpdb->rows)['updated']===5,
+    'retry index error with same page, confirm only once');
 $mode='lost'; $written=[];
 fire('lavka_auto_pull_all');
 check(!$written && lavka_ecosystem_lock_get()['token']==='foreign','lost lease during Java call');

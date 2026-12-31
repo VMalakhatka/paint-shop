@@ -7,6 +7,17 @@ function lavka_stock_query_skus(array $skus): array {
         static fn($sku) => $sku !== '')));
 }
 
+/** Common completion barrier for Java pulls, movements and incoming bulk requests. */
+function lavka_stock_batch_error(array $results, array $flags, ?callable $guard = null): ?string {
+    $ids = [];
+    foreach ($results as $item) {
+        if (in_array(false, array_column($item['lines'] ?? [], 'ok'), true)) return 'WOO_STOCK_LINE_FAILED';
+        if (!empty($item['found'])) $ids[] = (int)($item['product_id'] ?? 0);
+    }
+    if (!$ids || !empty($flags['dry'])) return null;
+    return lavka_stock_index_error($ids, !empty($flags['upd_status']), $guard);
+}
+
 /**
  * Читает мэппинг из WP-опции и формирует payload для Java:
  *   { skus: [...], locations: [{id: <term_id>, codes: [..]}, ...] }
@@ -165,6 +176,9 @@ function lavka_sync_java_query_and_apply(array $skus, array $opts = [], ?Lavka_F
     }
     unset($items);
     unset($body);
+    if ($trace) $trace->stage('VERIFY_WOO_STOCK');
+    $error = lavka_stock_batch_error($results, $flags, $guard);
+    if ($error !== null) return ['ok' => false, 'diagnostic' => $error, 'error' => $error];
     return [
         'ok'        => true,
         'dry'       => (bool)$flags['dry'],

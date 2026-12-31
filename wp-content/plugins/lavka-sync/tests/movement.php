@@ -36,6 +36,10 @@ function get_term_meta($id) { return [(string)$id]; }
 function wc_get_product_id_by_sku($sku) { return ['A' => 1, '0' => 2][$sku]; }
 function wc_format_decimal($v, $precision) { return number_format($v, $precision, '.', ''); }
 function wp_set_object_terms(...$args) {}
+function lavka_stock_index_error($ids, $status, $guard) {
+    check($ids && $status, 'movement index batch');
+    return $GLOBALS['indexError'] ?? null;
+}
 function get_post_meta($id, $key) { return $GLOBALS['meta'][$id][$key] ?? ''; }
 function update_post_meta($id, $key, $val) {
     if (!empty($GLOBALS['rejectStock']) || get_post_meta($id, $key) === $val) return false;
@@ -112,6 +116,12 @@ $rejectStock = true;
 $log = runAuto(movement(), query(stock()));
 check($log['status'] === 'ERR' && get_option(LAVKA_LAST_TO_OPTION) === OLD_TO, 'write refused');
 $rejectStock = false;
+
+$indexError = 'STOCK_LOOKUP_NOT_CONFIRMED';
+$log = runAuto(movement(), query(stock()));
+check($log['status'] === 'ERR' && get_option(LAVKA_LAST_TO_OPTION) === OLD_TO
+    && $meta[1]['_stock'] === '5.000', 'written stock but unconfirmed index must not advance movement cursor');
+$indexError = null;
 
 $beforeMidnight = '2026-01-30T23:59:59.999Z';
 $log = runAuto(movement(['A'], 0, false, $beforeMidnight), query(stock()), movement(['0'], 1), query());
