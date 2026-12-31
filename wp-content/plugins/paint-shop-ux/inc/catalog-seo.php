@@ -86,10 +86,40 @@ final class PSU_Catalog_SEO {
             || self::price($offers['priceSpecification'] ?? null);
     }
 
+    /** Rank Math may supply a path escaped for HTML. JSON-LD needs literal separators.
+     * Keep explicit taxonomy codes and never guess a Google category from a shop term. */
+    private static function category($value) {
+        if (is_array($value)) {
+            if (!array_is_list($value)) return $value;
+            $paths = [];
+            foreach ($value as $item) {
+                $path = is_string($item) ? self::category($item) : $item;
+                if ($path !== null && $path !== '') $paths[] = $path;
+            }
+            return $paths ?: null;
+        }
+        if (!is_string($value)) return $value;
+        // Decode only the breadcrumb delimiter. Never turn encoded tags into HTML.
+        $text = preg_replace('/&(?:amp;)?(?:gt|#0*62|#x0*3e);/i', '>', $value);
+        $parts = preg_split('/>/u', $text);
+        if (!$parts) return null;
+        foreach ($parts as $i => $part) {
+            $part = trim(preg_replace('/[\s\p{Z}]+/u', ' ', $part));
+            if ($part === '' || str_contains($part, '<')) return null;
+            $parts[$i] = $part;
+        }
+        $path = implode(' > ', $parts);
+        return mb_strlen($path) <= 750 ? $path : null;
+    }
+
     /** An incomplete card stays public. Its real product markup returns on the next complete render. */
     private static function product(array $node): array {
         if (!self::image($node['image'] ?? null) || !self::price($node['offers'] ?? null)) return [];
         if (isset($node['name']) && is_string($node['name'])) $node['name'] = self::clean($node['name']);
+        if (array_key_exists('category', $node)) {
+            $node['category'] = self::category($node['category']);
+            if ($node['category'] === null) unset($node['category']);
+        }
         self::codes($node);
         return $node;
     }

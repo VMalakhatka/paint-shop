@@ -45,6 +45,16 @@ $schema = ['product'=>$item,'page'=>['@type'=>'ItemPage','name'=>$item['name'],'
     'org'=>['@type'=>'Organization','name'=>'Company']];
 $out = $ld($schema);
 $p = $out['product'];
+$escaped = 'Фарби олійні &gt; Імпортні &gt; Pebeo 37мл &gt; Класичні кольори';
+$path = 'Фарби олійні > Імпортні > Pebeo 37мл > Класичні кольори';
+$check = $woo(['category'=>$escaped] + $item);
+check($check['category'] === $path && $ld(['product'=>$check])['product'] === $check, 'Product category is plain text in both filters');
+$gpc = ['@type'=>'CategoryCode','inCodeSet'=>'https://example.org/codes','codeValue'=>'2271'];
+check($woo(['category'=>[$gpc,'  А&amp;gt;Б &#62; В   Г ', 'A > > B']] + $item)['category'] === [$gpc,'А > Б > В Г'], 'Keep category codes and valid custom paths');
+foreach (['A &gt; ', 'A <script> B',str_repeat('Я',751)] as $bad) {
+    $clean = $woo(['category'=>$bad] + $item);
+    check(!isset($clean['category']) && $clean['offers']===$p['offers'],'Invalid category omits only that property');
+}
 check(!isset($p['gtin']) && !isset($p['gtin14']) && !isset($p['offers']['gtin8']), 'Filter wrong codes');
 check($p['offers']['gtin12']==='036000291452' && $p['gtin13']==='4000798499525', 'Preserve leading zeroes');
 check($p['sku']==='002078' && $p['name']==='XL 37 мл' && $p['offers']['availability']==='OutOfStock', 'Stock and SKU');

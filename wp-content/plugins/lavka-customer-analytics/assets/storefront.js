@@ -51,7 +51,7 @@
         return 'connection';
     }
     var emitted = new Set(), pageEventsSent = false;
-    var tagReady = false, paymentTimer, paymentChecks = 0;
+    var tagReady = false, tagFailed = false, paymentTimer, paymentChecks = 0;
     var storage = {
         get: function (key) { try { return sessionStorage.getItem(key); } catch (_) { return null; } },
         set: function (key, value) { try { sessionStorage.setItem(key, value); return true; } catch (_) { return false; } },
@@ -197,7 +197,7 @@
         if (form) {
             var input = form.querySelector('input[name="lca_attribution"]');
             if (!input) { input = document.createElement('input'); input.type = 'hidden'; input.name = 'lca_attribution'; form.appendChild(input); }
-            input.value = JSON.stringify(cookie() === 'granted_v2' ? Object.assign({}, data, {tag_loaded:tagReady}) : data);
+            input.value = JSON.stringify(cookie() === 'granted_v2' ? Object.assign({}, data, {tag_loaded:tagReady, tag_failed:tagFailed}) : data);
         }
         return data;
     }
@@ -654,8 +654,15 @@
                 campaign_source:source.source, campaign_medium:source.medium, campaign_name:source.campaign});
             var script = document.createElement('script'); script.async = true; script.referrerPolicy = 'no-referrer';
             script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(c.id);
+            // Report the browser outcome only inside the existing, consented Woo form.
+            // No retry, URL, exception details, additional request or checkout delay.
+            script.addEventListener('error', function () {
+                tagFailed = true;
+                if (granted && permitted() && checkoutForm) campaign();
+            });
             script.addEventListener('load', function () {
                 tagReady = true;
+                tagFailed = false;
                 if (granted && permitted() && checkoutForm) campaign();
                 if (granted && permitted()) emitted.forEach(function (key) {
                     if (/^(purchase|payment_confirmed):woo-[0-9]+$/.test(key)) storage.set('lca_seen_' + key, '1');

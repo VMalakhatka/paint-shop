@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lavka Customer Analytics
  * Description: Consent-gated storefront events and anonymous Woo order segmentation.
- * Version: 0.19.0
+ * Version: 0.20.0
  * Requires PHP: 8.0
  * Requires Plugins: woocommerce
  * Text Domain: lavka-customer-analytics
@@ -17,7 +17,7 @@ add_action('before_woocommerce_init', static function () {
 });
 
 final class Lavka_Customer_Analytics {
-    const VERSION = '0.19.0';
+    const VERSION = '0.20.0';
     const QUEUE = 'lca_event_queue';
     private static int $resuming = 0;
 

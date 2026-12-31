@@ -26,9 +26,9 @@ final class PSU_Search_Intent {
         'paint'=>['фарба','фарба фарби фарб фарбу фарбами краски краска красок краску красками paint paints'],
     ];
     private const BRANDS = [
-        'pebeo'=>'pebeo pébéo пебео пэбэо пэбео',
-        'kreul'=>'kreul креул кройль кройл',
-        'cernit'=>'cernit церніт цернит', 'fimo'=>'фимо фімо fimo',
+        'pebeo'=>'pebeo pébéo pébeo pebéo пебео пэбэо пэбео пебэо',
+        'kreul'=>'kreul креул кройль кройл кройель креуль',
+        'cernit'=>'cernit церніт цернит серніт сернит', 'fimo'=>'фимо фімо fimo',
         'setacolor'=>'сетаколор setacolor', 'vitrea'=>'витреа вітреа vitrea',
     ];
     private const EXTRA = [
@@ -169,11 +169,57 @@ final class PSU_Search_Intent {
     /** Only finite separator variants. No SQL string transformations or LIKE. */
     public static function sku_candidates(string $text): array {
         if (strlen($text)>64 || !preg_match('/[0-9]/', $text)) return [];
-        $compact = preg_replace('/[\s\p{Pd}]+/u', '', mb_strtolower($text));
+        $compact = preg_replace('/[\s\p{Pd}−]+/u', '', mb_strtolower($text));
         if (!$compact || preg_match('/^(\p{L}+)[0-9]/u',$compact,$prefix) && isset(self::words()[$prefix[1]])) return [];
+        // Keep the original alphabet. Supplier prefixes and the body may use
+        // different scripts (РСУ-GPA1832535), or the same one (DR-DU816R).
+        $found = [];
+        if (preg_match('~^([\p{Latin}\p{Cyrillic}]{1,12})([0-9]{1,12})([0-9\p{Latin}\p{Cyrillic}/.,#_]{0,12})$~uD', $compact, $pieces)) {
+            [, $letters, $digits, $end] = $pieces;
+            $len = mb_strlen($letters);
+            if ($len <= 2 && strlen($digits) < 3 && $end === '') return []; // A4, B2, etc.
+            // Literal formats in the catalogue. Preserve punctuation inside the
+            // code and put a space back only where a supplier actually uses one.
+            if ($len > 3 && str_starts_with($letters, 'ihr')) {
+                $found[] = 'ihr-'.mb_substr($letters, 3).' '.$digits.$end;
+            }
+            if ($letters === 'crp' && strlen($digits) === 9) {
+                $found[] = 'crp-'.$digits[0].' '.substr($digits, 1, 4).' '.substr($digits, 5).$end;
+            }
+            if ($letters === 'ap' && preg_match('/^(e?)([a-z]+)([0-9]{1,3})$/D', $end, $color)) {
+                $found[] = 'a-p'.$digits.$color[1].'-'.$color[2].' '.$color[3];
+            }
+            if ($letters === 'вит' && preg_match('/^[a-z]{2,3}$/D', $end)) {
+                $found[] = 'вит-'.$digits.'-'.$end[0].'-'.substr($end,1);
+            }
+            if ($letters === 'шкpbgb' && strlen($digits) === 6) {
+                $found[] = 'шк-pb-gb-'.substr($digits,0,3).'-'.substr($digits,3);
+            }
+            for ($cut = min(5, $len); $cut >= 1; --$cut) {
+                $start = mb_substr($letters, 0, $cut);
+                $body = mb_substr($letters, $cut);
+                $found[] = $start.'-'.$body.$digits.$end;
+                if ($body !== '') $found[] = $start.'-'.$body.'-'.$digits.$end;
+                if (strlen($digits) >= 5) $found[] = $start.'-'.$body.substr($digits, 0, -2).'-'.substr($digits, -2).$end;
+                if ($end !== '') {
+                    $found[] = $start.'-'.$body.$digits.'-'.$end;
+                    $found[] = $start.'-'.$body.$digits.' '.$end;
+                }
+                if ($body === '' && strlen($digits) >= 5) {
+                    $found[] = $start.'-'.substr($digits,0,3).'-'.substr($digits,3).$end;
+                    $found[] = $start.'-'.substr($digits,0,4).'-'.substr($digits,4).$end;
+                }
+            }
+            if (preg_match('/^ns[a-z]{0,2}$/D', $letters) && strlen($digits)>=8) {
+                $base = $letters.substr($digits,0,3).'-'.substr($digits,3);
+                $found[] = $base.$end;
+                if ($end !== '') $found[] = $base.' '.$end;
+                if ($end !== '') $found[] = $base.'-'.$end;
+                $found[] = $letters.substr($digits,0,4).'-'.substr($digits,4).($end !== '' ? '-' : '').$end;
+            }
+        }
         if (preg_match('/^кр[0-9]/u', $compact)) $compact = 'kr'.mb_substr($compact,2);
         $latin = strtr($compact,['р'=>'p','к'=>'k','с'=>'c','а'=>'a','о'=>'o','т'=>'t','м'=>'m','х'=>'x','е'=>'e','у'=>'y']);
-        $found = [];
         foreach (array_unique([$latin,strtr($compact,self::keyboards()[1]),strtr($compact,self::keyboards()[3])]) as $value) {
             if (!preg_match('/^([a-z]{1,5})([0-9]{3,12})([a-z]{0,3}[0-9]{0,2})$/D', $value, $m)) continue;
             [, $prefix,$n,$tail] = $m;
@@ -186,6 +232,6 @@ final class PSU_Search_Intent {
                 if (strlen($n)===8) $found[] = $prefix.$sep.substr($n,0,6).$sep.substr($n,6).$tail;
             }
         }
-        return array_values(array_unique(array_map('strtoupper', $found)));
+        return array_slice(array_values(array_unique(array_map('mb_strtoupper', $found))), 0, 40);
     }
 }

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.18\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.23\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1605,4 +1605,7 @@ msgstr ""
 
 #: pc-wholesale-help.php:602
 msgid "Open the main order from the email or choose Continue payment in My orders. After a password reset, sign in with the new password if asked. Use the total and reference of the main order once. Warehouse records do not confirm payment. If you see Review and confirm, check the request first. If details are missing or different, ask your manager before paying."
+msgstr ""
+
+msgid "If a category or filtered search returns no results, choose “Search the whole catalogue without filters”. This keeps your search text. Check availability at your warehouse before ordering."
 msgstr ""

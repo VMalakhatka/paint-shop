@@ -13,6 +13,7 @@ final class Lavka_Delivery_Health {
     private const COD = ['accepted'=>'cod_accepted', 'success'=>'cod_success', 'incomplete'=>'cod_incomplete',
         'replay'=>'cod_replay', 'busy'=>'cod_busy'];
     private const CHECKOUT = ['checkout_attempt', 'checkout_success', 'checkout_failed', 'checkout_validation', 'checkout_incomplete'];
+    private const FORM = ['form_observed','form_ready','form_wait','form_error','form_missing'];
     private static array $counts = [];
     // The three bits mean footer marker, supervisor startup and jQuery availability.
     private const PAGE_KIND = '(home|catalog|item|cart|checkout|other)';
@@ -120,6 +121,18 @@ final class Lavka_Delivery_Health {
             $codes = ['checkout_attempt', $result];
             if ($result === 'checkout_validation') $codes[] = 'checkout_failed';
             foreach ($codes as $code) self::$counts[$code] = (self::$counts[$code] ?? 0) + 1;
+            // Keep the all-attempt totals above even if diagnostics are disabled or fail.
+            // Inspect no fields for staff, basic permission or an absent / refused choice.
+            if (!Lavka_Customer_Analytics::maker_consent()) return;
+            $raw = $_POST['lca_attribution'] ?? null;
+            $signal = is_string($raw) && strlen($raw) <= 1024 ? json_decode(wp_unslash($raw), true, 4) : null;
+            $state = 'form_missing';
+            if (is_array($signal) && is_bool($signal['tag_loaded'] ?? null)) {
+                if ($signal['tag_loaded']) $state = 'form_ready';
+                elseif (($signal['tag_failed'] ?? false) === true) $state = 'form_error';
+                else $state = 'form_wait';
+            }
+            foreach (['form_observed', $state] as $code) self::$counts[$code] = (self::$counts[$code] ?? 0) + 1;
         } catch (Throwable $ignored) {
             // A settings failure must not affect the Woo response or other counters.
         }
@@ -185,7 +198,8 @@ final class Lavka_Delivery_Health {
             if ((int) $row['hits'] <= 0) continue;
             if (self::page_metric($code) || Lavka_Ajax_Rejections::valid($code)
                 || in_array($code, self::CODES, true) || in_array($code, self::COD, true)
-                || in_array($code, self::CHECKOUT, true) || in_array($code, self::COVERAGE, true) || self::topic($code)) {
+                || in_array($code, self::CHECKOUT, true) || in_array($code, self::FORM, true)
+                || in_array($code, self::COVERAGE, true) || self::topic($code)) {
                 $out[$code] = (int) $row['hits'];
             }
         }
@@ -197,6 +211,7 @@ final class Lavka_Delivery_Health {
             'issue_received'=>['issue_stored','issue_duplicate','issue_failed','issue_limited'],
             'cod_accepted'=>self::COD,
             'checkout_attempt'=>self::CHECKOUT,
+            'form_observed'=>self::FORM,
         ] as $baseline=>$outcomes) {
             if (isset($out[$baseline])) $out += array_fill_keys($outcomes, 0);
         }

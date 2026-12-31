@@ -28,7 +28,8 @@ function row($html, $label, $expected) {
 $wpdb = new class {
     public $prefix='test_', $last_error='', $reads=0;
     public $fixtures=[
-        '2026-12-22'=>['checkout_attempt'=>4, 'checkout_success'=>3, 'checkout_incomplete'=>1],
+        '2026-12-22'=>['checkout_attempt'=>4, 'checkout_success'=>3, 'checkout_incomplete'=>1,
+            'form_observed'=>3, 'form_ready'=>1, 'form_error'=>1, 'form_missing'=>1],
         '2026-12-21'=>['checkout_attempt'=>10, 'checkout_success'=>6, 'checkout_failed'=>3,
             'checkout_validation'=>2, 'checkout_incomplete'=>1, 'observation_retry'=>1],
         '2026-12-14'=>['cod_success'=>1],
@@ -54,6 +55,12 @@ check($wpdb->reads===3, 'Reuse one summary per period');
 check(str_contains($html, 'regardless of analytics consent') && str_contains($html, 'Events with consent')
     && str_contains($html, 'does not confirm payment'), 'Server, consent and payment semantics');
 row($html, 'Attempts started in WooCommerce', [4,10,'—']);
+row($html, 'Submitted forms with updated analytics consent', [3,'—','—']);
+row($html, 'Tag loaded at submission', [1,'—','—']);
+row($html, 'Tag still pending at submission', [0,'—','—']);
+row($html, 'Tag failed to load', [1,'—','—']);
+row($html, 'Form did not report tag status', [1,'—','—']);
+check(str_contains($html,'no tag status') && str_contains($html,'Google tag load error'), 'Guide diagnosis for both failure modes');
 row($html, 'Success responses prepared with a redirect', [3,6,'—']);
 row($html, 'WooCommerce reported an error', [0,3,'—']);
 row($html, 'Of these, cart or form validation errors', [0,2,'—']);

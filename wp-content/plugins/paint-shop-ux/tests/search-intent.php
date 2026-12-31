@@ -18,6 +18,8 @@ function is_shop(){return true;}
 function is_product_taxonomy(){return false;}
 function is_paged(){return false;}
 function psu_catalog_category(){return null;}
+function wc_get_page_permalink($page){return 'https://shop.invalid/catalog/';}
+function add_query_arg($args,$url){return $url.'?'.implode('&',array_map(fn($k)=>$k.'='.$args[$k],array_keys($args)));}
 function psu_catalog_search_text(){return $_GET['catalog_search'] ?? $_GET['s'] ?? '';}
 function get_current_blog_id(){return $GLOBALS['site_id']??1;}
 function wp_unslash($value){return $value;}
@@ -116,6 +118,18 @@ check(PSU_Search_Intent::code('KR79406')==='sku' && PSU_Search_Intent::code('001
 check(PSU_Search_Intent::code('краска по ткани')==='textile' && PSU_Search_Intent::code('контуры')==='contours','Specific intent');
 check(in_array('P-520560-20R',PSU_Search_Intent::sku_candidates('P52056020R'),true),'Suffix');
 check(in_array('CL-96371CR4',PSU_Search_Intent::sku_candidates('cl96371cr4'),true),'Letters and suffix');
+foreach (['РСУ-9405546434','РСУ-GPA1832535','Ж-AS-0229','DR-DU816R','ФС-0832013J','ММД-3/R202','NSIF145-100000','БР-S01012-01',
+    'KR-810050 R','A-P2039-WHITE 10','IHR-L 501360','ВИТ-10-N-BP','CRP-4 6252 0127','ПО-REGWDAMSP250','ОФ-1572','ШК-PB-GB-020-087'] as $sku) {
+    $variants = PSU_Search_Intent::sku_candidates(mb_strtolower(str_replace('-', ' ', $sku)));
+    check(in_array($sku,$variants,true) && count($variants)<=40, 'Supplier code '.$sku);
+}
+check(PSU_Search_Intent::normalize('пебэо') === 'pebeo' && !PSU_Search_Intent::sku_candidates('лак 125 мл')
+    && !PSU_Search_Intent::sku_candidates('A4'), 'Brand, paper format and volume');
+$help = new ReflectionMethod(PSU_Catalog_Search::class, 'help');
+ob_start();$help->invoke(null,'А & Б + 01',['brand'=>'sample','unrelated'=>'private']);$retry=ob_get_clean();
+check(str_contains($retry,'rel="nofollow"') && str_contains($retry,'catalog_search='.rawurlencode('А & Б + 01')) && !str_contains($retry,'sample') && !str_contains($retry,'private'), 'Opt-in clean search without filter or unrelated values');
+ob_start();$help->invoke(null,'abc', ['min_price'=>'']);$retry=ob_get_clean();
+check(!str_contains($retry,'href='),'No retry loop on unrestricted search');
 function main_query($raw){
     $_GET=['s'=>$raw];
     $GLOBALS['wp_query']=$q=new WP_Query(['_psu_catalog_query'=>true,'s'=>$raw]);

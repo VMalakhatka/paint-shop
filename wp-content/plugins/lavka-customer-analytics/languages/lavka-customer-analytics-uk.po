@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.19.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.20.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -1101,3 +1101,27 @@ msgstr "Інше або невідоме джерело"
 #: integrity-view.php
 msgid "WooCommerce REST requests missing the options parameter (HTTP 400)"
 msgstr "REST-запити WooCommerce без параметра options (HTTP 400)"
+
+msgid "A permitted checkout had no tag status. Check the storefront script and checkout form."
+msgstr "Покупець надав згоду, але форма не передала стан тегу. Перевірте скрипт сайту та форму оформлення."
+
+msgid "The browser reported a Google tag load error. Check network and script restrictions."
+msgstr "Браузер повідомив про помилку завантаження тегу Google. Перевірте мережу та обмеження скриптів."
+
+msgid "Submitted forms with updated analytics consent"
+msgstr "Надіслані форми з оновленою згодою на аналітику"
+
+msgid "Tag loaded at submission"
+msgstr "На момент надсилання тег завантажено"
+
+msgid "Tag still pending at submission"
+msgstr "На момент надсилання тег ще завантажувався"
+
+msgid "Tag failed to load"
+msgstr "Не вдалося завантажити тег"
+
+msgid "Form did not report tag status"
+msgstr "Форма не передала стан тегу"
+
+msgid "Each eligible submission has one tag status, including forms that fail validation. Other attempts may lack permission or use an older version. A loaded tag does not prove that GA4 received an event."
+msgstr "Для кожного надсилання з оновленою згодою фіксуємо один стан тегу, навіть якщо у формі є помилки. В інших спробах може бракувати згоди або використовуватися попередня версія. Завантаження тегу не підтверджує отримання події в GA4."

@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.19.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.20.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,15 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Checkout form coverage (0.20.0)
+
+For current opt-ins the existing Woo form carries two booleans about tag loading.
+The server records one of four aggregate outcomes even when validation fails.
+No new HTTP requests, form blocking, automatic script retry or database migration.
+See [coverage semantics](../../../docs/CUSTOMER_ANALYTICS.md).
+Test with `php tests/checkout-outcomes.php`, `php tests/checkout-health-view.php`
+and `node tests/consent.cjs` using local fixtures.
 
 ## Background diagnostics (0.19.0)
 

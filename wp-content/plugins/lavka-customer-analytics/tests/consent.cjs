@@ -174,6 +174,7 @@ async function test(browser, width) {
     const field=page.locator('input[name="lca_attribution"]');
     assert.equal(JSON.parse(await field.inputValue()).device,'desktop');
     await page.waitForFunction(()=>JSON.parse(document.querySelector('[name=lca_attribution]').value).tag_loaded===true);
+    assert.equal(JSON.parse(await field.inputValue()).tag_failed,false);
     assert.equal(await page.evaluate(()=>window.dataLayer.filter(a=>a[1]==='checkout_diag_ready').length),1);
     await prefs.click();
     assert.equal(await box.locator('#lca-details a').getAttribute('href'),'/account/yak-zamovyty/#analytics-preferences');
@@ -198,6 +199,12 @@ async function test(browser, width) {
     await box.locator('.lca-close').click();
     assert.equal(reads.filter(r=>r.grant_saved).length,1);
     assert.equal(reads.filter(r=>r.observation).length,2,'No detailed metrics for old permission or blocked cookies');
+    await page.route('https://www.googletagmanager.com/**',r=>r.abort('blockedbyclient'));
+    await page.context().addCookies([{url:'https://store.invalid', name:'lca_consent',value:'granted_v2'}]);
+    await open('checkout');
+    await page.waitForFunction(()=>JSON.parse(document.querySelector('[name=lca_attribution]')?.value || '{}').tag_failed===true);
+    assert.equal(JSON.parse(await field.inputValue()).tag_loaded,false);
+    assert.equal(await page.locator('form.checkout button').isEnabled(),true);
     assert.deepEqual(errors,[]);
     assert(external.every(host=>host==='www.googletagmanager.com'));
     await page.close();

@@ -11,8 +11,9 @@ function get_option($name, $default=false) {
     if (!empty($GLOBALS['settings_fail'])) throw new RuntimeException('fixture');
     return $GLOBALS['options'][$name] ?? $default;
 }
-function current_user_can($cap) { return $cap === 'manage_options'; }
+function current_user_can($cap) { return empty($GLOBALS['shopper']) && $cap === 'manage_options'; }
 function absint($value) { return abs((int)$value); }
+function wp_unslash($value) { return stripslashes($value); }
 function wp_date($pattern) { return '2026-12-22'; }
 function add_action($name, $cb, $priority=10, $args=1) {
     if (is_array($cb) && in_array($cb[0], ['Lavka_Checkout_Outcomes','Lavka_Delivery_Health'], true))
@@ -118,4 +119,30 @@ $wpdb->rows[]=['metric'=>'checkout_success','hits'=>3];
 $totals=Lavka_Delivery_Health::summary($range);
 check($totals['checkout_success']===3 && $totals['checkout_attempt']===3 && $totals['checkout_failed']===0 &&
     $totals['checkout_incomplete']===0 && $totals['checkout_validation']===0, 'Observed range supplies zeros');
+check(!isset($totals['form_observed']), 'No invented browser coverage before rollout');
+$_SERVER['HTTP_USER_AGENT']='Test mobile browser';
+$_COOKIE=['lca_consent'=>'granted_v2'];
+begin_attempt(); result($unknown); // Staff never included in the consent diagnostics.
+$shopper=true;
+foreach (['denied','granted',''] as $choice) {
+    $_COOKIE=['lca_consent'=>$choice];
+    $_POST['lca_attribution']='{"tag_loaded":true}';
+    begin_attempt(); validated(true); result($validation);
+}
+$_COOKIE=['lca_consent'=>'granted_v2'];
+foreach ([['{"tag_loaded":true,"private":"private"}','form_ready'],
+    ['{"tag_loaded":false}','form_wait'],['{"tag_loaded":false,"tag_failed":true}','form_error'],
+    ['{"tag_loaded":1}','form_missing'],[str_repeat('x',1025),'form_missing'],[[], 'form_missing']] as [$input,$code]) {
+    $_POST['lca_attribution']=is_string($input)?addslashes($input):$input;
+    begin_attempt(); begin_attempt(); validated(true); result([...$validation,'form_observed',$code]);
+}
+unset($_POST['lca_attribution']);
+begin_attempt();validated();do_action('woocommerce_checkout_order_processed');gateway_result($handoff);
+result([...$success,'form_observed','form_missing']);
+$_SERVER['HTTP_USER_AGENT']='Googlebot';begin_attempt();result($unknown);
+$shopper=false;
+$wpdb->rows[]=['metric'=>'form_observed','hits'=>1];
+$wpdb->rows[]=['metric'=>'form_error','hits'=>1];
+$totals=Lavka_Delivery_Health::summary($range);
+check($totals['form_error']===1 && $totals['form_ready']===0 && $totals['form_missing']===0,'Only measured statuses have zeros');
 echo "PASS: $n checkout health checks\n";

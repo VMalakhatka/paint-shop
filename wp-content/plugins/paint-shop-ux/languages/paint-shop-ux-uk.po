@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Shop UX 1.16.0\n"
+"Project-Id-Version: Paint Shop UX 1.19.0\n"
 "PO-Revision-Date: 2026-12-21 17:00+0000\n"
 "Last-Translator: Project maintainers\n"
 "Language-Team: Lavka\n"
@@ -723,3 +723,12 @@ msgid_plural "%d product lines"
 msgstr[0] "%d позиція"
 msgstr[1] "%d позиції"
 msgstr[2] "%d позицій"
+
+msgid "No matches. Try a shorter name or the SKU without dashes."
+msgstr "Збігів немає. Спробуйте коротшу назву або артикул без дефісів."
+
+msgid "Try a shorter name, a barcode or the SKU without dashes."
+msgstr "Спробуйте коротшу назву, штрихкод або артикул без дефісів."
+
+msgid "Search the whole catalogue without filters"
+msgstr "Шукати в усьому каталозі без фільтрів"

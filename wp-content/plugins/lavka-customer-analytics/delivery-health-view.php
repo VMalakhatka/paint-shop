@@ -26,6 +26,12 @@ if (!empty($latest['total_created']) && !$marked) {
 }
 foreach (array_slice($windows, 0, 2) as [, $stats]) {
     if (!$stats) continue;
+    if (!empty($stats['form_missing'])) {
+        $alerts[] = __('A permitted checkout had no tag status. Check the storefront script and checkout form.', 'lavka-customer-analytics');
+    }
+    if (!empty($stats['form_error'])) {
+        $alerts[] = __('The browser reported a Google tag load error. Check network and script restrictions.', 'lavka-customer-analytics');
+    }
     if (!empty($stats['checkout_incomplete'])) {
         $alerts[] = __('Some checkout attempts have no recorded outcome. Check WooCommerce orders and server logs before retrying.', 'lavka-customer-analytics');
     }
@@ -60,6 +66,11 @@ $checkout_rows = [
     'checkout_incomplete'=>__('No outcome recorded', 'lavka-customer-analytics'),
 ];
 $rows = [
+    'form_observed'=>__('Submitted forms with updated analytics consent', 'lavka-customer-analytics'),
+    'form_ready'=>__('Tag loaded at submission', 'lavka-customer-analytics'),
+    'form_wait'=>__('Tag still pending at submission', 'lavka-customer-analytics'),
+    'form_error'=>__('Tag failed to load', 'lavka-customer-analytics'),
+    'form_missing'=>__('Form did not report tag status', 'lavka-customer-analytics'),
     'grant_saved'=>__('New or updated analytics permissions saved', 'lavka-customer-analytics'),
     'checkout_open'=>__('Checkout forms opened with updated permission', 'lavka-customer-analytics'),
     'order_tag_ready'=>__('Checkout attempts with the Google tag loaded', 'lavka-customer-analytics'),
@@ -93,6 +104,7 @@ $rows = [
 <?php $render_health(__('Checkout outcome', 'lavka-customer-analytics'), $checkout_rows); ?>
 <p><?php esc_html_e('A dash means no attempts were recorded. Zero means none of the attempts had that outcome. A redirect does not confirm payment or that the shopper saw the next page. See verified card payments below.', 'lavka-customer-analytics'); ?></p>
 <h3><?php esc_html_e('Events with consent', 'lavka-customer-analytics'); ?></h3>
+<p><?php esc_html_e('Each eligible submission has one tag status, including forms that fail validation. Other attempts may lack permission or use an older version. A loaded tag does not prove that GA4 received an event.', 'lavka-customer-analytics'); ?></p>
 <?php $render_health(__('Delivery stage', 'lavka-customer-analytics'), $rows); ?>
 <p><?php esc_html_e('A batch may contain several events. Closing the tab may prevent a receipt. A receipt shows that the browser read the response. Check GA4 separately for recorded events.', 'lavka-customer-analytics'); ?></p>
 <p><?php esc_html_e('Only positive choices are counted. The form and tag checks require updated permission. A loaded tag does not confirm delivery to GA4. Attempts can repeat. A dash means no observation.', 'lavka-customer-analytics'); ?></p>

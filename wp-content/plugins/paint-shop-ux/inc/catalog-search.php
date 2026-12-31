@@ -31,7 +31,7 @@ final class PSU_Catalog_Search {
             'url'=>admin_url('admin-ajax.php'),
             'loading'=>__('Searching...', 'paint-shop-ux'),
             'submitting'=>__('Searching for products…', 'paint-shop-ux'),
-            'empty'=>__('No matching products.', 'paint-shop-ux'),
+            'empty'=>__('No matches. Try a shorter name or the SKU without dashes.', 'paint-shop-ux'),
             'related'=>__('No exact matches. Similar products are shown below.', 'paint-shop-ux'),
             'error'=>__('Suggestions are unavailable. You can still submit your search.', 'paint-shop-ux'),
             'results'=>__('Product suggestions', 'paint-shop-ux'),
@@ -235,15 +235,39 @@ final class PSU_Catalog_Search {
         return $term === '' ? [] : self::matches($args, $term);
     }
 
+    /** A separate, deliberate search. Never silently drop restrictions or echo arbitrary GET fields. */
+    private static function help(string $raw, array $input): void {
+        $restricted = is_product_taxonomy() || psu_catalog_category() || !empty($input['product_cat']);
+        foreach ($input as $key=>$value) {
+            if ($value !== '' && $value !== [] && preg_match('/^(?:brand$|unit$|location$|in_stock$|min_price$|max_price$|filter_|query_type_|rating_filter$|product_tag$)/', (string)$key)) {
+                $restricted = true;
+                break;
+            }
+        }
+        echo '<p class="psu-search-help">' . esc_html__('Try a shorter name, a barcode or the SKU without dashes.', 'paint-shop-ux');
+        if ($restricted && mb_strlen($raw) <= 100) {
+            $shop = wc_get_page_permalink('shop');
+            if ($shop) {
+                $url = add_query_arg(['psu_filters'=>'1', 'post_type'=>'product', 'catalog_search'=>rawurlencode($raw)], $shop);
+                echo ' <a rel="nofollow" href="' . esc_url($url) . '">'
+                    . esc_html__('Search the whole catalogue without filters', 'paint-shop-ux') . '</a>';
+            }
+        }
+        echo '</p>';
+    }
+
     /** This separate list must not change the main query's zero-result count. */
     public static function empty_results(): void {
         global $wp_query;
         static $shown = false;
         if ($shown || !self::context() || !$wp_query->get('_psu_catalog_query') || $wp_query->found_posts
-            || $wp_query->get('post__in') || is_paged()) return;
+            || is_paged()) return;
         $raw = psu_catalog_search_text();
-        if ($raw === '' || PSU_Search_Intent::related($raw) === '') return;
+        if ($raw === '') return;
         $input = wp_unslash($_GET);
+        $shown = true;
+        self::help($raw, $input);
+        if ($wp_query->get('post__in') || PSU_Search_Intent::related($raw) === '') return;
         // Never drop a taxonomy or attribute restriction we cannot reproduce.
         if (is_product_taxonomy() && !is_product_category()) return;
         foreach (array_keys($input) as $key) {
@@ -251,7 +275,6 @@ final class PSU_Catalog_Search {
         }
         $category = psu_catalog_category();
         if ($category) $input['product_cat'] = $category->slug;
-        $shown = true;
         $items = self::alternatives(self::query_args($input), $raw);
         if (!$items) return;
         echo '<section class="psu-similar" aria-labelledby="psu-similar-label"><h2 id="psu-similar-label">'

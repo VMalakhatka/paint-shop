@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: PC Wholesale Customer Help 1.2.18\n"
+"Project-Id-Version: PC Wholesale Customer Help 1.2.23\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/mu-plugins\n"
 "POT-Creation-Date: 2026-09-04T11:01:07+00:00\n"
 "PO-Revision-Date: 2026-12-21 19:11+0000\n"
@@ -1635,3 +1635,6 @@ msgstr "Як продовжити оплату на рахунок"
 #: pc-wholesale-help.php:602
 msgid "Open the main order from the email or choose Continue payment in My orders. After a password reset, sign in with the new password if asked. Use the total and reference of the main order once. Warehouse records do not confirm payment. If you see Review and confirm, check the request first. If details are missing or different, ask your manager before paying."
 msgstr "Відкрийте основне замовлення з листа або натисніть «Продовжити оплату» в списку замовлень. Після зміни пароля за потреби увійдіть із новим паролем. Переказуйте кошти один раз за сумою та призначенням з основного замовлення. Статус на складі не підтверджує оплату. Якщо бачите «Перевірити й підтвердити», спочатку перегляньте запит. Якщо реквізитів немає або вони відрізняються, перед оплатою зверніться до менеджера."
+
+msgid "If a category or filtered search returns no results, choose “Search the whole catalogue without filters”. This keeps your search text. Check availability at your warehouse before ordering."
+msgstr "Якщо пошук у категорії або з фільтрами нічого не знайшов, натисніть «Шукати в усьому каталозі без фільтрів». Текст запиту збережеться. Перевірте наявність на потрібному складі перед замовленням."
