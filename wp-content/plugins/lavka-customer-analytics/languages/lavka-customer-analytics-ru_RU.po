@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.20.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.21.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -1125,3 +1125,39 @@ msgstr "Форма не передала статус тега"
 
 msgid "Each eligible submission has one tag status, including forms that fail validation. Other attempts may lack permission or use an older version. A loaded tag does not prove that GA4 received an event."
 msgstr "Для каждой отправки с обновлённым согласием фиксируем один статус тега, даже если в форме есть ошибки. Для остальных попыток может отсутствовать согласие или использоваться прежняя версия. Загрузка тега не подтверждает получение события в GA4."
+
+msgid "My Account registration"
+msgstr "Регистрация в личном кабинете"
+
+msgid "Each form submission checked by the guard counts separately. A prompt is only a precaution. Accounts created at checkout are excluded."
+msgstr "Каждую проверенную отправку формы считаем отдельно. Запрос подтверждения не доказывает, что это бот. Регистрации при оформлении заказа не учитываем."
+
+msgid "Registration outcome"
+msgstr "Результат регистрации"
+
+msgid "Submissions checked"
+msgstr "Проверено отправок формы"
+
+msgid "Accounts created"
+msgstr "Создано аккаунтов"
+
+msgid "Of these, created after a confirmation prompt"
+msgstr "Из них после повторного нажатия"
+
+msgid "Prompts to submit again"
+msgstr "Запросов на повторную отправку"
+
+msgid "Hidden field filled in"
+msgstr "Заполнено скрытое поле"
+
+msgid "Missing, invalid or expired form marker"
+msgstr "Метка формы отсутствует, недействительна или устарела"
+
+msgid "Fast submission with an unusual email pattern"
+msgstr "Быстрая отправка с необычным написанием адреса"
+
+msgid "Fast submission during a registration spike"
+msgstr "Быстрая отправка во время всплеска регистраций"
+
+msgid "Forwarded to WooCommerce without a recorded creation"
+msgstr "Передано в WooCommerce без зафиксированного создания аккаунта"

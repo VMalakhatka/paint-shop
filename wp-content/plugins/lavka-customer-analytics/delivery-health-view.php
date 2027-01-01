@@ -99,6 +99,19 @@ $rows = [
 <p><strong><?php echo esc_html($alert); ?></strong></p>
 <?php endforeach; ?>
 <p><?php esc_html_e('All shoppers. Today and two weeks in store time. Support entries require separate permission. Only the last 35 days since activation are available. Some weeks may be partial.', 'lavka-customer-analytics'); ?></p>
+<h3><?php esc_html_e('My Account registration', 'lavka-customer-analytics'); ?></h3>
+<p><?php esc_html_e('Each form submission checked by the guard counts separately. A prompt is only a precaution. Accounts created at checkout are excluded.', 'lavka-customer-analytics'); ?></p>
+<?php $render_health(__('Registration outcome', 'lavka-customer-analytics'), [
+    'reg_attempt'=>__('Submissions checked', 'lavka-customer-analytics'),
+    'reg_created'=>__('Accounts created', 'lavka-customer-analytics'),
+    'reg_recovered'=>__('Of these, created after a confirmation prompt', 'lavka-customer-analytics'),
+    'reg_prompt'=>__('Prompts to submit again', 'lavka-customer-analytics'),
+    'reg_trap'=>__('Hidden field filled in', 'lavka-customer-analytics'),
+    'reg_form'=>__('Missing, invalid or expired form marker', 'lavka-customer-analytics'),
+    'reg_quick'=>__('Fast submission with an unusual email pattern', 'lavka-customer-analytics'),
+    'reg_burst'=>__('Fast submission during a registration spike', 'lavka-customer-analytics'),
+    'reg_unconfirmed'=>__('Forwarded to WooCommerce without a recorded creation', 'lavka-customer-analytics'),
+]); ?>
 <h3><?php esc_html_e('Classic checkout attempts by all shoppers', 'lavka-customer-analytics'); ?></h3>
 <p><?php esc_html_e('The server counts each checkout submission it processes, including repeat attempts, regardless of analytics consent. The totals exclude cart recalculations and contain no personal data.', 'lavka-customer-analytics'); ?></p>
 <?php $render_health(__('Checkout outcome', 'lavka-customer-analytics'), $checkout_rows); ?>

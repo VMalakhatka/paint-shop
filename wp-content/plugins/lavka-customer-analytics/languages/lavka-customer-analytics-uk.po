@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Lavka Customer Analytics 0.20.0\n"
+"Project-Id-Version: Lavka Customer Analytics 0.21.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "MIME-Version: 1.0\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -1125,3 +1125,39 @@ msgstr "Форма не передала стан тегу"
 
 msgid "Each eligible submission has one tag status, including forms that fail validation. Other attempts may lack permission or use an older version. A loaded tag does not prove that GA4 received an event."
 msgstr "Для кожного надсилання з оновленою згодою фіксуємо один стан тегу, навіть якщо у формі є помилки. В інших спробах може бракувати згоди або використовуватися попередня версія. Завантаження тегу не підтверджує отримання події в GA4."
+
+msgid "My Account registration"
+msgstr "Реєстрація в «Моєму кабінеті»"
+
+msgid "Each form submission checked by the guard counts separately. A prompt is only a precaution. Accounts created at checkout are excluded."
+msgstr "Кожне перевірене надсилання форми рахуємо окремо. Запит підтвердження не доводить, що це бот. Реєстрації під час оформлення замовлення не враховуємо."
+
+msgid "Registration outcome"
+msgstr "Результат реєстрації"
+
+msgid "Submissions checked"
+msgstr "Перевірено надсилань форми"
+
+msgid "Accounts created"
+msgstr "Створено облікових записів"
+
+msgid "Of these, created after a confirmation prompt"
+msgstr "З них після повторного натискання"
+
+msgid "Prompts to submit again"
+msgstr "Запитів на повторне надсилання"
+
+msgid "Hidden field filled in"
+msgstr "Заповнено приховане поле"
+
+msgid "Missing, invalid or expired form marker"
+msgstr "Позначка форми відсутня, пошкоджена або застаріла"
+
+msgid "Fast submission with an unusual email pattern"
+msgstr "Швидка реєстрація з незвичним написанням адреси"
+
+msgid "Fast submission during a registration spike"
+msgstr "Швидке надсилання під час сплеску реєстрацій"
+
+msgid "Forwarded to WooCommerce without a recorded creation"
+msgstr "Передано у WooCommerce без зафіксованого створення облікового запису"

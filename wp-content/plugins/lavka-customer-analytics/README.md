@@ -1,6 +1,6 @@
 # Lavka Customer Analytics
 
-Version 0.20.0. Initial production launch 2026-10-11: plugin active, collection enabled,
+Version 0.21.0. Initial production launch 2026-10-11: plugin active, collection enabled,
 debug disabled after acceptance. Analytics notice published independently of the
 full store privacy draft. Guest consent/refusal, mobile UI, product/cart/checkout
 network checks and aggregate Google Realtime receipt verified; no real order/payment
@@ -13,6 +13,13 @@ payments, Folio documents or advertising accounts. Uses HPOS-compatible Woo CRUD
 
 Canonical operator procedure and release gates:
 [Customer analytics](../../../docs/CUSTOMER_ANALYTICS.md).
+
+## Standalone signup diagnostics (0.21.0)
+
+The `psu_registration_outcome` server hook accepts fixed outcomes from Paint Shop UX.
+The existing local administrator view shows daily and weekly totals. No client
+event, new storage schema or GA4 request is involved. See the [definitions and limits](../../../docs/CUSTOMER_ANALYTICS.md#signup-guard).
+Run `php tests/registration-health.php` with synthetic fixtures.
 
 ## Checkout form coverage (0.20.0)
 

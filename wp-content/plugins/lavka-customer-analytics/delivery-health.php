@@ -12,6 +12,10 @@ final class Lavka_Delivery_Health {
     // Server-only COD milestones. Never accept these via the browser queue or record().
     private const COD = ['accepted'=>'cod_accepted', 'success'=>'cod_success', 'incomplete'=>'cod_incomplete',
         'replay'=>'cod_replay', 'busy'=>'cod_busy'];
+    private const SIGNUP = [
+        'created'=>'reg_created', 'recovered'=>'reg_recovered', 'unconfirmed'=>'reg_unconfirmed',
+        'trap'=>'reg_trap', 'form'=>'reg_form', 'quick'=>'reg_quick', 'burst'=>'reg_burst',
+    ];
     private const CHECKOUT = ['checkout_attempt', 'checkout_success', 'checkout_failed', 'checkout_validation', 'checkout_incomplete'];
     private const FORM = ['form_observed','form_ready','form_wait','form_error','form_missing'];
     private static array $counts = [];
@@ -113,6 +117,20 @@ final class Lavka_Delivery_Health {
         }
     }
 
+    /** Server only. The registration guard never passes any form fields. */
+    public static function registration_outcome($result): void {
+        if (!is_string($result) || !isset(self::SIGNUP[$result])) return;
+        try {
+            if (!Lavka_Customer_Analytics::enabled()) return;
+            $codes = ['reg_attempt', self::SIGNUP[$result]];
+            if ($result === 'recovered') $codes[] = 'reg_created';
+            if (in_array($result, ['trap','form','quick','burst'], true)) $codes[] = 'reg_prompt';
+            foreach ($codes as $code) self::$counts[$code] = (self::$counts[$code] ?? 0) + 1;
+        } catch (Throwable $ignored) {
+            // Diagnostics must not interrupt signup.
+        }
+    }
+
     /** One server-side result per classic submission. Validation is a subset of failures. */
     public static function checkout_outcome(string $result): void {
         if (!in_array($result, self::CHECKOUT, true) || $result === 'checkout_attempt') return;
@@ -198,6 +216,7 @@ final class Lavka_Delivery_Health {
             if ((int) $row['hits'] <= 0) continue;
             if (self::page_metric($code) || Lavka_Ajax_Rejections::valid($code)
                 || in_array($code, self::CODES, true) || in_array($code, self::COD, true)
+                || in_array($code, self::SIGNUP, true) || in_array($code, ['reg_attempt', 'reg_prompt'], true)
                 || in_array($code, self::CHECKOUT, true) || in_array($code, self::FORM, true)
                 || in_array($code, self::COVERAGE, true) || self::topic($code)) {
                 $out[$code] = (int) $row['hits'];
@@ -210,6 +229,7 @@ final class Lavka_Delivery_Health {
             'batch_sent'=>['batch_ack','batch_retry','batch_replay'],
             'issue_received'=>['issue_stored','issue_duplicate','issue_failed','issue_limited'],
             'cod_accepted'=>self::COD,
+            'reg_attempt'=>array_merge(self::SIGNUP, ['reg_prompt']),
             'checkout_attempt'=>self::CHECKOUT,
             'form_observed'=>self::FORM,
         ] as $baseline=>$outcomes) {

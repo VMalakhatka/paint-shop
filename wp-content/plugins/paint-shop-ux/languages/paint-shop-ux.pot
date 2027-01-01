@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Paint Shop UX plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Paint Shop UX 1.19.0\n"
+"Project-Id-Version: Paint Shop UX 1.20.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/paint-shop-ux\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -811,4 +811,7 @@ msgid "Try a shorter name, a barcode or the SKU without dashes."
 msgstr ""
 
 msgid "Search the whole catalogue without filters"
+msgstr ""
+
+msgid "Please check your email address and press Register once more. You do not need to open your inbox."
 msgstr ""
